@@ -7,6 +7,7 @@ name = "Schuler Shift after a major-suit 2/1"
 partner_opening_calls = ["1H", "1S"]
 uncontested_partner_opening = true
 unpassed_responder = true
+stop_after_major_fit = true
 
 [[rules]]
 id = "two-diamonds-after-two-clubs"

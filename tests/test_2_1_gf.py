@@ -1,5 +1,7 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from bridge_sim.deals import Vulnerability
 from bridge_sim.model import (
@@ -14,9 +16,11 @@ from bridge_sim.model import (
 )
 from bridge_sim.systems import (
     AuctionStrength,
+    DealerCallCondition,
     DecisionContext,
     PrivateFitState,
     PublicFitState,
+    SuitFitAssessment,
     _context_with_public_signals,
     load_module,
     load_system,
@@ -72,6 +76,19 @@ class SchulerShiftTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(SCHULER_PATH)
         self.system = load_system(SYSTEM_PATH)
+
+    def test_stop_after_major_fit_must_be_boolean(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "schuler-shift.toml"
+            path.write_text(
+                SCHULER_PATH.read_text(encoding="utf-8").replace(
+                    "stop_after_major_fit = true",
+                    'stop_after_major_fit = "true"',
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "stop_after_major_fit must be a boolean"):
+                load_module(path)
 
     def test_all_two_over_one_auctions_use_major_rebid_and_two_notrump(self) -> None:
         for opening, response in (
@@ -220,13 +237,68 @@ class SchulerShiftTests(unittest.TestCase):
         self.assertEqual(state.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_UNKNOWN)
         self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 4)
 
-    def test_confirmed_second_major_fit_continues_with_initial_suit(self) -> None:
+    def test_confirmed_second_major_fit_uses_default_continuation(self) -> None:
         context = _context(
             (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
              _bid("2H"), PassCall.PASS, _bid("3H"), PassCall.PASS),
             HandProfile(15, (5, 4, 1, 3)),
         )
-        self.assertEqual(str(self.system.choose_call(context)), "4C")
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertIsNone(self.module.choose(state))
+        self.assertEqual(str(self.system.choose_call(context)), "4H")
+
+    def test_confirmed_opening_major_fit_uses_default_continuation(self) -> None:
+        for opening, response, rebid, fit_bid, hand, expected in (
+            ("1H", "2D", "2S", "3H", HandProfile(12, (5, 6, 2, 0)), "4H"),
+            ("1H", "2D", "2NT", "3H", HandProfile(14, (1, 7, 4, 1)), "4H"),
+            ("1S", "2C", "2D", "2S", HandProfile(14, (5, 1, 4, 3)), "4S"),
+        ):
+            with self.subTest(opening=opening, rebid=rebid):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                     _bid(rebid), PassCall.PASS, _bid(fit_bid), PassCall.PASS),
+                    hand,
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertIsNone(self.module.choose(state))
+                self.assertEqual(
+                    self.module.dealer_call_condition(state, _bid(expected)),
+                    DealerCallCondition(),
+                )
+                self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_confirmed_minor_fit_does_not_stop_schuler_shift(self) -> None:
+        context = _context(
+            (_bid("1S"), PassCall.PASS, _bid("2D"), PassCall.PASS,
+             _bid("2S"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
+            HandProfile(14, (5, 2, 2, 4)),
+        )
+        context = replace(
+            context,
+            fit_states={
+                **context.fit_states,
+                Denomination.CLUBS: SuitFitAssessment(
+                    public=PublicFitState.FIT_ESTABLISHED
+                ),
+            },
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        decision = self.module.choose(state)
+        self.assertEqual(None if decision is None else str(decision.call), "3C")
+        self.assertEqual(str(self.system.choose_call(context)), "3C")
+
+    def test_schuler_shift_does_not_infer_lengths_after_major_fit(self) -> None:
+        context = _context(
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2H"), PassCall.PASS, _bid("3H"), PassCall.PASS,
+             _bid("4C"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertEqual(
+            state.fit_states[Denomination.HEARTS].public,
+            PublicFitState.FIT_ESTABLISHED,
+        )
+        self.assertEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 0)
 
     def test_opener_third_bid_priorities(self) -> None:
         cases = (
@@ -241,8 +313,8 @@ class SchulerShiftTests(unittest.TestCase):
             ("1S", "2D", "2S", "2NT", 14, (5, 2, 2, 4), "3C"),
             ("1S", "2D", "2S", "2NT", 14, (5, 2, 3, 3), "3D"),
             ("1S", "2D", "2S", "2NT", 14, (5, 3, 2, 3), "3NT"),
-            # A confirmed major fit prevents an extra-length rebid.
-            ("1S", "2C", "2H", "3H", 15, (6, 4, 1, 2), "3NT"),
+            # A confirmed major fit leaves the auction to the default continuation.
+            ("1S", "2C", "2H", "3H", 15, (6, 4, 1, 2), "4H"),
             # Four-card support is also eligible.
             ("1S", "2C", "3C", "3D", 15, (5, 1, 3, 4), "4C"),
             # A new suit at 4C is not below 3NT.

@@ -121,7 +121,9 @@ bidder.
 
 Rules may use `after_opening_calls_any` to match any of several exact
 post-opening call sequences instead of a single `after_opening_calls` sequence.
-The two conditions cannot be combined.
+The two conditions cannot be combined. A module may set
+`stop_after_major_fit = true` to stop applying once its partnership has a
+publicly established heart or spade fit.
 
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses
@@ -170,11 +172,13 @@ major fit; 1M-2NT confirms the fit without establishing game force.
 
 The `schuler-shift` module handles opener's immediate uncontested rebid after
 an unpassed responder's 2/1 over 1H or 1S, before the generic game-force
-continuation. Cheaper qualifying calls take priority. A new suit shows at least
-four cards; rebidding the opening major shows exactly five cards, at most three
-in the other major, and either at most 14 HCP or a balanced hand. A 2NT rebid
-shows at least six cards in the opening major. Three of a minor shows at least
-four cards in that minor and 15+ HCP, including when it raises responder's suit.
+continuation. It stops applying once a major-suit fit is publicly established;
+a minor-suit fit does not stop it. Cheaper qualifying calls take priority. A new
+suit shows at least four cards; rebidding the opening major shows exactly five
+cards, at most three in the other major, and either at most 14 HCP or a balanced
+hand. A 2NT rebid shows at least six cards in the opening major. Three of a
+minor shows at least four cards in that minor and 15+ HCP, including when it
+raises responder's suit.
 On responder's next turn, a known major fit is bid at the cheapest level,
 choosing the cheapest major when both fit; that bid establishes the fit.
 Otherwise responder bids the cheapest natural unbid suit with four cards or
@@ -190,7 +194,8 @@ more cards than publicly promised. Next come a four-card unbid suit below 3NT,
 support for responder's first suit with at least three cards, and the cheapest
 NT, in that order. Ties within a priority go to the cheapest bid. A bid that
 can also show extra length without a fit does not by itself confirm the fit.
-Once game has been reached, the existing continuation applies instead.
+Once a major fit is established or game has been reached, the existing
+continuation applies instead.
 
 A module rule stores the agreement itself:
 

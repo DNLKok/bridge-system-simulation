@@ -773,6 +773,7 @@ class BiddingModule:
     uncontested_partner_opening: bool = False
     unpassed_responder: bool = False
     public_signals: tuple[PublicAuctionSignal, ...] = ()
+    stop_after_major_fit: bool = False
 
     def choose(self, context: DecisionContext) -> ModuleDecision | None:
         if not _matches_module_opening(context, self):
@@ -939,6 +940,7 @@ def load_module(path: str | Path) -> BiddingModule:
         "unpassed_responder",
         "strength_ranges",
         "public_signals",
+        "stop_after_major_fit",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -965,6 +967,9 @@ def load_module(path: str | Path) -> BiddingModule:
         raise ValueError("unpassed_responder must be a boolean.")
     if unpassed_responder and partner_opening_calls is None:
         raise ValueError("unpassed_responder requires partner_opening_calls.")
+    stop_after_major_fit = config.get("stop_after_major_fit", False)
+    if not isinstance(stop_after_major_fit, bool):
+        raise ValueError("stop_after_major_fit must be a boolean.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
     raw_rules = config.get("rules", [])
     if not isinstance(raw_rules, list):
@@ -989,6 +994,7 @@ def load_module(path: str | Path) -> BiddingModule:
         uncontested_partner_opening,
         unpassed_responder,
         public_signals,
+        stop_after_major_fit,
     )
 
 
@@ -2109,6 +2115,11 @@ def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
+    if module.stop_after_major_fit and any(
+        context.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    ):
+        return False
     if not _matches_opponent_opening(context, module.opponent_opening_calls):
         return False
     return _matches_partner_opening(
