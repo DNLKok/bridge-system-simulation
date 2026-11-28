@@ -17,11 +17,13 @@ from bridge_sim.systems import (
     DecisionContext,
     _context_with_public_signals,
     load_module,
+    load_system,
 )
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "systems" / "modules" / "2-1-gf.toml"
+SYSTEM_PATH = ROOT / "systems" / "standard-2-1-gf.toml"
 LEGAL_CALLS = frozenset(
     {
         PassCall.PASS,
@@ -175,6 +177,114 @@ class TwoOverOneGFTests(unittest.TestCase):
                 self.assertIsNotNone(decision)
                 self.assertEqual(str(decision.call), expected)
 
+    def test_fit_response_rules_apply_after_responder_has_passed(self) -> None:
+        context = _context(
+            (
+                PassCall.PASS,
+                PassCall.PASS,
+                _bid("1S"),
+                PassCall.PASS,
+            ),
+            HandProfile(10, (3, 5, 1, 4)),
+        )
+        decision = self.module.choose(context)
+        self.assertIsNotNone(decision)
+        self.assertEqual(str(decision.call), "2NT")
+
+    def test_composite_system_responds_two_notrump_on_passed_board_two_hand(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        context = DecisionContext(
+            hand=HandProfile(10, (3, 5, 1, 4)),
+            auction=(
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, _bid("1S")),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+            ),
+            legal_calls=LEGAL_CALLS,
+            seat=Seat.SOUTH,
+            dealer=Seat.EAST,
+            vulnerability=Vulnerability.NORTH_SOUTH,
+        )
+        self.assertEqual(str(system.choose_call(context)), "2NT")
+
+    def test_two_over_one_response_rules_remain_unpassed_only(self) -> None:
+        context = _context(
+            (
+                PassCall.PASS,
+                PassCall.PASS,
+                _bid("1D"),
+                PassCall.PASS,
+            ),
+            HandProfile(12, (3, 4, 0, 6)),
+        )
+        decision = self.module.choose(context)
+        self.assertIsNotNone(decision)
+        self.assertEqual(str(decision.call), "1H")
+
+    def test_passed_hand_two_over_one_responses_and_priorities(self) -> None:
+        cases = (
+            ("1D", 10, (3, 3, 2, 5), "2C"),
+            ("1D", 11, (3, 2, 2, 6), "2C"),
+            ("1H", 10, (2, 2, 4, 5), "2C"),
+            ("1H", 11, (2, 2, 5, 4), "2D"),
+            ("1S", 10, (2, 3, 3, 5), "2C"),
+            ("1S", 11, (2, 3, 5, 3), "2D"),
+            ("1S", 10, (2, 5, 3, 3), "2H"),
+            ("1H", 10, (1, 2, 5, 5), "2D"),
+            ("1S", 10, (1, 2, 5, 5), "2D"),
+            ("1S", 11, (1, 5, 5, 2), "2H"),
+            ("1S", 10, (1, 5, 1, 6), "2C"),
+            ("1D", 10, (4, 1, 2, 6), "1S"),
+            ("1D", 11, (1, 4, 2, 6), "1H"),
+            ("1D", 10, (5, 1, 2, 5), "1S"),
+            ("1H", 10, (4, 1, 6, 2), "1S"),
+            ("1H", 11, (5, 1, 5, 2), "1S"),
+            ("1H", 10, (2, 3, 5, 3), "2NT"),
+            ("1S", 11, (3, 5, 3, 2), "2NT"),
+            ("1S", 9, (2, 3, 3, 5), "1NT"),
+            ("1S", 12, (2, 3, 3, 5), None),
+            ("1S", 10, (2, 3, 4, 4), "1NT"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (PassCall.PASS, PassCall.PASS, _bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertEqual(
+                    str(decision.call) if decision is not None else None,
+                    expected,
+                )
+
+    def test_three_level_jumps_are_disabled_for_passed_responder(self) -> None:
+        cases = (
+            ("1H", 0, (3, 4, 3, 3), None),
+            ("1S", 0, (4, 3, 3, 3), None),
+            ("1H", 12, (1, 4, 4, 4), "2NT"),
+            ("1D", 8, (3, 3, 4, 3), "1NT"),
+            ("1D", 10, (3, 3, 1, 6), "2C"),
+            ("1H", 10, (1, 2, 4, 6), "2C"),
+            ("1H", 10, (0, 1, 6, 6), "2D"),
+            ("1S", 10, (2, 3, 6, 2), "2D"),
+            ("1S", 10, (2, 3, 2, 6), "2C"),
+            ("1S", 11, (2, 6, 3, 2), "2H"),
+            ("1H", 12, (3, 4, 1, 5), "4D"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (PassCall.PASS, PassCall.PASS, _bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertEqual(
+                    str(decision.call) if decision is not None else None,
+                    expected,
+                )
+
     def test_weak_major_raises_require_four_cards_in_the_opening_suit(self) -> None:
         for opening in ("1H", "1S"):
             with self.subTest(opening=opening):
@@ -275,21 +385,30 @@ class TwoOverOneGFTests(unittest.TestCase):
         )
 
     def test_game_force_signal_excludes_a_previously_passed_responder(self) -> None:
-        context = _context(
-            (
-                PassCall.PASS,
-                PassCall.PASS,
-                _bid("1S"),
-                PassCall.PASS,
-                _bid("2C"),
-                PassCall.PASS,
-            )
-        )
-        state = _context_with_public_signals(context, (self.module,))
-        self.assertEqual(
-            state.auction_strength,
-            AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
-        )
+        for opening, response in (
+            ("1D", "2C"),
+            ("1H", "2C"),
+            ("1H", "2D"),
+            ("1S", "2C"),
+            ("1S", "2D"),
+            ("1S", "2H"),
+        ):
+            with self.subTest(opening=opening, response=response):
+                context = _context(
+                    (
+                        PassCall.PASS,
+                        PassCall.PASS,
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid(response),
+                        PassCall.PASS,
+                    )
+                )
+                state = _context_with_public_signals(context, (self.module,))
+                self.assertEqual(
+                    state.auction_strength,
+                    AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                )
 
 
 if __name__ == "__main__":

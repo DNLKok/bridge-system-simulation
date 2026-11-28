@@ -119,13 +119,14 @@ runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 
-The `2/1-gf` module covers uncontested auctions after an unpassed responder's
-partner opens 1D, 1H, or 1S. It records game-forcing two-over-one responses and
-the shared and opening-specific immediate response agreements in the module's
-ordered rules. This includes weak 1H-3H and 1S-3S raises and a weak 1D-2NT
-diamond raise; the latter follows the weak 1D-2H and 1D-2S jump-shift
-priorities. Public signals let those agreements update auction state without
-exposing hidden hand information.
+The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
+1S, whether or not responder has passed previously. Passed-hand 2/1 responses
+show 10-11 HCP and at least five cards in the suit; over a major they deny
+three-card support. One-level suit responses take priority, and otherwise the
+longest qualifying 2/1 suit is bid, with the higher suit winning ties. These
+responses do not establish game force. Three-level jumps, including weak major
+jump raises, require an unpassed responder. The weak 1D-2NT diamond raise
+follows the weak 1D-2H and 1D-2S jump-shift priorities.
 
 A module rule stores the agreement itself:
 

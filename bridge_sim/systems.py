@@ -104,6 +104,7 @@ class PublicAuctionSignal:
     sets_auction_strength: AuctionStrength | None
     establishes_invitation: bool
     opening_call: Bid | None = None
+    unpassed_responder: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,7 @@ class RuleCondition:
     suit_overcall_tiers: tuple[tuple[int, int, int], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
     opening_call: Bid | None = None
+    unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
     invitation: bool | None = None
 
@@ -282,6 +284,11 @@ class RuleCondition:
         return True
 
     def matches_public_context(self, context: DecisionContext) -> bool:
+        if (
+            self.unpassed_responder is not None
+            and _is_unpassed_responder(context) is not self.unpassed_responder
+        ):
+            return False
         if (
             self.auction_strength is not None
             and context.auction_strength is not self.auction_strength
@@ -1245,6 +1252,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
     allowed = {
         "after_opening_calls",
         "opening_call",
+        "unpassed_responder",
         "call",
         "call_above",
         "establishes_fit",
@@ -1265,6 +1273,14 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         if "after_opening_calls" not in signal:
             raise ValueError(
                 f"Public signal {index} must define after_opening_calls."
+            )
+        unpassed_responder = signal.get("unpassed_responder")
+        if (
+            unpassed_responder is not None
+            and not isinstance(unpassed_responder, bool)
+        ):
+            raise ValueError(
+                f"Public signal {index} unpassed_responder must be a boolean."
             )
         raw_calls = signal["after_opening_calls"]
         if not isinstance(raw_calls, list):
@@ -1370,6 +1386,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 sets_auction_strength,
                 establishes_invitation,
                 opening_call,
+                unpassed_responder,
             )
         )
     return tuple(signals)
@@ -1409,6 +1426,7 @@ def _parse_condition(
         "suit_overcall_tiers",
         "after_opening_calls",
         "opening_call",
+        "unpassed_responder",
         "auction_strength",
         "game_force",
         "invitation",
@@ -1554,6 +1572,14 @@ def _parse_condition(
                 f"Module rule {index} opening_call must be a contract bid."
             )
         opening_call = parsed_opening_call
+    unpassed_responder = value.get("unpassed_responder")
+    if (
+        unpassed_responder is not None
+        and not isinstance(unpassed_responder, bool)
+    ):
+        raise ValueError(
+            f"Module rule {index} unpassed_responder must be a boolean."
+        )
     if "auction_strength" in value and "game_force" in value:
         raise ValueError(
             f"Module rule {index} must not combine auction_strength and game_force."
@@ -1643,6 +1669,7 @@ def _parse_condition(
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,
         opening_call=opening_call,
+        unpassed_responder=unpassed_responder,
         auction_strength=auction_strength,
         invitation=invitation,
         **suit_length_values,
@@ -2304,6 +2331,12 @@ def _public_signal_matches(
     if opening_index is None:
         return False
     if (
+        signal.unpassed_responder is not None
+        and _is_unpassed_responder(context, opening_index)
+        is not signal.unpassed_responder
+    ):
+        return False
+    if (
         signal.opening_call is not None
         and context.auction[opening_index].call != signal.opening_call
     ):
@@ -2657,14 +2690,34 @@ def _matches_partner_opening(
         for entry in context.auction[opening_index + 1 :]
     ):
         return False
-    if require_unpassed_responder:
-        responder = opening_entry.seat.next.next
-        if any(
-            entry.seat is responder and entry.call is PassCall.PASS
-            for entry in context.auction[:opening_index]
-        ):
-            return False
+    if (
+        require_unpassed_responder
+        and not _is_unpassed_responder(context, opening_index)
+    ):
+        return False
     return True
+
+
+def _is_unpassed_responder(
+    context: DecisionContext,
+    opening_index: int | None = None,
+) -> bool:
+    if opening_index is None:
+        opening_index = next(
+            (
+                index
+                for index, entry in enumerate(context.auction)
+                if entry.call is not PassCall.PASS
+            ),
+            None,
+        )
+    if opening_index is None:
+        return False
+    responder = context.auction[opening_index].seat.next.next
+    return not any(
+        entry.seat is responder and entry.call is PassCall.PASS
+        for entry in context.auction[:opening_index]
+    )
 
 
 def _matches_opponent_opening(
