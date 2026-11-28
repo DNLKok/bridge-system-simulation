@@ -34,6 +34,102 @@ call = "3S"
 establishes_fit = "spades"
 
 [[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"]
+call = "3H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"]
+call = "3C"
+establishes_fit = "clubs"
+
+[[public_signals]]
 after_opening_calls = ["PASS"]
 opening_call = "1H"
 call = "2C"
@@ -878,6 +974,19 @@ after_opening_calls_any = [
 suit_lengths = { spades = { min = 4 } }
 
 [[rules]]
+id = "one-diamond-two-clubs-four-diamonds-before-six-clubs"
+call = "3D"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { diamonds = { min = 4 }, clubs = { min = 6 } }
+
+[[rules]]
 id = "one-diamond-two-clubs-rebid-clubs-at-three"
 call = "3C"
 [rules.when]
@@ -955,3 +1064,103 @@ after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2NT", "PASS"],
   ["PASS", "2C", "PASS", "3C", "PASS"],
 ]
+
+# Opener's third bid after 1D-2C.
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-raise-hearts-to-three"
+call = "3H"
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"]
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-raise-spades-to-three"
+call = "3S"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-raise-hearts-to-four"
+call = "4H"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-raise-spades-to-four"
+call = "4S"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-club-fit"
+call = "3C"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-seven-diamonds"
+call = "3D"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { diamonds = { min = 7 }, clubs = { max = 2 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-seven-diamonds-after-three-clubs"
+call = "3D"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 7 } }
+
+[[rules]]
+id = "one-diamond-two-clubs-third-bid-notrump"
+call = "2NT"
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+suit_lengths = { clubs = { max = 2 }, diamonds = { max = 6 } }

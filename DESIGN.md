@@ -143,11 +143,17 @@ diamonds, 2H or 2S with four cards in that major, 2NT with a 5D-3-3-2
 shape, or 3C with four clubs. These continuations apply to both passed and
 unpassed responders; the original 2C is game forcing only when unpassed.
 Responder first confirms a known major fit. Otherwise, they choose the cheapest
-new four-card suit, six-card club rebid, or three-card diamond support; with
-exactly four hearts and five clubs after 2S, 2NT takes priority over those
-choices. If none applies, responder bids the cheapest NT.
+new four-card suit, six-card club rebid, or three-card diamond support, except
+that 3D with four diamonds takes priority over a six-card 3C rebid. With exactly
+four hearts and five clubs after 2S, 2NT takes priority over those choices. If
+none applies, responder bids the cheapest NT.
 A major bid after opener's 2NT can also be a natural four-card bid and does not
 by itself publicly confirm a fit, even when responder knows of one.
+On opener's third bid, a known eight-card fit in responder's second-bid major
+takes priority and opener raises that major one level. Otherwise, when
+available, 3C shows at least three clubs and confirms a fit; 3D shows at least
+seven diamonds. With neither, opener bids 2NT if it is still available. The
+minor-suit and NT rules do not prescribe higher bids.
 
 For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
 or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,

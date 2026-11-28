@@ -390,17 +390,22 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
     def test_responder_rebid_priorities_and_four_five_exception(self) -> None:
         cases = (
             ("2D", (4, 4, 0, 5), "2H"),
+            ("2D", (1, 2, 4, 6), "3D"),
+            ("2D", (1, 0, 5, 7), "3D"),
             ("2D", (2, 2, 3, 6), "3C"),
             ("2D", (2, 3, 3, 5), "3D"),
             ("2D", (3, 3, 2, 5), "2NT"),
             ("2H", (4, 4, 0, 5), "3H"),
             ("2H", (4, 2, 2, 5), "2S"),
+            ("2H", (1, 2, 4, 6), "3D"),
             ("2S", (4, 4, 0, 5), "3S"),
+            ("2S", (1, 2, 4, 6), "3D"),
             ("2S", (1, 4, 3, 5), "2NT"),
             ("2S", (1, 4, 2, 6), "3C"),
             ("2S", (1, 5, 2, 5), "3H"),
             ("2NT", (0, 6, 0, 7), "3H"),
             ("2NT", (6, 0, 0, 7), "3S"),
+            ("2NT", (1, 2, 4, 6), "3D"),
             ("2NT", (1, 4, 2, 6), "3C"),
             ("2NT", (2, 3, 3, 5), "3D"),
             ("2NT", (2, 4, 2, 5), "3H"),
@@ -421,6 +426,209 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
                         HandProfile(12 if not passed else 10, shape),
                     )
                     self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_responder_club_rebid_dealer_condition_excludes_four_diamonds(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS),
+        )
+        condition = self.module.dealer_call_condition(context, _bid("3C"))
+        self.assertTrue(condition.selects_call)
+        expression = " ".join(condition.expressions)
+        self.assertIn("diamonds(south) >= 4", expression)
+        self.assertIn("clubs(south) >= 6", expression)
+
+    def test_opener_third_bid_priorities_and_level_limits(self) -> None:
+        cases = (
+            ("2D", "2H", (1, 2, 7, 3), "3C"),
+            ("2D", "2S", (1, 3, 6, 3), "3C"),
+            ("2D", "2NT", (2, 2, 6, 3), "3C"),
+            ("2D", "2H", (2, 1, 6, 4), "3C"),
+            ("2H", "2S", (2, 4, 4, 3), "3C"),
+            ("2H", "2NT", (2, 4, 4, 3), "3C"),
+            ("2S", "2NT", (4, 1, 5, 3), "3C"),
+            ("2D", "2H", (2, 2, 7, 2), "3D"),
+            ("2D", "2H", (1, 2, 8, 2), "3D"),
+            ("2D", "2S", (2, 2, 7, 2), "3D"),
+            ("2D", "2NT", (2, 2, 7, 2), "3D"),
+            ("2D", "3C", (1, 2, 7, 3), "3D"),
+            ("2D", "2H", (2, 3, 6, 2), "2NT"),
+            ("2D", "2S", (2, 3, 6, 2), "2NT"),
+            ("2H", "2S", (3, 4, 4, 2), "2NT"),
+            ("2D", "2NT", (2, 3, 6, 2), None),
+            ("2D", "3C", (2, 3, 6, 2), None),
+            ("2H", "3H", (2, 4, 4, 3), "4H"),
+            ("2D", "3D", (1, 2, 7, 3), None),
+        )
+        for passed in (False, True):
+            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+            for rebid, response, shape, expected in cases:
+                with self.subTest(passed=passed, rebid=rebid, response=response, shape=shape):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
+                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
+                                  _bid(response), PassCall.PASS),
+                        HandProfile(14, shape),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertEqual(
+                        None if decision is None else str(decision.call), expected
+                    )
+                    if expected is not None:
+                        self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_opener_third_bid_raises_known_major_fit_first(self) -> None:
+        cases = (
+            ("2D", "2H", (0, 4, 6, 3), "3H"),
+            ("2D", "2H", (0, 4, 7, 2), "3H"),
+            ("2D", "2H", (1, 4, 6, 2), "3H"),
+            ("2D", "2S", (4, 0, 6, 3), "3S"),
+            ("2D", "2S", (4, 0, 7, 2), "3S"),
+            ("2H", "2S", (4, 4, 4, 1), "3S"),
+            ("2H", "3H", (2, 4, 4, 3), "4H"),
+            ("2S", "3S", (4, 1, 5, 3), "4S"),
+            # A natural three-level major after 2NT can be only four cards.
+            ("2NT", "3H", (3, 3, 5, 2), None),
+            ("2NT", "3S", (3, 3, 5, 2), None),
+        )
+        for passed in (False, True):
+            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+            for rebid, response, shape, expected in cases:
+                with self.subTest(passed=passed, rebid=rebid, response=response, shape=shape):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
+                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
+                                  _bid(response), PassCall.PASS),
+                        HandProfile(14, shape),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertEqual(
+                        None if decision is None else str(decision.call), expected
+                    )
+                    if expected is not None:
+                        self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_opener_third_bid_major_raises_confirm_fit(self) -> None:
+        cases = (
+            ("2D", "2H", "3H", Denomination.HEARTS),
+            ("2D", "2S", "3S", Denomination.SPADES),
+            ("2H", "2S", "3S", Denomination.SPADES),
+            ("2H", "3H", "4H", Denomination.HEARTS),
+            ("2S", "3S", "4S", Denomination.SPADES),
+        )
+        for passed in (False, True):
+            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+            for rebid, response, raise_call, major in cases:
+                with self.subTest(passed=passed, rebid=rebid, response=response):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
+                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
+                                  _bid(response), PassCall.PASS, _bid(raise_call),
+                                  PassCall.PASS),
+                    )
+                    state = _context_with_public_signals(context, self.system.modules)
+                    self.assertEqual(
+                        state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED
+                    )
+                    self.assertEqual(
+                        state.auction_strength,
+                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+                        if passed else AuctionStrength.GAME_FORCING,
+                    )
+
+    def test_opener_third_bid_confirms_club_fit_and_preserves_force(self) -> None:
+        sequences = (
+            ("2D", "2H"), ("2D", "2S"), ("2D", "2NT"),
+            ("2H", "2S"), ("2H", "2NT"), ("2S", "2NT"),
+        )
+        for passed in (False, True):
+            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+            for rebid, response in sequences:
+                with self.subTest(passed=passed, rebid=rebid, response=response):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
+                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
+                                  _bid(response), PassCall.PASS, _bid("3C"),
+                                  PassCall.PASS),
+                    )
+                    state = _context_with_public_signals(context, self.system.modules)
+                    self.assertEqual(
+                        state.fit_states[Denomination.CLUBS].public,
+                        PublicFitState.FIT_ESTABLISHED,
+                    )
+                    self.assertEqual(
+                        state.fit_states[Denomination.CLUBS].partner_length.minimum, 3
+                    )
+                    self.assertEqual(
+                        state.auction_strength,
+                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+                        if passed else AuctionStrength.GAME_FORCING,
+                    )
+
+    def test_opener_third_bid_advertises_seven_diamonds(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+             _bid("3D"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertEqual(
+            state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 7
+        )
+        self.assertEqual(
+            state.fit_states[Denomination.CLUBS].partner_length.maximum, 2
+        )
+        self.assertEqual(
+            state.fit_states[Denomination.CLUBS].public, PublicFitState.FIT_UNKNOWN
+        )
+
+        after_club_rebid = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("3C"), PassCall.PASS,
+             _bid("3D"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(
+            after_club_rebid, self.system.modules
+        )
+        self.assertEqual(
+            state.fit_states[Denomination.CLUBS].partner_length.maximum, 6
+        )
+
+    def test_opener_third_bid_notrump_denies_both_suit_options(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+             _bid("2NT"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertEqual(
+            state.fit_states[Denomination.CLUBS].partner_length.maximum, 2
+        )
+        self.assertEqual(
+            state.fit_states[Denomination.DIAMONDS].partner_length.maximum, 6
+        )
+
+    def test_opener_third_bid_dealer_conditions_preserve_priority(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS),
+        )
+        for call in ("3D", "2NT"):
+            with self.subTest(call=call):
+                condition = self.module.dealer_call_condition(context, _bid(call))
+                self.assertTrue(condition.selects_call)
+                expression = " ".join(condition.expressions)
+                self.assertIn("hearts(north) >= 4", expression)
+                self.assertIn("clubs(north) >= 3", expression)
+                self.assertIn("diamonds(north) >= 7", expression)
+
+    def test_opener_third_bid_excludes_competition(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("2H"), DoubleCall.DOUBLE),
+            HandProfile(14, (1, 2, 7, 3)),
+        )
+        self.assertIsNone(self.module.choose(context))
 
     def test_major_raises_confirm_fit_and_preserve_force_status(self) -> None:
         for passed in (False, True):
