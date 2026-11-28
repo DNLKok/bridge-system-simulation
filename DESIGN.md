@@ -112,15 +112,18 @@ and actions, and may also define public auction signals that update shared
 auction state. A signal-only module is valid when it describes an agreement
 without selecting a call. The interpreter supports HCP bounds, shape sets,
 passout-seat conditions, a fixed call, or an ordered `try_calls` preference
-list. New agreements can be added by authoring module data using those
-primitives; adding a new condition primitive requires extending the generic
-interpreter. The runtime decision context includes hand, auction, legal calls,
-seat, dealer, and vulnerability, allowing future rules to use only information
-available to that bidder.
+list, suit-length comparisons, and opening-call-specific conditions. New
+agreements can be added by authoring module data using those primitives; adding
+a new condition primitive requires extending the generic interpreter. The
+runtime decision context includes hand, auction, legal calls, seat, dealer, and
+vulnerability, allowing future rules to use only information available to that
+bidder.
 
-The `2/1-gf` module is a signal-only example: in uncontested auctions after
-partner opens 1D, 1H, or 1S, an unpassed responder's natural new-suit two-level
-response establishes a game force.
+The `2/1-gf` module covers uncontested auctions after an unpassed responder's
+partner opens 1D, 1H, or 1S. It records game-forcing two-over-one responses and
+the shared and opening-specific immediate response agreements in the module's
+ordered rules. Public signals let those agreements update auction state without
+exposing hidden hand information.
 
 A module rule stores the agreement itself:
 

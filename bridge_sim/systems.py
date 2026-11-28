@@ -127,6 +127,9 @@ class RuleCondition:
     suit_lengths: tuple[
         tuple[Denomination, int | None, int | None], ...
     ] = ()
+    suit_length_comparisons: tuple[
+        tuple[Denomination, str, Denomination, int | None], ...
+    ] = ()
     suit_quality_tiebreak: tuple[
         Denomination,
         Denomination,
@@ -138,6 +141,7 @@ class RuleCondition:
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
+    opening_call: Bid | None = None
     auction_strength: AuctionStrength | None = None
     invitation: bool | None = None
 
@@ -167,6 +171,20 @@ class RuleCondition:
             if minimum is not None and length < minimum:
                 return False
             if maximum is not None and length > maximum:
+                return False
+        for suit, comparison, other_suit, other_minimum in (
+            self.suit_length_comparisons
+        ):
+            length = context.hand.shape[_SUIT_ORDER.index(suit)]
+            other_length = context.hand.shape[_SUIT_ORDER.index(other_suit)]
+            if other_minimum is not None and other_length < other_minimum:
+                continue
+            matches_comparison = {
+                ">": length > other_length,
+                ">=": length >= other_length,
+                "==": length == other_length,
+            }[comparison]
+            if not matches_comparison:
                 return False
         if self.suit_quality_tiebreak is not None:
             preferred_suit, other_suit, strict = self.suit_quality_tiebreak
@@ -284,6 +302,20 @@ class RuleCondition:
                 entry.call for entry in context.auction[opening_index + 1 :]
             ) != self.after_opening_calls:
                 return False
+        if self.opening_call is not None:
+            opening_index = next(
+                (
+                    index
+                    for index, entry in enumerate(context.auction)
+                    if entry.call is not PassCall.PASS
+                ),
+                None,
+            )
+            if (
+                opening_index is None
+                or context.auction[opening_index].call != self.opening_call
+            ):
+                return False
         if self.passout_seat is not None and (
             _is_passout_seat(context.auction) is not self.passout_seat
         ):
@@ -342,6 +374,21 @@ class RuleCondition:
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
+        for suit, comparison, other_suit, other_minimum in (
+            self.suit_length_comparisons
+        ):
+            suit_name = _SUIT_NAMES[suit]
+            other_suit_name = _SUIT_NAMES[other_suit]
+            comparison_expression = (
+                f"({suit_name}({seat_name}) {comparison} "
+                f"{other_suit_name}({seat_name}))"
+            )
+            if other_minimum is not None:
+                comparison_expression = (
+                    f"(({other_suit_name}({seat_name}) < {other_minimum}) "
+                    f"|| {comparison_expression})"
+                )
+            expressions.append(comparison_expression)
         if self.suit_quality_tiebreak is not None:
             preferred_suit, other_suit, strict = self.suit_quality_tiebreak
             preferred_name = _SUIT_NAMES[preferred_suit]
@@ -1353,6 +1400,7 @@ def _parse_condition(
         "longest_qualifying_suit_min_length",
         "suit_tie_order",
         "suit_lengths",
+        "suit_length_comparisons",
         "suit_quality_tiebreak",
         "suit_opening_min_lengths",
         "stopper_suit",
@@ -1360,6 +1408,7 @@ def _parse_condition(
         "nonjump_new_suit_overcall",
         "suit_overcall_tiers",
         "after_opening_calls",
+        "opening_call",
         "auction_strength",
         "game_force",
         "invitation",
@@ -1455,6 +1504,10 @@ def _parse_condition(
                 f"Module rule {index} suit_tie_order must not repeat a suit."
             )
     suit_lengths = _parse_suit_lengths(value.get("suit_lengths"), index)
+    suit_length_comparisons = _parse_suit_length_comparisons(
+        value.get("suit_length_comparisons"),
+        index,
+    )
     suit_quality_tiebreak = _parse_suit_quality_tiebreak(
         value.get("suit_quality_tiebreak"),
         index,
@@ -1493,6 +1546,14 @@ def _parse_condition(
                 f"Module rule {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+    opening_call: Bid | None = None
+    if "opening_call" in value:
+        parsed_opening_call = _parse_call(value["opening_call"])
+        if not isinstance(parsed_opening_call, Bid):
+            raise ValueError(
+                f"Module rule {index} opening_call must be a contract bid."
+            )
+        opening_call = parsed_opening_call
     if "auction_strength" in value and "game_force" in value:
         raise ValueError(
             f"Module rule {index} must not combine auction_strength and game_force."
@@ -1573,6 +1634,7 @@ def _parse_condition(
         suit=suit,
         suit_tie_order=suit_tie_order,
         suit_lengths=suit_lengths,
+        suit_length_comparisons=suit_length_comparisons,
         suit_quality_tiebreak=suit_quality_tiebreak,
         suit_opening_min_lengths=suit_opening_min_lengths,
         stopper_suit=stopper_suit,
@@ -1580,6 +1642,7 @@ def _parse_condition(
         nonjump_new_suit_overcall=nonjump_new_suit_overcall,
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,
+        opening_call=opening_call,
         auction_strength=auction_strength,
         invitation=invitation,
         **suit_length_values,
@@ -1663,6 +1726,64 @@ def _parse_suit_lengths(
     if len({suit for suit, _, _ in lengths}) != len(lengths):
         raise ValueError(f"Module rule {index} suit_lengths repeats a suit.")
     return tuple(lengths)
+
+
+def _parse_suit_length_comparisons(
+    value: object,
+    index: int,
+) -> tuple[tuple[Denomination, str, Denomination, int | None], ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not value:
+        raise ValueError(
+            f"Module rule {index} suit_length_comparisons must be a non-empty array."
+        )
+    comparisons: list[
+        tuple[Denomination, str, Denomination, int | None]
+    ] = []
+    required = {"suit", "comparison", "other_suit"}
+    allowed = required | {"other_min_length"}
+    for comparison in value:
+        if (
+            not isinstance(comparison, dict)
+            or required - set(comparison)
+            or set(comparison) - allowed
+        ):
+            raise ValueError(
+                f"Module rule {index} suit length comparison must define "
+                "suit, comparison, and other_suit, with optional "
+                "other_min_length."
+            )
+        suit_name = comparison["suit"]
+        relation = comparison["comparison"]
+        other_suit_name = comparison["other_suit"]
+        if not isinstance(suit_name, str) or not isinstance(other_suit_name, str):
+            raise ValueError(
+                f"Module rule {index} suit length comparison suit names "
+                "must be strings."
+            )
+        if not isinstance(relation, str) or relation not in {">", ">=", "=="}:
+            raise ValueError(
+                f"Module rule {index} suit length comparison must use >, >=, or ==."
+            )
+        suit = _parse_suit(suit_name, index)
+        other_suit = _parse_suit(other_suit_name, index)
+        if suit is other_suit:
+            raise ValueError(
+                f"Module rule {index} cannot compare a suit with itself."
+            )
+        other_min_length = _parse_integer_condition(
+            comparison,
+            "other_min_length",
+            0,
+            13,
+        )
+        comparisons.append((suit, relation, other_suit, other_min_length))
+    if len(set(comparisons)) != len(comparisons):
+        raise ValueError(
+            f"Module rule {index} repeats a suit length comparison."
+        )
+    return tuple(comparisons)
 
 
 def _parse_suit_quality_tiebreak(

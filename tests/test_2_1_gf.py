@@ -35,14 +35,17 @@ LEGAL_CALLS = frozenset(
 )
 
 
-def _context(calls: tuple[Call, ...]) -> DecisionContext:
+def _context(
+    calls: tuple[Call, ...],
+    hand: HandProfile | None = None,
+) -> DecisionContext:
     seat = Seat.NORTH
     auction: list[AuctionEntry] = []
     for call in calls:
         auction.append(AuctionEntry(seat, call))
         seat = seat.next
     return DecisionContext(
-        hand=HandProfile(10, (4, 3, 3, 3)),
+        hand=hand or HandProfile(10, (4, 3, 3, 3)),
         auction=tuple(auction),
         legal_calls=LEGAL_CALLS,
         seat=seat,
@@ -64,14 +67,11 @@ class TwoOverOneGFTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(MODULE_PATH)
 
-    def test_new_suit_two_level_responses_establish_game_force(self) -> None:
+    def test_only_agreed_two_over_one_responses_establish_game_force(self) -> None:
         cases = (
             ("1D", "2C"),
-            ("1D", "2H"),
-            ("1D", "2S"),
             ("1H", "2C"),
             ("1H", "2D"),
-            ("1H", "2S"),
             ("1S", "2C"),
             ("1S", "2D"),
             ("1S", "2H"),
@@ -94,6 +94,119 @@ class TwoOverOneGFTests(unittest.TestCase):
                     state.auction_strength,
                     AuctionStrength.GAME_FORCING,
                 )
+
+    def test_jump_shifts_and_same_suit_raises_do_not_establish_game_force(self) -> None:
+        cases = (
+            ("1D", "2D"),
+            ("1D", "2H"),
+            ("1D", "2S"),
+            ("1H", "2H"),
+            ("1H", "2S"),
+            ("1S", "2S"),
+        )
+        for opening, response in cases:
+            with self.subTest(opening=opening, response=response):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid(response),
+                        PassCall.PASS,
+                    )
+                )
+                state = _context_with_public_signals(
+                    context,
+                    (self.module,),
+                )
+                self.assertEqual(
+                    state.auction_strength,
+                    AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                )
+
+    def test_two_over_one_comparison_and_1d_major_ties(self) -> None:
+        cases = (
+            ("1D", 12, (3, 4, 0, 6), "2C"),
+            ("1D", 12, (5, 3, 0, 5), "1S"),
+            ("1H", 12, (4, 1, 5, 3), "2D"),
+            ("1H", 12, (5, 1, 5, 2), "1S"),
+            ("1S", 12, (4, 5, 2, 2), "2H"),
+            ("1S", 12, (3, 2, 5, 3), "2D"),
+            ("1D", 8, (4, 4, 2, 3), "1H"),
+            ("1D", 8, (5, 5, 0, 3), "1S"),
+            ("1D", 8, (5, 4, 1, 3), "1S"),
+            ("1D", 8, (4, 5, 1, 3), "1H"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_response_priority_for_fits_weak_jumps_and_one_notrump(self) -> None:
+        cases = (
+            ("1H", 15, (3, 3, 3, 4), "2C"),
+            ("1S", 15, (3, 3, 3, 4), "2C"),
+            ("1H", 8, (6, 3, 2, 2), "2H"),
+            ("1D", 8, (2, 6, 4, 1), "2H"),
+            ("1D", 8, (3, 3, 4, 3), "3D"),
+            ("1D", 8, (4, 4, 4, 1), "1H"),
+            ("1D", 12, (3, 3, 3, 4), "2D"),
+            ("1D", 8, (6, 6, 0, 1), "2S"),
+            ("1H", 8, (6, 2, 3, 2), "2S"),
+            ("1S", 8, (2, 2, 5, 4), "1NT"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_splinters_and_lower_suit_jumps(self) -> None:
+        cases = (
+            ("1H", 12, (7, 4, 1, 1), "4C"),
+            ("1H", 12, (1, 4, 4, 4), "3S"),
+            ("1H", 12, (3, 4, 3, 3), "2NT"),
+            ("1H", 12, (1, 4, 5, 3), "3S"),
+            ("1S", 12, (7, 4, 1, 1), "4C"),
+            ("1H", 12, (3, 4, 1, 5), "4D"),
+            ("1S", 12, (4, 1, 4, 4), "4H"),
+            ("1S", 12, (4, 3, 1, 5), "4D"),
+            ("1S", 12, (4, 3, 3, 3), "2NT"),
+            ("1D", 10, (3, 3, 1, 6), "3C"),
+            ("1H", 10, (1, 2, 4, 6), "3C"),
+            ("1H", 10, (0, 1, 6, 6), "3D"),
+            ("1S", 10, (2, 3, 6, 2), "3D"),
+            ("1S", 10, (2, 3, 2, 6), "3C"),
+            ("1S", 11, (2, 6, 3, 2), "3H"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_dealer_conditions_include_opening_and_relative_length_constraints(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS),
+            HandProfile(12, (3, 4, 0, 6)),
+        )
+        condition = self.module.dealer_call_condition(context, _bid("2C"))
+        self.assertTrue(condition.selects_call)
+        expression = " ".join(condition.expressions)
+        self.assertIn("clubs(south) > hearts(south)", expression)
+        self.assertIn("hearts(south) < 4", expression)
 
     def test_same_suit_two_level_raises_do_not_establish_game_force(self) -> None:
         for opening in ("1D", "1H", "1S"):
