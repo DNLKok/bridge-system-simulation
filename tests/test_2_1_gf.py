@@ -15,6 +15,8 @@ from bridge_sim.model import (
 from bridge_sim.systems import (
     AuctionStrength,
     DecisionContext,
+    PrivateFitState,
+    PublicFitState,
     _context_with_public_signals,
     load_module,
     load_system,
@@ -131,8 +133,8 @@ class TwoOverOneGFTests(unittest.TestCase):
             ("1D", 12, (5, 3, 0, 5), "1S"),
             ("1H", 12, (4, 1, 5, 3), "2D"),
             ("1H", 12, (5, 1, 5, 2), "1S"),
-            ("1S", 12, (4, 5, 2, 2), "2H"),
-            ("1S", 12, (3, 2, 5, 3), "2D"),
+            ("1S", 12, (4, 5, 2, 2), "2NT"),
+            ("1S", 12, (3, 2, 5, 3), "2NT"),
             ("1D", 8, (4, 4, 2, 3), "1H"),
             ("1D", 8, (5, 5, 0, 3), "1S"),
             ("1D", 8, (5, 4, 1, 3), "1S"),
@@ -147,6 +149,93 @@ class TwoOverOneGFTests(unittest.TestCase):
                 decision = self.module.choose(context)
                 self.assertIsNotNone(decision)
                 self.assertEqual(str(decision.call), expected)
+
+    def test_unpassed_two_clubs_over_major_alternatives(self) -> None:
+        cases = (
+            ("1S", 12, (1, 3, 3, 6), "2C"),
+            ("1H", 12, (3, 1, 3, 6), "2C"),
+            ("1S", 12, (1, 4, 4, 4), "2C"),
+            ("1H", 12, (4, 1, 4, 4), "2C"),
+            ("1S", 12, (2, 3, 4, 4), "2C"),
+            ("1H", 12, (3, 2, 4, 4), "2C"),
+            ("1S", 15, (3, 1, 3, 6), "2C"),
+            ("1H", 15, (1, 3, 3, 6), "2C"),
+            ("1S", 12, (3, 4, 3, 3), "2NT"),
+            ("1H", 12, (4, 3, 3, 3), "2NT"),
+            ("1S", 12, (3, 2, 3, 5), "2NT"),
+            ("1H", 12, (2, 3, 3, 5), "2NT"),
+            ("1S", 15, (3, 2, 3, 5), "2C"),
+            ("1H", 15, (2, 3, 3, 5), "2C"),
+            ("1H", 12, (4, 2, 2, 5), "2C"),
+            ("1S", 11, (2, 3, 4, 4), "1NT"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_unpassed_two_over_one_response_priorities(self) -> None:
+        cases = (
+            ("1S", 12, (3, 5, 3, 2), "2NT"),
+            ("1H", 12, (2, 3, 5, 3), "2NT"),
+            ("1S", 12, (2, 5, 3, 3), "2H"),
+            ("1H", 12, (2, 2, 5, 4), "2D"),
+            ("1S", 12, (1, 5, 2, 5), "2H"),
+            ("1S", 12, (1, 2, 5, 5), "2D"),
+            ("1S", 12, (1, 5, 1, 6), "2C"),
+            ("1H", 12, (1, 2, 5, 5), "2D"),
+            ("1H", 12, (1, 2, 4, 6), "2C"),
+            ("1S", 15, (3, 5, 3, 2), "2H"),
+            ("1H", 15, (2, 3, 5, 3), "2D"),
+            ("1H", 12, (4, 1, 5, 3), "2D"),
+            ("1H", 12, (5, 1, 5, 2), "1S"),
+            ("1H", 15, (5, 3, 5, 0), "1S"),
+            ("1H", 15, (5, 3, 0, 5), "1S"),
+            ("1H", 15, (4, 3, 2, 4), "2C"),
+            ("1S", 12, (4, 1, 4, 4), "4H"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_two_clubs_does_not_establish_a_major_fit(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        for opening, denomination, shape in (
+            ("1S", Denomination.SPADES, (5, 2, 4, 2)),
+            ("1H", Denomination.HEARTS, (2, 5, 4, 2)),
+        ):
+            with self.subTest(opening=opening):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2C"),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(12, shape),
+                )
+                state = _context_with_public_signals(context, system.modules)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertEqual(
+                    state.fit_states[denomination].public,
+                    PublicFitState.FIT_UNKNOWN,
+                )
+                self.assertEqual(
+                    state.fit_states[denomination].private,
+                    PrivateFitState.NOT_YET_KNOWN,
+                )
+                self.assertEqual(str(system.choose_call(context)), "3NT")
 
     def test_response_priority_for_fits_weak_jumps_and_one_notrump(self) -> None:
         cases = (

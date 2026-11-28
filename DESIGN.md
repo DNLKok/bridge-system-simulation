@@ -128,6 +128,15 @@ responses do not establish game force. Three-level jumps, including weak major
 jump raises, require an unpassed responder. The weak 1D-2NT diamond raise
 follows the weak 1D-2H and 1D-2S jump-shift priorities.
 
+For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
+or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,
+or a balanced 4-3-3-3, 4-4-3-2, or 5-3-3-2 shape. After splinters, the 2NT
+raise takes priority, followed by the longest eligible five-card 2/1 suit,
+with higher-ranking suits winning ties, then the remaining 2C alternatives.
+Over 1H, compare an eligible 1S response by the same length and tie rules.
+The 2C alternatives establish game force but do not by themselves promise a
+major-suit fit.
+
 A module rule stores the agreement itself:
 
 ```toml
