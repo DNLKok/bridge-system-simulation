@@ -122,7 +122,9 @@ bidder.
 The `2/1-gf` module covers uncontested auctions after an unpassed responder's
 partner opens 1D, 1H, or 1S. It records game-forcing two-over-one responses and
 the shared and opening-specific immediate response agreements in the module's
-ordered rules. Public signals let those agreements update auction state without
+ordered rules. This includes weak 1H-3H and 1S-3S raises and a weak 1D-2NT
+diamond raise; the latter follows the weak 1D-2H and 1D-2S jump-shift
+priorities. Public signals let those agreements update auction state without
 exposing hidden hand information.
 
 A module rule stores the agreement itself:

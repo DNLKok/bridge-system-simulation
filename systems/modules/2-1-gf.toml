@@ -76,6 +76,17 @@ max_hcp = 9
 suit_lengths = { hearts = { min = 3 } }
 
 [[rules]]
+id = "one-heart-weak-jump-raise"
+call = "3H"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+min_hcp = 0
+max_hcp = 5
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
 id = "raise-one-spade-with-six-to-nine"
 call = "2S"
 
@@ -85,6 +96,17 @@ opening_call = "1S"
 min_hcp = 6
 max_hcp = 9
 suit_lengths = { spades = { min = 3 } }
+
+[[rules]]
+id = "one-spade-weak-jump-raise"
+call = "3S"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+min_hcp = 0
+max_hcp = 5
+suit_lengths = { spades = { min = 4 } }
 
 [[rules]]
 id = "splinter-one-heart-short-clubs"
@@ -254,6 +276,17 @@ suit_lengths = { hearts = { min = 6 } }
 suit_length_comparisons = [
   { suit = "hearts", comparison = ">", other_suit = "spades" },
 ]
+
+[[rules]]
+id = "one-diamond-weak-jump-raise-with-diamonds"
+call = "2NT"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
+min_hcp = 0
+max_hcp = 5
+suit_lengths = { diamonds = { min = 4 } }
 
 [[rules]]
 id = "one-heart-weak-jump-to-two-spades"

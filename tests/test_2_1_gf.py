@@ -158,11 +158,41 @@ class TwoOverOneGFTests(unittest.TestCase):
             ("1D", 8, (6, 6, 0, 1), "2S"),
             ("1H", 8, (6, 2, 3, 2), "2S"),
             ("1S", 8, (2, 2, 5, 4), "1NT"),
+            ("1H", 0, (3, 4, 3, 3), "3H"),
+            ("1H", 5, (3, 4, 3, 3), "3H"),
+            ("1S", 0, (4, 3, 3, 3), "3S"),
+            ("1S", 5, (4, 3, 3, 3), "3S"),
+            ("1D", 0, (3, 3, 4, 3), "2NT"),
+            ("1D", 5, (3, 3, 4, 3), "2NT"),
         )
         for opening, hcp, shape, expected in cases:
             with self.subTest(opening=opening, shape=shape):
                 context = _context(
                     (_bid(opening), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+
+    def test_weak_major_raises_require_four_cards_in_the_opening_suit(self) -> None:
+        for opening in ("1H", "1S"):
+            with self.subTest(opening=opening):
+                context = _context(
+                    (_bid(opening), PassCall.PASS),
+                    HandProfile(0, (3, 3, 3, 4)),
+                )
+                self.assertIsNone(self.module.choose(context))
+
+    def test_one_diamond_weak_major_jumps_take_priority_over_weak_raise(self) -> None:
+        cases = (
+            (0, (2, 7, 4, 0), "2H"),
+            (0, (6, 3, 4, 0), "2S"),
+        )
+        for hcp, shape, expected in cases:
+            with self.subTest(shape=shape):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS),
                     HandProfile(hcp, shape),
                 )
                 decision = self.module.choose(context)
