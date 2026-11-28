@@ -402,18 +402,32 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("1NT", html)
         self.assertIn("Result: 1NT by S", html)
         self.assertIn("Double-dummy tricks", html)
+        self.assertIn(
+            "<thead><tr><th scope=\"col\">Declarer</th>"
+            "<th scope=\"col\">NT</th><th scope=\"col\">♠</th>"
+            "<th scope=\"col\">♥</th><th scope=\"col\">♦</th>"
+            "<th scope=\"col\">♣</th></tr></thead>",
+            html,
+        )
+        self.assertIn(
+            '<tr><th scope="row">N</th><td>9</td><td>6</td><td>6</td>'
+            "<td>6</td><td>11</td></tr>",
+            html,
+        )
+        self.assertIn("grid-area: 3 / 1", html)
         self.assertIn("PAR score (NS):</strong>\n    +400", html)
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
         self.assertIn("Test statistic", html)
         self.assertIn("page-break-after: always", html)
         self.assertLess(html.index("</header>"), html.index("Board 1"))
+        deal_layout_start = html.index('<div class="deal-layout">')
+        double_dummy_start = html.index('<section class="double-dummy">')
+        deal_layout_end = html.index("</div>\n  <p class=\"par-summary\">")
+        self.assertLess(deal_layout_start, double_dummy_start)
+        self.assertLess(double_dummy_start, deal_layout_end)
         self.assertLess(
-            html.index('<div class="deal-layout">'),
-            html.index('<section class="double-dummy">'),
-        )
-        self.assertLess(
-            html.index('<section class="double-dummy">'),
+            double_dummy_start,
             html.index('<section class="auction">'),
         )
 

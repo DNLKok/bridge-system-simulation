@@ -1007,11 +1007,14 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .hand.east {{ grid-area: 2 / 3; }}
 .hand.south {{ grid-area: 3 / 2; }}
 .suit-row {{ display: grid; grid-template-columns: 6mm 1fr; font-family: "Liberation Mono", monospace; font-size: 8.5pt; white-space: nowrap; }}
-.double-dummy {{ margin-top: 3mm; max-width: 125mm; }}
+.double-dummy {{ align-self: end; grid-area: 3 / 1; margin: 0; max-width: 100%; }}
 .double-dummy table, .auction table {{ border-collapse: collapse; width: 100%; }}
-.double-dummy th, .double-dummy td, .auction th, .auction td {{ border: 1px solid #aebdc7; padding: 1.2mm 3mm; text-align: center; }}
+.double-dummy table {{ table-layout: fixed; }}
+.double-dummy h3 {{ font-size: 7pt; margin-bottom: .5mm; }}
+.double-dummy th, .double-dummy td {{ border: 1px solid #aebdc7; font-size: 7pt; line-height: 1.05; padding: .45mm .5mm; text-align: center; }}
+.auction th, .auction td {{ border: 1px solid #aebdc7; padding: 1.2mm 3mm; text-align: center; }}
 .double-dummy thead th, .auction th {{ background: #edf3f6; }}
-.double-dummy tbody th {{ text-align: left; }}
+.double-dummy tbody th {{ text-align: center; }}
 .par-summary {{ margin: 2mm 0 0; max-width: 125mm; }}
 .auction {{ margin-top: 3mm; max-width: 125mm; }}
 .auction th.vulnerable {{ background: #b00020; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
@@ -1108,8 +1111,10 @@ def _board_html(
     <span>Dealer: {dealer}</span>
     <span>Vulnerability: {vulnerability}</span>
   </div>
-  <div class="deal-layout">{hands}</div>
-  {_double_dummy_table_html(trick_table)}
+  <div class="deal-layout">
+    {hands}
+    {_double_dummy_table_html(trick_table)}
+  </div>
   <p class="par-summary"><strong>PAR score (NS):</strong>
     {par_result.score_ns:+d}
     &nbsp; <strong>Contract(s):</strong> {par_contracts}
@@ -1135,24 +1140,24 @@ def _double_dummy_table_html(trick_table: _TrickTable) -> str:
         (Denomination.CLUBS, "♣"),
     )
     headers = "".join(
-        f'<th scope="col">{seat.value}</th>'
-        for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+        f'<th scope="col">{strain}</th>'
+        for _, strain in strains
     )
     rows = "".join(
         "<tr>"
-        f'<th scope="row">{strain}</th>'
+        f'<th scope="row">{seat.value}</th>'
         + "".join(
             f"<td>{trick_table[denomination][seat]}</td>"
-            for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+            for denomination, _ in strains
         )
         + "</tr>"
-        for denomination, strain in strains
+        for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
     )
     return f"""\
 <section class="double-dummy">
   <h3>Double-dummy tricks</h3>
   <table>
-    <thead><tr><th scope="col">Strain</th>{headers}</tr></thead>
+    <thead><tr><th scope="col">Declarer</th>{headers}</tr></thead>
     <tbody>{rows}</tbody>
   </table>
 </section>
