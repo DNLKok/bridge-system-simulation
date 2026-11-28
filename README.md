@@ -252,7 +252,8 @@ and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
-openings, the 2/1 GF response module, and the generic game-force continuation.
+openings, the 2/1 GF response module, Schuler Shift, and the generic game-force
+continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and
