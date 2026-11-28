@@ -24,6 +24,7 @@ from bridge_sim.standard_test import (
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
+    _render_pdf,
     _report_html,
     _output_filename,
     _standard_rotation,
@@ -74,6 +75,17 @@ def _statistics_board(board_number: int) -> PBNBoard:
 
 
 class StandardTestReportTests(unittest.TestCase):
+    def test_pdf_renderer_writes_a_pdf(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report.pdf"
+            _render_pdf(
+                "<!doctype html><html><body><p>PDF smoke test</p></body></html>",
+                output,
+            )
+
+            self.assertTrue(output.is_file())
+            self.assertTrue(output.read_bytes().startswith(b"%PDF-"))
+
     def test_settings_pin_both_sides_seed_count_and_basic_mode(self) -> None:
         with patch("bridge_sim.standard_test.time.time", return_value=1_795_000_123):
             settings = load_settings(CONFIG)

@@ -3,8 +3,6 @@ from __future__ import annotations
 import argparse
 import html
 import re
-import shutil
-import subprocess
 import tempfile
 import time
 import tomllib
@@ -13,6 +11,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Sequence
+
+from weasyprint import HTML
 
 from .auction import run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT
@@ -1219,53 +1219,10 @@ def _auction_headers(vulnerability: Vulnerability) -> str:
 
 
 def _render_pdf(document: str, output: Path) -> None:
-    browser = next(
-        (
-            executable
-            for name in ("chromium", "chromium-browser", "google-chrome")
-            if (executable := shutil.which(name)) is not None
-        ),
-        None,
-    )
-    if browser is None:
-        raise FileNotFoundError(
-            "PDF generation requires Chromium; install it or add it to PATH."
-        )
-
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(
-        prefix=".bridge-report-",
-        dir=output.parent,
-    ) as directory:
-        temp_dir = Path(directory)
-        html_path = temp_dir / "report.html"
-        pdf_path = temp_dir / "report.pdf"
-        html_path.write_text(document, encoding="utf-8")
-        completed = subprocess.run(
-            [
-                browser,
-                "--headless",
-                "--disable-gpu",
-                "--disable-dev-shm-usage",
-                "--no-sandbox",
-                "--no-pdf-header-footer",
-                f"--user-data-dir={temp_dir / 'browser-profile'}",
-                f"--print-to-pdf={pdf_path}",
-                html_path.as_uri(),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        if completed.returncode != 0:
-            raise RuntimeError(
-                "Chromium failed to render the PDF "
-                f"(exit {completed.returncode}):\n{completed.stderr[-4000:]}"
-            )
-        if not pdf_path.is_file() or pdf_path.stat().st_size == 0:
-            raise RuntimeError("Chromium completed without producing a PDF.")
-        pdf_path.replace(output)
+    HTML(string=document).write_pdf(target=output)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("WeasyPrint completed without producing a PDF.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

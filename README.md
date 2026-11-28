@@ -25,6 +25,15 @@ Run the tests with:
 python -m unittest discover -s tests -v
 ```
 
+Install the PDF-rendering dependency with:
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+Standard report PDFs are rendered in-process with WeasyPrint; Chromium is not
+required.
+
 TOML parsing uses Python's standard-library `tomllib` (Python 3.11 or newer).
 Schema version 2 system files explicitly set `out_of_book` to either `"never"`
 or `"when_no_rule_matches"`. An in-book 1NT system uses
