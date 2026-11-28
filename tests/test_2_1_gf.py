@@ -147,7 +147,8 @@ class SchulerShiftTests(unittest.TestCase):
             (_bid("1S"), PassCall.PASS, _bid("1NT"), PassCall.PASS),
             (_bid("1S"), DoubleCall.DOUBLE, _bid("2C"), PassCall.PASS),
             (_bid("1S"), PassCall.PASS, _bid("2C"), _bid("2D")),
-            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS, _bid("2S"), PassCall.PASS),
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2S"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
         )
         for calls in cases:
             with self.subTest(calls=calls):
@@ -165,6 +166,97 @@ class SchulerShiftTests(unittest.TestCase):
                 )
                 state = _context_with_public_signals(context, self.system.modules)
                 self.assertEqual(state.fit_states[major].partner_length.minimum, 6)
+
+    def test_responder_second_bid_priorities(self) -> None:
+        cases = (
+            # A known major fit takes priority; the cheapest wins with both.
+            ("1S", "2C", "2H", (3, 4, 2, 4), "2S"),
+            ("1H", "2C", "2S", (4, 3, 2, 4), "3H"),
+            ("1S", "2C", "2H", (2, 4, 2, 5), "3H"),
+            ("1S", "2C", "2NT", (2, 3, 3, 5), "3S"),
+            # New suits and six-card rebids precede NT outside the exception.
+            ("1S", "2C", "2D", (2, 4, 2, 5), "2H"),
+            ("1S", "2C", "2S", (2, 2, 4, 5), "3D"),
+            ("1S", "2C", "2S", (2, 2, 3, 6), "3C"),
+            ("1S", "2C", "2S", (2, 3, 3, 5), "2NT"),
+            ("1S", "2C", "3C", (1, 3, 4, 5), "3D"),
+            # The fourth-suit exception, including both six-card orderings.
+            ("1S", "2C", "2H", (1, 3, 4, 5), "2NT"),
+            ("1S", "2D", "2H", (1, 2, 5, 5), "2NT"),
+            ("1S", "2C", "2H", (1, 2, 4, 6), "3C"),
+            ("1S", "2D", "2H", (2, 1, 6, 4), "3D"),
+            ("1S", "2H", "3D", (1, 5, 3, 4), "3NT"),
+            # A cheaper fourth suit still wins over NT and a rebid.
+            ("1S", "2C", "2D", (1, 4, 2, 6), "2H"),
+        )
+        for opening, response, rebid, shape, expected in cases:
+            with self.subTest(opening=opening, response=response, rebid=rebid, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                     _bid(rebid), PassCall.PASS),
+                    HandProfile(15, shape),
+                )
+                self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_responder_major_fit_bids_are_public(self) -> None:
+        for opening, response, rebid, fit_bid, major in (
+            ("1S", "2C", "2D", "2S", Denomination.SPADES),
+            ("1S", "2C", "2H", "3H", Denomination.HEARTS),
+            ("1H", "2C", "2S", "3S", Denomination.SPADES),
+            ("1H", "2D", "2NT", "3H", Denomination.HEARTS),
+        ):
+            with self.subTest(opening=opening, rebid=rebid, fit_bid=fit_bid):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                     _bid(rebid), PassCall.PASS, _bid(fit_bid), PassCall.PASS),
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_new_major_does_not_invent_a_fit(self) -> None:
+        context = _context(
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertEqual(state.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_UNKNOWN)
+        self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 4)
+
+    def test_confirmed_second_major_fit_guides_opener_to_game(self) -> None:
+        context = _context(
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2H"), PassCall.PASS, _bid("3H"), PassCall.PASS),
+            HandProfile(15, (5, 4, 1, 3)),
+        )
+        self.assertEqual(str(self.system.choose_call(context)), "4H")
+
+    def test_responder_second_bid_excludes_passed_and_competitive_auctions(self) -> None:
+        hand = HandProfile(15, (2, 2, 4, 5))
+        cases = (
+            (PassCall.PASS, PassCall.PASS, _bid("1S"), PassCall.PASS,
+             _bid("2C"), PassCall.PASS, _bid("2S"), PassCall.PASS),
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2S"), DoubleCall.DOUBLE),
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+             _bid("2D"), PassCall.PASS),
+            (_bid("1S"), PassCall.PASS, _bid("2NT"), PassCall.PASS,
+             _bid("3C"), PassCall.PASS),
+        )
+        for calls in cases:
+            with self.subTest(calls=calls):
+                self.assertIsNone(self.module.choose(_context(calls, hand)))
+
+    def test_responder_dealer_conditions_capture_priority(self) -> None:
+        context = _context(
+            (_bid("1S"), PassCall.PASS, _bid("2D"), PassCall.PASS,
+             _bid("2H"), PassCall.PASS),
+        )
+        condition = self.module.dealer_call_condition(context, _bid("2NT"))
+        self.assertTrue(condition.selects_call)
+        expression = " ".join(condition.expressions)
+        self.assertIn("diamonds(south) >= 5", expression)
+        self.assertIn("clubs(south) >= 4", expression)
+        self.assertIn("diamonds(south) >= 6", expression)
 
 
 class TwoOverOneGFTests(unittest.TestCase):

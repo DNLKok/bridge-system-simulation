@@ -146,6 +146,14 @@ four cards; rebidding the opening major shows exactly five cards, at most three
 in the other major, and either at most 14 HCP or a balanced hand. A 2NT rebid
 shows at least six cards in the opening major. Three of a minor shows at least
 four cards in that minor and 15+ HCP, including when it raises responder's suit.
+On responder's next turn, a known major fit is bid at the cheapest level,
+choosing the cheapest major when both fit; that bid establishes the fit.
+Otherwise responder bids the cheapest natural unbid suit with four cards or
+rebids their initial suit with six, and bids the cheapest NT only if neither
+applies. When opener has shown a second suit and responder has at least five
+cards in their first suit and four in the fourth suit, NT instead competes by
+price with the fourth suit. If NT is cheaper, a six-card rebid still takes
+priority over it.
 
 A module rule stores the agreement itself:
 
