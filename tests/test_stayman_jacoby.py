@@ -4,7 +4,12 @@ from pathlib import Path
 from typing import Callable, Sequence
 from unittest.mock import patch
 
-from bridge_sim.deals import CardHand, PBNBoard, Vulnerability
+from bridge_sim.deals import (
+    CardHand,
+    NoDealsGeneratedError,
+    PBNBoard,
+    Vulnerability,
+)
 from bridge_sim.model import (
     AuctionEntry,
     Bid,
@@ -109,10 +114,15 @@ class StaymanJacobyTests(unittest.TestCase):
         cases = (
             (9, (6, 2, 3, 2), Bid(4, Denomination.HEARTS)),
             (9, (2, 6, 3, 2), Bid(4, Denomination.DIAMONDS)),
+            (9, (1, 1, 5, 6), Bid(2, Denomination.SPADES)),
             (9, (1, 3, 5, 4), Bid(3, Denomination.SPADES)),
+            (15, (1, 3, 5, 4), Bid(3, Denomination.SPADES)),
             (9, (1, 3, 4, 5), Bid(3, Denomination.SPADES)),
+            (15, (1, 3, 4, 5), Bid(3, Denomination.SPADES)),
             (9, (3, 1, 5, 4), Bid(3, Denomination.HEARTS)),
+            (15, (3, 1, 5, 4), Bid(3, Denomination.HEARTS)),
             (9, (3, 1, 4, 5), Bid(3, Denomination.HEARTS)),
+            (15, (3, 1, 4, 5), Bid(3, Denomination.HEARTS)),
             (8, (3, 3, 6, 1), Bid(3, Denomination.DIAMONDS)),
             (0, (3, 3, 6, 1), Bid(3, Denomination.CLUBS)),
             (9, (3, 3, 6, 1), Bid(3, Denomination.CLUBS)),
@@ -128,7 +138,9 @@ class StaymanJacobyTests(unittest.TestCase):
             (15, (5, 3, 3, 2), Bid(2, Denomination.HEARTS)),
             (15, (3, 5, 3, 2), Bid(2, Denomination.DIAMONDS)),
             (9, (3, 3, 5, 2), Bid(3, Denomination.NOTRUMP)),
+            (15, (3, 3, 5, 2), Bid(3, Denomination.NOTRUMP)),
             (9, (4, 3, 3, 3), Bid(3, Denomination.NOTRUMP)),
+            (15, (4, 3, 3, 3), Bid(3, Denomination.NOTRUMP)),
             (8, (3, 3, 5, 2), Bid(2, Denomination.NOTRUMP)),
             (8, (4, 3, 3, 3), Bid(2, Denomination.NOTRUMP)),
             (7, (3, 3, 1, 6), Bid(2, Denomination.SPADES)),
@@ -615,6 +627,28 @@ class StaymanJacobyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "requires a simulation evaluator"):
             module.choose(context)
+
+    def test_generic_game_force_accepts_pass_as_simulation_fallback(self) -> None:
+        module = load_module(GAME_FORCE_MODULE_PATH)
+        context = DecisionContext(
+            hand=HandProfile(16, (4, 3, 3, 3)),
+            auction=(),
+            legal_calls=LEGAL_CALLS,
+            seat=Seat.NORTH,
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+            simulation_evaluator=lambda candidates: PassCall.PASS,
+            auction_strength=AuctionStrength.GAME_FORCING,
+            fit_states={
+                Denomination.CLUBS: SuitFitAssessment(
+                    private=PrivateFitState.FIT
+                ),
+            },
+        )
+
+        decision = module.choose(context)
+
+        self.assertEqual(_selected_call(decision), PassCall.PASS)
 
     def test_auction_state_tracks_strength_and_public_private_fits(self) -> None:
         system = load_system(SYSTEM_PATH)
@@ -1194,6 +1228,109 @@ passout_seat = true
             auction_strength=AuctionStrength.GAME_FORCING,
         )
         self.assertEqual(system.choose_call(gf_context), Bid(4, Denomination.HEARTS))
+
+    def test_three_notrump_over_major_transfers_allows_game_force_and_slam_interest(
+        self,
+    ) -> None:
+        system = load_system(SYSTEM_PATH)
+        cases = (
+            (
+                (
+                    Bid(1, Denomination.NOTRUMP),
+                    PassCall.PASS,
+                    Bid(2, Denomination.HEARTS),
+                    PassCall.PASS,
+                    Bid(2, Denomination.SPADES),
+                    PassCall.PASS,
+                ),
+                (5, 3, 2, 3),
+            ),
+            (
+                (
+                    Bid(1, Denomination.NOTRUMP),
+                    PassCall.PASS,
+                    Bid(2, Denomination.DIAMONDS),
+                    PassCall.PASS,
+                    Bid(2, Denomination.HEARTS),
+                    PassCall.PASS,
+                ),
+                (3, 5, 2, 3),
+            ),
+        )
+        for auction, shape in cases:
+            for hcp in (14, 15):
+                with self.subTest(auction=auction, hcp=hcp):
+                    decision = system.choose_call(
+                        _auction_context(
+                            HandProfile(hcp, shape),
+                            auction,
+                            Seat.SOUTH,
+                        )
+                    )
+                    self.assertEqual(
+                        decision,
+                        Bid(3, Denomination.NOTRUMP),
+                    )
+
+    def test_stayman_three_notrump_after_any_reply_accepts_slam_interest(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        cases = (
+            (Bid(2, Denomination.SPADES), (3, 4, 3, 3)),
+            (Bid(2, Denomination.HEARTS), (4, 3, 3, 3)),
+            (Bid(2, Denomination.DIAMONDS), (3, 4, 3, 3)),
+            (Bid(2, Denomination.DIAMONDS), (4, 3, 3, 3)),
+        )
+        for opener_reply, shape in cases:
+            auction = (
+                Bid(1, Denomination.NOTRUMP),
+                PassCall.PASS,
+                Bid(2, Denomination.CLUBS),
+                PassCall.PASS,
+                opener_reply,
+                PassCall.PASS,
+            )
+            with self.subTest(opener_reply=opener_reply, shape=shape):
+                decision = system.choose_call(
+                    _auction_context(
+                        HandProfile(15, shape),
+                        auction,
+                        Seat.SOUTH,
+                    )
+                )
+                self.assertEqual(decision, Bid(3, Denomination.NOTRUMP))
+
+    def test_weak_short_club_stayman_hand_passes_any_opener_reply(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        hands = (
+            HandProfile(7, (4, 4, 5, 0)),
+            HandProfile(7, (4, 4, 4, 1)),
+        )
+        opener_replies = (
+            Bid(2, Denomination.DIAMONDS),
+            Bid(2, Denomination.HEARTS),
+            Bid(2, Denomination.SPADES),
+        )
+        for hand in hands:
+            with self.subTest(hand=hand):
+                initial = _context(hand)
+                self.assertEqual(
+                    system.choose_call(initial),
+                    Bid(2, Denomination.CLUBS),
+                )
+                for opener_reply in opener_replies:
+                    auction = (
+                        Bid(1, Denomination.NOTRUMP),
+                        PassCall.PASS,
+                        Bid(2, Denomination.CLUBS),
+                        PassCall.PASS,
+                        opener_reply,
+                        PassCall.PASS,
+                    )
+                    with self.subTest(opener_reply=opener_reply):
+                        decision = system.choose_call(
+                            _auction_context(hand, auction, Seat.SOUTH)
+                        )
+                        self.assertEqual(decision, PassCall.PASS)
 
     def test_game_force_persists_and_private_strength_is_not_a_signal(self) -> None:
         system = load_system(SYSTEM_PATH)
@@ -1922,6 +2059,25 @@ passout_seat = true
         self.assertEqual(
             rate_calls.call_args.kwargs["candidates"],
             (PassCall.PASS, expected_call),
+        )
+
+        with patch(
+            "bridge_sim.model_assistant.rate_candidate_calls",
+            side_effect=NoDealsGeneratedError("no compatible deals"),
+        ) as failed_rate_calls:
+            with self.assertWarnsRegex(RuntimeWarning, "incompatible"):
+                fallback_result = run_auction(
+                    board,
+                    system,
+                    system,
+                    simulation_n=1,
+                    simulation_seed=12345,
+                )
+
+        fallback_seat = failed_rate_calls.call_args.kwargs["perspective"]
+        self.assertIn(
+            AuctionEntry(fallback_seat, PassCall.PASS),
+            fallback_result.entries,
         )
 
 

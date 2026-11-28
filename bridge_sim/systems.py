@@ -459,7 +459,9 @@ class BiddingRule:
             if not candidates:
                 return None
             call = context.simulation_evaluator(candidates)
-            if call not in candidates:
+            if call not in candidates and (
+                call is not PassCall.PASS or call not in context.legal_calls
+            ):
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned "
                     f"unconfigured call {call!s}."
@@ -718,14 +720,42 @@ class BiddingModule:
         if not _matches_module_opening(context, self):
             return DealerCallCondition()
         expressions: list[str] = []
+        matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
             condition = rule.dealer_call_condition(context, observed_call)
-            expressions.extend(condition.expressions)
             if condition.impossible:
+                if matching_branches:
+                    break
                 return condition
             if condition.selects_call:
-                return DealerCallCondition(tuple(expressions), selects_call=True)
-        return DealerCallCondition(tuple(expressions))
+                matching_branches.append(
+                    (*expressions, *condition.expressions)
+                )
+                if not condition.expressions:
+                    break
+                expressions.append(
+                    "!(" + " && ".join(condition.expressions) + ")"
+                )
+            else:
+                expressions.extend(condition.expressions)
+
+        if not matching_branches:
+            return DealerCallCondition(tuple(expressions))
+        if len(matching_branches) == 1:
+            return DealerCallCondition(
+                matching_branches[0],
+                selects_call=True,
+            )
+
+        alternatives = []
+        for branch in matching_branches:
+            alternatives.append(
+                "(" + " && ".join(f"({expression})" for expression in branch) + ")"
+            )
+        return DealerCallCondition(
+            ("(" + " || ".join(alternatives) + ")",),
+            selects_call=True,
+        )
 
 
 class BiddingSystem(Protocol):
@@ -2419,7 +2449,9 @@ def _jump_to_game_in_gf(
                 f"Rule {rule_id!r} requires a simulation evaluator."
             )
         call = context.simulation_evaluator(legal_candidates)
-        if call not in legal_candidates:
+        if call not in legal_candidates and (
+            call is not PassCall.PASS or call not in context.legal_calls
+        ):
             raise RuntimeError(
                 f"Simulation for rule {rule_id!r} returned "
                 f"unconfigured call {call!s}."

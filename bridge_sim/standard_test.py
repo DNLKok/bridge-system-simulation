@@ -1,25 +1,30 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import re
-import shutil
-import subprocess
 import tempfile
 import time
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Sequence
 
+from weasyprint import HTML
+
 from .auction import run_auction
-from .deals import DealerProvider, PBNBoard, Vulnerability
+from .auction_assistant import DEFAULT_GENERATE_LIMIT
+from .deals import DealerProvider, PBNBoard, Vulnerability, parse_pbn
+from .dds import TablesPBN4Solver
 from .model import (
     AuctionEntry,
     AuctionResult,
     Bid,
     Call,
+    Contract,
     Denomination,
     DoubleCall,
     HandProfile,
@@ -28,6 +33,7 @@ from .model import (
     Seat,
 )
 from .model_assistant import _auction_state
+from .par import calculate_par_result
 from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
@@ -51,6 +57,19 @@ _SUIT_ROWS = (
     ("D", "&diams;", "#b00020"),
     ("C", "&clubs;", "black"),
 )
+_SUIT_INDICES = {
+    Denomination.SPADES: 0,
+    Denomination.HEARTS: 1,
+    Denomination.DIAMONDS: 2,
+    Denomination.CLUBS: 3,
+}
+_GAME_LEVELS = {
+    Denomination.NOTRUMP: 3,
+    Denomination.HEARTS: 4,
+    Denomination.SPADES: 4,
+    Denomination.CLUBS: 5,
+    Denomination.DIAMONDS: 5,
+}
 _RANK_ORDER = "AKQJT98765432"
 _DEALER_CYCLE = (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
 _CONDITIONAL_MAX_ATTEMPTS = 256
@@ -94,6 +113,34 @@ class StandardTestSettings:
 class BoardAuction:
     board: PBNBoard
     auction: AuctionResult
+
+
+_TrickTable = Mapping[Denomination, Mapping[Seat, int]]
+_TrickTablesByBoard = Mapping[int, _TrickTable]
+
+
+@dataclass(frozen=True)
+class _ReportStatistic:
+    label: str
+    occurrences: int
+    reference_label: str
+    reference_count: int
+
+    @property
+    def percentage(self) -> float:
+        if self.reference_count == 0:
+            return 0.0
+        return self.occurrences * 100 / self.reference_count
+
+
+@dataclass(frozen=True)
+class _ContractOutcome:
+    game_bid: bool
+    made_double_dummy: bool
+    declaring_hcp: int
+    missed_major_fit: bool
+    short_trump_fit: bool
+    double_dummy_game_available: bool
 
 
 def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
@@ -149,18 +196,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
             or any(not isinstance(entry, str) for entry in raw_auction)
         ):
             raise ValueError("condition.auction must be a non-empty array of calls.")
-        auction_prefix = tuple(
-            _parse_auction_entry(entry, index)
-            for index, entry in enumerate(raw_auction, start=1)
-        )
-        if any(
-            current.seat is not previous.seat.next
-            for previous, current in zip(auction_prefix, auction_prefix[1:])
-        ):
-            raise ValueError(
-                "Each condition.auction seat must follow the previous seat "
-                "clockwise."
-            )
+        auction_prefix = _parse_auction_prefix(raw_auction)
 
     deal_count = _integer_setting(simulation, "deal_count", minimum=1)
     decision_simulation_n = _integer_setting(
@@ -224,6 +260,7 @@ def _run_standard_test(
     settings: StandardTestSettings,
     *,
     output: str | Path | None = None,
+    predealt_boards: Sequence[PBNBoard] | None = None,
 ) -> Path:
     generated_at = datetime.now().astimezone()
     north_south = load_system(settings.north_south_system)
@@ -234,12 +271,36 @@ def _run_standard_test(
         else settings.output_directory
         / _output_filename(settings, generated_at)
     )
+    if predealt_boards is None:
+        predealt_boards = _load_cached_deals(settings)
 
     if settings.auction_prefix:
-        results, dealer_seeds = _run_conditional_auctions(
-            settings,
-            north_south,
-            east_west,
+        if predealt_boards is None:
+            results, dealer_seeds = _run_conditional_auctions(
+                settings,
+                north_south,
+                east_west,
+            )
+        else:
+            boards = _validate_predealt_boards(
+                predealt_boards,
+                settings.deal_count,
+            )
+            results = _run_board_auctions(
+                boards,
+                settings,
+                north_south,
+                east_west,
+            )
+            _validate_auction_prefix(results, settings.auction_prefix)
+            dealer_seeds = tuple(
+                board.seed if board.seed is not None else settings.seed
+                for board in boards
+            )
+        trick_tables = _calculate_report_trick_tables(results)
+        statistics = _calculate_report_statistics(
+            results,
+            trick_tables=trick_tables,
         )
         document = _report_html(
             settings,
@@ -247,31 +308,71 @@ def _run_standard_test(
             east_west,
             results,
             generated_at,
+            statistics=statistics,
+            trick_tables=trick_tables,
             dealer_seeds=dealer_seeds,
         )
+        _write_report_deals(results, output_path, settings)
         _render_pdf(document, output_path)
         return output_path
 
-    with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
-        dealer_script = Path(directory) / "unrestricted.dealer"
-        dealer_script.write_text(
-            _dealer_script(settings),
-            encoding="utf-8",
-        )
-        generated_boards = tuple(
-            DealerProvider().generate(dealer_script, seed=settings.seed)
+    if predealt_boards is None:
+        with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
+            dealer_script = Path(directory) / "unrestricted.dealer"
+            dealer_script.write_text(
+                _dealer_script(settings),
+                encoding="utf-8",
+            )
+            generated_boards = tuple(
+                DealerProvider().generate(dealer_script, seed=settings.seed)
+            )
+
+        if len(generated_boards) != settings.deal_count:
+            raise RuntimeError(
+                f"Dealer produced {len(generated_boards)} boards; "
+                f"expected {settings.deal_count}."
+            )
+        if any(board.seed != settings.seed for board in generated_boards):
+            raise RuntimeError("Dealer output did not retain the requested seed.")
+        boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
+    else:
+        boards = _validate_predealt_boards(
+            predealt_boards,
+            settings.deal_count,
         )
 
-    if len(generated_boards) != settings.deal_count:
-        raise RuntimeError(
-            f"Dealer produced {len(generated_boards)} boards; "
-            f"expected {settings.deal_count}."
-        )
-    if any(board.seed != settings.seed for board in generated_boards):
-        raise RuntimeError("Dealer output did not retain the requested seed.")
-    boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
+    results = _run_board_auctions(
+        boards,
+        settings,
+        north_south,
+        east_west,
+    )
+    trick_tables = _calculate_report_trick_tables(results)
+    statistics = _calculate_report_statistics(
+        results,
+        trick_tables=trick_tables,
+    )
+    document = _report_html(
+        settings,
+        north_south,
+        east_west,
+        results,
+        generated_at,
+        statistics=statistics,
+        trick_tables=trick_tables,
+    )
+    _write_report_deals(results, output_path, settings)
+    _render_pdf(document, output_path)
+    return output_path
 
-    results = tuple(
+
+def _run_board_auctions(
+    boards: Sequence[PBNBoard],
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> tuple[BoardAuction, ...]:
+    return tuple(
         BoardAuction(
             board,
             run_auction(
@@ -286,15 +387,137 @@ def _run_standard_test(
         )
         for board in boards
     )
-    document = _report_html(
-        settings,
-        north_south,
-        east_west,
-        results,
-        generated_at,
+
+
+def _validate_predealt_boards(
+    boards: Sequence[PBNBoard],
+    expected_count: int,
+) -> tuple[PBNBoard, ...]:
+    validated = tuple(boards)
+    if len(validated) != expected_count:
+        raise ValueError(
+            f"Replay deal file contains {len(validated)} boards; "
+            f"expected {expected_count}."
+        )
+    board_numbers = tuple(board.board_number for board in validated)
+    if len(set(board_numbers)) != len(board_numbers):
+        raise ValueError("Replay deal file contains duplicate board numbers.")
+    return validated
+
+
+def _validate_auction_prefix(
+    results: Sequence[BoardAuction],
+    auction_prefix: Sequence[AuctionEntry],
+) -> None:
+    for result in results:
+        expected = _conditional_prefix_for_dealer(
+            auction_prefix,
+            result.board.dealer,
+        )
+        if result.auction.entries[: len(expected)] != expected:
+            raise ValueError(
+                f"Replay board {result.board.board_number} does not produce "
+                "the requested auction prefix with the configured systems."
+            )
+
+
+def _load_report_deals(path: str | Path) -> tuple[PBNBoard, ...]:
+    with Path(path).open(encoding="utf-8") as pbn_file:
+        boards = tuple(parse_pbn(pbn_file))
+    if not boards:
+        raise ValueError(f"Replay deal file contains no PBN boards: {path}")
+    board_numbers = tuple(board.board_number for board in boards)
+    if len(set(board_numbers)) != len(board_numbers):
+        raise ValueError("Replay deal file contains duplicate board numbers.")
+    return boards
+
+
+def _auction_prefix_tag(settings: StandardTestSettings) -> str:
+    return " ".join(
+        f"{entry.seat.value}:{entry.call}" for entry in settings.auction_prefix
     )
-    _render_pdf(document, output_path)
-    return output_path
+
+
+def _deal_cache_path(settings: StandardTestSettings) -> Path:
+    cache_key = "\n".join(
+        (
+            "1",
+            str(settings.seed),
+            str(settings.deal_count),
+            _auction_prefix_tag(settings),
+        )
+    )
+    digest = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:16]
+    return (
+        settings.output_directory
+        / ".deal-cache"
+        / f"seed-{settings.seed}-count-{settings.deal_count}-{digest}.pbn"
+    )
+
+
+def _load_cached_deals(
+    settings: StandardTestSettings,
+) -> tuple[PBNBoard, ...] | None:
+    cache_path = _deal_cache_path(settings)
+    if not cache_path.is_file():
+        return None
+    boards = _validate_predealt_boards(
+        _load_report_deals(cache_path),
+        settings.deal_count,
+    )
+    expected_tags = {
+        "BridgeSimRunSeed": str(settings.seed),
+        "BridgeSimDealCount": str(settings.deal_count),
+        "BridgeSimAuctionPrefix": _auction_prefix_tag(settings),
+    }
+    if any(
+        any(board.tags.get(name) != value for name, value in expected_tags.items())
+        for board in boards
+    ):
+        raise ValueError(f"Deal cache metadata does not match: {cache_path}")
+    return boards
+
+
+def _write_report_deals(
+    results: Sequence[BoardAuction],
+    output: Path,
+    settings: StandardTestSettings,
+) -> Path:
+    records: list[str] = []
+    auction_prefix = _auction_prefix_tag(settings)
+    for result in results:
+        board = result.board
+        board_seed = board.seed if board.seed is not None else settings.seed
+        deal = "N:" + " ".join(
+            ".".join(board.hands[seat].suits)
+            for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+        )
+        records.extend(
+            (
+                f'[Event "BridgeSim dealer seed {board_seed}"]',
+                f'[BridgeSimRunSeed "{settings.seed}"]',
+                f'[BridgeSimDealCount "{settings.deal_count}"]',
+                f'[BridgeSimAuctionPrefix "{auction_prefix}"]',
+                f'[Board "{board.board_number}"]',
+                f'[Dealer "{board.dealer.value}"]',
+                f'[Vulnerable "{board.vulnerability.value}"]',
+                f'[Deal "{deal}"]',
+                "",
+            )
+        )
+    pbn_path = output.with_suffix(".pbn")
+    pbn_text = "\n".join(records)
+    _write_text_atomically(pbn_path, pbn_text)
+    _write_text_atomically(_deal_cache_path(settings), pbn_text)
+    return pbn_path
+
+
+def _write_text_atomically(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".bridge-pbn-", dir=path.parent) as temp:
+        temp_path = Path(temp) / path.name
+        temp_path.write_text(text, encoding="utf-8")
+        temp_path.replace(path)
 
 
 def _run_conditional_auctions(
@@ -494,7 +717,7 @@ def _conditional_dealer_script(
         Vulnerability.ALL: "all",
     }[vulnerability]
     lines = [
-        "generate 10000000000",
+        f"generate {DEFAULT_GENERATE_LIMIT}",
         "produce 1",
         f"dealer {dealer.name.lower()}",
         f"vulnerable {vulnerability_name}",
@@ -616,6 +839,37 @@ def _parse_auction_entry(value: str, index: int) -> AuctionEntry:
     return AuctionEntry(seat, call)
 
 
+def _parse_auction_prefix(values: Sequence[str]) -> tuple[AuctionEntry, ...]:
+    if not values:
+        raise ValueError("The auction prefix must contain at least one call.")
+    entries = tuple(
+        _parse_auction_entry(value, index)
+        for index, value in enumerate(values, start=1)
+    )
+    if any(
+        current.seat is not previous.seat.next
+        for previous, current in zip(entries, entries[1:])
+    ):
+        raise ValueError(
+            "Each auction prefix seat must follow the previous seat clockwise."
+        )
+    return entries
+
+
+def _default_system_abbreviation(path: Path) -> str:
+    words = re.findall(r"[A-Za-z0-9]+", path.stem)
+    abbreviation = "".join(word[0] for word in words)[:16] or "SYS"
+    return _system_abbreviation(abbreviation, "system path")
+
+
+def _auction_condition_label(prefix: Sequence[AuctionEntry]) -> str:
+    auction = " ".join(
+        f"{entry.seat.value}:{entry.call}" for entry in prefix
+    )
+    digest = hashlib.sha256(auction.encode("utf-8")).hexdigest()[:8]
+    return f"AUC-{digest.upper()}"
+
+
 def _output_filename(
     settings: StandardTestSettings,
     generated_at: datetime,
@@ -629,6 +883,182 @@ def _output_filename(
         filename = filename.removesuffix(".pdf")
         filename += f"_COND-{settings.condition_label}.pdf"
     return filename
+
+
+def _calculate_report_statistics(
+    results: Sequence[BoardAuction],
+    *,
+    trick_tables: _TrickTablesByBoard | None = None,
+) -> tuple[_ReportStatistic, ...]:
+    if trick_tables is None:
+        trick_tables = _calculate_report_trick_tables(results)
+    return _build_report_statistics(results, trick_tables)
+
+
+def _calculate_report_trick_tables(
+    results: Sequence[BoardAuction],
+) -> dict[int, dict[Denomination, dict[Seat, int]]]:
+    trick_tables = TablesPBN4Solver().solve_trick_tables(
+        tuple(result.board for result in results)
+    )
+    return {
+        result.board.board_number: trick_table
+        for result, trick_table in zip(
+            results,
+            trick_tables,
+            strict=True,
+        )
+    }
+
+
+def _build_report_statistics(
+    results: Sequence[BoardAuction],
+    trick_tables: _TrickTablesByBoard,
+) -> tuple[_ReportStatistic, ...]:
+    outcomes: list[_ContractOutcome] = []
+    for result in results:
+        contract = result.auction.contract
+        if contract is None:
+            continue
+
+        trick_table = trick_tables[result.board.board_number]
+        declaring_side = (contract.declarer, contract.declarer.next.next)
+        declaring_hcp = sum(
+            result.board.hand_for(seat).hcp for seat in declaring_side
+        )
+        combined_lengths = {
+            denomination: sum(
+                result.board.hand_for(seat).shape[suit_index]
+                for seat in declaring_side
+            )
+            for denomination, suit_index in _SUIT_INDICES.items()
+        }
+        major_fits = {
+            denomination
+            for denomination in (Denomination.SPADES, Denomination.HEARTS)
+            if combined_lengths[denomination] >= 8
+        }
+        double_dummy_game_available = any(
+            max(trick_table[denomination][seat] for seat in declaring_side)
+            >= game_level + 6
+            for denomination, game_level in _GAME_LEVELS.items()
+        )
+        outcomes.append(
+            _ContractOutcome(
+                game_bid=_is_game_or_higher(contract),
+                made_double_dummy=(
+                    trick_table[contract.denomination][contract.declarer]
+                    >= contract.level + 6
+                ),
+                declaring_hcp=declaring_hcp,
+                missed_major_fit=(
+                    bool(major_fits)
+                    and contract.denomination not in major_fits
+                ),
+                short_trump_fit=(
+                    contract.denomination is not Denomination.NOTRUMP
+                    and combined_lengths[contract.denomination] <= 6
+                ),
+                double_dummy_game_available=double_dummy_game_available,
+            )
+        )
+
+    deal_count = len(results)
+    contract_count = len(outcomes)
+    game_bid_count = sum(outcome.game_bid for outcome in outcomes)
+    partscore_count = sum(not outcome.game_bid for outcome in outcomes)
+    high_hcp_outcomes = tuple(
+        outcome for outcome in outcomes if outcome.declaring_hcp >= 26
+    )
+    low_hcp_outcomes = tuple(
+        outcome for outcome in outcomes if outcome.declaring_hcp <= 21
+    )
+    passed_out_count = deal_count - contract_count
+
+    return (
+        _ReportStatistic(
+            "Game or higher bid by declarer",
+            game_bid_count,
+            "deals",
+            deal_count,
+        ),
+        _ReportStatistic(
+            "Game or higher bid and made double dummy",
+            sum(
+                outcome.game_bid and outcome.made_double_dummy
+                for outcome in outcomes
+            ),
+            "game-or-higher contracts",
+            game_bid_count,
+        ),
+        _ReportStatistic(
+            "Declarer stopped in partscore",
+            partscore_count,
+            "deals",
+            deal_count,
+        ),
+        _ReportStatistic(
+            "Game available double dummy after stopping in partscore",
+            sum(
+                not outcome.game_bid
+                and outcome.double_dummy_game_available
+                for outcome in outcomes
+            ),
+            "partscore contracts",
+            partscore_count,
+        ),
+        _ReportStatistic(
+            "North-South declared",
+            sum(
+                result.auction.contract is not None
+                and result.auction.contract.declarer
+                in (Seat.NORTH, Seat.SOUTH)
+                for result in results
+            ),
+            "deals",
+            deal_count,
+        ),
+        _ReportStatistic(
+            "Declared outside an available 8+ major fit",
+            sum(outcome.missed_major_fit for outcome in outcomes),
+            "deals",
+            deal_count,
+        ),
+        _ReportStatistic(
+            "Played in a trump fit of 6 cards or fewer (Burn's Law)",
+            sum(outcome.short_trump_fit for outcome in outcomes),
+            "deals",
+            deal_count,
+        ),
+        _ReportStatistic(
+            "Declaring side had 26+ HCP but did not bid game",
+            sum(not outcome.game_bid for outcome in high_hcp_outcomes),
+            "contracts with a 26+ HCP declaring side",
+            len(high_hcp_outcomes),
+        ),
+        _ReportStatistic(
+            "Declaring side had 21 or fewer HCP and bid game",
+            sum(outcome.game_bid for outcome in low_hcp_outcomes),
+            "contracts with a 21-or-fewer-HCP declaring side",
+            len(low_hcp_outcomes),
+        ),
+        _ReportStatistic(
+            "Bid contract made double dummy",
+            sum(outcome.made_double_dummy for outcome in outcomes),
+            "bid contracts",
+            contract_count,
+        ),
+        _ReportStatistic(
+            "Passed out",
+            passed_out_count,
+            "deals",
+            deal_count,
+        ),
+    )
+
+
+def _is_game_or_higher(contract: Contract) -> bool:
+    return contract.level >= _GAME_LEVELS[contract.denomination]
 
 
 def _standard_rotation(board_number: int) -> tuple[Seat, Vulnerability]:
@@ -679,6 +1109,8 @@ def _report_html(
     results: Sequence[BoardAuction],
     generated_at: datetime,
     *,
+    statistics: Sequence[_ReportStatistic],
+    trick_tables: _TrickTablesByBoard,
     dealer_seeds: Sequence[int] | None = None,
 ) -> str:
     system_details = (
@@ -694,8 +1126,22 @@ def _report_html(
         ),
     )
     boards = "\n".join(
-        _board_html(result, first=index == 0)
+        _board_html(
+            result,
+            first=index == 0,
+            trick_table=trick_tables[result.board.board_number],
+        )
         for index, result in enumerate(results)
+    )
+    statistic_rows = "\n".join(
+        "<tr>"
+        f'<th scope="row">{html.escape(statistic.label)}</th>'
+        f'<td class="number">{statistic.occurrences}</td>'
+        f'<td>{statistic.reference_count} '
+        f"{html.escape(statistic.reference_label)}</td>"
+        f'<td class="rate">{statistic.percentage:.1f}%</td>'
+        "</tr>"
+        for statistic in statistics
     )
     condition_details = ""
     seed_label = "Dealer seed"
@@ -733,11 +1179,18 @@ body {{ color: #17212b; font: 10pt/1.3 Arial, sans-serif; margin: 0; }}
 h1 {{ color: #123b5d; font-size: 20pt; margin: 0 0 2mm; }}
 h2 {{ color: #123b5d; font-size: 16pt; margin: 4mm 0 2mm; }}
 h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
-.report-header {{ border-bottom: 1px solid #8199aa; margin-bottom: 4mm; padding-bottom: 3mm; }}
+.report-header {{ border-bottom: 1px solid #8199aa; break-after: page; margin-bottom: 4mm; padding-bottom: 3mm; page-break-after: always; }}
 .subtitle {{ color: #536978; margin: 0 0 3mm; }}
 .metadata {{ display: grid; gap: 2mm 7mm; grid-template-columns: 1fr 1fr; }}
 .setting {{ margin: 0; }}
 .label {{ color: #536978; font-weight: bold; }}
+.statistics {{ margin-top: 3mm; }}
+.statistics h2 {{ margin-top: 0; }}
+.statistics-table {{ border-collapse: collapse; margin-top: 2mm; width: 100%; }}
+.statistics-table th, .statistics-table td {{ border: 1px solid #aebdc7; padding: 1mm 1.5mm; text-align: left; }}
+.statistics-table thead th {{ background: #edf3f6; }}
+.statistics-table tbody tr {{ break-inside: avoid; page-break-inside: avoid; }}
+.statistics-table .number, .statistics-table .rate {{ text-align: right; white-space: nowrap; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}
@@ -748,10 +1201,16 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .hand.east {{ grid-area: 2 / 3; }}
 .hand.south {{ grid-area: 3 / 2; }}
 .suit-row {{ display: grid; grid-template-columns: 6mm 1fr; font-family: "Liberation Mono", monospace; font-size: 8.5pt; white-space: nowrap; }}
-.auction {{ margin-top: 5mm; max-width: 125mm; }}
-.auction table {{ border-collapse: collapse; width: 100%; }}
+.double-dummy {{ align-self: end; grid-area: 3 / 1; margin: 0; max-width: 100%; }}
+.double-dummy table, .auction table {{ border-collapse: collapse; width: 100%; }}
+.double-dummy table {{ table-layout: fixed; }}
+.double-dummy h3 {{ font-size: 7pt; margin-bottom: .5mm; }}
+.double-dummy th, .double-dummy td {{ border: 1px solid #aebdc7; font-size: 7pt; line-height: 1.05; padding: .45mm .5mm; text-align: center; }}
 .auction th, .auction td {{ border: 1px solid #aebdc7; padding: 1.2mm 3mm; text-align: center; }}
-.auction th {{ background: #edf3f6; }}
+.double-dummy thead th, .auction th {{ background: #edf3f6; }}
+.double-dummy tbody th {{ text-align: center; }}
+.par-summary {{ margin: 2mm 0 0; max-width: 125mm; }}
+.auction {{ margin-top: 3mm; max-width: 125mm; }}
 .auction th.vulnerable {{ background: #b00020; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 .contract {{ font-weight: bold; margin-top: 2mm; }}
 .small {{ color: #536978; font-size: 8.5pt; }}
@@ -778,6 +1237,16 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
     {system_details[0]}
     {system_details[1]}
   </div>
+  <section class="statistics">
+    <h2>Outcome statistics</h2>
+    <p class="small">Percentages use the reference set shown. Passed-out deals are included in deal-based rates; declaring-side HCP rates use contracts only. A zero denominator gives 0%.</p>
+    <table class="statistics-table">
+      <thead>
+        <tr><th>Statistic</th><th>Occurrences</th><th>Reference set</th><th>Percentage</th></tr>
+      </thead>
+      <tbody>{statistic_rows}</tbody>
+    </table>
+  </section>
 </header>
 {boards}
 </body>
@@ -800,7 +1269,12 @@ def _system_html(
     )
 
 
-def _board_html(result: BoardAuction, *, first: bool) -> str:
+def _board_html(
+    result: BoardAuction,
+    *,
+    first: bool,
+    trick_table: _TrickTable,
+) -> str:
     board = result.board
     dealer = html.escape(board.dealer.name.title())
     vulnerability = html.escape(board.vulnerability.value)
@@ -814,6 +1288,14 @@ def _board_html(result: BoardAuction, *, first: bool) -> str:
         _hand_html(board, seat, seat.name.lower())
         for seat in (Seat.NORTH, Seat.WEST, Seat.EAST, Seat.SOUTH)
     )
+    par_result = calculate_par_result(
+        trick_table,
+        board.dealer,
+        board.vulnerability,
+    )
+    par_contracts = "; ".join(
+        html.escape(str(contract)) for contract in par_result.contracts
+    ) or "Passed out"
     rows = _auction_rows(result.auction)
     headers = _auction_headers(board.vulnerability)
     return f"""\
@@ -823,7 +1305,14 @@ def _board_html(result: BoardAuction, *, first: bool) -> str:
     <span>Dealer: {dealer}</span>
     <span>Vulnerability: {vulnerability}</span>
   </div>
-  <div class="deal-layout">{hands}</div>
+  <div class="deal-layout">
+    {hands}
+    {_double_dummy_table_html(trick_table)}
+  </div>
+  <p class="par-summary"><strong>PAR score (NS):</strong>
+    {par_result.score_ns:+d}
+    &nbsp; <strong>Contract(s):</strong> {par_contracts}
+  </p>
   <section class="auction">
     <h3>Auction</h3>
     <table>
@@ -833,6 +1322,39 @@ def _board_html(result: BoardAuction, *, first: bool) -> str:
     <p class="contract">Result: {contract}</p>
   </section>
 </article>
+"""
+
+
+def _double_dummy_table_html(trick_table: _TrickTable) -> str:
+    strains = (
+        (Denomination.NOTRUMP, "NT"),
+        (Denomination.SPADES, "♠"),
+        (Denomination.HEARTS, "♥"),
+        (Denomination.DIAMONDS, "♦"),
+        (Denomination.CLUBS, "♣"),
+    )
+    headers = "".join(
+        f'<th scope="col">{strain}</th>'
+        for _, strain in strains
+    )
+    rows = "".join(
+        "<tr>"
+        f'<th scope="row">{seat.value}</th>'
+        + "".join(
+            f"<td>{trick_table[denomination][seat]}</td>"
+            for denomination, _ in strains
+        )
+        + "</tr>"
+        for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+    )
+    return f"""\
+<section class="double-dummy">
+  <h3>Double-dummy tricks</h3>
+  <table>
+    <thead><tr><th scope="col">Declarer</th>{headers}</tr></thead>
+    <tbody>{rows}</tbody>
+  </table>
+</section>
 """
 
 
@@ -891,53 +1413,10 @@ def _auction_headers(vulnerability: Vulnerability) -> str:
 
 
 def _render_pdf(document: str, output: Path) -> None:
-    browser = next(
-        (
-            executable
-            for name in ("chromium", "chromium-browser", "google-chrome")
-            if (executable := shutil.which(name)) is not None
-        ),
-        None,
-    )
-    if browser is None:
-        raise FileNotFoundError(
-            "PDF generation requires Chromium; install it or add it to PATH."
-        )
-
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(
-        prefix=".bridge-report-",
-        dir=output.parent,
-    ) as directory:
-        temp_dir = Path(directory)
-        html_path = temp_dir / "report.html"
-        pdf_path = temp_dir / "report.pdf"
-        html_path.write_text(document, encoding="utf-8")
-        completed = subprocess.run(
-            [
-                browser,
-                "--headless",
-                "--disable-gpu",
-                "--disable-dev-shm-usage",
-                "--no-sandbox",
-                "--no-pdf-header-footer",
-                f"--user-data-dir={temp_dir / 'browser-profile'}",
-                f"--print-to-pdf={pdf_path}",
-                html_path.as_uri(),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        if completed.returncode != 0:
-            raise RuntimeError(
-                "Chromium failed to render the PDF "
-                f"(exit {completed.returncode}):\n{completed.stderr[-4000:]}"
-            )
-        if not pdf_path.is_file() or pdf_path.stat().st_size == 0:
-            raise RuntimeError("Chromium completed without producing a PDF.")
-        pdf_path.replace(output)
+    HTML(string=document).write_pdf(target=output)
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("WeasyPrint completed without producing a PDF.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -951,17 +1430,116 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="TOML settings file (default: simulation/standard-test.toml)",
     )
     parser.add_argument(
+        "--north-south-system",
+        "--ns-system",
+        type=Path,
+        help="override the North-South system TOML path",
+    )
+    parser.add_argument(
+        "--east-west-system",
+        "--ew-system",
+        type=Path,
+        help="override the East-West system TOML path",
+    )
+    parser.add_argument(
+        "--auction-prefix",
+        "--auction",
+        nargs="+",
+        metavar="SEAT:CALL",
+        help="condition deals on a clockwise auction prefix",
+    )
+    parser.add_argument("--seed", type=int, help="reproducible simulation seed")
+    parser.add_argument(
+        "--deal-count",
+        type=int,
+        help="number of boards to generate (inferred from --replay-deals if omitted)",
+    )
+    parser.add_argument(
+        "--decision-simulation-n",
+        type=int,
+        help="number of samples for simulation-based bidding decisions",
+    )
+    parser.add_argument(
+        "--replay-deals",
+        type=Path,
+        help="reuse exact PBN deals saved beside a previous report",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         help="override the PDF output path from the settings file",
     )
     arguments = parser.parse_args(argv)
     settings = load_settings(arguments.config)
-    output = _run_standard_test(settings, output=arguments.output)
+    overrides: dict[str, object] = {}
+    if arguments.north_south_system is not None:
+        system_path = arguments.north_south_system.expanduser().resolve()
+        overrides["north_south_system"] = system_path
+        overrides["north_south_abbreviation"] = _default_system_abbreviation(
+            system_path
+        )
+    if arguments.east_west_system is not None:
+        system_path = arguments.east_west_system.expanduser().resolve()
+        overrides["east_west_system"] = system_path
+        overrides["east_west_abbreviation"] = _default_system_abbreviation(
+            system_path
+        )
+    if arguments.auction_prefix is not None:
+        prefix = _parse_auction_prefix(arguments.auction_prefix)
+        overrides["auction_prefix"] = prefix
+        overrides["condition_label"] = _auction_condition_label(prefix)
+    if arguments.seed is not None:
+        overrides["seed"] = _integer_setting(
+            {"seed": arguments.seed},
+            "seed",
+            minimum=0,
+        )
+    if arguments.deal_count is not None:
+        overrides["deal_count"] = _integer_setting(
+            {"deal_count": arguments.deal_count},
+            "deal_count",
+            minimum=1,
+        )
+    if arguments.decision_simulation_n is not None:
+        overrides["decision_simulation_n"] = _integer_setting(
+            {"decision_simulation_n": arguments.decision_simulation_n},
+            "decision_simulation_n",
+            minimum=1,
+        )
+
+    replay_boards = (
+        _load_report_deals(arguments.replay_deals)
+        if arguments.replay_deals is not None
+        else None
+    )
+    if replay_boards is not None:
+        if arguments.deal_count is None:
+            overrides["deal_count"] = len(replay_boards)
+        if arguments.seed is None:
+            run_seed = replay_boards[0].tags.get("BridgeSimRunSeed")
+            if run_seed is not None:
+                try:
+                    overrides["seed"] = _integer_setting(
+                        {"replay run seed": int(run_seed)},
+                        "replay run seed",
+                        minimum=0,
+                    )
+                except ValueError as error:
+                    raise ValueError(
+                        "Replay deal file has an invalid BridgeSimRunSeed tag."
+                    ) from error
+
+    settings = replace(settings, **overrides)
+    output = _run_standard_test(
+        settings,
+        output=arguments.output,
+        predealt_boards=replay_boards,
+    )
     print(
         f"Generated {settings.deal_count} boards with seed {settings.seed}: "
         f"{output}"
     )
+    print(f"Exact deals saved to: {output.with_suffix('.pbn')}")
     return 0
 
 

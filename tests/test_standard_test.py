@@ -1,10 +1,13 @@
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timezone
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from bridge_sim.deals import Vulnerability, parse_pbn
+from bridge_sim.deals import CardHand, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
     AuctionEntry,
     AuctionResult,
@@ -16,15 +19,23 @@ from bridge_sim.model import (
 )
 from bridge_sim.standard_test import (
     BoardAuction,
+    _ReportStatistic,
+    _build_report_statistics,
     _auction_headers,
     _auction_rows,
+    _calculate_report_statistics,
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
+    _load_report_deals,
+    _render_pdf,
     _report_html,
     _output_filename,
+    _run_standard_test,
     _standard_rotation,
+    _write_report_deals,
     load_settings,
+    main,
 )
 from bridge_sim.systems import load_system
 
@@ -34,7 +45,172 @@ CONFIG = ROOT / "simulation" / "standard-test.toml"
 CONDITIONAL_CONFIG = ROOT / "simulation" / "conditional-test.toml"
 
 
+def _statistics_board(board_number: int) -> PBNBoard:
+    shapes = {
+        Seat.NORTH: (5, 4, 2, 2),
+        Seat.EAST: (2, 3, 4, 4),
+        Seat.SOUTH: (4, 4, 3, 2),
+        Seat.WEST: (2, 2, 4, 5),
+    }
+    ranks = "AKQJT98765432"
+    suit_cards = {seat: ["", "", "", ""] for seat in Seat}
+    for suit_index in range(4):
+        rank_offset = 0
+        for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST):
+            suit_length = shapes[seat][suit_index]
+            suit_cards[seat][suit_index] = ranks[
+                rank_offset : rank_offset + suit_length
+            ]
+            rank_offset += suit_length
+
+    return PBNBoard(
+        board_number=board_number,
+        dealer=Seat.NORTH,
+        vulnerability=Vulnerability.NONE,
+        hands={
+            seat: CardHand(
+                (
+                    suit_cards[seat][0],
+                    suit_cards[seat][1],
+                    suit_cards[seat][2],
+                    suit_cards[seat][3],
+                )
+            )
+            for seat in Seat
+        },
+    )
+
+
 class StandardTestReportTests(unittest.TestCase):
+    def test_predealt_report_reuses_and_archives_exact_deals(self) -> None:
+        board = _statistics_board(1)
+        settings = replace(
+            load_settings(CONFIG),
+            deal_count=1,
+            seed=12345,
+            north_south_system=ROOT / "systems/always-pass.toml",
+            north_south_abbreviation="AP",
+            east_west_system=ROOT / "systems/always-pass.toml",
+            east_west_abbreviation="AP",
+        )
+        trick_table = {
+            denomination: {seat: 7 for seat in Seat}
+            for denomination in Denomination
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(settings, output_directory=Path(directory))
+            output = Path(directory) / "report.pdf"
+            with (
+                patch("bridge_sim.standard_test.DealerProvider") as dealer_provider,
+                patch(
+                    "bridge_sim.standard_test._calculate_report_trick_tables",
+                    return_value={board.board_number: trick_table},
+                ),
+                patch(
+                    "bridge_sim.standard_test._calculate_report_statistics",
+                    return_value=(),
+                ),
+                patch("bridge_sim.standard_test._render_pdf"),
+            ):
+                _run_standard_test(
+                    settings,
+                    output=output,
+                    predealt_boards=(board,),
+                )
+                cached_output = Path(directory) / "cached-report.pdf"
+                _run_standard_test(settings, output=cached_output)
+
+            dealer_provider.assert_not_called()
+            archived, = _load_report_deals(output.with_suffix(".pbn"))
+            self.assertEqual(archived.hands, board.hands)
+            self.assertEqual(archived.dealer, board.dealer)
+            self.assertEqual(archived.vulnerability, board.vulnerability)
+            self.assertEqual(archived.seed, settings.seed)
+            self.assertEqual(archived.tags["BridgeSimRunSeed"], str(settings.seed))
+            cached, = _load_report_deals(cached_output.with_suffix(".pbn"))
+            self.assertEqual(cached.hands, board.hands)
+
+    def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
+        output = ROOT / "reports" / "cli-test.pdf"
+        with patch(
+            "bridge_sim.standard_test._run_standard_test",
+            return_value=output,
+        ) as run_standard_test, redirect_stdout(StringIO()):
+            main(
+                [
+                    "--ns-system",
+                    str(ROOT / "systems/standard-stayman-jacoby.toml"),
+                    "--ew-system",
+                    str(ROOT / "systems/always-pass.toml"),
+                    "--auction-prefix",
+                    "N:1NT",
+                    "E:PASS",
+                    "S:2S",
+                    "--seed",
+                    "24680",
+                    "--deal-count",
+                    "32",
+                    "--decision-simulation-n",
+                    "128",
+                ]
+            )
+
+        settings = run_standard_test.call_args.args[0]
+        self.assertEqual(settings.north_south_system, ROOT / "systems/standard-stayman-jacoby.toml")
+        self.assertEqual(settings.east_west_system, ROOT / "systems/always-pass.toml")
+        self.assertEqual(settings.north_south_abbreviation, "SSJ")
+        self.assertEqual(settings.east_west_abbreviation, "AP")
+        self.assertEqual(settings.seed, 24680)
+        self.assertEqual(settings.deal_count, 32)
+        self.assertEqual(settings.decision_simulation_n, 128)
+        self.assertEqual(
+            tuple((entry.seat, str(entry.call)) for entry in settings.auction_prefix),
+            (
+                (Seat.NORTH, "1NT"),
+                (Seat.EAST, "PASS"),
+                (Seat.SOUTH, "2S"),
+            ),
+        )
+
+    def test_cli_replays_saved_deals_and_infers_seed_and_count(self) -> None:
+        board = _statistics_board(1)
+        result = BoardAuction(board, AuctionResult((), None))
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(
+                load_settings(CONFIG),
+                deal_count=1,
+                seed=13579,
+                output_directory=Path(directory),
+            )
+            pbn_path = _write_report_deals(
+                (result,),
+                Path(directory) / "previous.pdf",
+                settings,
+            )
+            with patch(
+                "bridge_sim.standard_test._run_standard_test",
+                return_value=Path(directory) / "new.pdf",
+            ) as run_standard_test, redirect_stdout(StringIO()):
+                main(["--replay-deals", str(pbn_path)])
+
+        settings = run_standard_test.call_args.args[0]
+        replayed, = run_standard_test.call_args.kwargs["predealt_boards"]
+        self.assertEqual(settings.deal_count, 1)
+        self.assertEqual(settings.seed, 13579)
+        self.assertEqual(replayed.hands, board.hands)
+
+    def test_pdf_renderer_writes_a_pdf(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report.pdf"
+            _render_pdf(
+                "<!doctype html><html><body><p>PDF smoke test</p></body></html>",
+                output,
+            )
+
+            self.assertTrue(output.is_file())
+            self.assertTrue(output.read_bytes().startswith(b"%PDF-"))
+
     def test_settings_pin_both_sides_seed_count_and_basic_mode(self) -> None:
         with patch("bridge_sim.standard_test.time.time", return_value=1_795_000_123):
             settings = load_settings(CONFIG)
@@ -255,6 +431,7 @@ class StandardTestReportTests(unittest.TestCase):
             Vulnerability.NORTH_SOUTH,
             conditions,
         )
+        self.assertIn("generate 100000000", script)
         self.assertIn("dealer south", script)
         self.assertIn("vulnerable ns", script)
         self.assertEqual(
@@ -323,12 +500,26 @@ class StandardTestReportTests(unittest.TestCase):
             ),
         )
         settings = load_settings(CONFIG)
+        statistics = (
+            _ReportStatistic("Test statistic", 1, "deals", 1),
+        )
+        trick_table = {
+            denomination: {seat: 6 for seat in Seat}
+            for denomination in Denomination
+        }
+        trick_table[Denomination.CLUBS][Seat.NORTH] = 11
+        trick_table[Denomination.CLUBS][Seat.SOUTH] = 11
+        trick_table[Denomination.NOTRUMP][Seat.NORTH] = 9
+        trick_table[Denomination.NOTRUMP][Seat.SOUTH] = 9
+        trick_tables = {board.board_number: trick_table}
         html = _report_html(
             settings,
             load_system(settings.north_south_system),
             load_system(settings.east_west_system),
             (result,),
             datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
+            statistics=statistics,
+            trick_tables=trick_tables,
         )
 
         self.assertIn("Deals:</span> 16", html)
@@ -347,6 +538,35 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("5432", html)
         self.assertIn("1NT", html)
         self.assertIn("Result: 1NT by S", html)
+        self.assertIn("Double-dummy tricks", html)
+        self.assertIn(
+            "<thead><tr><th scope=\"col\">Declarer</th>"
+            "<th scope=\"col\">NT</th><th scope=\"col\">♠</th>"
+            "<th scope=\"col\">♥</th><th scope=\"col\">♦</th>"
+            "<th scope=\"col\">♣</th></tr></thead>",
+            html,
+        )
+        self.assertIn(
+            '<tr><th scope="row">N</th><td>9</td><td>6</td><td>6</td>'
+            "<td>6</td><td>11</td></tr>",
+            html,
+        )
+        self.assertIn("grid-area: 3 / 1", html)
+        self.assertIn("PAR score (NS):</strong>\n    +400", html)
+        self.assertIn("3NT by N; 5C by N", html)
+        self.assertIn("Outcome statistics", html)
+        self.assertIn("Test statistic", html)
+        self.assertIn("page-break-after: always", html)
+        self.assertLess(html.index("</header>"), html.index("Board 1"))
+        deal_layout_start = html.index('<div class="deal-layout">')
+        double_dummy_start = html.index('<section class="double-dummy">')
+        deal_layout_end = html.index("</div>\n  <p class=\"par-summary\">")
+        self.assertLess(deal_layout_start, double_dummy_start)
+        self.assertLess(double_dummy_start, deal_layout_end)
+        self.assertLess(
+            double_dummy_start,
+            html.index('<section class="auction">'),
+        )
 
         conditional_settings = load_settings(CONDITIONAL_CONFIG)
         conditional_html = _report_html(
@@ -355,6 +575,8 @@ class StandardTestReportTests(unittest.TestCase):
             load_system(conditional_settings.east_west_system),
             (result,),
             datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
+            statistics=statistics,
+            trick_tables=trick_tables,
             dealer_seeds=(20261128,),
         )
         self.assertIn("Condition label:</span> SJ-2S", conditional_html)
@@ -368,6 +590,156 @@ class StandardTestReportTests(unittest.TestCase):
         )
         self.assertIn("Simulation seed:", conditional_html)
         self.assertIn("Dealer seeds (boards 1\u2013N):</span> 20261128", conditional_html)
+
+    def test_outcome_statistics_cover_dd_contracts_fits_and_passouts(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 5))
+        results = (
+            BoardAuction(
+                boards[0],
+                AuctionResult((), Contract(2, Denomination.DIAMONDS, Seat.NORTH)),
+            ),
+            BoardAuction(
+                boards[1],
+                AuctionResult((), Contract(4, Denomination.SPADES, Seat.NORTH)),
+            ),
+            BoardAuction(
+                boards[2],
+                AuctionResult((), Contract(4, Denomination.HEARTS, Seat.EAST)),
+            ),
+            BoardAuction(boards[3], AuctionResult((), None)),
+        )
+        trick_tables = [
+            {denomination: {seat: 0 for seat in Seat} for denomination in Denomination}
+            for _ in range(3)
+        ]
+        trick_tables[0][Denomination.DIAMONDS][Seat.NORTH] = 8
+        trick_tables[0][Denomination.NOTRUMP][Seat.NORTH] = 9
+        trick_tables[0][Denomination.SPADES][Seat.NORTH] = 10
+        trick_tables[0][Denomination.HEARTS][Seat.SOUTH] = 10
+        trick_tables[1][Denomination.SPADES][Seat.NORTH] = 9
+        trick_tables[2][Denomination.HEARTS][Seat.EAST] = 10
+
+        statistics = {
+            statistic.label: statistic
+            for statistic in _build_report_statistics(
+                results,
+                {
+                    boards[index].board_number: table
+                    for index, table in enumerate(trick_tables)
+                },
+            )
+        }
+
+        self.assertEqual(
+            (
+                statistics["Game or higher bid by declarer"].occurrences,
+                statistics["Game or higher bid by declarer"].reference_count,
+                statistics["Game or higher bid by declarer"].percentage,
+            ),
+            (2, 4, 50.0),
+        )
+        self.assertEqual(
+            (
+                statistics["Game or higher bid and made double dummy"].occurrences,
+                statistics["Game or higher bid and made double dummy"].percentage,
+            ),
+            (1, 50.0),
+        )
+        self.assertEqual(
+            (
+                statistics[
+                    "Game available double dummy after stopping in partscore"
+                ].occurrences,
+                statistics[
+                    "Game available double dummy after stopping in partscore"
+                ].percentage,
+            ),
+            (1, 100.0),
+        )
+        self.assertEqual(
+            statistics["Declared outside an available 8+ major fit"].occurrences,
+            1,
+        )
+        self.assertEqual(
+            statistics[
+                "Played in a trump fit of 6 cards or fewer (Burn's Law)"
+            ].occurrences,
+            2,
+        )
+        self.assertEqual(
+            (
+                statistics[
+                    "Declaring side had 26+ HCP but did not bid game"
+                ].occurrences,
+                statistics[
+                    "Declaring side had 26+ HCP but did not bid game"
+                ].reference_count,
+            ),
+            (1, 2),
+        )
+        self.assertEqual(
+            (
+                statistics[
+                    "Declaring side had 21 or fewer HCP and bid game"
+                ].occurrences,
+                statistics[
+                    "Declaring side had 21 or fewer HCP and bid game"
+                ].reference_count,
+            ),
+            (1, 1),
+        )
+        self.assertEqual(
+            (
+                statistics["Bid contract made double dummy"].occurrences,
+                statistics["Bid contract made double dummy"].reference_count,
+                statistics["Bid contract made double dummy"].percentage,
+            ),
+            (2, 3, 200 / 3),
+        )
+        self.assertEqual(
+            (
+                statistics["Passed out"].occurrences,
+                statistics["Passed out"].reference_count,
+            ),
+            (1, 4),
+        )
+
+    def test_report_statistics_batch_dds_for_all_deals_and_use_zero_percentages(self) -> None:
+        boards = (_statistics_board(1), _statistics_board(2))
+        results = (
+            BoardAuction(
+                boards[0],
+                AuctionResult((), Contract(2, Denomination.DIAMONDS, Seat.NORTH)),
+            ),
+            BoardAuction(boards[1], AuctionResult((), None)),
+        )
+        trick_table = {
+            denomination: {seat: 0 for seat in Seat}
+            for denomination in Denomination
+        }
+
+        with patch("bridge_sim.standard_test.TablesPBN4Solver") as solver_class:
+            solver_class.return_value.solve_trick_tables.return_value = (
+                trick_table,
+                trick_table,
+            )
+            statistics = _calculate_report_statistics(results)
+
+        solver_class.return_value.solve_trick_tables.assert_called_once_with(boards)
+        statistics_by_label = {
+            statistic.label: statistic for statistic in statistics
+        }
+        self.assertEqual(
+            statistics_by_label["Game or higher bid and made double dummy"].percentage,
+            0.0,
+        )
+        self.assertEqual(
+            statistics_by_label[
+                "Declaring side had 21 or fewer HCP and bid game"
+            ].percentage,
+            0.0,
+        )
+        self.assertEqual(statistics_by_label["Passed out"].occurrences, 1)
 
 
 if __name__ == "__main__":
