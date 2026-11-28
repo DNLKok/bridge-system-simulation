@@ -49,6 +49,60 @@ call = "2H"
 establishes_game_force = true
 unpassed_responder = true
 
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "4C"
+establishes_fit = "hearts"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "4D"
+establishes_fit = "hearts"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "3S"
+establishes_fit = "hearts"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "4C"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "4D"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "4H"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2NT"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2NT"
+establishes_fit = "spades"
+
 [[rules]]
 id = "raise-one-heart-with-six-to-nine"
 call = "2H"
@@ -124,7 +178,6 @@ call = "3S"
 [rules.when]
 after_opening_calls = ["PASS"]
 opening_call = "1H"
-unpassed_responder = true
 min_hcp = 10
 max_hcp = 14
 suit_lengths = { hearts = { min = 4 }, spades = { max = 1 } }

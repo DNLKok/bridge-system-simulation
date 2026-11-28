@@ -125,8 +125,9 @@ show 10-11 HCP and at least five cards in the suit; over a major they deny
 three-card support. One-level suit responses take priority, and otherwise the
 longest qualifying 2/1 suit is bid, with the higher suit winning ties. These
 responses do not establish game force. Three-level jumps, including weak major
-jump raises, require an unpassed responder. The weak 1D-2NT diamond raise
-follows the weak 1D-2H and 1D-2S jump-shift priorities.
+jump raises, require an unpassed responder, except for the 1H-3S splinter.
+The weak 1D-2NT diamond raise follows the weak 1D-2H and 1D-2S jump-shift
+priorities.
 
 For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
 or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,
@@ -135,7 +136,8 @@ raise takes priority, followed by the longest eligible five-card 2/1 suit,
 with higher-ranking suits winning ties, then the remaining 2C alternatives.
 Over 1H, compare an eligible 1S response by the same length and tie rules.
 The 2C alternatives establish game force but do not by themselves promise a
-major-suit fit.
+major-suit fit. A splinter establishes game force and confirms the opener's
+major fit; 1M-2NT confirms the fit without establishing game force.
 
 A module rule stores the agreement itself:
 

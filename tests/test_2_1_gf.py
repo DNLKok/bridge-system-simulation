@@ -127,6 +127,92 @@ class TwoOverOneGFTests(unittest.TestCase):
                     AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
                 )
 
+    def test_splinters_establish_game_force_and_major_fit(self) -> None:
+        cases = (
+            ("1H", "4C", Denomination.HEARTS),
+            ("1H", "4D", Denomination.HEARTS),
+            ("1H", "3S", Denomination.HEARTS),
+            ("1S", "4C", Denomination.SPADES),
+            ("1S", "4D", Denomination.SPADES),
+            ("1S", "4H", Denomination.SPADES),
+        )
+        for opening, response, major in cases:
+            for passed in (False, True):
+                with self.subTest(opening=opening, response=response, passed=passed):
+                    prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+                    context = _context(
+                        prefix + (
+                            _bid(opening),
+                            PassCall.PASS,
+                            _bid(response),
+                            PassCall.PASS,
+                        ),
+                    )
+                    state = _context_with_public_signals(context, (self.module,))
+                    self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                    self.assertEqual(
+                        state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED
+                    )
+                    self.assertFalse(state.game_reached)
+
+    def test_major_two_notrump_confirms_fit_without_game_force(self) -> None:
+        for opening, major in (
+            ("1H", Denomination.HEARTS),
+            ("1S", Denomination.SPADES),
+        ):
+            for passed in (False, True):
+                with self.subTest(opening=opening, passed=passed):
+                    prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+                    context = _context(
+                        prefix + (
+                            _bid(opening),
+                            PassCall.PASS,
+                            _bid("2NT"),
+                            PassCall.PASS,
+                        ),
+                    )
+                    state = _context_with_public_signals(context, (self.module,))
+                    self.assertEqual(
+                        state.auction_strength,
+                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                    )
+                    self.assertEqual(
+                        state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED
+                    )
+
+    def test_splinter_and_two_notrump_signals_exclude_competitive_auctions(self) -> None:
+        for response in ("4C", "2NT"):
+            with self.subTest(response=response):
+                context = _context(
+                    (_bid("1H"), DoubleCall.DOUBLE, _bid(response), PassCall.PASS)
+                )
+                state = _context_with_public_signals(context, (self.module,))
+                self.assertEqual(
+                    state.auction_strength,
+                    AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                )
+                self.assertEqual(
+                    state.fit_states[Denomination.HEARTS].public,
+                    PublicFitState.FIT_UNKNOWN,
+                )
+
+    def test_splinter_game_force_directs_opener_to_major_game(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        for opening, response, expected in (
+            ("1H", "4C", "4H"),
+            ("1H", "3S", "4H"),
+            ("1S", "4D", "4S"),
+            ("1S", "4H", "4S"),
+        ):
+            with self.subTest(opening=opening, response=response):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                    HandProfile(
+                        12, (2, 5, 3, 3) if opening == "1H" else (5, 2, 3, 3)
+                    ),
+                )
+                self.assertEqual(str(system.choose_call(context)), expected)
+
     def test_two_over_one_comparison_and_1d_major_ties(self) -> None:
         cases = (
             ("1D", 12, (3, 4, 0, 6), "2C"),
@@ -348,11 +434,13 @@ class TwoOverOneGFTests(unittest.TestCase):
                     expected,
                 )
 
-    def test_three_level_jumps_are_disabled_for_passed_responder(self) -> None:
+    def test_three_level_jumps_except_splinter_are_disabled_for_passed_responder(self) -> None:
         cases = (
             ("1H", 0, (3, 4, 3, 3), None),
             ("1S", 0, (4, 3, 3, 3), None),
-            ("1H", 12, (1, 4, 4, 4), "2NT"),
+            ("1H", 12, (1, 4, 4, 4), "3S"),
+            ("1H", 12, (0, 4, 5, 4), "3S"),
+            ("1H", 12, (2, 4, 4, 3), "2NT"),
             ("1D", 8, (3, 3, 4, 3), "1NT"),
             ("1D", 10, (3, 3, 1, 6), "2C"),
             ("1H", 10, (1, 2, 4, 6), "2C"),
