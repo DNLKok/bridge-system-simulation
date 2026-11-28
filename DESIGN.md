@@ -139,6 +139,14 @@ The 2C alternatives establish game force but do not by themselves promise a
 major-suit fit. A splinter establishes game force and confirms the opener's
 major fit; 1M-2NT confirms the fit without establishing game force.
 
+The `schuler-shift` module handles opener's immediate uncontested rebid after
+an unpassed responder's 2/1 over 1H or 1S, before the generic game-force
+continuation. Cheaper qualifying calls take priority. A new suit shows at least
+four cards; rebidding the opening major shows exactly five cards, at most three
+in the other major, and either at most 14 HCP or a balanced hand. A 2NT rebid
+shows at least six cards in the opening major. Three of a minor shows at least
+four cards in that minor and 15+ HCP, including when it raises responder's suit.
+
 A module rule stores the agreement itself:
 
 ```toml

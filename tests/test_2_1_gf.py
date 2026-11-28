@@ -25,6 +25,7 @@ from bridge_sim.systems import (
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "systems" / "modules" / "2-1-gf.toml"
+SCHULER_PATH = ROOT / "systems" / "modules" / "schuler-shift.toml"
 SYSTEM_PATH = ROOT / "systems" / "standard-2-1-gf.toml"
 LEGAL_CALLS = frozenset(
     {
@@ -65,6 +66,105 @@ def _bid(value: str) -> Bid:
         if denomination.value == value[1:]
     )
     return Bid(int(value[0]), denomination)
+
+
+class SchulerShiftTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.module = load_module(SCHULER_PATH)
+        self.system = load_system(SYSTEM_PATH)
+
+    def test_all_two_over_one_auctions_use_major_rebid_and_two_notrump(self) -> None:
+        for opening, response in (
+            ("1H", "2C"), ("1H", "2D"),
+            ("1S", "2C"), ("1S", "2D"), ("1S", "2H"),
+        ):
+            for hcp, major_length, expected in (
+                (14, 5, "2" + opening[1:]),
+                (18, 5, "2" + opening[1:]),
+                (14, 6, "2NT"),
+            ):
+                shape = (
+                    (2, major_length, 3, 8 - major_length)
+                    if opening == "1H"
+                    else (major_length, 2, 3, 8 - major_length)
+                )
+                with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
+                    context = _context(
+                        (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                        HandProfile(hcp, shape),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    self.assertEqual(str(decision.call), expected)
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_cheapest_eligible_bid_and_minor_raise(self) -> None:
+        cases = (
+            ("1S", "2C", 16, (5, 4, 4, 0), "2D"),
+            ("1S", "2C", 16, (6, 4, 2, 1), "2H"),
+            ("1H", "2C", 14, (4, 5, 2, 2), "2S"),
+            ("1S", "2D", 14, (6, 1, 2, 4), "2NT"),
+            ("1S", "2D", 15, (6, 1, 2, 4), "2NT"),
+            ("1S", "2C", 15, (5, 1, 3, 4), "3C"),
+            ("1H", "2D", 15, (1, 5, 4, 3), "3D"),
+            ("1S", "2H", 15, (5, 0, 4, 4), "3C"),
+            ("1H", "2D", 15, (0, 5, 4, 4), "3C"),
+        )
+        for opening, response, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, response=response, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), expected)
+                self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_major_rebid_and_minor_strength_boundaries(self) -> None:
+        cases = (
+            ("1S", "2D", 14, (5, 1, 4, 3), "2S"),
+            ("1S", "2D", 15, (5, 1, 4, 3), "3D"),
+            ("1H", "2D", 14, (1, 5, 4, 3), "2H"),
+            ("1H", "2D", 15, (1, 5, 4, 3), "3D"),
+            ("1S", "2H", 15, (5, 1, 3, 4), "3C"),
+            ("1S", "2H", 14, (4, 1, 4, 4), None),
+        )
+        for opening, response, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                    HandProfile(hcp, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+
+    def test_not_used_for_passed_responder_or_other_auctions(self) -> None:
+        hand = HandProfile(14, (5, 2, 3, 3))
+        cases = (
+            (PassCall.PASS, PassCall.PASS, _bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+            (_bid("1S"), PassCall.PASS, _bid("1NT"), PassCall.PASS),
+            (_bid("1S"), DoubleCall.DOUBLE, _bid("2C"), PassCall.PASS),
+            (_bid("1S"), PassCall.PASS, _bid("2C"), _bid("2D")),
+            (_bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS, _bid("2S"), PassCall.PASS),
+        )
+        for calls in cases:
+            with self.subTest(calls=calls):
+                self.assertIsNone(self.module.choose(_context(calls, hand)))
+
+    def test_two_notrump_advertises_six_card_major(self) -> None:
+        for opening, response, major in (
+            ("1H", "2D", Denomination.HEARTS),
+            ("1S", "2C", Denomination.SPADES),
+        ):
+            with self.subTest(opening=opening):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                     _bid("2NT"), PassCall.PASS)
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(state.fit_states[major].partner_length.minimum, 6)
 
 
 class TwoOverOneGFTests(unittest.TestCase):
@@ -321,7 +421,7 @@ class TwoOverOneGFTests(unittest.TestCase):
                     state.fit_states[denomination].private,
                     PrivateFitState.NOT_YET_KNOWN,
                 )
-                self.assertEqual(str(system.choose_call(context)), "3NT")
+                self.assertEqual(str(system.choose_call(context)), "2D")
 
     def test_response_priority_for_fits_weak_jumps_and_one_notrump(self) -> None:
         cases = (

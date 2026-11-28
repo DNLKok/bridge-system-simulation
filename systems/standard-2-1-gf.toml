@@ -16,6 +16,11 @@ version = "1.0.0"
 path = "modules/2-1-gf.toml"
 
 [[modules]]
+id = "schuler-shift"
+version = "1.0.0"
+path = "modules/schuler-shift.toml"
+
+[[modules]]
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"
