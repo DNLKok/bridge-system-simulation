@@ -60,6 +60,10 @@ def _default_suit_fit_states() -> dict[Denomination, SuitFitAssessment]:
     return {suit: SuitFitAssessment() for suit in _SUIT_ORDER}
 
 
+def _default_suit_lengths() -> dict[Denomination, SuitLengthRange]:
+    return {suit: SuitLengthRange() for suit in _SUIT_ORDER}
+
+
 @dataclass(frozen=True)
 class DecisionContext:
     hand: HandProfile
@@ -77,6 +81,9 @@ class DecisionContext:
     )
     game_reached: bool = False
     invitation: bool = False
+    own_suit_lengths: Mapping[Denomination, SuitLengthRange] = field(
+        default_factory=_default_suit_lengths
+    )
 
 
 @dataclass(frozen=True)
@@ -506,12 +513,15 @@ class BiddingRule:
     evaluate_calls: bool = False
     jump_to_game_in_gf: bool = False
     respond_to_invitation: bool = False
+    show_extra_suit_length: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
             return None
         if self.jump_to_game_in_gf:
             call = _jump_to_game_in_gf(context, self.rule_id)
+        elif self.show_extra_suit_length:
+            call = _extra_length_call(context)
         elif self.evaluate_calls or self.respond_to_invitation:
             if context.simulation_evaluator is None:
                 raise RuntimeError(
@@ -551,6 +561,10 @@ class BiddingRule:
             return DealerCallCondition()
         if self.evaluate_calls or self.respond_to_invitation:
             return DealerCallCondition()
+        if self.show_extra_suit_length:
+            return _extra_length_dealer_condition(
+                context, observed_call, self.condition.dealer_expression(context.seat)
+            )
         if self.jump_to_game_in_gf:
             private_fits = {
                 suit
@@ -1164,6 +1178,7 @@ def _parse_rule(
         "evaluate_calls",
         "jump_to_game_in_gf",
         "respond_to_invitation",
+        "show_extra_suit_length",
         "explanation",
     }
     missing = required - set(value)
@@ -1185,13 +1200,22 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} respond_to_invitation must be a boolean."
         )
-    call_modes = sum(
-        key in value for key in ("call", "try_calls", "evaluate_calls")
-    ) + int(jump_to_game_in_gf) + int(respond_to_invitation)
+    show_extra_suit_length = value.get("show_extra_suit_length", False)
+    if not isinstance(show_extra_suit_length, bool):
+        raise ValueError(
+            f"Module rule {index} show_extra_suit_length must be a boolean."
+        )
+    call_modes = (
+        sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
+        + int(jump_to_game_in_gf)
+        + int(respond_to_invitation)
+        + int(show_extra_suit_length)
+    )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
-            "evaluate_calls, respond_to_invitation, or jump_to_game_in_gf."
+            "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
+            "show_extra_suit_length."
         )
 
     rule_id = value["id"]
@@ -1212,7 +1236,7 @@ def _parse_rule(
             f"Module rule {index} respond_to_invitation requires invitation = true."
         )
     evaluate_calls = "evaluate_calls" in value
-    if jump_to_game_in_gf or respond_to_invitation:
+    if jump_to_game_in_gf or respond_to_invitation or show_extra_suit_length:
         preferred_calls = ()
     elif "call" in value:
         preferred_calls = (_parse_call(value["call"]),)
@@ -1260,6 +1284,7 @@ def _parse_rule(
         evaluate_calls,
         jump_to_game_in_gf,
         respond_to_invitation,
+        show_extra_suit_length,
     )
 
 
@@ -2348,6 +2373,7 @@ def _context_from_auction_state(
         context,
         auction_strength=strengths[partnership],
         fit_states=fit_states,
+        own_suit_lengths=dict(advertised_lengths[context.seat]),
         game_reached=game_reached,
         invitation=invitation,
     )
@@ -2405,6 +2431,91 @@ def _public_signal_matches(
     return True
 
 
+def _extra_length_candidates(
+    context: DecisionContext,
+    *,
+    require_legal: bool = True,
+) -> tuple[Bid, ...]:
+    own_bids = [
+        entry.call
+        for entry in context.auction
+        if entry.seat is context.seat and isinstance(entry.call, Bid)
+    ]
+    if context.game_reached or len(own_bids) < 2:
+        return ()
+    shown_suits = {bid.denomination for bid in own_bids}
+    highest_bid = max(
+        (entry.call for entry in context.auction if isinstance(entry.call, Bid)),
+        key=lambda bid: bid.order,
+    )
+    candidates: list[Bid] = []
+    for suit in _SUIT_ORDER:
+        if suit not in shown_suits or context.own_suit_lengths[suit].minimum == 0:
+            continue
+        for level in range(1, 4):
+            call = Bid(level, suit)
+            if (
+                highest_bid.order < call.order < Bid(3, Denomination.NOTRUMP).order
+                and (not require_legal or call in context.legal_calls)
+            ):
+                candidates.append(call)
+                break
+    return tuple(sorted(candidates, key=lambda bid: bid.order))
+
+
+def _extra_length_call(context: DecisionContext) -> Bid | None:
+    if any(
+        context.fit_states[suit].private is PrivateFitState.FIT
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    ):
+        return None
+    return next((
+        call
+        for call in _extra_length_candidates(context)
+        if context.hand.shape[_SUIT_ORDER.index(call.denomination)]
+        > context.own_suit_lengths[call.denomination].minimum
+    ), None)
+
+
+def _extra_length_dealer_condition(
+    context: DecisionContext,
+    observed_call: Call,
+    common: str | None,
+) -> DealerCallCondition:
+    candidates = _extra_length_candidates(context)
+    if not candidates:
+        return DealerCallCondition()
+    seat = _SEAT_NAMES[context.seat]
+    qualifiers = {
+        call: (
+            f"({_SUIT_NAMES[call.denomination]}({seat}) >= "
+            f"{context.own_suit_lengths[call.denomination].minimum + 1})"
+        )
+        for call in candidates
+    }
+    no_major_fit = " && ".join(
+        f"({_SUIT_NAMES[suit]}({seat}) + "
+        f"{context.fit_states[suit].partner_length.minimum} < 8)"
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    )
+    if observed_call not in qualifiers:
+        any_extra = " || ".join(qualifiers.values())
+        active = f"({no_major_fit}) && ({any_extra})"
+        if common is not None:
+            active = f"({common}) && ({active})"
+        return DealerCallCondition((f"!({active})",))
+    earlier = [
+        expression for call, expression in qualifiers.items()
+        if call.order < observed_call.order
+    ]
+    selection = f"({no_major_fit}) && {qualifiers[observed_call]}"
+    if earlier:
+        selection += " && !(" + " || ".join(earlier) + ")"
+    if common is not None:
+        selection = f"({common}) && ({selection})"
+    return DealerCallCondition((selection,), selects_call=True)
+
+
 def _infer_public_suit_lengths(
     context: DecisionContext,
     modules: Sequence[BiddingModule],
@@ -2415,6 +2526,25 @@ def _infer_public_suit_lengths(
         if not _matches_module_opening(context, module):
             continue
         for rule in module.rules:
+            if (
+                rule.show_extra_suit_length
+                and rule.condition.matches_public_context(context)
+                and observed_call in _extra_length_candidates(
+                    context, require_legal=False
+                )
+            ):
+                minimum = (
+                    context.own_suit_lengths[observed_call.denomination].minimum + 1
+                )
+                alternatives.append(
+                    {
+                        suit: SuitLengthRange(
+                            minimum if suit is observed_call.denomination else 0
+                        )
+                        for suit in _SUIT_ORDER
+                    }
+                )
+                continue
             if (
                 rule.jump_to_game_in_gf
                 or rule.respond_to_invitation

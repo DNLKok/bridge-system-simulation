@@ -124,6 +124,10 @@ post-opening call sequences instead of a single `after_opening_calls` sequence.
 The two conditions cannot be combined. A module may set
 `stop_after_major_fit = true` to stop applying once its partnership has a
 publicly established heart or spade fit.
+The `show_extra_suit_length` action rebids the cheapest eligible previously
+bid suit below 3NT when the bidder has at least one card more than their public
+minimum. It applies after the bidder's second contract bid, and does not
+supersede a known major fit.
 
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses
@@ -190,14 +194,15 @@ has at least five cards in their first suit and four in the fourth suit, NT
 instead competes by price with the fourth suit. If NT is cheaper, a six-card
 rebid still takes priority over it.
 
-On opener's third turn, an unconfirmed known major fit is shown first.
-Otherwise, if no major fit is known, opener bids a previously bid major with
-more cards than publicly promised. Next come a four-card unbid suit below 3NT,
-support for responder's first suit with at least three cards, and the cheapest
-NT, in that order. Ties within a priority go to the cheapest bid. A bid that
-can also show extra length without a fit does not by itself confirm the fit.
-Once a major fit is established or game has been reached, the existing
-continuation applies instead.
+From opener's third turn onward, an unconfirmed known major fit takes priority.
+Otherwise either partner rebids a previously bid suit below 3NT when holding
+more cards than publicly promised, choosing the cheapest eligible bid. The
+earlier Schuler rebid priorities remain unchanged. On opener's third turn,
+next come a four-card unbid suit below 3NT, support for responder's first suit
+with at least three cards, and the cheapest NT, in that order. A bid that can
+also show extra length without a fit does not by itself confirm the fit. Once
+a major fit is established or game has been reached, the existing continuation
+applies instead.
 
 A module rule stores the agreement itself:
 

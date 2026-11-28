@@ -14,6 +14,7 @@ from bridge_sim.model import (
     PassCall,
     Seat,
 )
+from bridge_sim.model_assistant import _auction_state
 from bridge_sim.systems import (
     AuctionStrength,
     DealerCallCondition,
@@ -118,6 +119,7 @@ class SchulerShiftTests(unittest.TestCase):
     def test_cheapest_eligible_bid_and_minor_raise(self) -> None:
         cases = (
             ("1S", "2C", 16, (5, 4, 4, 0), "2D"),
+            ("1S", "2C", 16, (6, 2, 4, 1), "2D"),
             ("1S", "2C", 16, (6, 4, 2, 1), "2H"),
             ("1H", "2C", 14, (4, 5, 2, 2), "2S"),
             ("1S", "2D", 14, (6, 1, 2, 4), "2NT"),
@@ -356,6 +358,77 @@ class SchulerShiftTests(unittest.TestCase):
                     HandProfile(hcp, shape),
                 )
                 self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_extra_length_on_later_turns(self) -> None:
+        prefix = (
+            _bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+            _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+        )
+        cases = (
+            (prefix, (5, 3, 5, 0), "3D"),
+            (prefix, (5, 3, 4, 1), "2NT"),
+            (prefix, (5, 4, 4, 0), "3H"),
+            (prefix, (6, 2, 5, 0), "2S"),
+            (prefix + (_bid("2NT"), PassCall.PASS), (1, 5, 1, 6), "3H"),
+            (prefix + (_bid("3D"), PassCall.PASS), (1, 5, 1, 6), "3H"),
+            (prefix + (_bid("2NT"), PassCall.PASS), (1, 4, 2, 6), "3NT"),
+            ((_bid("1H"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+              _bid("2D"), PassCall.PASS, _bid("2S"), PassCall.PASS),
+             (3, 5, 5, 0), "3D"),
+            ((_bid("1H"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+              _bid("3D"), PassCall.PASS, _bid("3S"), PassCall.PASS),
+             (1, 6, 5, 1), "3NT"),
+        )
+        for calls, shape, expected in cases:
+            with self.subTest(calls=calls, shape=shape):
+                self.assertEqual(
+                    str(self.system.choose_call(_context(calls, HandProfile(15, shape)))),
+                    expected,
+                )
+
+    def test_extra_length_rebid_is_public(self) -> None:
+        calls = (
+            _bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+            _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+            _bid("3D"), PassCall.PASS, _bid("3H"), PassCall.PASS,
+        )
+        state = _context_with_public_signals(
+            self._with_actual_legal_calls(_context(calls)), self.system.modules,
+        )
+        self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 5)
+
+        responder = self._with_actual_legal_calls(
+            _context(calls[:10], HandProfile(15, (1, 5, 1, 6)))
+        )
+        responder_state = _context_with_public_signals(responder, self.system.modules)
+        self.assertEqual(
+            responder_state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 5
+        )
+        self.assertEqual(str(self.system.choose_call(responder)), "3H")
+
+    def test_extra_length_dealer_conditions(self) -> None:
+        context = self._with_actual_legal_calls(_context((
+            _bid("1S"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+            _bid("2D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+        )))
+        condition = self.system.dealer_call_condition(context, _bid("3D"))
+        self.assertTrue(condition.selects_call)
+        expression = " ".join(condition.expressions)
+        self.assertIn("diamonds(north) >= 5", expression)
+        self.assertIn("spades(north) >= 6", expression)
+
+        responder = self._with_actual_legal_calls(_context(
+            tuple(entry.call for entry in context.auction)
+            + (_bid("3D"), PassCall.PASS)
+        ))
+        condition = self.system.dealer_call_condition(responder, _bid("3H"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("hearts(south) >= 5", " ".join(condition.expressions))
+
+    @staticmethod
+    def _with_actual_legal_calls(context: DecisionContext) -> DecisionContext:
+        legal_calls, _ = _auction_state(context.auction, context.dealer, context.seat)
+        return replace(context, legal_calls=legal_calls)
 
     def test_opener_third_bid_confirms_fit_only_when_guaranteed(self) -> None:
         auction = (

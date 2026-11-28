@@ -1471,6 +1471,11 @@ after_opening_calls_any = [
 suit_lengths = { spades = { min = 8 } }
 
 [[rules]]
+id = "later-show-extra-suit-length"
+show_extra_suit_length = true
+when = { auction_strength = "game_forcing" }
+
+[[rules]]
 id = "opener-third-extra-1s-2s-18"
 call = "2S"
 [rules.when]
@@ -1669,66 +1674,6 @@ after_opening_calls_any = [
   ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
 ]
 suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 7 } }
-
-[[rules]]
-id = "opener-third-extra-1h-4h-32"
-call = "4H"
-[rules.when]
-opening_call = "1H"
-after_opening_calls_any = [
-  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
-  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
-  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
-  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
-]
-suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 3 } }
-
-[[rules]]
-id = "opener-third-extra-1h-4h-33"
-call = "4H"
-[rules.when]
-opening_call = "1H"
-after_opening_calls_any = [
-  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
-  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
-  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
-  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
-]
-suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 7 } }
-
-[[rules]]
-id = "opener-third-extra-1h-4h-34"
-call = "4H"
-[rules.when]
-opening_call = "1H"
-after_opening_calls_any = [
-  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
-  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
-]
-suit_lengths = { hearts = { max = 7, min = 7 }, spades = { max = 3 } }
-
-[[rules]]
-id = "opener-third-extra-1s-4s-35"
-call = "4S"
-[rules.when]
-opening_call = "1S"
-after_opening_calls_any = [
-  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
-]
-suit_lengths = { hearts = { max = 2 }, spades = { max = 7, min = 6 } }
-
-[[rules]]
-id = "opener-third-extra-1s-4s-36"
-call = "4S"
-[rules.when]
-opening_call = "1S"
-after_opening_calls_any = [
-  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
-  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
-  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
-  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
-]
-suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 6 } }
 
 [[rules]]
 id = "opener-third-new-1h-2s-37"
