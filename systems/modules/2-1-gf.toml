@@ -1,0 +1,63 @@
+schema_version = 1
+kind = "module"
+id = "2/1-gf"
+version = "1.0.0"
+name = "Two-over-one game forcing"
+
+partner_opening_calls = ["1D", "1H", "1S"]
+uncontested_partner_opening = true
+unpassed_responder = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
+call = "2C"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
+call = "2H"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
+call = "2S"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2D"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2S"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2C"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2D"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2H"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2C"
+establishes_game_force = true

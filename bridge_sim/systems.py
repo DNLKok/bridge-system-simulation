@@ -103,6 +103,7 @@ class PublicAuctionSignal:
     rejects_fit: Denomination | None
     sets_auction_strength: AuctionStrength | None
     establishes_invitation: bool
+    opening_call: Bid | None = None
 
 
 @dataclass(frozen=True)
@@ -701,6 +702,7 @@ class BiddingModule:
     opponent_opening_calls: frozenset[Bid] | None = None
     partner_opening_calls: frozenset[Bid] | None = None
     uncontested_partner_opening: bool = False
+    unpassed_responder: bool = False
     public_signals: tuple[PublicAuctionSignal, ...] = ()
 
     def choose(self, context: DecisionContext) -> ModuleDecision | None:
@@ -859,11 +861,13 @@ def load_module(path: str | Path) -> BiddingModule:
 
     if config.get("schema_version") != 1 or config.get("kind") != "module":
         raise ValueError(f"Unsupported module schema in {module_path}.")
-    module_keys = {"schema_version", "kind", "id", "version", "name", "rules"}
+    module_keys = {"schema_version", "kind", "id", "version", "name"}
     optional_keys = {
+        "rules",
         "opponent_opening_calls",
         "partner_opening_calls",
         "uncontested_partner_opening",
+        "unpassed_responder",
         "strength_ranges",
         "public_signals",
     }
@@ -887,10 +891,18 @@ def load_module(path: str | Path) -> BiddingModule:
         raise ValueError(
             "uncontested_partner_opening requires partner_opening_calls."
         )
+    unpassed_responder = config.get("unpassed_responder", False)
+    if not isinstance(unpassed_responder, bool):
+        raise ValueError("unpassed_responder must be a boolean.")
+    if unpassed_responder and partner_opening_calls is None:
+        raise ValueError("unpassed_responder requires partner_opening_calls.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
-    raw_rules = config["rules"]
-    if not isinstance(raw_rules, list) or not raw_rules:
-        raise ValueError("A module must define at least one rule.")
+    raw_rules = config.get("rules", [])
+    if not isinstance(raw_rules, list):
+        raise ValueError("Module rules must be an array of tables.")
+    public_signals = _parse_public_signals(config.get("public_signals"))
+    if not raw_rules and not public_signals:
+        raise ValueError("A module must define at least one rule or public signal.")
     rules = tuple(
         _parse_rule(rule, index, strength_ranges)
         for index, rule in enumerate(raw_rules)
@@ -898,7 +910,6 @@ def load_module(path: str | Path) -> BiddingModule:
     rule_ids = [rule.rule_id for rule in rules]
     if len(set(rule_ids)) != len(rule_ids):
         raise ValueError(f"Module {module_id!r} defines duplicate rule IDs.")
-    public_signals = _parse_public_signals(config.get("public_signals"))
     return BiddingModule(
         module_id,
         version,
@@ -907,6 +918,7 @@ def load_module(path: str | Path) -> BiddingModule:
         opening_calls,
         partner_opening_calls,
         uncontested_partner_opening,
+        unpassed_responder,
         public_signals,
     )
 
@@ -1185,6 +1197,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "opening_call",
         "call",
         "call_above",
         "establishes_fit",
@@ -1212,6 +1225,14 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 f"Public signal {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+        opening_call: Bid | None = None
+        if "opening_call" in signal:
+            parsed_opening_call = _parse_call(signal["opening_call"])
+            if not isinstance(parsed_opening_call, Bid):
+                raise ValueError(
+                    f"Public signal {index} opening_call must be a contract bid."
+                )
+            opening_call = parsed_opening_call
         if ("call" in signal) == ("call_above" in signal):
             raise ValueError(
                 f"Public signal {index} must define exactly one of call "
@@ -1301,6 +1322,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 rejects_fit,
                 sets_auction_strength,
                 establishes_invitation,
+                opening_call,
             )
         )
     return tuple(signals)
@@ -1907,6 +1929,7 @@ def _matches_module_opening(
         context,
         module.partner_opening_calls,
         module.uncontested_partner_opening,
+        module.unpassed_responder,
     )
 
 
@@ -2158,6 +2181,11 @@ def _public_signal_matches(
         None,
     )
     if opening_index is None:
+        return False
+    if (
+        signal.opening_call is not None
+        and context.auction[opening_index].call != signal.opening_call
+    ):
         return False
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
@@ -2481,6 +2509,7 @@ def _matches_partner_opening(
     context: DecisionContext,
     opening_calls: frozenset[Bid] | None,
     require_uncontested: bool,
+    require_unpassed_responder: bool,
 ) -> bool:
     if opening_calls is None:
         return True
@@ -2507,6 +2536,13 @@ def _matches_partner_opening(
         for entry in context.auction[opening_index + 1 :]
     ):
         return False
+    if require_unpassed_responder:
+        responder = opening_entry.seat.next.next
+        if any(
+            entry.seat is responder and entry.call is PassCall.PASS
+            for entry in context.auction[:opening_index]
+        ):
+            return False
     return True
 
 
