@@ -195,6 +195,19 @@ class SchulerShiftTests(unittest.TestCase):
             ("1S", "2C", "2S", (2, 2, 3, 6), "3C"),
             ("1S", "2C", "2S", (2, 3, 3, 5), "2NT"),
             ("1S", "2C", "3C", (1, 3, 4, 5), "3D"),
+            # After a six-card major rebid, 3D promises five clubs.
+            ("1S", "2C", "2NT", (1, 4, 4, 4), "3NT"),
+            ("1H", "2C", "2NT", (4, 1, 4, 4), "3NT"),
+            ("1S", "2C", "2NT", (1, 3, 4, 5), "3D"),
+            ("1H", "2C", "2NT", (3, 1, 4, 5), "3D"),
+            ("1S", "2C", "2NT", (1, 3, 5, 4), "3NT"),
+            ("1H", "2C", "2NT", (3, 1, 5, 4), "3NT"),
+            ("1S", "2C", "2NT", (1, 4, 3, 5), "3H"),
+            ("1H", "2C", "2NT", (4, 1, 3, 5), "3S"),
+            ("1S", "2C", "2NT", (2, 2, 4, 5), "3S"),
+            ("1H", "2C", "2NT", (2, 2, 4, 5), "3H"),
+            ("1S", "2C", "2NT", (1, 2, 4, 6), "3C"),
+            ("1H", "2C", "2NT", (2, 1, 4, 6), "3C"),
             # The fourth-suit exception, including both six-card orderings.
             ("1S", "2C", "2H", (1, 3, 4, 5), "2NT"),
             ("1S", "2D", "2H", (1, 2, 5, 5), "2NT"),
@@ -212,6 +225,21 @@ class SchulerShiftTests(unittest.TestCase):
                     HandProfile(15, shape),
                 )
                 self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_three_diamonds_after_two_notrump_promises_clubs(self) -> None:
+        for opening in ("1H", "1S"):
+            with self.subTest(opening=opening):
+                context = _context(
+                    (_bid(opening), PassCall.PASS, _bid("2C"), PassCall.PASS,
+                     _bid("2NT"), PassCall.PASS, _bid("3D"), PassCall.PASS),
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(
+                    state.fit_states[Denomination.CLUBS].partner_length.minimum, 5
+                )
+                self.assertEqual(
+                    state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 4
+                )
 
     def test_responder_major_fit_bids_are_public(self) -> None:
         for opening, response, rebid, fit_bid, major in (

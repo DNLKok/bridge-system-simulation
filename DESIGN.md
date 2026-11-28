@@ -183,10 +183,12 @@ On responder's next turn, a known major fit is bid at the cheapest level,
 choosing the cheapest major when both fit; that bid establishes the fit.
 Otherwise responder bids the cheapest natural unbid suit with four cards or
 rebids their initial suit with six, and bids the cheapest NT only if neither
-applies. When opener has shown a second suit and responder has at least five
-cards in their first suit and four in the fourth suit, NT instead competes by
-price with the fourth suit. If NT is cheaper, a six-card rebid still takes
-priority over it.
+applies. After 1M-2C; 2NT, 3D requires at least five clubs as well as four
+diamonds; with a singleton in opener's major and 4-4-4 in the other suits,
+responder bids 3NT instead. When opener has shown a second suit and responder
+has at least five cards in their first suit and four in the fourth suit, NT
+instead competes by price with the fourth suit. If NT is cheaper, a six-card
+rebid still takes priority over it.
 
 On opener's third turn, an unconfirmed known major fit is shown first.
 Otherwise, if no major fit is known, opener bids a previously bid major with

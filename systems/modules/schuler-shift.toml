@@ -508,9 +508,14 @@ call = "3C"
 when = { opening_call = "1H", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { clubs = { min = 6 } } }
 
 [[rules]]
+id = "1h-2c-2nt-4441-notrump"
+call = "3NT"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], shapes = ["4441"] }
+
+[[rules]]
 id = "1h-2c-2nt-new-diamonds"
 call = "3D"
-when = { opening_call = "1H", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { diamonds = { min = 4 } } }
+when = { opening_call = "1H", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } } }
 
 [[rules]]
 id = "1h-2c-2nt-new-spades"
@@ -810,9 +815,14 @@ call = "3C"
 when = { opening_call = "1S", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { clubs = { min = 6 } } }
 
 [[rules]]
+id = "1s-2c-2nt-4441-notrump"
+call = "3NT"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], shapes = ["4441"] }
+
+[[rules]]
 id = "1s-2c-2nt-new-diamonds"
 call = "3D"
-when = { opening_call = "1S", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { diamonds = { min = 4 } } }
+when = { opening_call = "1S", after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"], suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } } }
 
 [[rules]]
 id = "1s-2c-2nt-new-hearts"
