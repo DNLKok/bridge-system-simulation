@@ -28,6 +28,7 @@ from bridge_sim.standard_test import (
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
+    _double_dummy_table_html,
     _load_report_deals,
     _render_pdf,
     _report_html,
@@ -85,6 +86,20 @@ def _statistics_board(board_number: int) -> PBNBoard:
 
 
 class StandardTestReportTests(unittest.TestCase):
+    def test_double_dummy_rows_group_partnerships(self) -> None:
+        values = {Seat.NORTH: 1, Seat.SOUTH: 2, Seat.EAST: 3, Seat.WEST: 4}
+        trick_table = {
+            denomination: values for denomination in Denomination
+        }
+        html = _double_dummy_table_html(trick_table)
+        expected_rows = "".join(
+            f'<tr><th scope="row">{seat.value}</th>'
+            + f"<td>{values[seat]}</td>" * len(Denomination)
+            + "</tr>"
+            for seat in (Seat.NORTH, Seat.SOUTH, Seat.EAST, Seat.WEST)
+        )
+        self.assertIn(f"<tbody>{expected_rows}</tbody>", html)
+
     def test_predealt_report_reuses_and_archives_exact_deals(self) -> None:
         board = _statistics_board(1)
         settings = replace(

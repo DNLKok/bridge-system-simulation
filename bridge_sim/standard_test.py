@@ -1428,7 +1428,7 @@ def _double_dummy_table_html(trick_table: _TrickTable) -> str:
             for denomination, _ in strains
         )
         + "</tr>"
-        for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+        for seat in (Seat.NORTH, Seat.SOUTH, Seat.EAST, Seat.WEST)
     )
     return f"""\
 <section class="double-dummy">

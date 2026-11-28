@@ -210,7 +210,8 @@ which are also listed separately. Statistics that require double-dummy results
 are calculated in one batch with the workspace `TablesPBN4` solver. Each deal
 shows a compass hand diagram, a double-dummy tricks table, the PAR score from
 North-South's perspective with all tied PAR contracts, and its complete
-auction. Double-dummy tables are included for passed-out deals as well. PDF
+auction. Double-dummy tables list North and South first, followed by East and
+West, and are included for passed-out deals as well. PDF
 rendering requires Chromium on `PATH`.
 
 ### Conditional auction tests
