@@ -107,6 +107,17 @@ class StandardTestSettings:
     output_directory: Path
     condition_label: str | None = None
     auction_prefix: tuple[AuctionEntry, ...] = ()
+    auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
+
+    @property
+    def auction_prefix_options(
+        self,
+    ) -> tuple[tuple[AuctionEntry, ...], ...]:
+        if self.auction_prefix_alternatives:
+            return self.auction_prefix_alternatives
+        if self.auction_prefix:
+            return (self.auction_prefix,)
+        return ()
 
 
 @dataclass(frozen=True)
@@ -177,26 +188,61 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         )
     condition_label: str | None = None
     auction_prefix: tuple[AuctionEntry, ...] = ()
+    auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
     if condition is not None:
-        if not isinstance(condition, dict) or set(condition) != {
-            "label",
-            "auction",
-        }:
+        if not isinstance(condition, dict):
             raise ValueError(
-                "The condition section must define exactly label and auction."
+                "The condition section must define a label and auction prefix."
+            )
+        if set(condition) not in (
+            {"label", "auction"},
+            {"label", "auction_any"},
+        ):
+            raise ValueError(
+                "The condition section must define label and exactly one of "
+                "auction or auction_any."
             )
         condition_label = _system_abbreviation(
             condition["label"],
             "condition.label",
         )
-        raw_auction = condition["auction"]
-        if (
-            not isinstance(raw_auction, list)
-            or not raw_auction
-            or any(not isinstance(entry, str) for entry in raw_auction)
-        ):
-            raise ValueError("condition.auction must be a non-empty array of calls.")
-        auction_prefix = _parse_auction_prefix(raw_auction)
+        if "auction" in condition:
+            raw_auction = condition["auction"]
+            if (
+                not isinstance(raw_auction, list)
+                or not raw_auction
+                or any(not isinstance(entry, str) for entry in raw_auction)
+            ):
+                raise ValueError(
+                    "condition.auction must be a non-empty array of calls."
+                )
+            auction_prefix = _parse_auction_prefix(raw_auction)
+        else:
+            raw_auctions = condition["auction_any"]
+            if (
+                not isinstance(raw_auctions, list)
+                or not raw_auctions
+                or any(
+                    not isinstance(auction, list)
+                    or not auction
+                    or any(not isinstance(entry, str) for entry in auction)
+                    for auction in raw_auctions
+                )
+            ):
+                raise ValueError(
+                    "condition.auction_any must be a non-empty array of "
+                    "non-empty call arrays."
+                )
+            auction_prefix_alternatives = tuple(
+                _parse_auction_prefix(auction)
+                for auction in raw_auctions
+            )
+            if len(set(auction_prefix_alternatives)) != len(
+                auction_prefix_alternatives
+            ):
+                raise ValueError(
+                    "condition.auction_any must not repeat a prefix."
+                )
 
     deal_count = _integer_setting(simulation, "deal_count", minimum=1)
     decision_simulation_n = _integer_setting(
@@ -245,6 +291,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         ),
         condition_label=condition_label,
         auction_prefix=auction_prefix,
+        auction_prefix_alternatives=auction_prefix_alternatives,
     )
 
 
@@ -274,7 +321,7 @@ def _run_standard_test(
     if predealt_boards is None:
         predealt_boards = _load_cached_deals(settings)
 
-    if settings.auction_prefix:
+    if settings.auction_prefix_options:
         if predealt_boards is None:
             results, dealer_seeds = _run_conditional_auctions(
                 settings,
@@ -292,7 +339,7 @@ def _run_standard_test(
                 north_south,
                 east_west,
             )
-            _validate_auction_prefix(results, settings.auction_prefix)
+            _validate_auction_prefix(results, settings.auction_prefix_options)
             dealer_seeds = tuple(
                 board.seed if board.seed is not None else settings.seed
                 for board in boards
@@ -407,17 +454,20 @@ def _validate_predealt_boards(
 
 def _validate_auction_prefix(
     results: Sequence[BoardAuction],
-    auction_prefix: Sequence[AuctionEntry],
+    auction_prefixes: Sequence[Sequence[AuctionEntry]],
 ) -> None:
     for result in results:
-        expected = _conditional_prefix_for_dealer(
-            auction_prefix,
-            result.board.dealer,
+        expected_prefixes = tuple(
+            _conditional_prefix_for_dealer(prefix, result.board.dealer)
+            for prefix in auction_prefixes
         )
-        if result.auction.entries[: len(expected)] != expected:
+        if not any(
+            result.auction.entries[: len(expected)] == expected
+            for expected in expected_prefixes
+        ):
             raise ValueError(
                 f"Replay board {result.board.board_number} does not produce "
-                "the requested auction prefix with the configured systems."
+                "any requested auction prefix with the configured systems."
             )
 
 
@@ -433,9 +483,14 @@ def _load_report_deals(path: str | Path) -> tuple[PBNBoard, ...]:
 
 
 def _auction_prefix_tag(settings: StandardTestSettings) -> str:
-    return " ".join(
-        f"{entry.seat.value}:{entry.call}" for entry in settings.auction_prefix
+    return " OR ".join(
+        _format_auction_prefix(prefix)
+        for prefix in settings.auction_prefix_options
     )
+
+
+def _format_auction_prefix(prefix: Sequence[AuctionEntry]) -> str:
+    return " ".join(f"{entry.seat.value}:{entry.call}" for entry in prefix)
 
 
 def _deal_cache_path(settings: StandardTestSettings) -> Path:
@@ -525,8 +580,8 @@ def _run_conditional_auctions(
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
 ) -> tuple[tuple[BoardAuction, ...], tuple[int, ...]]:
-    if not settings.auction_prefix:
-        raise ValueError("A conditional test requires a non-empty auction prefix.")
+    if not settings.auction_prefix_options:
+        raise ValueError("A conditional test requires an auction prefix.")
 
     provider = DealerProvider()
     results: list[BoardAuction] = []
@@ -534,96 +589,118 @@ def _run_conditional_auctions(
     seen_deals: set[tuple[tuple[str, ...], ...]] = set()
     for board_number in range(1, settings.deal_count + 1):
         dealer, vulnerability = _standard_rotation(board_number)
-        expected_prefix = _conditional_prefix_for_dealer(
-            settings.auction_prefix,
-            dealer,
+        expected_prefixes = tuple(
+            _conditional_prefix_for_dealer(prefix, dealer)
+            for prefix in settings.auction_prefix_options
         )
-        conditions = _conditional_dealer_conditions(
-            expected_prefix,
-            dealer,
-            vulnerability,
-            north_south,
-            east_west,
-        )
-        accepted = False
-        for attempt in range(_CONDITIONAL_MAX_ATTEMPTS):
-            generation_seed = (
-                settings.seed
-                + (board_number - 1) * _CONDITIONAL_MAX_ATTEMPTS
-                + attempt
-            )
-            script = _conditional_dealer_script(
+        condition_groups = tuple(
+            _conditional_dealer_conditions(
+                expected_prefix,
                 dealer,
                 vulnerability,
-                conditions,
+                north_south,
+                east_west,
             )
-            with tempfile.TemporaryDirectory(
-                prefix="bridge-conditional-test-"
-            ) as directory:
-                dealer_script = Path(directory) / "condition.dealer"
-                dealer_script.write_text(script, encoding="utf-8")
-                generated = tuple(
-                    provider.generate(dealer_script, seed=generation_seed)
-                )
-            if not generated:
-                raise RuntimeError(
-                    f"Dealer produced no deals for board {board_number}."
-                )
-            if len(generated) != 1:
-                raise RuntimeError(
-                    f"Dealer produced {len(generated)} deals; expected one."
-                )
-            candidate = generated[0]
-            if candidate.seed != generation_seed:
-                raise RuntimeError(
-                    "Dealer output did not retain the requested conditional-test seed."
-                )
-
-            tags = dict(candidate.tags)
-            tags["Board"] = str(board_number)
-            candidate = _apply_standard_rotation(
-                replace(
-                    candidate,
-                    board_number=board_number,
-                    tags=tags,
-                )
-            )
-            fingerprint = tuple(
-                candidate.hands[seat].suits
-                for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
-            )
-            if fingerprint in seen_deals:
-                continue
-
-            prefix_matches = _matches_prefix_without_simulation(
-                candidate,
+            for expected_prefix in expected_prefixes
+        )
+        accepted = False
+        alternative_count = len(expected_prefixes)
+        for attempt in range(_CONDITIONAL_MAX_ATTEMPTS):
+            for alternative_index, (
                 expected_prefix,
-                north_south,
-                east_west,
-            )
-            if prefix_matches is False:
-                continue
-            auction = run_auction(
-                candidate,
-                north_south,
-                east_west,
-                dealer=dealer,
-                vulnerability=vulnerability,
-                simulation_n=settings.decision_simulation_n,
-                simulation_seed=settings.seed,
-            )
-            if tuple(auction.entries[: len(expected_prefix)]) != expected_prefix:
-                continue
+                conditions,
+            ) in enumerate(zip(expected_prefixes, condition_groups)):
+                generation_seed = (
+                    settings.seed
+                    + (board_number - 1)
+                    * _CONDITIONAL_MAX_ATTEMPTS
+                    * alternative_count
+                    + attempt * alternative_count
+                    + alternative_index
+                )
+                script = _conditional_dealer_script(
+                    dealer,
+                    vulnerability,
+                    conditions,
+                )
+                with tempfile.TemporaryDirectory(
+                    prefix="bridge-conditional-test-"
+                ) as directory:
+                    dealer_script = Path(directory) / "condition.dealer"
+                    dealer_script.write_text(script, encoding="utf-8")
+                    generated = tuple(
+                        provider.generate(dealer_script, seed=generation_seed)
+                    )
+                if not generated:
+                    raise RuntimeError(
+                        f"Dealer produced no deals for board {board_number}."
+                    )
+                if len(generated) != 1:
+                    raise RuntimeError(
+                        f"Dealer produced {len(generated)} deals; expected one."
+                    )
+                candidate = generated[0]
+                if candidate.seed != generation_seed:
+                    raise RuntimeError(
+                        "Dealer output did not retain the requested "
+                        "conditional-test seed."
+                    )
 
-            seen_deals.add(fingerprint)
-            results.append(BoardAuction(candidate, auction))
-            dealer_seeds.append(generation_seed)
-            accepted = True
-            break
+                tags = dict(candidate.tags)
+                tags["Board"] = str(board_number)
+                candidate = _apply_standard_rotation(
+                    replace(
+                        candidate,
+                        board_number=board_number,
+                        tags=tags,
+                    )
+                )
+                fingerprint = tuple(
+                    candidate.hands[seat].suits
+                    for seat in (
+                        Seat.NORTH,
+                        Seat.EAST,
+                        Seat.SOUTH,
+                        Seat.WEST,
+                    )
+                )
+                if fingerprint in seen_deals:
+                    continue
+
+                prefix_matches = _matches_prefix_without_simulation(
+                    candidate,
+                    expected_prefix,
+                    north_south,
+                    east_west,
+                )
+                if prefix_matches is False:
+                    continue
+                auction = run_auction(
+                    candidate,
+                    north_south,
+                    east_west,
+                    dealer=dealer,
+                    vulnerability=vulnerability,
+                    simulation_n=settings.decision_simulation_n,
+                    simulation_seed=settings.seed,
+                )
+                if (
+                    tuple(auction.entries[: len(expected_prefix)])
+                    != expected_prefix
+                ):
+                    continue
+
+                seen_deals.add(fingerprint)
+                results.append(BoardAuction(candidate, auction))
+                dealer_seeds.append(generation_seed)
+                accepted = True
+                break
+            if accepted:
+                break
         if not accepted:
             raise RuntimeError(
                 f"Could not generate board {board_number} matching the "
-                f"configured auction prefix after "
+                f"configured auction prefix(es) after "
                 f"{_CONDITIONAL_MAX_ATTEMPTS} attempts."
             )
 
@@ -1145,16 +1222,22 @@ def _report_html(
     )
     condition_details = ""
     seed_label = "Dealer seed"
-    if settings.auction_prefix:
+    if settings.auction_prefix_options:
         seed_label = "Simulation seed"
-        prefix_text = " ".join(
-            f"{entry.seat.value}:{entry.call}" for entry in settings.auction_prefix
+        prefix_noun = (
+            "prefix"
+            if len(settings.auction_prefix_options) == 1
+            else "prefixes"
         )
-        subtitle = f"Conditional test for auction prefix {prefix_text}"
+        prefix_text = " OR ".join(
+            _format_auction_prefix(prefix)
+            for prefix in settings.auction_prefix_options
+        )
+        subtitle = f"Conditional test for auction {prefix_noun} {prefix_text}"
         condition_details = (
             '<p class="setting"><span class="label">Condition label:</span> '
             f"{html.escape(settings.condition_label or '')}</p>\n"
-            '<p class="setting"><span class="label">Required auction prefix:</span> '
+            f'<p class="setting"><span class="label">Required auction {prefix_noun}:</span> '
             f"{html.escape(prefix_text)}</p>\n"
         )
         if dealer_seeds is not None:
@@ -1487,6 +1570,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.auction_prefix is not None:
         prefix = _parse_auction_prefix(arguments.auction_prefix)
         overrides["auction_prefix"] = prefix
+        overrides["auction_prefix_alternatives"] = ()
         overrides["condition_label"] = _auction_condition_label(prefix)
     if arguments.seed is not None:
         overrides["seed"] = _integer_setting(

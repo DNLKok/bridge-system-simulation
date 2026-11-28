@@ -22,6 +22,7 @@ from bridge_sim.standard_test import (
     _ReportStatistic,
     _build_report_statistics,
     _auction_headers,
+    _auction_prefix_tag,
     _auction_rows,
     _calculate_report_statistics,
     _conditional_dealer_conditions,
@@ -33,6 +34,7 @@ from bridge_sim.standard_test import (
     _output_filename,
     _run_standard_test,
     _standard_rotation,
+    _validate_auction_prefix,
     _write_report_deals,
     load_settings,
     main,
@@ -43,6 +45,7 @@ from bridge_sim.systems import load_system
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "simulation" / "standard-test.toml"
 CONDITIONAL_CONFIG = ROOT / "simulation" / "conditional-test.toml"
+CONDITIONAL_ALTERNATIVES_CONFIG = ROOT / "simulation" / "2-1-gf-1d-report.toml"
 
 
 def _statistics_board(board_number: int) -> PBNBoard:
@@ -382,6 +385,78 @@ class StandardTestReportTests(unittest.TestCase):
             _output_filename(settings, timestamp),
             "20261128_101242_NS-SJ_EW-PASS_COND-SJ-2S.pdf",
         )
+
+    def test_conditional_alternatives_load_and_validate_either_opening_seat(self) -> None:
+        settings = load_settings(CONDITIONAL_ALTERNATIVES_CONFIG)
+        self.assertEqual(settings.deal_count, 32)
+        self.assertEqual(
+            tuple(
+                tuple((entry.seat, str(entry.call)) for entry in prefix)
+                for prefix in settings.auction_prefix_options
+            ),
+            (
+                ((Seat.NORTH, "1D"),),
+                ((Seat.SOUTH, "1D"),),
+            ),
+        )
+        self.assertEqual(_auction_prefix_tag(settings), "N:1D OR S:1D")
+
+        north_opening = BoardAuction(
+            _statistics_board(1),
+            AuctionResult(
+                (AuctionEntry(Seat.NORTH, Bid(1, Denomination.DIAMONDS)),),
+                None,
+            ),
+        )
+        _validate_auction_prefix(
+            (north_opening,),
+            settings.auction_prefix_options,
+        )
+
+        with self.assertRaisesRegex(ValueError, "any requested auction prefix"):
+            _validate_auction_prefix(
+                (
+                    BoardAuction(
+                        _statistics_board(1),
+                        AuctionResult(
+                            (AuctionEntry(Seat.NORTH, PassCall.PASS),),
+                            None,
+                        ),
+                    ),
+                ),
+                settings.auction_prefix_options,
+            )
+
+    def test_conditional_alternatives_generate_separate_dealer_scripts(self) -> None:
+        settings = load_settings(CONDITIONAL_ALTERNATIVES_CONFIG)
+        dealer = Seat.EAST
+        prefixes = tuple(
+            _conditional_prefix_for_dealer(prefix, dealer)
+            for prefix in settings.auction_prefix_options
+        )
+        systems = load_system(settings.north_south_system)
+        pass_system = load_system(settings.east_west_system)
+        scripts = []
+        for prefix in prefixes:
+            conditions = _conditional_dealer_conditions(
+                prefix,
+                dealer,
+                Vulnerability.NONE,
+                systems,
+                pass_system,
+            )
+            script = _conditional_dealer_script(
+                dealer,
+                Vulnerability.NONE,
+                conditions,
+            )
+            scripts.append(script)
+            condition_line = next(
+                line for line in script.splitlines()
+                if line.startswith("condition ")
+            )
+            self.assertNotIn(" || ", condition_line)
+        self.assertEqual(len(scripts), 2)
 
     def test_conditional_prefix_adds_leading_passes_for_rotated_dealers(self) -> None:
         settings = load_settings(CONDITIONAL_CONFIG)
