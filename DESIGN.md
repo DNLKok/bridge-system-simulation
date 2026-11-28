@@ -124,10 +124,15 @@ The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 show 10-11 HCP and at least five cards in the suit; over a major they deny
 three-card support. One-level suit responses take priority, and otherwise the
 longest qualifying 2/1 suit is bid, with the higher suit winning ties. These
-responses do not establish game force. Three-level jumps, including weak major
-jump raises, require an unpassed responder, except for the 1H-3S splinter.
+responses do not establish game force. Three-level jumps require an unpassed
+responder, except for the weak major jump raises, the 1D-3D raise and the
+1H-3S splinter. The major jump raises show 0-5 HCP and at least four-card
+support for passed and unpassed responders.
 The weak 1D-2NT diamond raise follows the weak 1D-2H and 1D-2S jump-shift
-priorities.
+priorities. The 1D-2D raise is game forcing with an unpassed responder; by a
+passed hand it shows 10-11 HCP and at least three diamonds, takes priority over
+2C but not a one-level major response, and does not establish game force.
+The 1D-3D raise shows 6-9 HCP and at least four diamonds for either hand.
 
 For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
 or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,

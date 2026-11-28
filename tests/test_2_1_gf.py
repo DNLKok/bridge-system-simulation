@@ -293,7 +293,6 @@ class TwoOverOneGFTests(unittest.TestCase):
 
     def test_jump_shifts_and_same_suit_raises_do_not_establish_game_force(self) -> None:
         cases = (
-            ("1D", "2D"),
             ("1D", "2H"),
             ("1D", "2S"),
             ("1H", "2H"),
@@ -318,6 +317,63 @@ class TwoOverOneGFTests(unittest.TestCase):
                     state.auction_strength,
                     AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
                 )
+
+    def test_one_diamond_two_diamonds_force_depends_on_responder(self) -> None:
+        for passed in (False, True):
+            with self.subTest(passed=passed):
+                prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
+                response_context = _context(
+                    prefix + (_bid("1D"), PassCall.PASS),
+                    HandProfile(10 if passed else 12, (2, 3, 4, 4)),
+                )
+                decision = self.module.choose(response_context)
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), "2D")
+                state = _context_with_public_signals(
+                    _context(prefix + (_bid("1D"), PassCall.PASS,
+                                       _bid("2D"), PassCall.PASS)),
+                    (self.module,),
+                )
+                expected = (
+                    AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+                    if passed else AuctionStrength.GAME_FORCING
+                )
+                self.assertEqual(state.auction_strength, expected)
+
+    def test_competitive_one_diamond_two_diamonds_is_not_game_forcing(self) -> None:
+        context = _context(
+            (_bid("1D"), DoubleCall.DOUBLE, _bid("2D"), PassCall.PASS)
+        )
+        state = _context_with_public_signals(context, (self.module,))
+        self.assertEqual(
+            state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+        )
+
+    def test_one_diamond_jump_raise_for_passed_and_unpassed_responder(self) -> None:
+        hand = HandProfile(9, (2, 2, 4, 5))
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            with self.subTest(passed=bool(prefix)):
+                decision = self.module.choose(
+                    _context(prefix + (_bid("1D"), PassCall.PASS), hand)
+                )
+                self.assertIsNotNone(decision)
+                self.assertEqual(str(decision.call), "3D")
+
+    def test_board_seven_passed_responder_now_raises_to_three_diamonds(self) -> None:
+        context = DecisionContext(
+            hand=HandProfile(9, (2, 2, 4, 5)),
+            auction=(
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, _bid("1D")),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+            ),
+            legal_calls=LEGAL_CALLS,
+            seat=Seat.SOUTH,
+            dealer=Seat.SOUTH,
+            vulnerability=Vulnerability.ALL,
+        )
+        self.assertEqual(str(load_system(SYSTEM_PATH).choose_call(context)), "3D")
 
     def test_splinters_establish_game_force_and_major_fit(self) -> None:
         cases = (
@@ -594,6 +650,11 @@ class TwoOverOneGFTests(unittest.TestCase):
         cases = (
             ("1D", 10, (3, 3, 2, 5), "2C"),
             ("1D", 11, (3, 2, 2, 6), "2C"),
+            ("1D", 10, (2, 2, 3, 6), "2D"),
+            ("1D", 11, (2, 2, 4, 5), "2D"),
+            ("1D", 9, (2, 3, 3, 5), "1NT"),
+            ("1D", 12, (2, 3, 4, 4), None),
+            ("1D", 10, (4, 1, 3, 5), "1S"),
             ("1H", 10, (2, 2, 4, 5), "2C"),
             ("1H", 11, (2, 2, 5, 4), "2D"),
             ("1S", 10, (2, 3, 3, 5), "2C"),
@@ -626,14 +687,20 @@ class TwoOverOneGFTests(unittest.TestCase):
                     expected,
                 )
 
-    def test_three_level_jumps_except_splinter_are_disabled_for_passed_responder(self) -> None:
+    def test_passed_hand_three_level_jump_exceptions(self) -> None:
         cases = (
-            ("1H", 0, (3, 4, 3, 3), None),
-            ("1S", 0, (4, 3, 3, 3), None),
+            ("1H", 0, (3, 4, 3, 3), "3H"),
+            ("1S", 0, (4, 3, 3, 3), "3S"),
+            ("1H", 5, (6, 4, 2, 1), "3H"),
+            ("1S", 5, (4, 3, 3, 3), "3S"),
+            ("1H", 6, (3, 4, 3, 3), "2H"),
+            ("1S", 6, (4, 3, 3, 3), "2S"),
+            ("1H", 5, (3, 3, 3, 4), None),
+            ("1S", 5, (3, 3, 3, 4), None),
             ("1H", 12, (1, 4, 4, 4), "3S"),
             ("1H", 12, (0, 4, 5, 4), "3S"),
             ("1H", 12, (2, 4, 4, 3), "2NT"),
-            ("1D", 8, (3, 3, 4, 3), "1NT"),
+            ("1D", 8, (3, 3, 4, 3), "3D"),
             ("1D", 10, (3, 3, 1, 6), "2C"),
             ("1H", 10, (1, 2, 4, 6), "2C"),
             ("1H", 10, (0, 1, 6, 6), "2D"),
@@ -718,7 +785,7 @@ class TwoOverOneGFTests(unittest.TestCase):
         self.assertIn("hearts(south) < 4", expression)
 
     def test_same_suit_two_level_raises_do_not_establish_game_force(self) -> None:
-        for opening in ("1D", "1H", "1S"):
+        for opening in ("1H", "1S"):
             response = f"2{opening[1]}"
             with self.subTest(opening=opening, response=response):
                 context = _context(
