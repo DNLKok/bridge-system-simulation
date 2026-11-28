@@ -34,6 +34,47 @@ python -m pip install -r requirements.txt
 Standard report PDFs are rendered in-process with WeasyPrint; Chromium is not
 required.
 
+## Running reproducible standard reports
+
+Pass system TOML paths, an optional auction prefix, a fixed seed, and optional
+simulation sizes directly to the report command:
+
+```sh
+python -m bridge_sim.standard_test \
+  --ns-system systems/standard-stayman-jacoby.toml \
+  --ew-system systems/standard-stayman-jacoby.toml \
+  --auction-prefix N:1NT E:PASS S:2S \
+  --seed 1795878529 \
+  --deal-count 64 \
+  --decision-simulation-n 64
+```
+
+The auction prefix uses clockwise `SEAT:CALL` entries. Omit it for an
+unconditional standard run. Deal count and decision simulation size default
+from `simulation/standard-test.toml`.
+
+Every report also saves the exact generated PBN deals beside the PDF using the
+same filename stem. To replay those deals with current bidding rules, pass
+that PBN file with `--replay-deals`; the board count and run seed are read from
+the archive unless overridden:
+
+```sh
+python -m bridge_sim.standard_test \
+  --ns-system systems/standard-stayman-jacoby.toml \
+  --ew-system systems/standard-stayman-jacoby.toml \
+  --auction-prefix N:1NT E:PASS S:2S \
+  --replay-deals "reports/<previous-report-stem>.pbn"
+```
+
+A fixed seed makes runs repeatable with the same Dealer, solver, systems, and
+simulation settings. Within the same workspace, the runner also caches deal
+sets by seed, board count, and auction prefix, so repeating those inputs reuses
+the exact boards even if the bidding systems have changed. Change the seed to
+request a new deal set. For exact deal identity in another workspace, replay
+the saved PBN archive; replace the PBN path above with the sidecar from the
+earlier matching run. The PDF includes its generation time, so the file bytes
+themselves will differ between runs.
+
 TOML parsing uses Python's standard-library `tomllib` (Python 3.11 or newer).
 Schema version 2 system files explicitly set `out_of_book` to either `"never"`
 or `"when_no_rule_matches"`. An in-book 1NT system uses

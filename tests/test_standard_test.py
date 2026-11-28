@@ -1,6 +1,9 @@
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timezone
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,11 +27,15 @@ from bridge_sim.standard_test import (
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
+    _load_report_deals,
     _render_pdf,
     _report_html,
     _output_filename,
+    _run_standard_test,
     _standard_rotation,
+    _write_report_deals,
     load_settings,
+    main,
 )
 from bridge_sim.systems import load_system
 
@@ -75,6 +82,124 @@ def _statistics_board(board_number: int) -> PBNBoard:
 
 
 class StandardTestReportTests(unittest.TestCase):
+    def test_predealt_report_reuses_and_archives_exact_deals(self) -> None:
+        board = _statistics_board(1)
+        settings = replace(
+            load_settings(CONFIG),
+            deal_count=1,
+            seed=12345,
+            north_south_system=ROOT / "systems/always-pass.toml",
+            north_south_abbreviation="AP",
+            east_west_system=ROOT / "systems/always-pass.toml",
+            east_west_abbreviation="AP",
+        )
+        trick_table = {
+            denomination: {seat: 7 for seat in Seat}
+            for denomination in Denomination
+        }
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(settings, output_directory=Path(directory))
+            output = Path(directory) / "report.pdf"
+            with (
+                patch("bridge_sim.standard_test.DealerProvider") as dealer_provider,
+                patch(
+                    "bridge_sim.standard_test._calculate_report_trick_tables",
+                    return_value={board.board_number: trick_table},
+                ),
+                patch(
+                    "bridge_sim.standard_test._calculate_report_statistics",
+                    return_value=(),
+                ),
+                patch("bridge_sim.standard_test._render_pdf"),
+            ):
+                _run_standard_test(
+                    settings,
+                    output=output,
+                    predealt_boards=(board,),
+                )
+                cached_output = Path(directory) / "cached-report.pdf"
+                _run_standard_test(settings, output=cached_output)
+
+            dealer_provider.assert_not_called()
+            archived, = _load_report_deals(output.with_suffix(".pbn"))
+            self.assertEqual(archived.hands, board.hands)
+            self.assertEqual(archived.dealer, board.dealer)
+            self.assertEqual(archived.vulnerability, board.vulnerability)
+            self.assertEqual(archived.seed, settings.seed)
+            self.assertEqual(archived.tags["BridgeSimRunSeed"], str(settings.seed))
+            cached, = _load_report_deals(cached_output.with_suffix(".pbn"))
+            self.assertEqual(cached.hands, board.hands)
+
+    def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
+        output = ROOT / "reports" / "cli-test.pdf"
+        with patch(
+            "bridge_sim.standard_test._run_standard_test",
+            return_value=output,
+        ) as run_standard_test, redirect_stdout(StringIO()):
+            main(
+                [
+                    "--ns-system",
+                    str(ROOT / "systems/standard-stayman-jacoby.toml"),
+                    "--ew-system",
+                    str(ROOT / "systems/always-pass.toml"),
+                    "--auction-prefix",
+                    "N:1NT",
+                    "E:PASS",
+                    "S:2S",
+                    "--seed",
+                    "24680",
+                    "--deal-count",
+                    "32",
+                    "--decision-simulation-n",
+                    "128",
+                ]
+            )
+
+        settings = run_standard_test.call_args.args[0]
+        self.assertEqual(settings.north_south_system, ROOT / "systems/standard-stayman-jacoby.toml")
+        self.assertEqual(settings.east_west_system, ROOT / "systems/always-pass.toml")
+        self.assertEqual(settings.north_south_abbreviation, "SSJ")
+        self.assertEqual(settings.east_west_abbreviation, "AP")
+        self.assertEqual(settings.seed, 24680)
+        self.assertEqual(settings.deal_count, 32)
+        self.assertEqual(settings.decision_simulation_n, 128)
+        self.assertEqual(
+            tuple((entry.seat, str(entry.call)) for entry in settings.auction_prefix),
+            (
+                (Seat.NORTH, "1NT"),
+                (Seat.EAST, "PASS"),
+                (Seat.SOUTH, "2S"),
+            ),
+        )
+
+    def test_cli_replays_saved_deals_and_infers_seed_and_count(self) -> None:
+        board = _statistics_board(1)
+        result = BoardAuction(board, AuctionResult((), None))
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(
+                load_settings(CONFIG),
+                deal_count=1,
+                seed=13579,
+                output_directory=Path(directory),
+            )
+            pbn_path = _write_report_deals(
+                (result,),
+                Path(directory) / "previous.pdf",
+                settings,
+            )
+            with patch(
+                "bridge_sim.standard_test._run_standard_test",
+                return_value=Path(directory) / "new.pdf",
+            ) as run_standard_test, redirect_stdout(StringIO()):
+                main(["--replay-deals", str(pbn_path)])
+
+        settings = run_standard_test.call_args.args[0]
+        replayed, = run_standard_test.call_args.kwargs["predealt_boards"]
+        self.assertEqual(settings.deal_count, 1)
+        self.assertEqual(settings.seed, 13579)
+        self.assertEqual(replayed.hands, board.hands)
+
     def test_pdf_renderer_writes_a_pdf(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "report.pdf"

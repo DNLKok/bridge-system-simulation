@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import re
 import tempfile
@@ -16,7 +17,7 @@ from weasyprint import HTML
 
 from .auction import run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT
-from .deals import DealerProvider, PBNBoard, Vulnerability
+from .deals import DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from .dds import TablesPBN4Solver
 from .model import (
     AuctionEntry,
@@ -195,18 +196,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
             or any(not isinstance(entry, str) for entry in raw_auction)
         ):
             raise ValueError("condition.auction must be a non-empty array of calls.")
-        auction_prefix = tuple(
-            _parse_auction_entry(entry, index)
-            for index, entry in enumerate(raw_auction, start=1)
-        )
-        if any(
-            current.seat is not previous.seat.next
-            for previous, current in zip(auction_prefix, auction_prefix[1:])
-        ):
-            raise ValueError(
-                "Each condition.auction seat must follow the previous seat "
-                "clockwise."
-            )
+        auction_prefix = _parse_auction_prefix(raw_auction)
 
     deal_count = _integer_setting(simulation, "deal_count", minimum=1)
     decision_simulation_n = _integer_setting(
@@ -270,6 +260,7 @@ def _run_standard_test(
     settings: StandardTestSettings,
     *,
     output: str | Path | None = None,
+    predealt_boards: Sequence[PBNBoard] | None = None,
 ) -> Path:
     generated_at = datetime.now().astimezone()
     north_south = load_system(settings.north_south_system)
@@ -280,13 +271,32 @@ def _run_standard_test(
         else settings.output_directory
         / _output_filename(settings, generated_at)
     )
+    if predealt_boards is None:
+        predealt_boards = _load_cached_deals(settings)
 
     if settings.auction_prefix:
-        results, dealer_seeds = _run_conditional_auctions(
-            settings,
-            north_south,
-            east_west,
-        )
+        if predealt_boards is None:
+            results, dealer_seeds = _run_conditional_auctions(
+                settings,
+                north_south,
+                east_west,
+            )
+        else:
+            boards = _validate_predealt_boards(
+                predealt_boards,
+                settings.deal_count,
+            )
+            results = _run_board_auctions(
+                boards,
+                settings,
+                north_south,
+                east_west,
+            )
+            _validate_auction_prefix(results, settings.auction_prefix)
+            dealer_seeds = tuple(
+                board.seed if board.seed is not None else settings.seed
+                for board in boards
+            )
         trick_tables = _calculate_report_trick_tables(results)
         statistics = _calculate_report_statistics(
             results,
@@ -302,42 +312,40 @@ def _run_standard_test(
             trick_tables=trick_tables,
             dealer_seeds=dealer_seeds,
         )
+        _write_report_deals(results, output_path, settings)
         _render_pdf(document, output_path)
         return output_path
 
-    with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
-        dealer_script = Path(directory) / "unrestricted.dealer"
-        dealer_script.write_text(
-            _dealer_script(settings),
-            encoding="utf-8",
-        )
-        generated_boards = tuple(
-            DealerProvider().generate(dealer_script, seed=settings.seed)
+    if predealt_boards is None:
+        with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
+            dealer_script = Path(directory) / "unrestricted.dealer"
+            dealer_script.write_text(
+                _dealer_script(settings),
+                encoding="utf-8",
+            )
+            generated_boards = tuple(
+                DealerProvider().generate(dealer_script, seed=settings.seed)
+            )
+
+        if len(generated_boards) != settings.deal_count:
+            raise RuntimeError(
+                f"Dealer produced {len(generated_boards)} boards; "
+                f"expected {settings.deal_count}."
+            )
+        if any(board.seed != settings.seed for board in generated_boards):
+            raise RuntimeError("Dealer output did not retain the requested seed.")
+        boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
+    else:
+        boards = _validate_predealt_boards(
+            predealt_boards,
+            settings.deal_count,
         )
 
-    if len(generated_boards) != settings.deal_count:
-        raise RuntimeError(
-            f"Dealer produced {len(generated_boards)} boards; "
-            f"expected {settings.deal_count}."
-        )
-    if any(board.seed != settings.seed for board in generated_boards):
-        raise RuntimeError("Dealer output did not retain the requested seed.")
-    boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
-
-    results = tuple(
-        BoardAuction(
-            board,
-            run_auction(
-                board,
-                north_south,
-                east_west,
-                dealer=board.dealer,
-                vulnerability=board.vulnerability,
-                simulation_n=settings.decision_simulation_n,
-                simulation_seed=settings.seed,
-            ),
-        )
-        for board in boards
+    results = _run_board_auctions(
+        boards,
+        settings,
+        north_south,
+        east_west,
     )
     trick_tables = _calculate_report_trick_tables(results)
     statistics = _calculate_report_statistics(
@@ -353,8 +361,163 @@ def _run_standard_test(
         statistics=statistics,
         trick_tables=trick_tables,
     )
+    _write_report_deals(results, output_path, settings)
     _render_pdf(document, output_path)
     return output_path
+
+
+def _run_board_auctions(
+    boards: Sequence[PBNBoard],
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> tuple[BoardAuction, ...]:
+    return tuple(
+        BoardAuction(
+            board,
+            run_auction(
+                board,
+                north_south,
+                east_west,
+                dealer=board.dealer,
+                vulnerability=board.vulnerability,
+                simulation_n=settings.decision_simulation_n,
+                simulation_seed=settings.seed,
+            ),
+        )
+        for board in boards
+    )
+
+
+def _validate_predealt_boards(
+    boards: Sequence[PBNBoard],
+    expected_count: int,
+) -> tuple[PBNBoard, ...]:
+    validated = tuple(boards)
+    if len(validated) != expected_count:
+        raise ValueError(
+            f"Replay deal file contains {len(validated)} boards; "
+            f"expected {expected_count}."
+        )
+    board_numbers = tuple(board.board_number for board in validated)
+    if len(set(board_numbers)) != len(board_numbers):
+        raise ValueError("Replay deal file contains duplicate board numbers.")
+    return validated
+
+
+def _validate_auction_prefix(
+    results: Sequence[BoardAuction],
+    auction_prefix: Sequence[AuctionEntry],
+) -> None:
+    for result in results:
+        expected = _conditional_prefix_for_dealer(
+            auction_prefix,
+            result.board.dealer,
+        )
+        if result.auction.entries[: len(expected)] != expected:
+            raise ValueError(
+                f"Replay board {result.board.board_number} does not produce "
+                "the requested auction prefix with the configured systems."
+            )
+
+
+def _load_report_deals(path: str | Path) -> tuple[PBNBoard, ...]:
+    with Path(path).open(encoding="utf-8") as pbn_file:
+        boards = tuple(parse_pbn(pbn_file))
+    if not boards:
+        raise ValueError(f"Replay deal file contains no PBN boards: {path}")
+    board_numbers = tuple(board.board_number for board in boards)
+    if len(set(board_numbers)) != len(board_numbers):
+        raise ValueError("Replay deal file contains duplicate board numbers.")
+    return boards
+
+
+def _auction_prefix_tag(settings: StandardTestSettings) -> str:
+    return " ".join(
+        f"{entry.seat.value}:{entry.call}" for entry in settings.auction_prefix
+    )
+
+
+def _deal_cache_path(settings: StandardTestSettings) -> Path:
+    cache_key = "\n".join(
+        (
+            "1",
+            str(settings.seed),
+            str(settings.deal_count),
+            _auction_prefix_tag(settings),
+        )
+    )
+    digest = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:16]
+    return (
+        settings.output_directory
+        / ".deal-cache"
+        / f"seed-{settings.seed}-count-{settings.deal_count}-{digest}.pbn"
+    )
+
+
+def _load_cached_deals(
+    settings: StandardTestSettings,
+) -> tuple[PBNBoard, ...] | None:
+    cache_path = _deal_cache_path(settings)
+    if not cache_path.is_file():
+        return None
+    boards = _validate_predealt_boards(
+        _load_report_deals(cache_path),
+        settings.deal_count,
+    )
+    expected_tags = {
+        "BridgeSimRunSeed": str(settings.seed),
+        "BridgeSimDealCount": str(settings.deal_count),
+        "BridgeSimAuctionPrefix": _auction_prefix_tag(settings),
+    }
+    if any(
+        any(board.tags.get(name) != value for name, value in expected_tags.items())
+        for board in boards
+    ):
+        raise ValueError(f"Deal cache metadata does not match: {cache_path}")
+    return boards
+
+
+def _write_report_deals(
+    results: Sequence[BoardAuction],
+    output: Path,
+    settings: StandardTestSettings,
+) -> Path:
+    records: list[str] = []
+    auction_prefix = _auction_prefix_tag(settings)
+    for result in results:
+        board = result.board
+        board_seed = board.seed if board.seed is not None else settings.seed
+        deal = "N:" + " ".join(
+            ".".join(board.hands[seat].suits)
+            for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+        )
+        records.extend(
+            (
+                f'[Event "BridgeSim dealer seed {board_seed}"]',
+                f'[BridgeSimRunSeed "{settings.seed}"]',
+                f'[BridgeSimDealCount "{settings.deal_count}"]',
+                f'[BridgeSimAuctionPrefix "{auction_prefix}"]',
+                f'[Board "{board.board_number}"]',
+                f'[Dealer "{board.dealer.value}"]',
+                f'[Vulnerable "{board.vulnerability.value}"]',
+                f'[Deal "{deal}"]',
+                "",
+            )
+        )
+    pbn_path = output.with_suffix(".pbn")
+    pbn_text = "\n".join(records)
+    _write_text_atomically(pbn_path, pbn_text)
+    _write_text_atomically(_deal_cache_path(settings), pbn_text)
+    return pbn_path
+
+
+def _write_text_atomically(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".bridge-pbn-", dir=path.parent) as temp:
+        temp_path = Path(temp) / path.name
+        temp_path.write_text(text, encoding="utf-8")
+        temp_path.replace(path)
 
 
 def _run_conditional_auctions(
@@ -674,6 +837,37 @@ def _parse_auction_entry(value: str, index: int) -> AuctionEntry:
                 f"Invalid call in condition.auction entry {index}."
             ) from error
     return AuctionEntry(seat, call)
+
+
+def _parse_auction_prefix(values: Sequence[str]) -> tuple[AuctionEntry, ...]:
+    if not values:
+        raise ValueError("The auction prefix must contain at least one call.")
+    entries = tuple(
+        _parse_auction_entry(value, index)
+        for index, value in enumerate(values, start=1)
+    )
+    if any(
+        current.seat is not previous.seat.next
+        for previous, current in zip(entries, entries[1:])
+    ):
+        raise ValueError(
+            "Each auction prefix seat must follow the previous seat clockwise."
+        )
+    return entries
+
+
+def _default_system_abbreviation(path: Path) -> str:
+    words = re.findall(r"[A-Za-z0-9]+", path.stem)
+    abbreviation = "".join(word[0] for word in words)[:16] or "SYS"
+    return _system_abbreviation(abbreviation, "system path")
+
+
+def _auction_condition_label(prefix: Sequence[AuctionEntry]) -> str:
+    auction = " ".join(
+        f"{entry.seat.value}:{entry.call}" for entry in prefix
+    )
+    digest = hashlib.sha256(auction.encode("utf-8")).hexdigest()[:8]
+    return f"AUC-{digest.upper()}"
 
 
 def _output_filename(
@@ -1236,17 +1430,116 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="TOML settings file (default: simulation/standard-test.toml)",
     )
     parser.add_argument(
+        "--north-south-system",
+        "--ns-system",
+        type=Path,
+        help="override the North-South system TOML path",
+    )
+    parser.add_argument(
+        "--east-west-system",
+        "--ew-system",
+        type=Path,
+        help="override the East-West system TOML path",
+    )
+    parser.add_argument(
+        "--auction-prefix",
+        "--auction",
+        nargs="+",
+        metavar="SEAT:CALL",
+        help="condition deals on a clockwise auction prefix",
+    )
+    parser.add_argument("--seed", type=int, help="reproducible simulation seed")
+    parser.add_argument(
+        "--deal-count",
+        type=int,
+        help="number of boards to generate (inferred from --replay-deals if omitted)",
+    )
+    parser.add_argument(
+        "--decision-simulation-n",
+        type=int,
+        help="number of samples for simulation-based bidding decisions",
+    )
+    parser.add_argument(
+        "--replay-deals",
+        type=Path,
+        help="reuse exact PBN deals saved beside a previous report",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         help="override the PDF output path from the settings file",
     )
     arguments = parser.parse_args(argv)
     settings = load_settings(arguments.config)
-    output = _run_standard_test(settings, output=arguments.output)
+    overrides: dict[str, object] = {}
+    if arguments.north_south_system is not None:
+        system_path = arguments.north_south_system.expanduser().resolve()
+        overrides["north_south_system"] = system_path
+        overrides["north_south_abbreviation"] = _default_system_abbreviation(
+            system_path
+        )
+    if arguments.east_west_system is not None:
+        system_path = arguments.east_west_system.expanduser().resolve()
+        overrides["east_west_system"] = system_path
+        overrides["east_west_abbreviation"] = _default_system_abbreviation(
+            system_path
+        )
+    if arguments.auction_prefix is not None:
+        prefix = _parse_auction_prefix(arguments.auction_prefix)
+        overrides["auction_prefix"] = prefix
+        overrides["condition_label"] = _auction_condition_label(prefix)
+    if arguments.seed is not None:
+        overrides["seed"] = _integer_setting(
+            {"seed": arguments.seed},
+            "seed",
+            minimum=0,
+        )
+    if arguments.deal_count is not None:
+        overrides["deal_count"] = _integer_setting(
+            {"deal_count": arguments.deal_count},
+            "deal_count",
+            minimum=1,
+        )
+    if arguments.decision_simulation_n is not None:
+        overrides["decision_simulation_n"] = _integer_setting(
+            {"decision_simulation_n": arguments.decision_simulation_n},
+            "decision_simulation_n",
+            minimum=1,
+        )
+
+    replay_boards = (
+        _load_report_deals(arguments.replay_deals)
+        if arguments.replay_deals is not None
+        else None
+    )
+    if replay_boards is not None:
+        if arguments.deal_count is None:
+            overrides["deal_count"] = len(replay_boards)
+        if arguments.seed is None:
+            run_seed = replay_boards[0].tags.get("BridgeSimRunSeed")
+            if run_seed is not None:
+                try:
+                    overrides["seed"] = _integer_setting(
+                        {"replay run seed": int(run_seed)},
+                        "replay run seed",
+                        minimum=0,
+                    )
+                except ValueError as error:
+                    raise ValueError(
+                        "Replay deal file has an invalid BridgeSimRunSeed tag."
+                    ) from error
+
+    settings = replace(settings, **overrides)
+    output = _run_standard_test(
+        settings,
+        output=arguments.output,
+        predealt_boards=replay_boards,
+    )
     print(
         f"Generated {settings.deal_count} boards with seed {settings.seed}: "
         f"{output}"
     )
+    print(f"Exact deals saved to: {output.with_suffix('.pbn')}")
     return 0
 
 
