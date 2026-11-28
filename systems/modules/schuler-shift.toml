@@ -1119,3 +1119,1113 @@ when = { opening_call = "1S", after_opening_calls = ["PASS", "2H", "PASS", "3D",
 id = "1s-2h-3d-notrump"
 call = "3NT"
 when = { opening_call = "1S", after_opening_calls = ["PASS", "2H", "PASS", "3D", "PASS"] }
+
+# Opener's third bid after responder's Schuler Shift continuation.
+
+[[rules]]
+id = "opener-third-fit-1h-2s-1"
+call = "2S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1s-2s-2"
+call = "2S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1h-3h-3"
+call = "3H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1s-3h-4"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { min = 3 } }
+
+[[rules]]
+id = "opener-third-fit-1s-3h-5"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+]
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "opener-third-fit-1s-3h-6"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1h-3s-7"
+call = "3S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "opener-third-fit-1h-3s-8"
+call = "3S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1s-3s-9"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1h-4h-10"
+call = "4H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { hearts = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1s-4h-11"
+call = "4H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { min = 2 } }
+
+[[rules]]
+id = "opener-third-fit-1s-4h-12"
+call = "4H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { hearts = { min = 3 } }
+
+[[rules]]
+id = "opener-third-fit-1s-4h-13"
+call = "4H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "opener-third-fit-1s-4h-14"
+call = "4H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { hearts = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1h-4s-15"
+call = "4S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "opener-third-fit-1h-4s-16"
+call = "4S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-fit-1s-4s-17"
+call = "4S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { spades = { min = 8 } }
+
+[[rules]]
+id = "opener-third-extra-1s-2s-18"
+call = "2S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+]
+suit_lengths = { hearts = { max = 3 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1h-3h-19"
+call = "3H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 3 } }
+
+[[rules]]
+id = "opener-third-extra-1h-3h-20"
+call = "3H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1h-3h-21"
+call = "3H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 7 }, spades = { max = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3h-22"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 5 }, spades = { max = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1h-3s-23"
+call = "3S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 5 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-24"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { max = 1 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-25"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { max = 1 }, spades = { max = 7, min = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-26"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 2 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-27"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 2 }, spades = { max = 7, min = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-28"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { max = 3 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-29"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+]
+suit_lengths = { hearts = { max = 3 }, spades = { max = 7, min = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-30"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1s-3s-31"
+call = "3S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1h-4h-32"
+call = "4H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 3 } }
+
+[[rules]]
+id = "opener-third-extra-1h-4h-33"
+call = "4H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 6 }, spades = { max = 7 } }
+
+[[rules]]
+id = "opener-third-extra-1h-4h-34"
+call = "4H"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+]
+suit_lengths = { hearts = { max = 7, min = 7 }, spades = { max = 3 } }
+
+[[rules]]
+id = "opener-third-extra-1s-4s-35"
+call = "4S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { hearts = { max = 2 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-extra-1s-4s-36"
+call = "4S"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { hearts = { max = 7 }, spades = { max = 7, min = 6 } }
+
+[[rules]]
+id = "opener-third-new-1h-2s-37"
+call = "2S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1h-3c-38"
+call = "3C"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { clubs = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1s-3c-39"
+call = "3C"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { clubs = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1h-3d-40"
+call = "3D"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1s-3d-41"
+call = "3D"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1s-3h-42"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "opener-third-new-1h-3s-43"
+call = "3S"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+]
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "opener-third-support-1h-3c-44"
+call = "3C"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-3c-45"
+call = "3C"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1h-3d-46"
+call = "3D"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-3d-47"
+call = "3D"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-3h-48"
+call = "3H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
+]
+suit_lengths = { hearts = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1h-4c-49"
+call = "4C"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-4c-50"
+call = "4C"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1h-4d-51"
+call = "4D"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-4d-52"
+call = "4D"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-4h-53"
+call = "4H"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { hearts = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1h-5c-54"
+call = "5C"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-5c-55"
+call = "5C"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+]
+suit_lengths = { clubs = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1h-5d-56"
+call = "5D"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-support-1s-5d-57"
+call = "5D"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+suit_lengths = { diamonds = { min = 3 } }
+
+[[rules]]
+id = "opener-third-notrump-1h-2nt-58"
+call = "2NT"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+
+[[rules]]
+id = "opener-third-notrump-1s-2nt-59"
+call = "2NT"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+
+[[rules]]
+id = "opener-third-notrump-1h-3nt-60"
+call = "3NT"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+
+[[rules]]
+id = "opener-third-notrump-1s-3nt-61"
+call = "3NT"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2NT", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3C", "PASS", "3S", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3H", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "3S", "PASS"],
+]
+
+[[rules]]
+id = "opener-third-notrump-1h-4nt-62"
+call = "4NT"
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+]
+
+[[rules]]
+id = "opener-third-notrump-1s-4nt-63"
+call = "4NT"
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C", "PASS", "3C", "PASS", "4C", "PASS"],
+  ["PASS", "2C", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "3D", "PASS", "4D", "PASS"],
+  ["PASS", "2H", "PASS", "3D", "PASS", "4C", "PASS"],
+]

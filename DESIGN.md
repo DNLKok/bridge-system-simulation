@@ -119,6 +119,10 @@ runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 
+Rules may use `after_opening_calls_any` to match any of several exact
+post-opening call sequences instead of a single `after_opening_calls` sequence.
+The two conditions cannot be combined.
+
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses
 show 10-11 HCP and at least five cards in the suit; over a major they deny
@@ -159,6 +163,14 @@ applies. When opener has shown a second suit and responder has at least five
 cards in their first suit and four in the fourth suit, NT instead competes by
 price with the fourth suit. If NT is cheaper, a six-card rebid still takes
 priority over it.
+
+On opener's third turn, an unconfirmed known major fit is shown first.
+Otherwise, if no major fit is known, opener bids a previously bid major with
+more cards than publicly promised. Next come a four-card unbid suit below 3NT,
+support for responder's first suit with at least three cards, and the cheapest
+NT, in that order. Ties within a priority go to the cheapest bid. A bid that
+can also show extra length without a fit does not by itself confirm the fit.
+Once game has been reached, the existing continuation applies instead.
 
 A module rule stores the agreement itself:
 

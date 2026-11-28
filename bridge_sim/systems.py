@@ -142,6 +142,7 @@ class RuleCondition:
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
+    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
     opening_call: Bid | None = None
     unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
@@ -296,7 +297,10 @@ class RuleCondition:
             return False
         if self.invitation is not None and context.invitation is not self.invitation:
             return False
-        if self.after_opening_calls is not None:
+        if (
+            self.after_opening_calls is not None
+            or self.after_opening_calls_any is not None
+        ):
             opening_index = next(
                 (
                     index
@@ -305,9 +309,20 @@ class RuleCondition:
                 ),
                 None,
             )
-            if opening_index is None or tuple(
+            if opening_index is None:
+                return False
+            calls = tuple(
                 entry.call for entry in context.auction[opening_index + 1 :]
-            ) != self.after_opening_calls:
+            )
+            if (
+                self.after_opening_calls is not None
+                and calls != self.after_opening_calls
+            ):
+                return False
+            if (
+                self.after_opening_calls_any is not None
+                and calls not in self.after_opening_calls_any
+            ):
                 return False
         if self.opening_call is not None:
             opening_index = next(
@@ -1425,6 +1440,7 @@ def _parse_condition(
         "nonjump_new_suit_overcall",
         "suit_overcall_tiers",
         "after_opening_calls",
+        "after_opening_calls_any",
         "opening_call",
         "unpassed_responder",
         "auction_strength",
@@ -1557,6 +1573,12 @@ def _parse_condition(
         index,
     )
     after_opening_calls: tuple[Call, ...] | None = None
+    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    if "after_opening_calls" in value and "after_opening_calls_any" in value:
+        raise ValueError(
+            f"Module rule {index} cannot combine after_opening_calls "
+            "and after_opening_calls_any."
+        )
     if "after_opening_calls" in value:
         raw_calls = value["after_opening_calls"]
         if not isinstance(raw_calls, list):
@@ -1564,6 +1586,21 @@ def _parse_condition(
                 f"Module rule {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+    if "after_opening_calls_any" in value:
+        raw_alternatives = value["after_opening_calls_any"]
+        if (
+            not isinstance(raw_alternatives, list)
+            or not raw_alternatives
+            or any(not isinstance(calls, list) for calls in raw_alternatives)
+        ):
+            raise ValueError(
+                f"Module rule {index} after_opening_calls_any must be a "
+                "non-empty array of call arrays."
+            )
+        after_opening_calls_any = tuple(
+            tuple(_parse_call(call) for call in calls)
+            for calls in raw_alternatives
+        )
     opening_call: Bid | None = None
     if "opening_call" in value:
         parsed_opening_call = _parse_call(value["opening_call"])
@@ -1668,6 +1705,7 @@ def _parse_condition(
         nonjump_new_suit_overcall=nonjump_new_suit_overcall,
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,
+        after_opening_calls_any=after_opening_calls_any,
         opening_call=opening_call,
         unpassed_responder=unpassed_responder,
         auction_strength=auction_strength,
