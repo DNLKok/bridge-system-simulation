@@ -138,6 +138,17 @@ passed hand it shows 10-11 HCP and at least three diamonds, takes priority over
 2C but not a one-level major response, and does not establish game force.
 The 1D-3D raise shows 6-9 HCP and at least four diamonds for either hand.
 
+After 1D-2C, opener chooses the cheapest qualifying rebid: 2D with six
+diamonds, 2H or 2S with four cards in that major, 2NT with a 5D-3-3-2
+shape, or 3C with four clubs. These continuations apply to both passed and
+unpassed responders; the original 2C is game forcing only when unpassed.
+Responder first confirms a known major fit. Otherwise, they choose the cheapest
+new four-card suit, six-card club rebid, or three-card diamond support; with
+exactly four hearts and five clubs after 2S, 2NT takes priority over those
+choices. If none applies, responder bids the cheapest NT.
+A major bid after opener's 2NT can also be a natural four-card bid and does not
+by itself publicly confirm a fit, even when responder knows of one.
+
 For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
 or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,
 or a balanced 4-3-3-3, 4-4-3-2, or 5-3-3-2 shape. After splinters, the 2NT
