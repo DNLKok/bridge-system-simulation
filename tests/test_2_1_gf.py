@@ -1018,6 +1018,15 @@ class TwoOverOneGFTests(unittest.TestCase):
             ("1D", 8, (3, 3, 4, 3), "3D"),
             ("1D", 8, (4, 4, 4, 1), "1H"),
             ("1D", 12, (3, 3, 3, 4), "2D"),
+            ("1D", 13, (2, 1, 5, 5), "2D"),
+            ("1D", 12, (1, 1, 6, 5), "2D"),
+            ("1D", 12, (1, 1, 5, 6), "2D"),
+            ("1D", 12, (2, 2, 4, 5), "2C"),
+            ("1D", 12, (2, 1, 4, 6), "2C"),
+            ("1D", 12, (2, 3, 3, 5), "2C"),
+            ("1D", 12, (4, 0, 4, 5), "2C"),
+            ("1D", 12, (4, 1, 5, 3), "1S"),
+            ("1D", 12, (1, 4, 5, 3), "1H"),
             ("1D", 8, (6, 6, 0, 1), "2S"),
             ("1H", 8, (6, 2, 3, 2), "2S"),
             ("1S", 8, (2, 2, 5, 4), "1NT"),
@@ -1090,6 +1099,8 @@ class TwoOverOneGFTests(unittest.TestCase):
             ("1D", 11, (3, 2, 2, 6), "2C"),
             ("1D", 10, (2, 2, 3, 6), "2D"),
             ("1D", 11, (2, 2, 4, 5), "2D"),
+            ("1D", 10, (1, 1, 5, 6), "2D"),
+            ("1D", 10, (4, 1, 5, 3), "1S"),
             ("1D", 9, (2, 3, 3, 5), "1NT"),
             ("1D", 12, (2, 3, 4, 4), None),
             ("1D", 10, (4, 1, 3, 5), "1S"),
@@ -1221,6 +1232,16 @@ class TwoOverOneGFTests(unittest.TestCase):
         expression = " ".join(condition.expressions)
         self.assertIn("clubs(south) > hearts(south)", expression)
         self.assertIn("hearts(south) < 4", expression)
+        self.assertIn("diamonds(south) <= 4", expression)
+
+    def test_one_diamond_two_clubs_denies_five_diamonds(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+        )
+        state = _context_with_public_signals(context, (self.module,))
+        self.assertEqual(
+            state.fit_states[Denomination.DIAMONDS].partner_length.maximum, 4
+        )
 
     def test_same_suit_two_level_raises_do_not_establish_game_force(self) -> None:
         for opening in ("1H", "1S"):

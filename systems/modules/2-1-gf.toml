@@ -358,7 +358,7 @@ call = "2C"
 after_opening_calls = ["PASS"]
 opening_call = "1D"
 min_hcp = 12
-suit_lengths = { clubs = { min = 5 } }
+suit_lengths = { clubs = { min = 5 }, diamonds = { max = 4 } }
 unpassed_responder = true
 suit_length_comparisons = [
   { suit = "clubs", comparison = ">", other_suit = "hearts", other_min_length = 4 },

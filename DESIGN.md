@@ -136,6 +136,9 @@ The weak 1D-2NT diamond raise follows the weak 1D-2H and 1D-2S jump-shift
 priorities. The 1D-2D raise is game forcing with an unpassed responder; by a
 passed hand it shows 10-11 HCP and at least three diamonds, takes priority over
 2C but not a one-level major response, and does not establish game force.
+With an unpassed responder eligible for both 2C and 2D, 2D takes priority with
+at least five diamonds regardless of club length. One-level major responses
+retain their existing priority.
 The 1D-3D raise shows 6-9 HCP and at least four diamonds for either hand.
 
 After 1D-2C, opener chooses the cheapest qualifying rebid: 2D with six
