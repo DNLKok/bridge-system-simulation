@@ -491,6 +491,22 @@ class MaasTests(unittest.TestCase):
                     _bid(simulation_call),
                 )
 
+    def test_simulated_major_game_call_is_accepted_during_reconstruction(self) -> None:
+        context = _context(
+            (
+                _bid("1S"),
+                PassCall.PASS,
+                _bid("2NT"),
+                PassCall.PASS,
+                _bid("3H"),
+                PassCall.PASS,
+            ),
+            HandProfile(12, (3, 4, 3, 3)),
+        )
+        condition = self.system.dealer_call_condition(context, _bid("4H"))
+        self.assertTrue(condition.selects_call)
+        self.assertFalse(condition.impossible)
+
     def test_responder_simulates_three_major_notrump_and_game_with_12_hcp_opener(self) -> None:
         context = _context(
             (

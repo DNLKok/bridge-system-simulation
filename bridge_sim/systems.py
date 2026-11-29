@@ -581,7 +581,16 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
-        if self.evaluate_calls or self.respond_to_invitation:
+        if self.evaluate_calls:
+            candidates = tuple(
+                call
+                for call in self.preferred_calls
+                if call in context.legal_calls
+            )
+            if observed_call in candidates:
+                return DealerCallCondition(selects_call=True)
+            return DealerCallCondition()
+        if self.respond_to_invitation:
             return DealerCallCondition()
         if self.maas_1m_2nt_continuation:
             return DealerCallCondition()
