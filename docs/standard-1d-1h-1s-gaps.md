@@ -39,8 +39,7 @@ combination of separately observed profiles is a possible physical deal.
 
 | Auction | Missing action |
 |---|---|
-| 1D-1H; 2C | Responder |
-| 1D-1S; 2C/2H | Responder |
+| 1D-1S; 2H | Responder |
 
 ## 1H
 
@@ -58,6 +57,7 @@ combination of separately observed profiles is a possible physical deal.
 
 | Auction | Defined action |
 |---|---|
+| 1D-1M; 2C | Responder's preferences, invitations and game force are defined, including opener's rebids after the game force; later continuations have not been exhaustively audited. |
 | 1D-1H; 1S | Responder's invitations, splinter and game force are defined; later continuations have not been exhaustively audited. |
 | 1D-2H/2S/3C/3D; 1H-2H/2S/3C/3D/3H; 1S-2S/3C/3D/3H/3S | Opener uses the generic invitation simulation, even when the response is weak. |
 | 1D-2NT | Opener bids 3D; responder passes. |

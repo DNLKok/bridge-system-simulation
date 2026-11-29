@@ -160,7 +160,7 @@ class RuleCondition:
         tuple[Denomination, int | None, int | None], ...
     ] = ()
     suit_length_comparisons: tuple[
-        tuple[Denomination, str, Denomination, int | None], ...
+        tuple[Denomination, str, Denomination, int | None, int], ...
     ] = ()
     suit_quality_tiebreak: tuple[
         Denomination,
@@ -209,13 +209,14 @@ class RuleCondition:
                 return False
             if maximum is not None and length > maximum:
                 return False
-        for suit, comparison, other_suit, other_minimum in (
+        for suit, comparison, other_suit, other_minimum, offset in (
             self.suit_length_comparisons
         ):
             length = context.hand.shape[_SUIT_ORDER.index(suit)]
             other_length = context.hand.shape[_SUIT_ORDER.index(other_suit)]
             if other_minimum is not None and other_length < other_minimum:
                 continue
+            other_length += offset
             matches_comparison = {
                 ">": length > other_length,
                 ">=": length >= other_length,
@@ -447,14 +448,16 @@ class RuleCondition:
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
-        for suit, comparison, other_suit, other_minimum in (
+        for suit, comparison, other_suit, other_minimum, offset in (
             self.suit_length_comparisons
         ):
             suit_name = _SUIT_NAMES[suit]
             other_suit_name = _SUIT_NAMES[other_suit]
+            other_length = f"{other_suit_name}({seat_name})"
+            if offset:
+                other_length = f"({other_length} {'+' if offset > 0 else '-'} {abs(offset)})"
             comparison_expression = (
-                f"({suit_name}({seat_name}) {comparison} "
-                f"{other_suit_name}({seat_name}))"
+                f"({suit_name}({seat_name}) {comparison} {other_length})"
             )
             if other_minimum is not None:
                 comparison_expression = (
@@ -2467,7 +2470,7 @@ def _parse_suit_lengths(
 def _parse_suit_length_comparisons(
     value: object,
     index: int,
-) -> tuple[tuple[Denomination, str, Denomination, int | None], ...]:
+) -> tuple[tuple[Denomination, str, Denomination, int | None, int], ...]:
     if value is None:
         return ()
     if not isinstance(value, list) or not value:
@@ -2475,10 +2478,10 @@ def _parse_suit_length_comparisons(
             f"Module rule {index} suit_length_comparisons must be a non-empty array."
         )
     comparisons: list[
-        tuple[Denomination, str, Denomination, int | None]
+        tuple[Denomination, str, Denomination, int | None, int]
     ] = []
     required = {"suit", "comparison", "other_suit"}
-    allowed = required | {"other_min_length"}
+    allowed = required | {"other_min_length", "other_offset"}
     for comparison in value:
         if (
             not isinstance(comparison, dict)
@@ -2488,7 +2491,7 @@ def _parse_suit_length_comparisons(
             raise ValueError(
                 f"Module rule {index} suit length comparison must define "
                 "suit, comparison, and other_suit, with optional "
-                "other_min_length."
+                "other_min_length and other_offset."
             )
         suit_name = comparison["suit"]
         relation = comparison["comparison"]
@@ -2514,7 +2517,8 @@ def _parse_suit_length_comparisons(
             0,
             13,
         )
-        comparisons.append((suit, relation, other_suit, other_min_length))
+        offset = _parse_integer_condition(comparison, "other_offset", -13, 13)
+        comparisons.append((suit, relation, other_suit, other_min_length, offset if offset is not None else 0))
     if len(set(comparisons)) != len(comparisons):
         raise ValueError(
             f"Module rule {index} repeats a suit length comparison."
