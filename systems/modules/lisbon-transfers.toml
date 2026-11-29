@@ -7,6 +7,11 @@ name = "Lisbon transfers"
 partner_opening_calls = ["2NT"]
 uncontested_partner_opening = true
 
+[strength_ranges]
+weak = { min_hcp = 0, max_hcp = 3 }
+game_forcing = { min_hcp = 4, max_hcp = 9 }
+slam_interest = { min_hcp = 10 }
+
 [[public_signals]]
 after_opening_calls = ["PASS"]
 call = "4C"
@@ -40,30 +45,30 @@ when = { after_opening_calls = ["PASS", "4S", "PASS"] }
 [[rules]]
 id = "slam-six-diamonds-no-major"
 call = "4S"
-when = { after_opening_calls = ["PASS"], min_hcp = 10, suit_lengths = { diamonds = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["slam_interest"], suit_lengths = { diamonds = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
 
 [[rules]]
 id = "slam-six-clubs-no-major"
 call = "4H"
-when = { after_opening_calls = ["PASS"], min_hcp = 10, suit_lengths = { clubs = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["slam_interest"], suit_lengths = { clubs = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
 
 [[rules]]
 id = "weak-or-game-seven-diamonds-no-major"
 call = "4S"
-when = { after_opening_calls = ["PASS"], max_hcp = 9, suit_lengths = { diamonds = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["weak", "game_forcing"], suit_lengths = { diamonds = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
 
 [[rules]]
 id = "weak-or-game-seven-clubs-no-major"
 call = "4H"
-when = { after_opening_calls = ["PASS"], max_hcp = 9, suit_lengths = { clubs = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["weak", "game_forcing"], suit_lengths = { clubs = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
 
 [[rules]]
 id = "six-spades-game-or-slam"
 call = "4D"
-when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { spades = { min = 6 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["game_forcing", "slam_interest"], suit_lengths = { spades = { min = 6 } } }
 
 [[rules]]
 id = "six-hearts-game-or-slam"
 call = "4C"
-when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { hearts = { min = 6 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["game_forcing", "slam_interest"], suit_lengths = { hearts = { min = 6 } } }
 

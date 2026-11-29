@@ -23,6 +23,7 @@ from bridge_sim import (
     load_system,
 )
 from bridge_sim.auction import run_auction
+from bridge_sim.auction import _legal_calls
 from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard
 from bridge_sim.model_assistant import CallRating, _highest_rated_call, _score_call_ns
@@ -137,6 +138,131 @@ class TwoNTSystemTests(unittest.TestCase):
                     auction=(AuctionEntry(Seat.NORTH, Bid(2, Denomination.NOTRUMP)),
                              AuctionEntry(Seat.EAST, DoubleCall.DOUBLE)),
                 )))
+
+    def test_reusable_responses_after_strong_two_clubs(self) -> None:
+        module_path = ROOT / "systems/modules/2nt-responses.toml"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "strong-two-club-adapter.toml"
+            path.write_text(
+                f'''schema_version = 1
+kind = "module"
+id = "test-adapter"
+version = "1.0.0"
+name = "Test adapter"
+partner_opening_calls = ["2C"]
+uncontested_partner_opening = true
+
+[[imports]]
+id = "2nt-responses"
+version = "1.0.0"
+path = "{module_path}"
+partner_opening_calls = ["2C"]
+after_opening_prefix = ["PASS", "2D", "PASS", "2NT"]
+rule_id_prefix = "22-"
+strength_ranges = {{ weak = {{ min_hcp = 0, max_hcp = 2 }}, game_forcing = {{ min_hcp = 3, max_hcp = 8 }}, slam_interest = {{ min_hcp = 9 }}, opener = {{ min_hcp = 22, max_hcp = 23 }} }}
+
+[[imports]]
+id = "2nt-responses"
+version = "1.0.0"
+path = "{module_path}"
+partner_opening_calls = ["2C"]
+after_opening_prefix = ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "2NT"]
+rule_id_prefix = "24-"
+strength_ranges = {{ weak = {{ disabled = true }}, game_forcing = {{ min_hcp = 0, max_hcp = 6 }}, slam_interest = {{ min_hcp = 7 }}, opener = {{ min_hcp = 24 }} }}
+''',
+                encoding="utf-8",
+            )
+            module = load_module(path)
+            system = CompositeBiddingSystem(
+                "test-adapter", "1.0.0", "Test adapter",
+                (module, load_module(ROOT / "systems/modules/after-partner-limited-the-hand.toml")),
+                PassCall.PASS,
+            )
+
+            def adapted_context(calls: tuple[str, ...], hand: HandProfile) -> DecisionContext:
+                seat = Seat.NORTH
+                entries: list[AuctionEntry] = []
+                last_bid = None
+                last_bidder = None
+                for text in calls:
+                    call = PassCall.PASS if text == "PASS" else Bid(int(text[0]), Denomination(text[1:]))
+                    entries.append(AuctionEntry(seat, call))
+                    if isinstance(call, Bid):
+                        last_bid, last_bidder = call, seat
+                    seat = seat.next
+                return DecisionContext(
+                    hand=hand, auction=tuple(entries), seat=seat, dealer=Seat.NORTH,
+                    legal_calls=_legal_calls(last_bid, last_bidder, 1, seat),
+                    vulnerability=Vulnerability.NONE,
+                    partner_declarer_simulation_evaluator=lambda candidates: candidates[0],
+                )
+
+            prefix_22 = ("2C", "PASS", "2D", "PASS", "2NT", "PASS")
+            prefix_24 = ("2C", "PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS")
+            for prefix, cases in (
+                (prefix_22, ((2, "PASS"), (3, "3NT"), (8, "3NT"), (9, "4NT"))),
+                (prefix_24, ((0, "3NT"), (6, "3NT"), (7, "4NT"))),
+            ):
+                for hcp, expected in cases:
+                    with self.subTest(prefix=prefix, hcp=hcp):
+                        context = adapted_context(prefix, HandProfile(hcp, (3, 3, 3, 4)))
+                        self.assertEqual(str(system.choose_call(context)), expected)
+                        condition = module.dealer_call_condition(
+                            context, PassCall.PASS if expected == "PASS" else Bid(int(expected[0]), Denomination(expected[1:])),
+                        )
+                        self.assertTrue(condition.selects_call)
+
+            for prefix, hcp, expected in ((prefix_22, 3, "3H"), (prefix_24, 0, "3H")):
+                context = adapted_context(prefix, HandProfile(hcp, (5, 3, 3, 2)))
+                context = replace(context, partner_declarer_simulation_evaluator=None)
+                self.assertEqual(str(system.choose_call(context)), expected)
+
+            for prefix, hcp in ((prefix_22, 2), (prefix_22, 3), (prefix_24, 0), (prefix_24, 7)):
+                context = adapted_context(prefix, HandProfile(hcp, (2, 2, 2, 7)))
+                self.assertEqual(str(system.choose_call(context)), "4H")
+                opener = adapted_context(
+                    prefix + ("4H", "PASS"), HandProfile(24, (3, 3, 3, 4)),
+                )
+                opener = replace(opener, simulation_evaluator=lambda candidates: candidates[-1])
+                self.assertEqual(str(system.choose_call(opener)), "5C")
+
+            for hcp, expected in ((8, "3NT"), (9, "4C")):
+                context = adapted_context(
+                    prefix_22 + ("3C", "PASS", "3H", "PASS"),
+                    HandProfile(hcp, (4, 2, 2, 5)),
+                )
+                self.assertEqual(str(system.choose_call(context)), expected)
+
+            for prefix, expected_range in ((prefix_22, (22, 23)), (prefix_24, (24, 37))):
+                context = adapted_context(
+                    prefix + ("3S", "PASS", "4C", "PASS"), HandProfile(5, (2, 1, 5, 5)),
+                )
+                state = _context_with_public_signals(context, system.modules, system.fallback)
+                self.assertEqual(state.partner_hcp_range, expected_range)
+                opener = adapted_context(
+                    prefix + ("3S", "PASS"), HandProfile(expected_range[0], (3, 3, 3, 4)),
+                )
+                dealer = module.dealer_call_condition(opener, Bid(4, Denomination.CLUBS))
+                self.assertIn(f"hcp(north) >= {expected_range[0]}", " ".join(dealer.expressions))
+                if expected_range[1] != 37:
+                    self.assertIn(f"hcp(north) <= {expected_range[1]}", " ".join(dealer.expressions))
+
+            for spades in range(14):
+                for hearts in range(14 - spades):
+                    for diamonds in range(14 - spades - hearts):
+                        shape = (spades, hearts, diamonds, 13 - spades - hearts - diamonds)
+                        context = adapted_context(prefix_24, HandProfile(0, shape, (0, 0, 0, 0)))
+                        context = replace(context, partner_declarer_simulation_evaluator=None)
+                        decision = module.choose(context)
+                        self.assertIsNotNone(decision, shape)
+                        assert decision is not None
+                        self.assertNotEqual(decision.call, PassCall.PASS, shape)
+                        self.assertFalse(module.dealer_call_condition(context, PassCall.PASS).selects_call, shape)
+
+            unrelated = adapted_context(
+                ("2NT", "PASS"), HandProfile(3, (3, 3, 3, 4)),
+            )
+            self.assertIsNone(module.choose(unrelated))
 
     def test_weak_major_game_comparisons_and_transfers(self) -> None:
         cases = (

@@ -96,13 +96,35 @@ exactly once, in priority order. Duplicate rule IDs and cyclic imports are
 rejected.
 An import may override named `strength_ranges` throughout the imported module
 and its imports, and override individual rules' HCP bounds with
-`rule_hcp_ranges`. To reuse a module after a different auction, an import can
+`rule_hcp_ranges`. A named range can be disabled with `{ disabled = true }`:
+rules referencing only disabled ranges cannot match, while rules referencing
+multiple ranges retain their enabled alternatives. A public signal can use
+`strength = "range_name"` instead of explicit HCP bounds to advertise an
+enabled named range. To reuse a module after a different auction, an import can
 specify both `partner_opening_calls` and `after_opening_prefix`; the prefix
 includes the intervening calls through the bid replacing the imported opening.
 Its rules and public signals are then scoped to that full auction.
 To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
+For example, a module activated by 2C can reuse 2NT responses after
+2C-2D-2NT with:
+
+```toml
+[[imports]]
+id = "2nt-responses"
+version = "1.0.0"
+path = "2nt-responses.toml" # Relative to the importing module
+partner_opening_calls = ["2C"]
+after_opening_prefix = ["PASS", "2D", "PASS", "2NT"]
+strength_ranges = { weak = { min_hcp = 0, max_hcp = 2 }, game_forcing = { min_hcp = 3, max_hcp = 8 }, slam_interest = { min_hcp = 9 }, opener = { min_hcp = 22, max_hcp = 23 } }
+```
+
+For a 24+ balanced opener with no weak range, use
+`weak = { disabled = true }`, `game_forcing = { min_hcp = 0, max_hcp = 6 }`,
+`slam_interest = { min_hcp = 7 }`, and `opener = { min_hcp = 24 }`, with
+the corresponding auction prefix. The `opener` range also adjusts the
+public HCP signals in the both-minors continuation.
 System module references may set `enabled_auctions` to restrict the module to
 specific exact auction histories. Each array starts with the opening bid and
 includes all subsequent calls, including opponents' passes; passes before the
@@ -117,7 +139,8 @@ loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
 The [2NT system](systems/2nt-system.toml) composes the
 [2NT module](systems/modules/2nt-system.toml), which opens balanced 20-21 HCP
-hands and imports [Puppet Stayman](systems/modules/puppet-stayman.toml),
+hands and imports the reusable [2NT responses](systems/modules/2nt-responses.toml).
+The response module imports [Puppet Stayman](systems/modules/puppet-stayman.toml),
 [Jacoby three-level transfers](systems/modules/gf-jacoby-3-transfers.toml),
 [both-minors 3S](systems/modules/both-minors-3S.toml), and
 [Lisbon transfers](systems/modules/lisbon-transfers.toml). It handles weak

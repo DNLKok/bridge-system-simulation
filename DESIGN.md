@@ -128,6 +128,12 @@ Simulation rules can map hypothetical evaluated calls to actual bids with
 contract bids from partner's seat. Mapped simulation rules do not change public
 call declarations; separately declared rules remain responsible for them.
 
+The standalone 2NT opening imports a response-only module, allowing its
+continuations to be rebased on a later 2NT bid. Import overrides propagate
+named responder and opener HCP ranges through its convention modules and
+public signals. Disabled ranges remove only the corresponding rule
+alternatives, including from Dealer constraints and public inference.
+
 Rules may use `after_opening_calls_any` to match any of several exact
 post-opening call sequences instead of a single `after_opening_calls` sequence.
 The two conditions cannot be combined. A module may set
