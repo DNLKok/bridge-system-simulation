@@ -150,6 +150,36 @@ class MaasTests(unittest.TestCase):
                     _bid("2NT"),
                 )
 
+    def test_splinters_take_priority_over_maas_in_both_systems(self) -> None:
+        cases = (
+            ("1H", (4, 4, 4, 1), "4C"),
+            ("1H", (4, 4, 1, 4), "4D"),
+            ("1H", (1, 4, 4, 4), "3S"),
+            ("1S", (4, 4, 4, 1), "4C"),
+            ("1S", (4, 4, 1, 4), "4D"),
+            ("1S", (4, 1, 4, 4), "4H"),
+            ("1H", (5, 3, 4, 1), "2NT"),
+            ("1S", (3, 5, 4, 1), "2NT"),
+            ("1H", (3, 4, 3, 3), "2NT"),
+            ("1S", (4, 3, 3, 3), "2NT"),
+        )
+        for system_path in (SYSTEM_PATH, ROOT / "systems/dutch-doubleton.toml"):
+            system = load_system(system_path)
+            for opening, shape, expected in cases:
+                for passed in (False, True):
+                    calls = (
+                        (PassCall.PASS, PassCall.PASS, _bid(opening), PassCall.PASS)
+                        if passed else (_bid(opening), PassCall.PASS)
+                    )
+                    decision_context = _context(
+                        calls, HandProfile(11, shape),
+                        dealer=Seat.WEST if passed else Seat.NORTH,
+                    )
+                    with self.subTest(system=system_path.name, opening=opening, shape=shape, passed=passed):
+                        self.assertEqual(system.choose_call(decision_context), _bid(expected))
+                        condition = system.dealer_call_condition(decision_context, _bid(expected))
+                        self.assertTrue(condition.selects_call)
+
     def test_opposite_hcp_constraint_is_added_to_dealer_simulations(self) -> None:
         script = generate_dealer_script(
             perspective=Seat.NORTH,
