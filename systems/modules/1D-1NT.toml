@@ -1,0 +1,131 @@
+schema_version = 1
+kind = "module"
+id = "1D-1NT"
+version = "1.0.0"
+name = "One diamond, one notrump response"
+
+partner_opening_calls = ["1D"]
+uncontested_partner_opening = true
+
+[strength_ranges]
+very_strong_notrump = { min_hcp = 18, max_hcp = 19 }
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "2NT"
+establishes_game_force = true
+
+[[rules]]
+id = "intermediate-four-clubs"
+call = "3C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 4 } } }
+
+[[rules]]
+id = "minimum-three-clubs"
+call = "2C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 15, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "minimum-six-diamonds"
+call = "2D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 14, suit_lengths = { clubs = { max = 2 }, diamonds = { min = 6 } } }
+
+[[rules]]
+id = "intermediate-six-diamonds"
+call = "3D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "strong-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 16, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "spades" }] }
+
+[[rules]]
+id = "strong-spades"
+call = "2S"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 16, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] }
+
+[[rules]]
+id = "minimum-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 15 }
+
+[[rules]]
+id = "very-strong-balanced"
+call = "2NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], strengths = ["very_strong_notrump"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "other-strong"
+call = "3NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "three-clubs-game"
+call = "3NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3C", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "three-clubs-diamond-preference"
+call = "3D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3C", "PASS"], max_hcp = 8, suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "three-clubs-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3C", "PASS"], max_hcp = 8, suit_lengths = { diamonds = { max = 2 } } }
+
+[[rules]]
+id = "two-clubs-diamond-preference"
+call = "3D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"], min_hcp = 6, max_hcp = 11, suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "two-clubs-invite"
+call = "3C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"], min_hcp = 10, max_hcp = 11, suit_lengths = { diamonds = { max = 2 } } }
+
+[[rules]]
+id = "two-clubs-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"], min_hcp = 6, max_hcp = 9, suit_lengths = { diamonds = { max = 2 } } }
+
+[[rules]]
+id = "two-diamonds-minimum-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], min_hcp = 6, max_hcp = 9 }
+
+[[rules]]
+id = "two-diamonds-invite-diamonds"
+call = "3D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], min_hcp = 10, max_hcp = 11, suit_lengths = { diamonds = { min = 2 } } }
+
+[[rules]]
+id = "two-diamonds-invite-notrump"
+call = "2NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], min_hcp = 10, max_hcp = 11, suit_lengths = { diamonds = { max = 1 } } }
+
+[[rules]]
+id = "three-diamonds-game"
+call = "3NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "three-diamonds-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3D", "PASS"], max_hcp = 8 }
+
+[[rules]]
+id = "major-game"
+call = "3NT"
+when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS"]], min_hcp = 9 }
+
+[[rules]]
+id = "major-diamond-preference"
+call = "3D"
+when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS"]], max_hcp = 8, suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "major-notrump"
+call = "2NT"
+when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS"]], max_hcp = 8, suit_lengths = { diamonds = { max = 2 } } }

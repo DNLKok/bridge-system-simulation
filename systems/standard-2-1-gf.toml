@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "system"
 id = "standard-2-1-gf"
-version = "1.4.0"
+version = "1.5.0"
 name = "Standard openings + 2/1 GF"
 on_no_match = "PASS"
 
@@ -34,6 +34,11 @@ path = "modules/gf-inverted-minor.toml"
 id = "1m-1M"
 version = "1.0.0"
 path = "modules/1m-1M.toml"
+
+[[modules]]
+id = "1D-1NT"
+version = "1.0.0"
+path = "modules/1D-1NT.toml"
 
 [[modules]]
 id = "XYNT"

@@ -190,6 +190,21 @@ Remaining five-card opening minors are rebid
 at the two level; six-card minors are rebid at the two level with up to 14 HCP,
 the three level with 15-17, or as 3NT with 18+. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
+2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
+Opener bids 3C with 15-17 HCP and four clubs; 2C with at most 15 and three
+clubs; 2D with at most 14, at most two clubs and six diamonds; or 3D with
+15-17 and six diamonds. With 16+ and a four-card major, opener bids the longer
+major at the two level, preferring hearts with equal lengths. Other hands
+with at most 15 pass, 18-19 balanced bid game-forcing 2NT, and other 18+
+hands bid 3NT. After 3C or a major, responder bids 3NT with 9+; with at most
+8, responder bids 3D with three diamonds, otherwise passes 3C or bids 2NT over
+a major. After 2C, responder bids 3D with 6-11 and three diamonds, 3C with
+10-11 and at most two diamonds, or passes with 6-9 and at most two diamonds.
+After 2D, responder passes with 6-9, bids 3D with 10-11 and two diamonds, or
+2NT with 10-11 and fewer diamonds. After 3D, responder bids 3NT with 9+ or
+passes with at most 8. The module does not define opener's next rebid after
+these non-game continuations.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
@@ -449,7 +464,7 @@ other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
 openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor,
-1m-1M rebids, XYNT, and the generic game-force continuation.
+1m-1M rebids, 1D-1NT, XYNT, and the generic game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and
