@@ -144,6 +144,20 @@ Over 4D, opener confirms a four-card major fit; with both majors opener bids
 the one with more suit HCP, favoring hearts on a tie. Over opener's 3H or 3S,
 responder raises with three-card support; without support, responder bids 4C
 or 4D with slam interest and a five-card minor, otherwise 3NT.
+The [Dutch Doubleton module](systems/modules/dutch-doubleton.toml) defines
+responses to an uncontested 1C opening. In priority order, 4-8 HCP with six
+spades, hearts, or diamonds bids 2S, 2H, or 2D; with 7-8 HCP the 2D response
+denies a four-card major. A five-card club suit with 12+ HCP bids
+game-forcing 2C without establishing a fit. With 0-5 HCP, six clubs or five
+clubs and four diamonds bids 2NT, establishing a club fit even if it is only
+a seven-card fit. With 6-8 HCP, five clubs and no four-card major bids 3C.
+With 8-11 HCP and exactly 4=4 majors, responder bids 1D. Other hands with
+8+ HCP and a four-card major bid the longer major, preferring hearts with
+4=4 and spades with a 5-5 or longer tie. With 0-4 HCP and four clubs,
+responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies.
+Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
+8+ HCP bid 1D. The module defines no later continuations and is not included
+in an existing system manifest.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
