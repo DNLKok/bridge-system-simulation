@@ -129,3 +129,23 @@ when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2H", "PASS"], ["PAS
 id = "major-notrump"
 call = "2NT"
 when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS"]], max_hcp = 8, suit_lengths = { diamonds = { max = 2 } } }
+
+[[rules]]
+id = "opener-simulates-after-club-raise"
+evaluate_calls = ["PASS", "3NT", "5C"]
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS", "3C", "PASS"] }
+
+[[rules]]
+id = "opener-simulates-after-diamond-preference"
+evaluate_calls = ["PASS", "3NT", "5D"]
+when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2C", "PASS", "3D", "PASS"], ["PASS", "1NT", "PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "1NT", "PASS", "2H", "PASS", "3D", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS", "3D", "PASS"]] }
+
+[[rules]]
+id = "opener-simulates-after-two-notrump"
+evaluate_calls = ["PASS", "3NT"]
+when = { after_opening_calls_any = [["PASS", "1NT", "PASS", "2D", "PASS", "2NT", "PASS"], ["PASS", "1NT", "PASS", "2H", "PASS", "2NT", "PASS"], ["PASS", "1NT", "PASS", "2S", "PASS", "2NT", "PASS"]] }
+
+[[rules]]
+id = "opener-passes-after-three-clubs-diamond-preference"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "3C", "PASS", "3D", "PASS"] }

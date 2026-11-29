@@ -1,11 +1,14 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
+from unittest.mock import patch
 
 from bridge_sim.auction import _legal_calls, run_auction
-from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model_assistant import CallRating
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import AuctionStrength, DecisionContext, _context_with_public_signals, load_module, load_system
 
@@ -117,23 +120,46 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                             with self.subTest(hcp=hcp, shape=shape):
                                 self.assertIsNotNone(self.module.choose(context(prefix(), hand)))
 
-    def test_standard_system_game_force_and_undefined_followups(self) -> None:
+    def test_standard_system_game_force_and_opener_followups(self) -> None:
         system = load_system(ROOT / "systems/standard-2-1-gf.toml")
         responder = HandProfile(8, (3, 3, 3, 4))
         after_two_notrump = context((*prefix(), bid("2NT"), PassCall.PASS), responder)
         self.assertEqual(system.choose_call(after_two_notrump), bid("3NT"))
 
         opener = HandProfile(14, (2, 3, 5, 3))
-        for first, second in (
-            ("2C", "3C"), ("2C", "3D"), ("2D", "2NT"), ("2D", "3D"),
-            ("3C", "3D"), ("2H", "2NT"), ("2H", "3D"),
-            ("2S", "2NT"), ("2S", "3D"),
+        for first, second, candidates in (
+            ("2C", "3C", (PassCall.PASS, bid("3NT"), bid("5C"))),
+            ("2C", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
+            ("2D", "2NT", (PassCall.PASS, bid("3NT"))),
+            ("2D", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
+            ("2H", "2NT", (PassCall.PASS, bid("3NT"))),
+            ("2H", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
+            ("2S", "2NT", (PassCall.PASS, bid("3NT"))),
+            ("2S", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
         ):
-            calls = (*prefix(), bid(first), PassCall.PASS, bid(second), PassCall.PASS)
-            state = _context_with_public_signals(context(calls, opener), system.modules)
-            with self.subTest(first=first, second=second):
-                self.assertTrue(all(module.choose(state) is None for module in system.modules))
-                self.assertEqual(system.choose_call(state), PassCall.PASS)
+            for passed in (False, True):
+                calls = (*prefix(passed), bid(first), PassCall.PASS, bid(second), PassCall.PASS)
+                base = context(calls, opener)
+                for selected in candidates:
+                    seen = []
+
+                    def evaluate(choices: Sequence[Call]) -> Call:
+                        seen.append(tuple(choices))
+                        return selected
+
+                    with self.subTest(first=first, second=second, passed=passed, selected=selected):
+                        self.assertEqual(system.choose_call(replace(base, simulation_evaluator=evaluate)), selected)
+                        self.assertEqual(seen, [candidates])
+                with self.subTest(first=first, second=second, passed=passed):
+                    with self.assertRaisesRegex(RuntimeError, "requires a simulation evaluator"):
+                        system.choose_call(base)
+
+        calls = (*prefix(), bid("3C"), PassCall.PASS, bid("3D"), PassCall.PASS)
+        decision = self.module.choose(context(calls, opener))
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.call, PassCall.PASS)
+        self.assertEqual(system.choose_call(context(calls, opener)), PassCall.PASS)
 
     def test_dealer_respects_overlapping_priorities(self) -> None:
         opener = context(prefix(), HandProfile(0, (3, 3, 3, 4)))
@@ -172,13 +198,24 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                 self.assertIsNone(self.module.choose(context(calls, hand)))
 
         system = load_system(ROOT / "systems/standard-2-1-gf.toml")
-        deal = Deal({
-            Seat.NORTH: hand,
-            Seat.EAST: HandProfile(10, (4, 3, 2, 4)),
-            Seat.SOUTH: HandProfile(8, (3, 3, 3, 4)),
-            Seat.WEST: HandProfile(8, (4, 4, 3, 2)),
+        board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, {
+            Seat.NORTH: CardHand(("AK", "KQ2", "Q9876", "987")),
+            Seat.EAST: CardHand(("QT76", "JT9", "AK", "AKJT")),
+            Seat.SOUTH: CardHand(("J98", "A87", "J32", "Q432")),
+            Seat.WEST: CardHand(("5432", "6543", "T54", "65")),
         })
-        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        with patch(
+            "bridge_sim.model_assistant.rate_candidate_calls",
+            return_value=(
+                CallRating(PassCall.PASS, 1.0), CallRating(bid("3NT"), 0.0),
+                CallRating(bid("5D"), 0.0),
+            ),
+        ) as rate_calls:
+            result = run_auction(
+                board, system, load_system(ROOT / "systems/always-pass.toml"),
+                simulation_n=1, simulation_seed=3,
+            )
+        self.assertEqual(rate_calls.call_args.kwargs["candidates"], (PassCall.PASS, bid("3NT"), bid("5D")))
         self.assertEqual(
             tuple(str(entry.call) for entry in result.entries),
             ("1D", "PASS", "1NT", "PASS", "2C", "PASS", "3D",

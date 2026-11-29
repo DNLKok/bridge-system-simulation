@@ -203,8 +203,9 @@ a major. After 2C, responder bids 3D with 6-11 and three diamonds, 3C with
 10-11 and at most two diamonds, or passes with 6-9 and at most two diamonds.
 After 2D, responder passes with 6-9, bids 3D with 10-11 and two diamonds, or
 2NT with 10-11 and fewer diamonds. After 3D, responder bids 3NT with 9+ or
-passes with at most 8. The module does not define opener's next rebid after
-these non-game continuations.
+passes with at most 8. After 2C-3C, opener simulates pass, 3NT and 5C; after
+2C-3D, 2D-3D or 2H/2S-3D, opener simulates pass, 3NT and 5D. After
+2D/2H/2S-2NT, opener simulates pass and 3NT. After 3C-3D, opener passes.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
