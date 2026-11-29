@@ -11,6 +11,11 @@ version = "1.1.0"
 path = "modules/standard-openings.toml"
 
 [[modules]]
+id = "strong-2c"
+version = "1.0.0"
+path = "modules/strong-2c.toml"
+
+[[modules]]
 id = "third-suit-game-forcing"
 version = "1.0.0"
 path = "modules/third-suit-game-forcing.toml"

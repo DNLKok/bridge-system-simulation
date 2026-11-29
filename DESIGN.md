@@ -133,6 +133,9 @@ continuations to be rebased on a later 2NT bid. Import overrides propagate
 named responder and opener HCP ranges through its convention modules and
 public signals. Disabled ranges remove only the corresponding rule
 alternatives, including from Dealer constraints and public inference.
+The strong-2C module uses two such imports for the 22-23 and 24+ balanced
+rebids. Its suit continuations use explicit auction-scoped fit and
+longest-suit rules before handing off to the generic game-force module.
 
 Rules may use `after_opening_calls_any` to match any of several exact
 post-opening call sequences instead of a single `after_opening_calls` sequence.

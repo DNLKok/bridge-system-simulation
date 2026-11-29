@@ -462,6 +462,29 @@ open that suit at the one level; without a five-card suit they open 1C.
 Balanced 15-17 HCP hands open 1NT, including with a five-card suit.
 Its standalone system is
 [systems/standard-openings.toml](systems/standard-openings.toml).
+The standard 2/1 GF system also includes
+[strong-2c](systems/modules/strong-2c.toml). Over 2C, positive responses
+require 8+ HCP and 5+ HCP in the suit: five cards for a major, six for a
+minor. Majors take priority, then the longer qualifying suit, with spades
+ahead of hearts and diamonds ahead of clubs on ties; otherwise responder
+bids 2D. Positive responses establish a game force.
+
+After 2C-2D, balanced hands (including 4441) rebid 2NT with 22-23 HCP or
+2H with 24+. Unbalanced hands show a major of five or more cards first,
+then the longer minor, preferring spades or diamonds on ties. A diamond
+hand with a four-card major shows that major at the three level. Suit
+rebids establish a game force. Over 2H, responder bids 2S; opener then
+bids 2NT with 24+ balanced, or shows hearts with 3C (four clubs), 3D
+(four diamonds), 3H (six hearts), or 3S (four spades), in that order.
+The 22-23 2NT continuation uses responder ranges 0-2 weak, 3-8 GF, and
+9+ slam interest; the 24+ continuation uses 0-6 GF and 7+ slam interest,
+with no weak range.
+
+After a positive response or one of opener's suit rebids, the next hand
+raises a known major fit, otherwise shows its longest five-card suit,
+preferring the cheapest available bid on ties. Showing a suit above 3NT
+is replaced by 3NT; this cap does not apply to a major-fit raise. The
+generic game-forcing module then takes over.
 The [1NT module](systems/modules/1nt-system.toml) applies after partner opens
 1NT while the opponents pass. It imports [Stayman](systems/modules/stayman.toml),
 [Jacoby](systems/modules/jacoby.toml), [club transfer](systems/modules/club-transfer.toml),
