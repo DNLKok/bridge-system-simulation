@@ -494,7 +494,9 @@ announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
 In the standard 2/1 GF system, it also handles opener's rebid after
-the weak 1D-2H response, which shows at least six hearts and 0-8 HCP.
+1D-2H/2S/3C/3D, 1H-2H/2S/3C/3D/3H and
+1S-2S/3C/3D/3H/3S. This simulation does not change the responses'
+meanings; some are weak rather than invitational in strength.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
 is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),

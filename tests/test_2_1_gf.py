@@ -1040,15 +1040,77 @@ class TwoOverOneGFTests(unittest.TestCase):
                         self.assertEqual(system.choose_call(context), selected)
                         self.assertEqual(seen, [candidates])
 
-    def test_one_diamond_two_spades_does_not_activate_invitation(self) -> None:
+    def test_direct_responses_use_invitation_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
+        cases = (
+            ("1D", "2S", (2, 2, 5, 4), (7, (6, 2, 2, 3)), ("4S",), True),
+            ("1D", "3C", (2, 2, 5, 4), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1D", "3D", (2, 2, 5, 4), (7, (2, 2, 5, 4)), ("5D", "3NT"), True),
+            ("1H", "2H", (2, 5, 3, 3), (8, (2, 3, 4, 4)), ("4H",), True),
+            ("1H", "2S", (2, 5, 3, 3), (7, (6, 1, 3, 3)), ("4S",), True),
+            ("1H", "3C", (2, 5, 3, 3), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1H", "3D", (2, 5, 3, 3), (10, (2, 2, 6, 3)), ("5D", "3NT"), False),
+            ("1H", "3H", (2, 5, 3, 3), (4, (2, 4, 3, 4)), ("4H",), True),
+            ("1S", "2S", (5, 2, 3, 3), (8, (3, 2, 4, 4)), ("4S",), True),
+            ("1S", "3C", (5, 2, 3, 3), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1S", "3D", (5, 2, 3, 3), (10, (2, 2, 6, 3)), ("5D", "3NT"), False),
+            ("1S", "3H", (5, 2, 3, 3), (10, (2, 6, 3, 2)), ("4H",), False),
+            ("1S", "3S", (5, 2, 3, 3), (4, (4, 2, 3, 4)), ("4S",), True),
+        )
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for opening, response, shape, responder, games, passed_allowed in cases:
+                if prefix and not passed_allowed:
+                    continue
+                responder_context = _context(
+                    prefix + (_bid(opening), PassCall.PASS),
+                    HandProfile(*responder),
+                )
+                self.assertEqual(str(system.choose_call(responder_context)), response)
+                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                for selected in expected:
+                    with self.subTest(passed=bool(prefix), opening=opening,
+                                      response=response, selected=selected):
+                        calls = prefix + (
+                            _bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                        )
+                        context = _context(calls, HandProfile(14, shape))
+                        legal_calls, _ = _auction_state(
+                            context.auction, context.dealer, context.seat,
+                        )
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(options: Sequence[Call]) -> Call:
+                            seen.append(tuple(options))
+                            return selected
+
+                        context = replace(
+                            context, legal_calls=legal_calls, simulation_evaluator=evaluate,
+                        )
+                        state = _context_with_public_signals(
+                            context, system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.invitation)
+                        self.assertEqual(
+                            state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                        )
+                        self.assertEqual(system.choose_call(context), selected)
+                        self.assertEqual(seen, [expected])
+
+    def test_direct_response_simulations_are_standard_system_only(self) -> None:
         context = _context(
             (_bid("1D"), PassCall.PASS, _bid("2S"), PassCall.PASS),
             HandProfile(14, (2, 2, 5, 4)),
         )
-        state = _context_with_public_signals(context, system.modules, system.fallback)
-        self.assertFalse(state.invitation)
-        self.assertEqual(system.choose_call(context), PassCall.PASS)
+        for system_path in (
+            ROOT / "systems" / "dutch-doubleton.toml",
+            ROOT / "systems" / "standard-stayman-jacoby.toml",
+        ):
+            with self.subTest(system=system_path.name):
+                system = load_system(system_path)
+                state = _context_with_public_signals(
+                    context, system.modules, system.fallback,
+                )
+                self.assertFalse(state.invitation)
 
     def test_only_agreed_two_over_one_responses_establish_game_force(self) -> None:
         cases = (

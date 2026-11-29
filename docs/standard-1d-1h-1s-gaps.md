@@ -39,8 +39,7 @@ combination of separately observed profiles is a possible physical deal.
 
 | Auction | Missing action |
 |---|---|
-| 1D-2S/2NT/3D | Opener |
-| 1D-3C † | Opener |
+| 1D-2NT | Opener |
 | 1D-1H; 1S/2C | Responder |
 | 1D-1S; 2C/2H | Responder |
 
@@ -71,23 +70,21 @@ to hands for which the preceding decision was defined.
 
 | Auction | Missing action |
 |---|---|
-| 1H-1S/1NT/2H/2S/3H | Opener |
-| 1H-3C/3D † | Opener |
+| 1H-1S/1NT | Opener |
 | 1H-2C/2D * | Opener |
 
 ## 1S
 
 | Auction | Missing action |
 |---|---|
-| 1S-1NT/2S/3S | Opener |
-| 1S-3C/3D/3H † | Opener |
+| 1S-1NT | Opener |
 | 1S-2C/2D/2H * | Opener |
 
 ## Solved from the original audit
 
 | Auction | Defined action |
 |---|---|
-| 1D-2H | Opener uses the generic invitation simulation. |
+| 1D-2H/2S/3C/3D; 1H-2H/2S/3C/3D/3H; 1S-2S/3C/3D/3H/3S | Opener uses the generic invitation simulation, even when the response is weak. |
 | 1D/1H/1S | Responder with at most 5 HCP passes if no other response applies. The formerly missing 12-HCP passed hand after 1D now opens instead of passing. |
 | All original game-level gaps after 1D/1H/1S | The generic game-force continuation decides after the partnership reaches game. Existing higher-priority rules still apply. |
 
