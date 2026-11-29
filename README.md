@@ -94,6 +94,12 @@ modules' activation. Rules default to local order followed by import order.
 If `rule_order` is present, it must list every local and imported rule ID
 exactly once, in priority order. Duplicate rule IDs and cyclic imports are
 rejected.
+An import may override named `strength_ranges` throughout the imported module
+and its imports, and override individual rules' HCP bounds with
+`rule_hcp_ranges`. To reuse a module after a different auction, an import can
+specify both `partner_opening_calls` and `after_opening_prefix`; the prefix
+includes the intervening calls through the bid replacing the imported opening.
+Its rules and public signals are then scoped to that full auction.
 Modules with `partner_opening_calls` may also set `allow_opening = true` to
 apply their rules when the auction contains only passes; imported rules must
 then require an opening auction.
@@ -161,8 +167,31 @@ Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
 simulates passing 1NT against rebidding 2C; neither choice establishes a game
 force. With 14+ HCP, opener establishes a game force: bid 2NT when balanced,
 otherwise the cheapest unbid four-card suit, or 3C if none is available.
-Later game-forcing continuations use generic logic. Dutch Doubleton is not
-included in an existing system manifest.
+After 1C-1D, opener bids 1H with 12-14 balanced or unbalanced four-card hearts,
+otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
+a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
+16+ and at least 4D-5C, or with six clubs bids 2C with at most 14, 3C with
+15-17, and 2NT with 18+. These rules apply in that order.
+
+After 1C-1D-1S, responder raises spades to 2S with 6-9 or 3S with 10-11 and
+four-card support, or passes with 0-5 and support. Without an earlier spade
+raise or pass, responder bids 2D with 9-11 and six diamonds, 2C with at most
+9 and three clubs, passes other hands with at most 5, bids 1NT with other
+6-9 hands, 2NT with other 10-11 hands, or game-forcing 2H with 12+.
+Both spade raises establish a fit.
+
+After 1C-1D-1H, responder bids 1NT with 6-11 and 4=4 majors, 2H with 5-7 and
+five hearts, 2D with 9-11 and six diamonds, 2C with at most 9 and at least
+5D-4C, passes with at most 7 and four hearts, or bids 1S otherwise, in that
+order. Over 1S, opener bids 1NT with 12-14 balanced; otherwise, with at most
+three spades, four hearts and five clubs, bids 2C with at most 15 or 2H with
+16+. With 4=4=1=4 or 4=4=0=5, opener bids 2D with at most 15 or 2S with 16+.
+
+After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
+0-5 weak, 6 invitational, 7-11 game-forcing and 12+ slam interest. Opener is
+minimum with 18 HCP and maximum with 19 for its invitation and super-accept
+rules. Later game-forcing continuations use generic logic. Dutch Doubleton is
+not included in an existing system manifest.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
 responder, opener passes with at most 12 HCP; any other rebid establishes a

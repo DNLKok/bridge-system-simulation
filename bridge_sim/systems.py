@@ -1147,7 +1147,13 @@ def load_module(path: str | Path) -> BiddingModule:
     return _load_module(Path(path), ())
 
 
-def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
+def _load_module(
+    path: Path,
+    loading_paths: tuple[Path, ...],
+    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
+    *,
+    require_strength_overrides: bool = False,
+) -> BiddingModule:
     module_path = path.resolve()
     if module_path in loading_paths:
         raise ValueError(f"Cyclic module import involving {module_path}.")
@@ -1207,6 +1213,17 @@ def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
     if not isinstance(stop_after_major_fit, bool):
         raise ValueError("stop_after_major_fit must be a boolean.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
+    if strength_overrides:
+        unknown = set(strength_overrides) - set(strength_ranges)
+        if unknown and require_strength_overrides:
+            raise ValueError(
+                f"Module {module_id!r} lacks overridden strength ranges: "
+                f"{', '.join(sorted(unknown))}."
+            )
+        strength_ranges.update(
+            (name, bounds) for name, bounds in strength_overrides.items()
+            if name in strength_ranges
+        )
     raw_rules = config.get("rules", [])
     if not isinstance(raw_rules, list):
         raise ValueError("Module rules must be an array of tables.")
@@ -1222,6 +1239,7 @@ def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
     for index, reference in enumerate(raw_imports):
         imported = _load_module_reference(
             reference, module_path, f"Module import {index}", loading_paths,
+            strength_overrides=strength_overrides,
         )
         if imported.module_id in imported_ids:
             raise ValueError(f"Module imports {imported.module_id!r} more than once.")
@@ -1285,10 +1303,18 @@ def _load_module_reference(
     loading_paths: tuple[Path, ...],
     *,
     allow_game_force_activation: bool = False,
+    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
 ) -> BiddingModule:
     if not isinstance(reference, dict):
         raise ValueError(f"{label} must be a table.")
     reference_keys = {"id", "version", "path"}
+    if not allow_game_force_activation:
+        reference_keys.update(
+            key for key in (
+                "strength_ranges", "after_opening_prefix",
+                "partner_opening_calls", "rule_hcp_ranges",
+            ) if key in reference
+        )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
         reference_keys.add("game_force_activation_strengths")
     _require_keys(reference, reference_keys, label)
@@ -1307,7 +1333,16 @@ def _load_module_reference(
     module_path = Path(path_text)
     if not module_path.is_absolute():
         module_path = owner_path.parent / module_path
-    module = _load_module(module_path, loading_paths)
+    if strength_overrides and "strength_ranges" in reference:
+        raise ValueError(f"{label} cannot override inherited strength ranges.")
+    reference_strengths = (
+        _parse_strength_ranges(reference["strength_ranges"])
+        if "strength_ranges" in reference else strength_overrides
+    )
+    module = _load_module(
+        module_path, loading_paths, reference_strengths,
+        require_strength_overrides="strength_ranges" in reference,
+    )
     owner = "System" if allow_game_force_activation else "Module"
     if module.module_id != module_id:
         raise ValueError(
@@ -1318,6 +1353,65 @@ def _load_module_reference(
         raise ValueError(
             f"{owner} pins {module_id!r} at {module_version}, but {module_path} "
             f"contains version {module.version}."
+        )
+    if "rule_hcp_ranges" in reference:
+        overrides = _parse_strength_ranges(reference["rule_hcp_ranges"])
+        unknown = set(overrides) - {rule.rule_id for rule in module.rules}
+        if unknown:
+            raise ValueError(f"{label} overrides unknown rules: {', '.join(sorted(unknown))}.")
+        module = replace(module, rules=tuple(
+            replace(rule, condition=replace(
+                rule.condition,
+                min_hcp=overrides[rule.rule_id][0],
+                max_hcp=overrides[rule.rule_id][1],
+            )) if rule.rule_id in overrides else rule
+            for rule in module.rules
+        ))
+    if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
+        raise ValueError(f"{label} must provide both an auction prefix and partner openings.")
+    if "after_opening_prefix" in reference:
+        raw_prefix = reference["after_opening_prefix"]
+        if not isinstance(raw_prefix, list) or not raw_prefix or len(raw_prefix) % 2:
+            raise ValueError(f"{label} auction prefix must contain complete call pairs.")
+        prefix = tuple(_parse_call(call) for call in raw_prefix)
+        if (
+            any(prefix[index] is not PassCall.PASS for index in range(0, len(prefix), 2))
+            or any(not isinstance(prefix[index], Bid) for index in range(1, len(prefix), 2))
+            or module.partner_opening_calls != frozenset((prefix[-1],))
+            or module.opponent_opening_calls is not None
+            or not module.uncontested_partner_opening
+            or module.unpassed_responder
+            or module.allow_opening
+            or any(
+                rule.condition.opening_call is not None
+                or (rule.condition.after_opening_calls is None
+                    and rule.condition.after_opening_calls_any is None)
+                for rule in module.rules
+            )
+            or any(signal.opening_call is not None for signal in module.public_signals)
+        ):
+            raise ValueError(f"{label} cannot adapt this module to the auction prefix.")
+        module = replace(
+            module,
+            partner_opening_calls=_parse_partner_opening_calls(reference["partner_opening_calls"]),
+            rules=tuple(
+                replace(rule, condition=replace(
+                    rule.condition,
+                    after_opening_calls=(
+                        prefix + rule.condition.after_opening_calls
+                        if rule.condition.after_opening_calls is not None else None
+                    ),
+                    after_opening_calls_any=(
+                        tuple(prefix + calls for calls in rule.condition.after_opening_calls_any)
+                        if rule.condition.after_opening_calls_any is not None else None
+                    ),
+                ))
+                for rule in module.rules
+            ),
+            public_signals=tuple(
+                replace(signal, after_opening_calls=prefix + signal.after_opening_calls)
+                for signal in module.public_signals
+            ),
         )
     if "game_force_activation_strengths" in reference:
         module = replace(
