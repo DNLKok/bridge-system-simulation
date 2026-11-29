@@ -147,17 +147,27 @@ or 4D with slam interest and a five-card minor, otherwise 3NT.
 The [Dutch Doubleton module](systems/modules/dutch-doubleton.toml) defines
 responses to an uncontested 1C opening. In priority order, 4-8 HCP with six
 spades, hearts, or diamonds bids 2S, 2H, or 2D; with 7-8 HCP the 2D response
-denies a four-card major. A five-card club suit with 12+ HCP bids
-game-forcing 2C without establishing a fit. With 0-5 HCP, six clubs or five
+denies a four-card major. A five-card club suit with 12+ HCP bids 2C without
+establishing a fit; it is game-forcing by an unpassed hand. With 0-5 HCP, six clubs or five
 clubs and four diamonds bids 2NT, establishing a club fit even if it is only
 a seven-card fit. With 6-8 HCP, five clubs and no four-card major bids 3C.
 With 8-11 HCP and exactly 4=4 majors, responder bids 1D. Other hands with
 8+ HCP and a four-card major bid the longer major, preferring hearts with
 4=4 and spades with a 5-5 or longer tie. With 0-4 HCP and four clubs,
-responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies.
+responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies,
+or 2C by a passed hand. A passed hand never responds 1NT.
 Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
 8+ HCP bid 1D. The module defines no later continuations and is not included
 in an existing system manifest.
+The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
+handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
+responder, opener passes with at most 12 HCP; any other rebid establishes a
+game force and requires 13+ HCP. Opposite an unpassed responder, 2C or 2D
+already establishes a game force and opener cannot pass. Opener bids 2NT when
+balanced; otherwise opener bids the cheapest unbid four-card suit, or raises
+the minor if no such suit is available. Later game-forcing continuations use
+the generic game-force module. The standard 2/1 GF system includes the
+inverted-minor module before that generic continuation.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
@@ -412,8 +422,8 @@ and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
-openings, Maas, the 2/1 GF response module, Schuler Shift, and the generic
-game-force continuation.
+openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor, and
+the generic game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and

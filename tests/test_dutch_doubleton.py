@@ -93,6 +93,38 @@ class DutchDoubletonTests(unittest.TestCase):
                             missing.append((hcp, shape))
         self.assertEqual(missing, [])
 
+    def test_passed_hand_invitational_clubs_replaces_one_notrump(self) -> None:
+        auction = (
+            AuctionEntry(Seat.NORTH, PassCall.PASS), AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, bid("1C")), AuctionEntry(Seat.WEST, PassCall.PASS),
+        )
+        for hcp, shape, expected in (
+            (9, (3, 3, 2, 5), "2C"),
+            (11, (3, 2, 2, 6), "2C"),
+            (12, (3, 3, 2, 5), "2C"),
+            (9, (4, 3, 1, 5), "1S"),
+            (9, (4, 4, 0, 5), "1D"),
+            (8, (3, 3, 2, 5), "3C"),
+        ):
+            hand = HandProfile(hcp, shape)
+            decision = self.module.choose(replace(context(hand), auction=auction, seat=Seat.NORTH))
+            with self.subTest(hcp=hcp, shape=shape):
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+        for spades in range(14):
+            for hearts in range(14 - spades):
+                for diamonds in range(14 - spades - hearts):
+                    shape = (spades, hearts, diamonds, 13 - spades - hearts - diamonds)
+                    for hcp in range(38):
+                        decision = self.module.choose(
+                            replace(context(HandProfile(hcp, shape)), auction=auction, seat=Seat.NORTH),
+                        )
+                        self.assertIsNotNone(decision, (hcp, shape))
+                        assert decision is not None
+                        self.assertNotEqual(decision.call, bid("1NT"), (hcp, shape))
+
     def test_public_signals_distinguish_game_force_and_club_fit(self) -> None:
         for call, strength, club_fit in (
             ("2C", AuctionStrength.GAME_FORCING, PublicFitState.FIT_UNKNOWN),
