@@ -482,10 +482,13 @@ The 22-23 2NT continuation uses responder ranges 0-2 weak, 3-8 GF, and
 with no weak range.
 
 After a positive response or one of opener's suit rebids, the next hand
-raises a known major fit, otherwise shows its longest five-card suit,
-preferring the cheapest available bid on ties. Showing a suit above 3NT
-is replaced by 3NT; this cap does not apply to a major-fit raise. The
-generic game-forcing module then takes over.
+raises a known major fit, otherwise chooses among five-card suits that
+can be bid below 3NT. Between majors choose the longer suit, preferring
+spades on ties; between minors choose the longer suit, preferring
+diamonds on ties. A minor takes priority over a major only when the minor
+is both longer and cheaper to bid. If there is no eligible five-card
+suit but there is one above 3NT, bid 3NT instead; the cap does not
+apply to a major-fit raise. The generic game-forcing module then takes over.
 The [1NT module](systems/modules/1nt-system.toml) applies after partner opens
 1NT while the opponents pass. It imports [Stayman](systems/modules/stayman.toml),
 [Jacoby](systems/modules/jacoby.toml), [club transfer](systems/modules/club-transfer.toml),
