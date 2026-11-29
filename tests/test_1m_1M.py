@@ -102,6 +102,86 @@ class OneMinorOneMajorTests(unittest.TestCase):
                 decision = self.module.choose(context(opening, response, HandProfile(hcp, shape)))
                 self.assertEqual(None if decision is None else str(decision.call), expected)
 
+    def test_responder_after_three_of_opening_minor(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            generic = next(module for module in system.modules if module.module_id == "jump-to-game-in-GF")
+            for opening, rebid in (("1C", "3C"), ("1D", "3D")):
+                cases = (
+                    ("1H", 8, (2, 6, 3, 2), "3H", (0, 6)),
+                    ("1S", 8, (6, 3, 2, 2), "3S", (6, 0)),
+                    ("1S", 8, (5, 4, 2, 2), "3H", (5, 4)),
+                    ("1S", 8, (6, 4, 2, 1), "3S", (6, 0)),
+                    ("1H", 7, (2, 6, 3, 2), "3NT", None),
+                    ("1S", 7, (5, 4, 2, 2), "3NT", None),
+                    ("1H", 8, (3, 5, 3, 2), "3NT", None),
+                    ("1S", 8, (5, 3, 3, 2), "3NT", None),
+                )
+                for response, hcp, shape, expected, lengths in cases:
+                    with self.subTest(system=system_name, opening=opening, response=response, hcp=hcp, shape=shape):
+                        base = context(opening, response, HandProfile(hcp, shape))
+                        responder = replace(
+                            base,
+                            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(rebid)),
+                                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            seat=Seat.SOUTH,
+                            legal_calls=_legal_calls(bid(rebid), Seat.NORTH, 1, Seat.SOUTH),
+                            opposite_hcp_simulation_evaluator=lambda candidates, _hcp: bid("3NT"),
+                        )
+                        self.assertEqual(system.choose_call(responder), bid(expected))
+                        if lengths is None:
+                            continue
+                        opener_hand = HandProfile(
+                            16, (2, 2, 2, 7) if opening == "1C" else (2, 2, 7, 2),
+                        )
+                        opener = replace(
+                            responder,
+                            hand=opener_hand,
+                            auction=(*responder.auction, AuctionEntry(Seat.SOUTH, bid(expected)),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS)),
+                            seat=Seat.NORTH,
+                            legal_calls=_legal_calls(bid(expected), Seat.SOUTH, 1, Seat.NORTH),
+                            simulation_evaluator=lambda candidates: candidates[0],
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                        self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, lengths[0])
+                        self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, lengths[1])
+                        self.assertEqual(state.partner_hcp_range, (8, 37))
+                        generic_decision = generic.choose(state)
+                        self.assertIsNotNone(generic_decision)
+                        assert generic_decision is not None
+                        self.assertEqual(system.choose_call(opener), generic_decision.call)
+
+    def test_dealer_respects_six_spade_priority_over_three_hearts(self) -> None:
+        base = context("1C", "1S", HandProfile(8, (5, 4, 2, 2)))
+        responder = replace(
+            base,
+            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("3C")),
+                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH,
+            legal_calls=_legal_calls(bid("3C"), Seat.NORTH, 1, Seat.SOUTH),
+        )
+        condition = self.module.dealer_call_condition(responder, bid("3H"))
+        self.assertTrue(condition.selects_call)
+        for cards, expected in (
+            ("SAKQJT, HAKQ9, D98, C76", True),
+            ("SAKQJT9, HAKQ9, D98, C7", False),
+        ):
+            with self.subTest(cards=cards), tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal south {cards}",
+                )
+                path = Path(directory) / "minor-major.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_public_signals_and_advertised_lengths(self) -> None:
         for opening, response, call, force, fit in (
             ("1C", "1H", "2H", False, None),

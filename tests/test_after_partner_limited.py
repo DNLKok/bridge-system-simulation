@@ -368,14 +368,19 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             | {auction("1C", "1D", "1S", call) for call in ("1NT", "2C", "2D", "2S", "2NT", "3S")}
             | {auction("1C", "1D", "1H", "1S", call) for call in ("2C", "2D")}
         )
+        minor_rebids = {
+            auction(opening, response, rebid)
+            for opening, rebid in (("1C", "3C"), ("1D", "3D"))
+            for response in ("1H", "1S")
+        }
         adapted_notrump = {
             prefix + auction("1NT") + continuation
             for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
             for continuation in one_nt_continuations()
         }
         for system_file, expected in (
-            ("standard-2-1-gf.toml", xynt),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump),
+            ("standard-2-1-gf.toml", xynt | minor_rebids),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids),
         ):
             system = load_system(ROOT / "systems" / system_file)
             self.assertEqual(set(system.modules[-1].enabled_auctions or ()), expected)

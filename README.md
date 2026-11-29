@@ -240,6 +240,11 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+After 1m-1M; 3m, responder with 8+ HCP and six cards in the major bids 3M.
+Otherwise, after a 1S response, 8+ HCP with at least five spades and four
+hearts bids 3H. Both bids are game-forcing and show the specified lengths;
+the generic game-force continuation then applies. Other hands use the
+limited-hand simulation in the standard and Dutch Doubleton systems.
 The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
 2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
 Opener bids 3C with 15-17 HCP and four clubs; 2C with at most 15 and three

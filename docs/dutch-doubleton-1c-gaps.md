@@ -15,8 +15,8 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Missing action |
 |---|---|
-| 1C-1H; 1S/2C/2H/3C | Responder |
-| 1C-1S; 2C/2S/3C | Responder |
+| 1C-1H; 1S/2C/2H | Responder |
+| 1C-1S; 2C/2S | Responder |
 
 ## After 1C-1D
 
@@ -36,6 +36,7 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Defined action |
 |---|---|
+| 1C-1H/1S; 3C | Responder shows a six-card major or 5+ spades and 4+ hearts with 8+ HCP, or uses the limited-hand simulation. |
 | 1C-2D/2H/2S | Opener uses the limited-hand simulation. |
 | 1C-1H; 1NT-2C; 2D-2H/2NT/3C/3D | Opener uses the limited-hand simulation. |
 | 1C-1S; 1NT-2C; 2D-2H/2S/2NT/3C/3D | Opener uses the limited-hand simulation. |
