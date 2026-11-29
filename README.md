@@ -147,7 +147,14 @@ or 4D with slam interest and a five-card minor, otherwise 3NT.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
-5332. A weak notrump rebids 1NT after 1H-1S and passes 1M-1NT. After 1H-1NT,
+5332. After 1H-1S, opener raises with four or more spades: 2S with up to
+14 HCP, 3S with 15-17, or, with 18-19, 4C with at most one club containing
+at most 2 HCP, 4D with the corresponding diamond shortage, or 4S otherwise.
+Clubs take priority if both shortages qualify. With exactly three spades,
+an unbalanced opener raises to 2S with up to 14 HCP; that raise does not
+guarantee an eight-card fit. Other weak notrump hands rebid 1NT. The
+singleton-shortage decisions require per-suit HCP. A weak notrump passes 1M-1NT.
+After 1H-1NT,
 4=5=x=y passes with at most 15 HCP. Otherwise, opener bids the cheapest
 unbid four-card suit, jumping in a lower-ranking suit with 18+ HCP; these jumps
 are game-forcing. With 16-17 HCP and four or more spades over 1H-1NT,

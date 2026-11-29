@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "1M-1X"
-version = "1.0.0"
+version = "1.1.0"
 name = "One major, one-level response"
 
 partner_opening_calls = ["1H", "1S"]
@@ -10,6 +10,30 @@ uncontested_partner_opening = true
 [strength_ranges]
 weak_notrump = { min_hcp = 12, max_hcp = 14 }
 very_strong_notrump = { min_hcp = 18, max_hcp = 19 }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4C"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4D"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1NT", "PASS"]
@@ -36,6 +60,46 @@ opening_call = "1S"
 after_opening_calls = ["PASS", "1NT", "PASS"]
 call = "3H"
 establishes_game_force = true
+
+[[rules]]
+id = "one-spade-raise-minimum-four-card-support"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-invitational-four-card-support"
+call = "3S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-void-clubs"
+call = "4C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, max_hcp = 19, suit_lengths = { spades = { min = 4 }, clubs = { max = 0 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-short-clubs"
+call = "4C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, max_hcp = 19, suit_lengths = { spades = { min = 4 } }, suit = "clubs", max_suit_length = 1, max_suit_hcp = 2 }
+
+[[rules]]
+id = "one-spade-raise-strong-void-diamonds"
+call = "4D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, max_hcp = 19, suit_lengths = { spades = { min = 4 }, diamonds = { max = 0 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-short-diamonds"
+call = "4D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, max_hcp = 19, suit_lengths = { spades = { min = 4 } }, suit = "diamonds", max_suit_length = 1, max_suit_hcp = 2 }
+
+[[rules]]
+id = "one-spade-raise-strong-four-card-support"
+call = "4S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, max_hcp = 19, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-minimum-unbalanced-three-card-support"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 14, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 3, max = 3 } } }
 
 [[rules]]
 id = "weak-notrump-after-one-spade"

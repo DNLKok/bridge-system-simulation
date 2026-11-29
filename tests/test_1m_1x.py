@@ -4,12 +4,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction import run_auction
-from bridge_sim.deals import DealerProvider, Vulnerability
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.systems import (
     AuctionStrength,
     CompositeBiddingSystem,
     DecisionContext,
+    PublicFitState,
     _context_with_public_signals,
     load_module,
     load_system,
@@ -62,6 +63,85 @@ class OneMajorOneResponseTests(unittest.TestCase):
             with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
                 decision = self.module.choose(context(opening, response, HandProfile(hcp, shape)))
                 self.assertEqual(None if decision is None else str(decision.call), expected)
+
+    def test_one_heart_one_spade_support_rebids(self) -> None:
+        cases = (
+            (14, (4, 4, 3, 2), None, "2S"),
+            (14, (4, 5, 2, 2), None, "2S"),
+            (14, (5, 5, 2, 1), None, "2S"),
+            (15, (4, 5, 2, 2), None, "3S"),
+            (17, (4, 5, 3, 1), None, "3S"),
+            (18, (4, 5, 4, 0), (7, 9, 2, 0), "4C"),
+            (18, (4, 5, 4, 0), None, "4C"),
+            (18, (4, 5, 0, 4), None, "4D"),
+            (19, (4, 5, 1, 3), (7, 8, 2, 2), "4D"),
+            (18, (5, 6, 1, 1), (7, 8, 2, 1), "4C"),
+            (19, (5, 6, 1, 1), (7, 6, 2, 4), "4D"),
+            (19, (4, 5, 1, 3), (7, 7, 4, 1), "4S"),
+            (20, (4, 5, 2, 2), None, None),
+            (14, (3, 6, 2, 2), None, "2S"),
+            (14, (3, 5, 3, 2), None, "1NT"),
+            (15, (3, 6, 2, 2), None, None),
+            (14, (2, 6, 3, 2), None, None),
+        )
+        for hcp, shape, suit_hcp, expected in cases:
+            with self.subTest(hcp=hcp, shape=shape, suit_hcp=suit_hcp):
+                decision = self.module.choose(
+                    context("1H", "1S", HandProfile(hcp, shape, suit_hcp)),
+                )
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+
+    def test_one_heart_one_spade_public_fit(self) -> None:
+        for call, expected in (
+            ("2S", PublicFitState.FIT_UNKNOWN),
+            ("3S", PublicFitState.FIT_ESTABLISHED),
+            ("4C", PublicFitState.FIT_ESTABLISHED),
+            ("4D", PublicFitState.FIT_ESTABLISHED),
+            ("4S", PublicFitState.FIT_ESTABLISHED),
+        ):
+            base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
+            after = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(call)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+            )
+            with self.subTest(call=call):
+                state = _context_with_public_signals(after, (self.module,))
+                self.assertEqual(state.fit_states[Denomination.SPADES].public, expected)
+                if call == "2S":
+                    self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 3)
+
+    def test_support_shortage_dealer_constraints_respect_honors_and_priority(self) -> None:
+        cases = (
+            ("4C", "SAKQ9, HKQJ98, DK983, C", True),
+            ("4C", "SAKQJT, HKQJ987, DQ, CJ", True),
+            ("4D", "SAKQJT, HKQJ987, DQ, CJ", False),
+            ("4D", "SAKJ9, HKQJ98, DQ, CQ98", True),
+            ("4D", "SAKQ9, HKQJ98, DA, C987", False),
+            ("4S", "SAKQ9, HKQJ98, DA, C987", True),
+        )
+        opener = context("1H", "1S", HandProfile(0, (3, 5, 3, 2)))
+        for call, cards, expected in cases:
+            condition = self.module.dealer_call_condition(opener, bid(call))
+            self.assertTrue(condition.selects_call)
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "support.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_support_shortage_requires_suit_hcp(self) -> None:
+        with self.assertRaisesRegex(ValueError, "per-suit HCP"):
+            self.module.choose(context("1H", "1S", HandProfile(18, (4, 5, 3, 1))))
 
     def test_new_suits_and_six_card_major_priorities(self) -> None:
         cases = (
@@ -174,6 +254,28 @@ class OneMajorOneResponseTests(unittest.TestCase):
         self.assertEqual(
             tuple(str(entry.call) for entry in result.entries),
             ("1S", "PASS", "1NT", "PASS", "2S", "PASS", "PASS", "PASS"),
+        )
+
+    def test_composed_system_raises_one_spade(self) -> None:
+        system = CompositeBiddingSystem(
+            "1m-1x-test", "1.0.0", "1M-1X test",
+            (
+                load_module(ROOT / "systems/modules/standard-openings.toml"),
+                load_module(ROOT / "systems/modules/2-1-gf.toml"),
+                self.module,
+            ),
+            PassCall.PASS,
+        )
+        deal = Deal({
+            Seat.NORTH: HandProfile(14, (4, 5, 3, 1)),
+            Seat.EAST: HandProfile(10, (2, 3, 3, 5)),
+            Seat.SOUTH: HandProfile(6, (4, 2, 4, 3)),
+            Seat.WEST: HandProfile(10, (3, 3, 3, 4)),
+        })
+        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1H", "PASS", "1S", "PASS", "2S", "PASS", "PASS", "PASS"),
         )
 
     def test_five_card_major_weak_notrump_auctions(self) -> None:
