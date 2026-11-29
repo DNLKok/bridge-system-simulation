@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "2nt-system"
-version = "1.0.0"
+version = "1.1.0"
 name = "2NT System"
 
 partner_opening_calls = ["2NT"]
@@ -226,6 +226,27 @@ when = { after_opening_calls = ["PASS"], min_hcp = 3, suit_lengths = { hearts = 
 id = "game-three-hearts-empty-doubleton-spades"
 call = "3C"
 when = { after_opening_calls = ["PASS"], min_hcp = 3, suit_lengths = { hearts = { min = 3, max = 3 } }, suit = "spades", min_suit_length = 2, max_suit_length = 2, max_suit_hcp = 0 }
+
+[[rules]]
+id = "weak-both-majors-simulate-game"
+evaluate_calls = ["PASS", "4S", "4H"]
+simulated_call_map = { "4S" = "3H", "4H" = "3D" }
+simulate_partner_declarer = true
+when = { after_opening_calls = ["PASS"], max_hcp = 2, suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } } }
+
+[[rules]]
+id = "weak-spades-simulate-game"
+evaluate_calls = ["PASS", "4S"]
+simulated_call_map = { "4S" = "3H" }
+simulate_partner_declarer = true
+when = { after_opening_calls = ["PASS"], max_hcp = 2, suit_lengths = { spades = { min = 5 }, hearts = { max = 4 } } }
+
+[[rules]]
+id = "weak-hearts-simulate-game"
+evaluate_calls = ["PASS", "4H"]
+simulated_call_map = { "4H" = "3D" }
+simulate_partner_declarer = true
+when = { after_opening_calls = ["PASS"], max_hcp = 2, suit_lengths = { hearts = { min = 5 }, spades = { max = 4 } } }
 
 [[rules]]
 id = "weak-pass"

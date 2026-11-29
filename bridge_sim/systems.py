@@ -88,6 +88,7 @@ class DecisionContext:
     opposite_hcp_simulation_evaluator: (
         Callable[[Sequence[Call], tuple[int, int]], Call] | None
     ) = None
+    partner_declarer_simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None
 
 
 @dataclass(frozen=True)
@@ -538,6 +539,8 @@ class BiddingRule:
     show_extra_suit_length: bool = False
     maas_1m_2nt_continuation: bool = False
     opposite_hcp_range: tuple[int, int] | None = None
+    simulated_call_map: tuple[tuple[Call, Call], ...] = ()
+    simulate_partner_declarer: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
@@ -560,7 +563,15 @@ class BiddingRule:
             )
             if not candidates:
                 return None
-            if self.opposite_hcp_range is not None:
+            if self.simulate_partner_declarer:
+                evaluator = context.partner_declarer_simulation_evaluator
+                if evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires a partner-declarer "
+                        "simulation evaluator."
+                    )
+                call = evaluator(candidates)
+            elif self.opposite_hcp_range is not None:
                 evaluator = context.opposite_hcp_simulation_evaluator
                 if evaluator is None:
                     raise RuntimeError(
@@ -581,6 +592,12 @@ class BiddingRule:
                     f"Simulation for rule {self.rule_id!r} returned "
                     f"unconfigured call {call!s}."
                 )
+            call = dict(self.simulated_call_map).get(call, call)
+            if call not in context.legal_calls:
+                raise RuntimeError(
+                    f"Simulation for rule {self.rule_id!r} mapped to illegal "
+                    f"call {call!s}."
+                )
         else:
             call = self._selected_call(context)
         if call is None:
@@ -593,6 +610,8 @@ class BiddingRule:
         observed_call: Call,
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
+            return DealerCallCondition()
+        if self.simulated_call_map:
             return DealerCallCondition()
         if self.evaluate_calls:
             candidates = tuple(
@@ -1355,6 +1374,8 @@ def _parse_rule(
         "show_extra_suit_length",
         "maas_1m_2nt_continuation",
         "opposite_hcp_range",
+        "simulated_call_map",
+        "simulate_partner_declarer",
         "explanation",
     }
     missing = required - set(value)
@@ -1408,6 +1429,16 @@ def _parse_rule(
     if opposite_hcp_range is not None and not evaluate_calls:
         raise ValueError(
             f"Module rule {index} opposite_hcp_range requires evaluate_calls."
+        )
+    simulate_partner_declarer = value.get("simulate_partner_declarer", False)
+    if not isinstance(simulate_partner_declarer, bool):
+        raise ValueError(
+            f"Module rule {index} simulate_partner_declarer must be a boolean."
+        )
+    if simulate_partner_declarer and (not evaluate_calls or opposite_hcp_range is not None):
+        raise ValueError(
+            f"Module rule {index} simulate_partner_declarer requires evaluate_calls "
+            "without opposite_hcp_range."
         )
 
     rule_id = value["id"]
@@ -1464,6 +1495,26 @@ def _parse_rule(
         preferred_calls = tuple(_parse_call(call) for call in raw_calls)
         if len(set(preferred_calls)) != len(preferred_calls):
             raise ValueError(f"Module rule {index} has duplicate try_calls.")
+    simulated_call_map: tuple[tuple[Call, Call], ...] = ()
+    if "simulated_call_map" in value:
+        raw_map = value["simulated_call_map"]
+        if not evaluate_calls or not isinstance(raw_map, dict) or not raw_map:
+            raise ValueError(
+                f"Module rule {index} simulated_call_map requires evaluate_calls "
+                "and a non-empty table."
+            )
+        simulated_call_map = tuple(
+            (_parse_call(source), _parse_call(target))
+            for source, target in raw_map.items()
+        )
+        if (
+            len({source for source, _ in simulated_call_map}) != len(simulated_call_map)
+            or any(source not in preferred_calls for source, _ in simulated_call_map)
+        ):
+            raise ValueError(
+                f"Module rule {index} simulated_call_map keys must be unique "
+                "configured simulation calls."
+            )
     if condition.suit_opening_min_lengths:
         opening_suits = {
             call.denomination
@@ -1495,6 +1546,8 @@ def _parse_rule(
         show_extra_suit_length,
         maas_1m_2nt_continuation,
         opposite_hcp_range,
+        simulated_call_map,
+        simulate_partner_declarer,
     )
 
 
@@ -2872,6 +2925,7 @@ def _infer_public_suit_lengths(
             if (
                 rule.jump_to_game_in_gf
                 or rule.respond_to_invitation
+                or rule.simulated_call_map
                 or observed_call not in rule.preferred_calls
                 or not rule.condition.matches_public_context(context)
             ):

@@ -119,6 +119,11 @@ runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 
+Simulation rules can map hypothetical evaluated calls to actual bids with
+`simulated_call_map` and use `simulate_partner_declarer = true` to evaluate
+contract bids from partner's seat. Mapped simulation rules do not change public
+call declarations; separately declared rules remain responsible for them.
+
 Rules may use `after_opening_calls_any` to match any of several exact
 post-opening call sequences instead of a single `after_opening_calls` sequence.
 The two conditions cannot be combined. A module may set

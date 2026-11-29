@@ -98,7 +98,12 @@ an uncontested 2NT opening. NT responses reject 5-card majors; a 4-card major
 is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
 the per-suit HCP needed to test this doubleton condition. When both qualify,
-3S takes priority over 3NT.
+3S takes priority over 3NT. With 0-2 HCP and a 5+ card major, responder
+simulates passing 2NT against game in each qualifying major, with opener as
+declarer. If a major game wins, responder bids its three-level transfer (3D
+for hearts, 3H for spades); otherwise responder passes. Passing wins ties
+against game, and spades wins ties between major games. The existing public
+declarations of 3D and 3H remain unchanged; later continuations are not defined.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate

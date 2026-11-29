@@ -90,6 +90,7 @@ def run_auction(
         def evaluate_candidate_calls(
             candidates: Sequence[Call],
             opposite_hcp_range: tuple[int, int] | None,
+            bid_declarer: Seat | None = None,
         ) -> Call:
             if not isinstance(deal, PBNBoard):
                 raise RuntimeError(
@@ -128,6 +129,7 @@ def run_auction(
                     seed=resolved_simulation_seed,
                     unconstrained_entries=unconstrained_entries,
                     opposite_hcp_range=opposite_hcp_range,
+                    bid_declarer=bid_declarer,
                 )
             except NoDealsGeneratedError:
                 _warn_no_compatible_deals()
@@ -143,6 +145,9 @@ def run_auction(
         ) -> Call:
             return evaluate_candidate_calls(candidates, opposite_hcp_range)
 
+        def evaluate_candidates_for_partner(candidates: Sequence[Call]) -> Call:
+            return evaluate_candidate_calls(candidates, None, current_seat.next.next)
+
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
             auction=tuple(entries),
@@ -154,6 +159,7 @@ def run_auction(
             opposite_hcp_simulation_evaluator=(
                 evaluate_candidates_with_opposite_hcp
             ),
+            partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
         )
         if isinstance(system, CompositeBiddingSystem):
             call = system.choose_call_with_state(

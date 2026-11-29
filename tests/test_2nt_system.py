@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import product
 from pathlib import Path
+from typing import Callable, Sequence
 import unittest
+from unittest.mock import patch
 
 from bridge_sim import (
     AuctionEntry,
@@ -16,7 +19,15 @@ from bridge_sim import (
     Vulnerability,
     load_system,
 )
-from bridge_sim.systems import _parse_condition
+from bridge_sim.auction import run_auction
+from bridge_sim.deals import CardHand, PBNBoard
+from bridge_sim.model_assistant import CallRating, _highest_rated_call, _score_call_ns
+from bridge_sim.systems import (
+    CompositeBiddingSystem,
+    _context_with_public_signals,
+    _parse_condition,
+    load_module,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +48,10 @@ LEGAL_CALLS: frozenset[Call] = frozenset(
 )
 
 
-def _context(hand: HandProfile) -> DecisionContext:
+def _context(
+    hand: HandProfile,
+    evaluator: Callable[[Sequence[Call]], Call] | None = None,
+) -> DecisionContext:
     return DecisionContext(
         hand=hand,
         auction=AUCTION,
@@ -45,6 +59,7 @@ def _context(hand: HandProfile) -> DecisionContext:
         seat=Seat.SOUTH,
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
+        partner_declarer_simulation_evaluator=evaluator,
     )
 
 
@@ -59,8 +74,133 @@ class TwoNTSystemTests(unittest.TestCase):
         cls.module = cls.system.modules[0]
 
     def choose(self, hand: HandProfile) -> Call | None:
-        decision = self.module.choose(_context(hand))
+        decision = self.module.choose(_context(hand, lambda candidates: candidates[0]))
         return None if decision is None else decision.call
+
+    def test_weak_major_game_comparisons_and_transfers(self) -> None:
+        cases = (
+            ((5, 3, 3, 2), (PassCall.PASS, Bid(4, Denomination.SPADES)),
+             Bid(4, Denomination.SPADES), Bid(3, Denomination.HEARTS)),
+            ((3, 5, 3, 2), (PassCall.PASS, Bid(4, Denomination.HEARTS)),
+             Bid(4, Denomination.HEARTS), Bid(3, Denomination.DIAMONDS)),
+            ((5, 5, 2, 1),
+             (PassCall.PASS, Bid(4, Denomination.SPADES), Bid(4, Denomination.HEARTS)),
+             Bid(4, Denomination.HEARTS), Bid(3, Denomination.DIAMONDS)),
+            ((5, 5, 2, 1),
+             (PassCall.PASS, Bid(4, Denomination.SPADES), Bid(4, Denomination.HEARTS)),
+             Bid(4, Denomination.SPADES), Bid(3, Denomination.HEARTS)),
+            ((3, 5, 3, 2), (PassCall.PASS, Bid(4, Denomination.HEARTS)),
+             PassCall.PASS, PassCall.PASS),
+            ((5, 5, 2, 1),
+             (PassCall.PASS, Bid(4, Denomination.SPADES), Bid(4, Denomination.HEARTS)),
+             PassCall.PASS, PassCall.PASS),
+        )
+        for shape, expected_candidates, winner, expected_call in cases:
+            with self.subTest(shape=shape, winner=winner):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return winner
+
+                decision = self.module.choose(_context(HandProfile(2, shape), evaluate))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, expected_call)
+                self.assertEqual(seen, [expected_candidates])
+
+        with self.assertRaisesRegex(RuntimeError, "partner-declarer"):
+            self.module.choose(_context(HandProfile(2, (5, 3, 3, 2))))
+
+        candidates = (PassCall.PASS, Bid(4, Denomination.SPADES), Bid(4, Denomination.HEARTS))
+        self.assertIs(
+            _highest_rated_call(candidates, tuple(CallRating(call, 0.0) for call in candidates)),
+            PassCall.PASS,
+        )
+        self.assertEqual(
+            _highest_rated_call(candidates, (
+                CallRating(PassCall.PASS, 0.0),
+                CallRating(Bid(4, Denomination.SPADES), 1.0),
+                CallRating(Bid(4, Denomination.HEARTS), 1.0),
+            )),
+            Bid(4, Denomination.SPADES),
+        )
+
+    def test_public_declarations_unchanged(self) -> None:
+        original = replace(
+            self.module,
+            rules=tuple(
+                rule for rule in self.module.rules
+                if not rule.simulated_call_map
+            ),
+        )
+        context = _context(HandProfile(1, (5, 3, 3, 2)))
+        for call in (
+            Bid(3, Denomination.DIAMONDS), Bid(3, Denomination.HEARTS),
+            Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
+            PassCall.PASS,
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(
+                    self.module.dealer_call_condition(context, call),
+                    original.dealer_call_condition(context, call),
+                )
+                if call is PassCall.PASS:
+                    continue
+                after = replace(
+                    context,
+                    auction=(*AUCTION, AuctionEntry(Seat.SOUTH, call),
+                             AuctionEntry(Seat.WEST, PassCall.PASS)),
+                    seat=Seat.NORTH,
+                )
+                self.assertEqual(
+                    _context_with_public_signals(after, (self.module,)).fit_states,
+                    _context_with_public_signals(after, (original,)).fit_states,
+                )
+
+    def test_game_simulation_uses_opener_as_declarer(self) -> None:
+        table = {
+            denomination: {seat: 0 for seat in Seat}
+            for denomination in Denomination
+        }
+        table[Denomination.SPADES][Seat.NORTH] = 10
+        table[Denomination.SPADES][Seat.SOUTH] = 7
+        self.assertEqual(
+            _score_call_ns(
+                Bid(4, Denomination.SPADES), table, Vulnerability.NONE,
+                Seat.SOUTH, None, AUCTION, Seat.NORTH,
+            ),
+            420,
+        )
+        board = PBNBoard(
+            5, Seat.NORTH, Vulnerability.NONE,
+            {
+                Seat.NORTH: CardHand(("KJ5", "AKQJ", "A632", "K5")),
+                Seat.EAST: CardHand(("Q", "87542", "Q954", "Q98")),
+                Seat.SOUTH: CardHand(("T87642", "3", "J87", "T32")),
+                Seat.WEST: CardHand(("A93", "T96", "KT", "AJ764")),
+            },
+        )
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"), self.module),
+            PassCall.PASS,
+        )
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        with patch(
+            "bridge_sim.model_assistant.rate_candidate_calls",
+            return_value=(
+                CallRating(PassCall.PASS, 0.0),
+                CallRating(Bid(4, Denomination.SPADES), 1.0),
+            ),
+        ) as rate_calls:
+            result = run_auction(board, system, opponents, simulation_n=1, simulation_seed=3)
+        self.assertIn(AuctionEntry(Seat.SOUTH, Bid(3, Denomination.HEARTS)), result.entries)
+        self.assertEqual(rate_calls.call_args.kwargs["bid_declarer"], Seat.NORTH)
+        self.assertEqual(
+            rate_calls.call_args.kwargs["candidates"],
+            (PassCall.PASS, Bid(4, Denomination.SPADES)),
+        )
 
     def test_priority_and_strength_thresholds(self) -> None:
         expectations = (
