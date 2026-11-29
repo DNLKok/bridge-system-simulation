@@ -46,6 +46,47 @@ class OneMajorOneResponseTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(MODULE_PATH)
 
+    def test_standard_system_uses_module_for_major_opening_rebids(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
+        for opening, response, hand, expected in (
+            ("1H", "1S", HandProfile(12, (4, 5, 2, 2)), "2S"),
+            ("1H", "1S", HandProfile(15, (3, 6, 2, 2)), "3H"),
+            ("1H", "1NT", HandProfile(12, (3, 5, 3, 2)), "PASS"),
+            ("1H", "1NT", HandProfile(15, (0, 5, 4, 4)), "2C"),
+            ("1S", "1NT", HandProfile(14, (5, 3, 3, 2)), "PASS"),
+            ("1S", "1NT", HandProfile(16, (6, 2, 3, 2)), "3S"),
+        ):
+            for passed in (False, True):
+                with self.subTest(opening=opening, response=response, expected=expected, passed=passed):
+                    base = context(opening, response, hand)
+                    if passed:
+                        base = replace(
+                            base,
+                            auction=(AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS), *base.auction),
+                            dealer=Seat.SOUTH,
+                        )
+                    decision = self.module.choose(base)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), expected)
+                    self.assertEqual(system.choose_call(base), decision.call)
+
+    def test_standard_major_rebid_signals_enable_game_force(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
+        base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
+        responder = replace(
+            base,
+            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("3S")),
+                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH,
+            legal_calls=_legal_calls(bid("3S"), Seat.NORTH, 1, Seat.SOUTH),
+        )
+        state = _context_with_public_signals(responder, system.modules, system.fallback)
+        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
+        self.assertEqual(system.choose_call(responder), bid("4S"))
+
     def test_weak_notrump_and_four_five_pass(self) -> None:
         cases = (
             ("1H", "1S", 11, (3, 5, 3, 2), None),

@@ -63,14 +63,12 @@ to hands for which the preceding decision was defined.
 
 | Auction | Missing action |
 |---|---|
-| 1H-1S/1NT | Opener |
 | 1H-2C/2D * | Opener |
 
 ## 1S
 
 | Auction | Missing action |
 |---|---|
-| 1S-1NT | Opener |
 | 1S-2C/2D/2H * | Opener |
 
 ## Solved from the original audit
@@ -80,10 +78,6 @@ to hands for which the preceding decision was defined.
 | 1D-2H/2S/3C/3D; 1H-2H/2S/3C/3D/3H; 1S-2S/3C/3D/3H/3S | Opener uses the generic invitation simulation, even when the response is weak. |
 | 1D-2NT | Opener bids 3D; responder passes. |
 | 1D-1M; 3D-4C | 4C establishes a club fit and game force; opener uses the generic game-force continuation. |
+| 1H-1S/1NT; 1S-1NT | Opener's rebids use the 1M-1X module; later continuations have not been audited. |
 | 1D/1H/1S | Responder with at most 5 HCP passes if no other response applies. The formerly missing 12-HCP passed hand after 1D now opens instead of passing. |
 | All original game-level gaps after 1D/1H/1S | The generic game-force continuation decides after the partnership reaches game. Existing higher-priority rules still apply. |
-
-The existing [1M-1X module](../systems/modules/1M-1X.toml) contains
-rebid rules for 1H-1S and 1M-1NT, but is not included in this standard
-system. Adding it would change the audited system and could expose further
-continuations; this report does not make that change.

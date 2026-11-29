@@ -323,8 +323,8 @@ four spades but no cheaper qualifying suit, up to 15 HCP rebids hearts instead.
 With no cheaper unbid suit, a six-card opening major is rebid at the two level
 with up to 14, at the three level with 15-17, or as game-forcing 3NT with 18+
 HCP. A very strong balanced hand bids game-forcing 2NT when no earlier suit
-rule applies. The module does not define other responses or continuations and
-is not included in an existing system manifest.
+rule applies. The standard 2/1 GF system includes this module; it does not
+define other responses or continuations.
 The [XYNT module](systems/modules/XYNT.toml) handles uncontested
 1X-1H/1S; 1NT auctions. Responder is weak with 0-9 HCP unbalanced or 0-10
 balanced, invitational with 10-11 unbalanced or 11 balanced, game-forcing
@@ -621,7 +621,7 @@ other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
 openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor,
-1m-1M rebids, 1D-1NT, XYNT, and the generic game-force continuation.
+1m-1M and 1M-1X rebids, 1D-1NT, XYNT, and the generic game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and
