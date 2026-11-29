@@ -16,14 +16,13 @@ calls**. Slash-separated calls are alternatives.
 | Auction | Missing action |
 |---|---|
 | 1C-2D/2H/2S | Opener |
-| 1C-1NT; 2C | Responder; unpassed, 9-11 HCP with at least five clubs. Opener chose 2C in the simulation. |
 
 ## After 1C-1H or 1S
 
 | Auction | Missing action |
 |---|---|
-| 1C-1H; 1S/2C/2H/3C/3H/3S/3NT/4C/4D/4H | Responder |
-| 1C-1S; 2C/2S/3C/3S/3NT/4C/4D/4H/4S | Responder |
+| 1C-1H; 1S/2C/2H/3C | Responder |
+| 1C-1S; 2C/2S/3C | Responder |
 | 1C-1H; 1NT-2C; 2D-2H/2NT/3C/3D | Opener, 12-14 balanced |
 | 1C-1S; 1NT-2C; 2D-2H/2S/2NT/3C/3D | Opener, 12-14 balanced |
 
@@ -55,6 +54,10 @@ under the applicable XYNT rules.
 |---|---|
 | 1C-2NT | Opener bids 3C; responder passes. |
 | 1C-3C | Opener simulates pass, 3NT and 5C. |
+| 1C-1NT; 2C | Unpassed responder passes. |
+| 1C-1H; 3H/3S/4C/4D/4H | Heart fit and game force; generic game-force continuation applies. |
+| 1C-1S; 3S/4C/4D/4H/4S | Spade fit and game force; generic game-force continuation applies. |
+| 1C-1H/1S; 3NT | Superseded: opener now rebids 2D instead of 3NT. |
 | 1C-1D; 1H-1S; 1NT | Responder uses the adapted 1NT structure; later continuations have not been audited. |
 | 1C-1D; 1NT | Weak responder hands without another action pass; weak hands with a four-card major and six diamonds transfer to diamonds and pass the relay. |
 | 1C-1D; 1NT-2D; 2H | Weak responder passes. |

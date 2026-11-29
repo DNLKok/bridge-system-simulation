@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "1m-1M"
-version = "1.0.0"
+version = "1.1.0"
 name = "One minor, one major response"
 
 partner_opening_calls = ["1C", "1D"]
@@ -15,51 +15,61 @@ very_strong_notrump = { min_hcp = 18, max_hcp = 19 }
 after_opening_calls = ["PASS", "1H", "PASS"]
 call = "3H"
 establishes_fit = "hearts"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "3S"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1H", "PASS"]
 call = "3S"
 establishes_fit = "hearts"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1H", "PASS"]
 call = "4C"
 establishes_fit = "hearts"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1H", "PASS"]
 call = "4D"
 establishes_fit = "hearts"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1H", "PASS"]
 call = "4H"
 establishes_fit = "hearts"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4C"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4D"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4H"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4S"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "1H", "PASS"]
@@ -308,7 +318,7 @@ when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS"],
 
 [[rules]]
 id = "strong-six-clubs"
-call = "3NT"
+call = "2D"
 when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1H", "PASS"], ["PASS", "1S", "PASS"]], min_hcp = 18, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { clubs = { min = 6 } } }
 
 [[rules]]

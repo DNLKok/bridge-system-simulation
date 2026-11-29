@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "1M-1X"
-version = "1.2.0"
+version = "1.3.0"
 name = "One major, one-level response"
 
 partner_opening_calls = ["1H", "1S"]
@@ -16,24 +16,28 @@ opening_call = "1H"
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "3S"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4C"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4D"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["PASS", "1S", "PASS"]
 call = "4S"
 establishes_fit = "spades"
+establishes_game_force = true
 
 [[public_signals]]
 opening_call = "1H"

@@ -103,6 +103,38 @@ class DutchDoubletonTests(unittest.TestCase):
         contested[1] = AuctionEntry(Seat.EAST, DoubleCall.DOUBLE)
         self.assertIsNone(self.module.choose(replace(base, auction=tuple(contested))))
 
+    def test_unpassed_one_notrump_two_clubs_responder_passes(self) -> None:
+        for hcp in (9, 10, 11):
+            base = one_notrump_rebid_context(HandProfile(hcp, (3, 3, 2, 5)))
+            after = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("2C")),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                legal_calls=_legal_calls(bid("2C"), Seat.NORTH, 1, Seat.SOUTH),
+                seat=Seat.SOUTH,
+            )
+            decision = self.module.choose(after)
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertEqual(decision.call, PassCall.PASS)
+
+        passed = replace(
+            after,
+            auction=(
+                AuctionEntry(Seat.NORTH, PassCall.PASS),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, bid("1C")),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, bid("1NT")),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, bid("2C")),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+            ),
+            seat=Seat.NORTH,
+            legal_calls=_legal_calls(bid("2C"), Seat.SOUTH, 1, Seat.NORTH),
+        )
+        self.assertIsNone(self.module.choose(passed))
+
     def test_unpassed_one_notrump_game_force_and_dealer_constraints(self) -> None:
         opener = one_notrump_rebid_context(HandProfile(0, (3, 3, 3, 4)))
         for call, game_force in (

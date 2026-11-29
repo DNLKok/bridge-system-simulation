@@ -32,7 +32,7 @@ path = "modules/gf-inverted-minor.toml"
 
 [[modules]]
 id = "1m-1M"
-version = "1.0.0"
+version = "1.1.0"
 path = "modules/1m-1M.toml"
 
 [[modules]]

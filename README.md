@@ -168,10 +168,14 @@ or 2C by a passed hand. A passed hand never responds 1NT.
 Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
 8+ HCP bid 1D. After an unpassed 1C-1NT response, opener with at most 13 HCP
 simulates passing 1NT against rebidding 2C; neither choice establishes a game
-force. With 14+ HCP, opener establishes a game force: bid 2NT when balanced,
+force. After the 2C choice, an unpassed responder always passes. With 14+ HCP,
+opener establishes a game force: bid 2NT when balanced,
 otherwise the cheapest unbid four-card suit, or 3C if none is available.
 After 1C-2NT, opener bids 3C and responder passes. After 1C-3C, opener
 simulates passing, 3NT and 5C.
+After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
+fit and a game force; the generic game-force module handles the continuation.
+The 4C rebid shows a good club suit rather than a splinter.
 After 1C-1D, opener bids 1H with 12-14 balanced or unbalanced four-card hearts,
 otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
@@ -214,6 +218,8 @@ to 2M with up to 14 HCP or 3M with 15-17; with 18+ and an unbalanced hand,
 opener shows a six-card minor containing at least 8 suit HCP at the four level,
 otherwise makes the cheapest qualifying splinter, or bids 4M. A splinter is in
 an unbid suit between 3M and 4M, with at most one card and at most 2 suit HCP.
+The 3M, 4C, 4D, splinter and 4M support rebids establish a major fit and a
+game force, including 1D-1M-4D and 1C-1M-4C.
 Other balanced hands bid 1NT with 12-14 or game-forcing 2NT with 18-19.
 Unbalanced hands with three-card support and up to 14 HCP raise to 2M; otherwise,
 opener shows four spades over 1H, or reverses into 2H after 1D-1S with 16+ HCP,
@@ -224,7 +230,9 @@ cards in the new suit and at least five clubs is game-forcing. On 1C-1S, 15 HCP 
 3=4=1=5 or 3=4=0=6 also reverses into 2H and establishes a game force.
 Remaining five-card opening minors are rebid
 at the two level; six-card minors are rebid at the two level with up to 14 HCP,
-the three level with 15-17, or as 3NT with 18+. The standard 2/1 GF system
+the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
+Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
+show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
 The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
 2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
@@ -248,6 +256,7 @@ very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
 5332. After 1H-1S, opener raises with four or more spades: 2S with up to
 14 HCP, 3S with 15-17, or, with 18+, 4C with at most one club containing
 at most 2 HCP, 4D with the corresponding diamond shortage, or 4S otherwise.
+The 3S, 4C, 4D and 4S rebids establish a spade fit and a game force.
 Clubs take priority if both shortages qualify. With exactly three spades,
 an unbalanced opener raises to 2S with up to 14 HCP; that raise does not
 guarantee an eight-card fit. Other weak notrump hands rebid 1NT; very strong

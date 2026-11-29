@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from bridge_sim.auction import run_auction
+from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.systems import (
@@ -145,16 +145,26 @@ class OneMajorOneResponseTests(unittest.TestCase):
 
     def test_one_heart_one_spade_game_force_signals(self) -> None:
         base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
-        for call, game_force in (("2NT", True), ("3NT", True), ("3H", False)):
+        generic = load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml")
+        for call, game_force in (
+            ("2NT", True), ("3NT", True), ("3H", False),
+            ("3S", True), ("4C", True), ("4D", True), ("4S", True),
+        ):
             after = replace(
                 base,
                 auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(call)),
                          AuctionEntry(Seat.EAST, PassCall.PASS)),
+                legal_calls=_legal_calls(bid(call), Seat.NORTH, 1, Seat.SOUTH),
                 seat=Seat.SOUTH,
             )
             with self.subTest(call=call):
                 state = _context_with_public_signals(after, (self.module,))
                 self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, game_force)
+                if call in ("3S", "4C", "4D", "4S"):
+                    decision = generic.choose(state)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), "PASS" if call == "4S" else "4S")
 
     def test_support_shortage_dealer_constraints_respect_honors_and_priority(self) -> None:
         cases = (

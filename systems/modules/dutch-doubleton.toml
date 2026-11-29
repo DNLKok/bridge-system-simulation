@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "dutch-doubleton"
-version = "1.4.0"
+version = "1.6.0"
 name = "Dutch Doubleton"
 
 partner_opening_calls = ["1C"]
@@ -236,6 +236,11 @@ when = { after_opening_calls = ["PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS"
 id = "one-club-one-notrump-minimum-simulation"
 evaluate_calls = ["PASS", "2C"]
 when = { after_opening_calls = ["PASS", "1NT", "PASS"], unpassed_responder = true, max_hcp = 13 }
+
+[[rules]]
+id = "one-club-one-notrump-two-clubs-responder-pass"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"], unpassed_responder = true }
 
 [[rules]]
 id = "one-club-one-notrump-balanced"
