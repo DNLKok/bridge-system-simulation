@@ -88,6 +88,11 @@ evaluate_calls = ["PASS", "3NT", "5C"]
 when = { after_opening_calls = ["PASS", "3C", "PASS"] }
 
 [[rules]]
+id = "one-diamond-two-notrump-simulation"
+evaluate_calls = ["PASS", "3C", "3NT", "5C"]
+when = { after_opening_calls = ["PASS", "1D", "PASS", "2NT", "PASS"] }
+
+[[rules]]
 id = "one-diamond-weak-balanced"
 call = "1H"
 when = { after_opening_calls = ["PASS", "1D", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }

@@ -46,6 +46,23 @@ version = "1.1.0"
 path = "modules/XYNT.toml"
 
 [[modules]]
+id = "respond-to-invitational-only"
+version = "1.0.0"
+path = "modules/respond-to-invitational-only.toml"
+enabled_auctions = [
+  ["1C", "PASS", "1H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1S", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1S", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1H", "PASS", "1S", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "2S", "PASS"],
+]
+
+[[modules]]
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"

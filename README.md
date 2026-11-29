@@ -197,9 +197,11 @@ Both spade raises establish a fit.
 After 1C-1D-1H, responder bids 1NT with 6-11 and 4=4 majors, 2H with 5-7 and
 five hearts, 2D with 9-11 and six diamonds, 2C with at most 9 and at least
 5D-4C, passes with at most 7 and four hearts, or bids 1S otherwise, in that
-order. Over 1S, opener bids 1NT with 12-14 balanced; otherwise, with at most
+order. Over 2H, opener uses the generic invitation simulation. Over 1S, opener
+bids 1NT with 12-14 balanced; otherwise, with at most
 three spades, four hearts and five clubs, bids 2C with at most 15 or 2H with
 16+. With 4=4=1=4 or 4=4=0=5, opener bids 2D with at most 15 or 2S with 16+.
+After 1C-1D-2NT, responder simulates pass, 3C, 3NT and 5C.
 
 After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 0-5 weak, 6 invitational, 7-11 game-forcing and 12+ slam interest. Opener is
@@ -242,6 +244,9 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+After 1X-1M; 2M, responder uses the generic invitation simulation. The raise
+shows at least three-card support; a major fit is confirmed only when the
+known suit lengths total at least eight.
 After 1m-1M; 3m, responder with 8+ HCP and six cards in the major bids 3M.
 Otherwise, after a 1S response, 8+ HCP with at least five spades and four
 hearts bids 3H. Both bids are game-forcing and show the specified lengths;

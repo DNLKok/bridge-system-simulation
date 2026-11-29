@@ -15,21 +15,23 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Missing action |
 |---|---|
-| 1C-1H; 1S/2C/2H | Responder |
-| 1C-1S; 2C/2S | Responder |
+| 1C-1H; 1S/2C | Responder |
+| 1C-1S; 2C | Responder |
 
 ## After 1C-1D
 
 | Auction | Missing action |
 |---|---|
-| 1C-1D; 2C/2D/2NT | Responder |
-| 1C-1D; 1H-2H | Opener |
+| 1C-1D; 2C/2D | Responder |
 | 1C-1D; 1H-1S; 2H/2S | Responder |
 
 ## Solved from the original audit
 
 | Auction | Defined action |
 |---|---|
+| 1C-1D; 2NT | Responder simulates pass, 3C, 3NT and 5C. |
+| 1C-1D; 1H-2H | Opener uses the generic invitation simulation. |
+| 1C-1H; 2H and 1C-1S; 2S | Responder uses the generic invitation simulation without assuming a major fit. |
 | 1C-1D; 1NT-2C; 2H-2S | Opener uses the generic invitation simulation. |
 | 1C-1H/1S; 3C | Responder shows a six-card major or 5+ spades and 4+ hearts with 8+ HCP, or uses the limited-hand simulation. |
 | 1C-2D/2H/2S | Opener uses the limited-hand simulation. |

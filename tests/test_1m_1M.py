@@ -2,10 +2,11 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import Sequence
 
 from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
@@ -152,6 +153,54 @@ class OneMinorOneMajorTests(unittest.TestCase):
                         self.assertIsNotNone(generic_decision)
                         assert generic_decision is not None
                         self.assertEqual(system.choose_call(opener), generic_decision.call)
+
+    def test_two_major_raise_invitation_does_not_assume_four_card_support(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for opening, response, raise_call, short_shape, long_shape in (
+                ("1C", "1H", "2H", (3, 4, 3, 3), (2, 5, 3, 3)),
+                ("1C", "1S", "2S", (4, 2, 3, 4), (5, 2, 3, 3)),
+                ("1D", "1H", "2H", (3, 4, 3, 3), (2, 5, 3, 3)),
+                ("1D", "1S", "2S", (4, 2, 3, 4), (5, 2, 3, 3)),
+                ("1H", "1S", "2S", (4, 1, 4, 4), (5, 1, 4, 3)),
+            ):
+                major = bid(response).denomination
+                game = bid("4" + major.value)
+                for shape, has_fit in ((short_shape, False), (long_shape, True)):
+                    with self.subTest(system=system_name, opening=opening, response=response, shape=shape):
+                        base = context(opening, response, HandProfile(10, shape))
+                        initial = replace(
+                            base,
+                            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(raise_call)),
+                                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            seat=Seat.SOUTH,
+                            legal_calls=_legal_calls(bid(raise_call), Seat.NORTH, 1, Seat.SOUTH),
+                        )
+                        state = _context_with_public_signals(initial, system.modules, system.fallback)
+                        self.assertTrue(state.invitation)
+                        self.assertEqual(state.fit_states[major].partner_length.minimum, 3)
+                        self.assertEqual(state.fit_states[major].public, PublicFitState.FIT_UNKNOWN)
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.append(tuple(candidates))
+                            return candidates[-1]
+
+                        system.choose_call(replace(initial, simulation_evaluator=evaluate))
+                        self.assertEqual(len(seen), 1)
+                        self.assertIn(PassCall.PASS, seen[0])
+                        self.assertEqual(game in seen[0], has_fit)
+                        self.assertEqual(bid("3NT") in seen[0], not has_fit)
+                        seen.clear()
+                        system.choose_call(replace(
+                            initial,
+                            auction=(AuctionEntry(Seat.WEST, PassCall.PASS), *initial.auction),
+                            dealer=Seat.WEST,
+                            simulation_evaluator=evaluate,
+                        ))
+                        self.assertEqual(len(seen), 1)
+                        self.assertEqual(game in seen[0], has_fit)
+                        self.assertEqual(bid("3NT") in seen[0], not has_fit)
 
     def test_dealer_respects_six_spade_priority_over_three_hearts(self) -> None:
         base = context("1C", "1S", HandProfile(8, (5, 4, 2, 2)))

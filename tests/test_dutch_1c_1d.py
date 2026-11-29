@@ -103,6 +103,44 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
                         self.assertEqual(result, standard_result)
                         self.assertEqual(actual, expected)
 
+    def test_strong_club_rebid_simulates_specified_contracts(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        expected = (PassCall.PASS, bid("3C"), bid("3NT"), bid("5C"))
+        for selected in expected:
+            with self.subTest(selected=selected):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return selected
+
+                decision = system.choose_call(replace(
+                    context(sequence("2NT"), HandProfile(5, (3, 4, 2, 4))),
+                    simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(decision, selected)
+                self.assertEqual(seen, [expected])
+
+    def test_two_heart_rebid_uses_invitation_with_actual_fit(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for shape, expected in (
+            ((3, 3, 3, 4), ("PASS", "4H")),
+            ((3, 2, 4, 4), ("PASS", "3NT")),
+        ):
+            with self.subTest(shape=shape):
+                seen: list[tuple[str, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(str(call) for call in candidates))
+                    return candidates[-1]
+
+                decision = system.choose_call(replace(
+                    context(sequence("1H", "2H"), HandProfile(12, shape)),
+                    simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(str(decision), expected[-1])
+                self.assertEqual(seen, [expected])
+
     def test_opener_rebids_and_priority(self) -> None:
         cases = (
             (12, (4, 3, 3, 3), "1H"), (14, (2, 3, 3, 5), "1H"),
