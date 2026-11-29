@@ -15,6 +15,7 @@ from bridge_sim import (
     Deal,
     DecisionContext,
     Denomination,
+    DoubleCall,
     HandProfile,
     PassCall,
     Seat,
@@ -82,6 +83,60 @@ class TwoNTSystemTests(unittest.TestCase):
     def choose(self, hand: HandProfile) -> Call | None:
         decision = self.module.choose(_context(hand, lambda candidates: candidates[0]))
         return None if decision is None else decision.call
+
+    def test_standalone_system_opens_balanced_20_to_21(self) -> None:
+        for hcp, shape, expected in (
+            (19, (4, 3, 3, 3), PassCall.PASS),
+            (20, (4, 3, 3, 3), Bid(2, Denomination.NOTRUMP)),
+            (21, (4, 4, 3, 2), Bid(2, Denomination.NOTRUMP)),
+            (20, (5, 3, 3, 2), Bid(2, Denomination.NOTRUMP)),
+            (22, (4, 3, 3, 3), PassCall.PASS),
+            (20, (5, 4, 3, 1), PassCall.PASS),
+        ):
+            for auction, seat in (
+                ((), Seat.NORTH),
+                ((AuctionEntry(Seat.NORTH, PassCall.PASS),), Seat.EAST),
+            ):
+                with self.subTest(hcp=hcp, shape=shape, auction=auction):
+                    context = replace(
+                        _context(HandProfile(hcp, shape)),
+                        auction=auction,
+                        seat=seat,
+                        legal_calls=frozenset({PassCall.PASS, Bid(2, Denomination.NOTRUMP)}),
+                    )
+                    self.assertEqual(self.system.choose_call(context), expected)
+                    if expected is not PassCall.PASS:
+                        condition = self.module.dealer_call_condition(context, expected)
+                        self.assertTrue(condition.selects_call)
+                        self.assertTrue(any("hcp(" in item for item in condition.expressions))
+                        self.assertTrue(any("shape(" in item for item in condition.expressions))
+
+    def test_imported_conventions_keep_partner_opening_activation(self) -> None:
+        for module_id, hand, expected in (
+            ("puppet-stayman", HandProfile(5, (4, 3, 2, 4)), Bid(3, Denomination.CLUBS)),
+            ("gf-jacoby-3-transfers", HandProfile(5, (5, 3, 3, 2)), Bid(3, Denomination.HEARTS)),
+            ("both-minors-3S", HandProfile(5, (3, 1, 5, 4)), Bid(3, Denomination.SPADES)),
+            ("lisbon-transfers", HandProfile(5, (6, 3, 2, 2)), Bid(4, Denomination.DIAMONDS)),
+        ):
+            module = load_module(ROOT / "systems" / "modules" / f"{module_id}.toml")
+            with self.subTest(module=module_id):
+                decision = module.choose(_context(hand))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, expected)
+                self.assertIsNone(module.choose(replace(_context(hand), auction=())))
+                self.assertIsNone(module.choose(replace(
+                    _context(hand),
+                    auction=(AuctionEntry(Seat.NORTH, Bid(2, Denomination.NOTRUMP)),
+                             AuctionEntry(Seat.EAST, PassCall.PASS),
+                             AuctionEntry(Seat.SOUTH, PassCall.PASS)),
+                    seat=Seat.WEST,
+                )))
+                self.assertIsNone(module.choose(replace(
+                    _context(hand),
+                    auction=(AuctionEntry(Seat.NORTH, Bid(2, Denomination.NOTRUMP)),
+                             AuctionEntry(Seat.EAST, DoubleCall.DOUBLE)),
+                )))
 
     def test_weak_major_game_comparisons_and_transfers(self) -> None:
         cases = (
@@ -280,12 +335,6 @@ class TwoNTSystemTests(unittest.TestCase):
         )
 
     def test_5422_conditional_dealer_constraints(self) -> None:
-        system = CompositeBiddingSystem(
-            "2nt-integration", "1.0.0", "2NT integration",
-            (load_module(ROOT / "systems/modules/standard-openings.toml"),
-             *self.system.modules),
-            PassCall.PASS,
-        )
         opponents = load_system(ROOT / "systems/always-pass.toml")
         for denomination in (Denomination.NOTRUMP, Denomination.SPADES):
             with self.subTest(denomination=denomination), tempfile.TemporaryDirectory() as temp:
@@ -293,7 +342,7 @@ class TwoNTSystemTests(unittest.TestCase):
                     *AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, denomination)),
                 )
                 conditions = _conditional_dealer_conditions(
-                    prefix, Seat.NORTH, Vulnerability.NONE, system, opponents,
+                    prefix, Seat.NORTH, Vulnerability.NONE, self.system, opponents,
                 )
                 script = _conditional_dealer_script(
                     Seat.NORTH, Vulnerability.NONE, conditions,

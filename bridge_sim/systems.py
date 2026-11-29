@@ -972,6 +972,7 @@ class BiddingModule:
     public_signals: tuple[PublicAuctionSignal, ...] = ()
     stop_after_major_fit: bool = False
     game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
+    allow_opening: bool = False
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if context.auction_strength in self.game_force_activation_strengths:
@@ -1140,7 +1141,14 @@ def load_system(path: str | Path) -> CompositeBiddingSystem:
 
 def load_module(path: str | Path) -> BiddingModule:
     """Load and validate a data-only TOML module containing ordered rules."""
-    module_path = Path(path)
+    return _load_module(Path(path), ())
+
+
+def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
+    module_path = path.resolve()
+    if module_path in loading_paths:
+        raise ValueError(f"Cyclic module import involving {module_path}.")
+    loading_paths = (*loading_paths, module_path)
     with module_path.open("rb") as module_file:
         config = tomllib.load(module_file)
 
@@ -1156,6 +1164,9 @@ def load_module(path: str | Path) -> BiddingModule:
         "strength_ranges",
         "public_signals",
         "stop_after_major_fit",
+        "allow_opening",
+        "imports",
+        "rule_order",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1182,6 +1193,13 @@ def load_module(path: str | Path) -> BiddingModule:
         raise ValueError("unpassed_responder must be a boolean.")
     if unpassed_responder and partner_opening_calls is None:
         raise ValueError("unpassed_responder requires partner_opening_calls.")
+    allow_opening = config.get("allow_opening", False)
+    if not isinstance(allow_opening, bool):
+        raise ValueError("allow_opening must be a boolean.")
+    if allow_opening and (partner_opening_calls is None or opening_calls is not None):
+        raise ValueError(
+            "allow_opening requires partner_opening_calls and no opponent_opening_calls."
+        )
     stop_after_major_fit = config.get("stop_after_major_fit", False)
     if not isinstance(stop_after_major_fit, bool):
         raise ValueError("stop_after_major_fit must be a boolean.")
@@ -1189,28 +1207,123 @@ def load_module(path: str | Path) -> BiddingModule:
     raw_rules = config.get("rules", [])
     if not isinstance(raw_rules, list):
         raise ValueError("Module rules must be an array of tables.")
-    public_signals = _parse_public_signals(config.get("public_signals"))
-    if not raw_rules and not public_signals:
-        raise ValueError("A module must define at least one rule or public signal.")
-    rules = tuple(
+    public_signals = list(_parse_public_signals(config.get("public_signals")))
+    rules = list(
         _parse_rule(rule, index, strength_ranges)
         for index, rule in enumerate(raw_rules)
     )
+    raw_imports = config.get("imports", [])
+    if not isinstance(raw_imports, list):
+        raise ValueError("Module imports must be an array of tables.")
+    imported_ids: set[str] = set()
+    for index, reference in enumerate(raw_imports):
+        imported = _load_module_reference(
+            reference, module_path, f"Module import {index}", loading_paths,
+        )
+        if imported.module_id in imported_ids:
+            raise ValueError(f"Module imports {imported.module_id!r} more than once.")
+        if (
+            imported.opponent_opening_calls != opening_calls
+            or imported.partner_opening_calls != partner_opening_calls
+            or imported.uncontested_partner_opening != uncontested_partner_opening
+            or imported.unpassed_responder != unpassed_responder
+            or imported.stop_after_major_fit != stop_after_major_fit
+            or imported.allow_opening
+            or (allow_opening and any(
+                rule.condition.after_opening_calls is None
+                and rule.condition.after_opening_calls_any is None
+                and rule.condition.opening_call is None
+                for rule in imported.rules
+            ))
+        ):
+            raise ValueError(
+                f"Module import {imported.module_id!r} has incompatible activation."
+            )
+        rules.extend(imported.rules)
+        public_signals.extend(imported.public_signals)
+        imported_ids.add(imported.module_id)
+    if not rules and not public_signals:
+        raise ValueError("A module must define at least one rule or public signal.")
     rule_ids = [rule.rule_id for rule in rules]
     if len(set(rule_ids)) != len(rule_ids):
         raise ValueError(f"Module {module_id!r} defines duplicate rule IDs.")
+    if "rule_order" in config:
+        rule_order = config["rule_order"]
+        if (
+            not isinstance(rule_order, list)
+            or any(not isinstance(rule_id, str) for rule_id in rule_order)
+            or len(rule_order) != len(rule_ids)
+            or set(rule_order) != set(rule_ids)
+        ):
+            raise ValueError(
+                f"Module {module_id!r} rule_order must list every rule ID exactly once."
+            )
+        rules_by_id = {rule.rule_id: rule for rule in rules}
+        rules = [rules_by_id[rule_id] for rule_id in rule_order]
     return BiddingModule(
         module_id,
         version,
         name,
-        rules,
+        tuple(rules),
         opening_calls,
         partner_opening_calls,
         uncontested_partner_opening,
         unpassed_responder,
-        public_signals,
+        tuple(public_signals),
         stop_after_major_fit,
+        allow_opening=allow_opening,
     )
+
+
+def _load_module_reference(
+    reference: object,
+    owner_path: Path,
+    label: str,
+    loading_paths: tuple[Path, ...],
+    *,
+    allow_game_force_activation: bool = False,
+) -> BiddingModule:
+    if not isinstance(reference, dict):
+        raise ValueError(f"{label} must be a table.")
+    reference_keys = {"id", "version", "path"}
+    if allow_game_force_activation and "game_force_activation_strengths" in reference:
+        reference_keys.add("game_force_activation_strengths")
+    _require_keys(reference, reference_keys, label)
+    module_id = reference["id"]
+    module_version = reference["version"]
+    path_text = reference["path"]
+    if (
+        not isinstance(module_id, str)
+        or not module_id.strip()
+        or not isinstance(module_version, str)
+        or not module_version.strip()
+        or not isinstance(path_text, str)
+        or not path_text.strip()
+    ):
+        raise ValueError(f"{label} is invalid.")
+    module_path = Path(path_text)
+    if not module_path.is_absolute():
+        module_path = owner_path.parent / module_path
+    module = _load_module(module_path, loading_paths)
+    owner = "System" if allow_game_force_activation else "Module"
+    if module.module_id != module_id:
+        raise ValueError(
+            f"{owner} expected module {module_id!r}, but {module_path} "
+            f"declares {module.module_id!r}."
+        )
+    if module.version != module_version:
+        raise ValueError(
+            f"{owner} pins {module_id!r} at {module_version}, but {module_path} "
+            f"contains version {module.version}."
+        )
+    if "game_force_activation_strengths" in reference:
+        module = replace(
+            module,
+            game_force_activation_strengths=_parse_auction_strength_set(
+                reference["game_force_activation_strengths"], label,
+            ),
+        )
+    return module
 
 
 def _load_composite_system(
@@ -1237,54 +1350,16 @@ def _load_composite_system(
     modules: list[BiddingModule] = []
     seen_ids: set[str] = set()
     for index, reference in enumerate(raw_modules):
-        if not isinstance(reference, dict):
-            raise ValueError(f"System module reference {index} must be a table.")
-        reference_keys = {"id", "version", "path"}
-        if "game_force_activation_strengths" in reference:
-            reference_keys.add("game_force_activation_strengths")
-        _require_keys(
-            reference,
-            reference_keys,
-            f"system module reference {index}",
+        module = _load_module_reference(
+            reference, system_path, f"System module reference {index}", (),
+            allow_game_force_activation=True,
         )
-        module_id = reference["id"]
-        module_version = reference["version"]
-        path_text = reference["path"]
-        if (
-            not isinstance(module_id, str)
-            or not module_id.strip()
-            or not isinstance(module_version, str)
-            or not module_version.strip()
-            or not isinstance(path_text, str)
-            or not path_text.strip()
-        ):
-            raise ValueError(f"System module reference {index} is invalid.")
-        if module_id in seen_ids:
-            raise ValueError(f"System includes module {module_id!r} more than once.")
-        module_path = Path(path_text)
-        if not module_path.is_absolute():
-            module_path = system_path.parent / module_path
-        module = load_module(module_path)
-        if module.module_id != module_id:
+        if module.module_id in seen_ids:
             raise ValueError(
-                f"System expected module {module_id!r}, but {module_path} "
-                f"declares {module.module_id!r}."
-            )
-        if module.version != module_version:
-            raise ValueError(
-                f"System pins {module_id!r} at {module_version}, but {module_path} "
-                f"contains version {module.version}."
-            )
-        if "game_force_activation_strengths" in reference:
-            module = replace(
-                module,
-                game_force_activation_strengths=_parse_auction_strength_set(
-                    reference["game_force_activation_strengths"],
-                    f"System module reference {index}",
-                ),
+                f"System includes module {module.module_id!r} more than once."
             )
         modules.append(module)
-        seen_ids.add(module_id)
+        seen_ids.add(module.module_id)
 
     return CompositeBiddingSystem(
         system_id=system_id,
@@ -2501,6 +2576,10 @@ def _matches_module_opening(
         return False
     if not _matches_opponent_opening(context, module.opponent_opening_calls):
         return False
+    if module.allow_opening and all(
+        entry.call is PassCall.PASS for entry in context.auction
+    ):
+        return True
     return _matches_partner_opening(
         context,
         module.partner_opening_calls,

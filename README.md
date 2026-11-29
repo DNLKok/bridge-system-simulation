@@ -87,12 +87,26 @@ example now stores its ordered call preferences in a module file.
 Modular system manifests use `kind = "system"` and list ordered, version-pinned
 modules by ID and relative TOML path. The first module rule that matches and
 selects a legal call wins; `on_no_match` explicitly supplies the fallback.
+Modules can similarly import version-pinned modules using `[[imports]]` with
+paths relative to the importing file. Imported rules and public signals share
+the importing module's opening activation, which must match the imported
+modules' activation. Rules default to local order followed by import order.
+If `rule_order` is present, it must list every local and imported rule ID
+exactly once, in priority order. Duplicate rule IDs and cyclic imports are
+rejected.
+Modules with `partner_opening_calls` may also set `allow_opening = true` to
+apply their rules when the auction contains only passes; imported rules must
+then require an opening auction.
 The 1NT and passout examples remain separate systems, each referencing its own
 module. Their rules are data in [systems/modules/](systems/modules/); the
 loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
 The [2NT system](systems/2nt-system.toml) composes the
-[2NT response module](systems/modules/2nt-system.toml), which handles weak
+[2NT module](systems/modules/2nt-system.toml), which opens balanced 20-21 HCP
+hands and imports [Puppet Stayman](systems/modules/puppet-stayman.toml),
+[Jacoby three-level transfers](systems/modules/gf-jacoby-3-transfers.toml),
+[both-minors 3S](systems/modules/both-minors-3S.toml), and
+[Lisbon transfers](systems/modules/lisbon-transfers.toml). It handles weak
 0-3 HCP, game-forcing 4-9 HCP, and slam-interest 10+ HCP continuations after
 an uncontested 2NT opening. Every response bid establishes a game force, and
 the system includes the generic game-force continuation. The four-level

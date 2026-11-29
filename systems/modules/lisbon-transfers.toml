@@ -1,0 +1,69 @@
+schema_version = 1
+kind = "module"
+id = "lisbon-transfers"
+version = "1.0.0"
+name = "Lisbon transfers"
+
+partner_opening_calls = ["2NT"]
+uncontested_partner_opening = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4C"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4D"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4H"
+establishes_fit = "clubs"
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4S"
+establishes_fit = "diamonds"
+
+[[rules]]
+id = "four-hearts-simulate-clubs-or-notrump"
+evaluate_calls = ["4NT", "5C"]
+when = { after_opening_calls = ["PASS", "4H", "PASS"] }
+
+[[rules]]
+id = "four-spades-simulate-diamonds-or-notrump"
+evaluate_calls = ["4NT", "5D"]
+when = { after_opening_calls = ["PASS", "4S", "PASS"] }
+
+[[rules]]
+id = "slam-six-diamonds-no-major"
+call = "4S"
+when = { after_opening_calls = ["PASS"], min_hcp = 10, suit_lengths = { diamonds = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
+
+[[rules]]
+id = "slam-six-clubs-no-major"
+call = "4H"
+when = { after_opening_calls = ["PASS"], min_hcp = 10, suit_lengths = { clubs = { min = 6 }, hearts = { max = 3 }, spades = { max = 3 } } }
+
+[[rules]]
+id = "weak-or-game-seven-diamonds-no-major"
+call = "4S"
+when = { after_opening_calls = ["PASS"], max_hcp = 9, suit_lengths = { diamonds = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
+
+[[rules]]
+id = "weak-or-game-seven-clubs-no-major"
+call = "4H"
+when = { after_opening_calls = ["PASS"], max_hcp = 9, suit_lengths = { clubs = { min = 7 }, hearts = { max = 3 }, spades = { max = 3 } } }
+
+[[rules]]
+id = "six-spades-game-or-slam"
+call = "4D"
+when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "six-hearts-game-or-slam"
+call = "4C"
+when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { hearts = { min = 6 } } }
+

@@ -16,7 +16,7 @@ from bridge_sim import (
     Vulnerability,
     load_system,
 )
-from bridge_sim.systems import _parse_condition
+from bridge_sim.systems import _parse_condition, load_module
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,6 +161,110 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_imported_rules_follow_explicit_order(self) -> None:
+        child = """\
+schema_version = 1
+kind = "module"
+id = "child"
+version = "1.0.0"
+name = "Child"
+[[rules]]
+id = "child-rule"
+call = "1D"
+when = { min_hcp = 10 }
+"""
+        parent = """\
+schema_version = 1
+kind = "module"
+id = "parent"
+version = "1.0.0"
+name = "Parent"
+rule_order = ["child-rule", "parent-rule"]
+[[imports]]
+id = "child"
+version = "1.0.0"
+path = "child.toml"
+[[rules]]
+id = "parent-rule"
+call = "1C"
+when = { min_hcp = 5 }
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "child.toml").write_text(child, encoding="utf-8")
+            parent_path = path / "parent.toml"
+            parent_path.write_text(parent, encoding="utf-8")
+            module = load_module(parent_path)
+            decision_context = context(
+                HandProfile(12, (4, 3, 3, 3)), (),
+                frozenset({Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS)}),
+                Seat.NORTH,
+            )
+            decision = module.choose(decision_context)
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertEqual(decision.call, Bid(1, Denomination.DIAMONDS))
+            self.assertTrue(module.dealer_call_condition(
+                decision_context, Bid(1, Denomination.DIAMONDS),
+            ).selects_call)
+
+            for order in (
+                '["child-rule"]',
+                '["child-rule", "child-rule"]',
+                '["child-rule", "unknown"]',
+            ):
+                with self.subTest(order=order):
+                    parent_path.write_text(
+                        parent.replace('["child-rule", "parent-rule"]', order),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaisesRegex(ValueError, "rule_order"):
+                        load_module(parent_path)
+
+    def test_invalid_module_imports_are_rejected(self) -> None:
+        child = """\
+schema_version = 1
+kind = "module"
+id = "child"
+version = "1.0.0"
+name = "Child"
+[[rules]]
+id = "child-rule"
+call = "1D"
+when = { min_hcp = 10 }
+"""
+        parent = """\
+schema_version = 1
+kind = "module"
+id = "parent"
+version = "1.0.0"
+name = "Parent"
+[[imports]]
+id = "child"
+version = "1.0.0"
+path = "child.toml"
+[[rules]]
+id = "parent-rule"
+call = "1C"
+when = { min_hcp = 5 }
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            child_path = path / "child.toml"
+            parent_path = path / "parent.toml"
+            parent_path.write_text(parent, encoding="utf-8")
+            for child_text, error in (
+                (child.replace('version = "1.0.0"', 'version = "2.0.0"'), "pins"),
+                (child.replace('id = "child"', 'id = "other"'), "expected module"),
+                (child.replace('name = "Child"', 'name = "Child"\npartner_opening_calls = ["2NT"]'), "incompatible activation"),
+                (child.replace('id = "child-rule"', 'id = "parent-rule"'), "duplicate rule"),
+                (child + '\n[[imports]]\nid = "parent"\nversion = "1.0.0"\npath = "parent.toml"\n', "Cyclic module import"),
+            ):
+                with self.subTest(error=error):
+                    child_path.write_text(child_text, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, error):
+                        load_module(parent_path)
+
     def test_alternative_after_opening_calls(self) -> None:
         condition = _parse_condition(
             {"after_opening_calls_any": [["PASS", "2C"], ["PASS", "2D"]]},
