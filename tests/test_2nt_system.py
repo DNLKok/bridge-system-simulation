@@ -5,7 +5,7 @@ from itertools import product
 from pathlib import Path
 from typing import Callable, Sequence
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bridge_sim import (
     AuctionEntry,
@@ -20,6 +20,7 @@ from bridge_sim import (
     load_system,
 )
 from bridge_sim.auction import run_auction
+from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import CardHand, PBNBoard
 from bridge_sim.model_assistant import CallRating, _highest_rated_call, _score_call_ns
 from bridge_sim.systems import (
@@ -302,6 +303,130 @@ class TwoNTSystemTests(unittest.TestCase):
                     ),
                 )
                 self.assertEqual(self.system.choose_call(context), expected)
+
+    def test_opener_simulates_minor_suit_games_after_three_spades(self) -> None:
+        candidates = (
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.CLUBS),
+            Bid(5, Denomination.DIAMONDS),
+        )
+        auction = (
+            *AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, Denomination.SPADES)),
+            AuctionEntry(Seat.WEST, PassCall.PASS),
+        )
+        context = replace(
+            _context(HandProfile(20, (3, 4, 4, 2))),
+            auction=auction,
+            seat=Seat.NORTH,
+        )
+        for winner, expected in zip(
+            candidates,
+            (candidates[0], Bid(4, Denomination.CLUBS), Bid(4, Denomination.DIAMONDS)),
+            strict=True,
+        ):
+            with self.subTest(winner=winner):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(calls: Sequence[Call]) -> Call:
+                    seen.append(tuple(calls))
+                    return winner
+
+                self.assertEqual(
+                    self.system.choose_call(replace(context, simulation_evaluator=evaluate)),
+                    expected,
+                )
+                self.assertEqual(seen, [candidates])
+
+        with self.assertRaisesRegex(RuntimeError, "requires a simulation evaluator"):
+            self.system.choose_call(context)
+        with self.assertRaisesRegex(RuntimeError, "unconfigured call PASS"):
+            self.system.choose_call(replace(
+                context, simulation_evaluator=Mock(return_value=PassCall.PASS),
+            ))
+        self.assertEqual(
+            _highest_rated_call(candidates, tuple(CallRating(call, 0.0) for call in candidates)),
+            candidates[0],
+        )
+        self.assertEqual(
+            _highest_rated_call(candidates, (
+                CallRating(candidates[0], 0.0),
+                CallRating(candidates[1], 1.0),
+                CallRating(candidates[2], 1.0),
+            )),
+            candidates[1],
+        )
+
+    def test_three_spade_rebids_fit_and_auction_integration(self) -> None:
+        board = PBNBoard(
+            1, Seat.NORTH, Vulnerability.NONE,
+            {
+                Seat.NORTH: CardHand(("KJ5", "AKQJ", "A632", "K5")),
+                Seat.EAST: CardHand(("AQT9", "T987", "KT5", "AJ")),
+                Seat.SOUTH: CardHand(("876", "3", "QJ987", "QT32")),
+                Seat.WEST: CardHand(("432", "6542", "4", "98764")),
+            },
+        )
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *self.system.modules),
+            PassCall.PASS,
+        )
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        candidates = (
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.CLUBS),
+            Bid(5, Denomination.DIAMONDS),
+        )
+        for winner, rebid, fit in (
+            (candidates[0], candidates[0], None),
+            (candidates[1], Bid(4, Denomination.CLUBS), Denomination.CLUBS),
+            (candidates[2], Bid(4, Denomination.DIAMONDS), Denomination.DIAMONDS),
+        ):
+            with self.subTest(winner=winner):
+                ratings = tuple(
+                    CallRating(call, 1.0 if call == winner else 0.0)
+                    for call in candidates
+                )
+                with patch(
+                    "bridge_sim.model_assistant.rate_candidate_calls",
+                    return_value=ratings,
+                ) as rate_calls:
+                    result = run_auction(
+                        board, system, opponents, simulation_n=1, simulation_seed=3,
+                    )
+                self.assertEqual(rate_calls.call_count, 1)
+                self.assertEqual(rate_calls.call_args.kwargs["candidates"], candidates)
+                self.assertEqual(rate_calls.call_args.kwargs["perspective"], Seat.NORTH)
+                self.assertIsNone(rate_calls.call_args.kwargs["bid_declarer"])
+                self.assertEqual(result.entries[2].call, Bid(3, Denomination.SPADES))
+                self.assertEqual(result.entries[4].call, rebid)
+                self.assertIsNotNone(result.contract)
+                assert result.contract is not None
+                self.assertEqual(result.contract.declarer, Seat.NORTH)
+                self.assertEqual(result.contract.denomination, winner.denomination)
+                self.assertEqual(result.contract.level, winner.level)
+
+                after_rebid = (*result.entries[:5], AuctionEntry(Seat.EAST, PassCall.PASS))
+                context = replace(
+                    _context(board.hands[Seat.SOUTH].profile),
+                    auction=after_rebid,
+                )
+                state = _context_with_public_signals(context, system.modules)
+                for suit in (Denomination.CLUBS, Denomination.DIAMONDS):
+                    self.assertEqual(
+                        state.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED,
+                        suit is fit,
+                    )
+                if fit is not None:
+                    self.assertFalse(state.game_reached)
+                script = generate_dealer_script(
+                    perspective=Seat.SOUTH, hand=board.hands[Seat.SOUTH],
+                    auction=after_rebid, partner_system=system,
+                    opponent_system=opponents, dealer=Seat.NORTH,
+                    vulnerability=Vulnerability.NONE,
+                )
+                self.assertIn("north " + str(rebid), script)
 
     def test_opener_rebids_after_major_transfers(self) -> None:
         cases = (

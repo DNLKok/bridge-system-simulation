@@ -603,7 +603,9 @@ class BiddingRule:
                     )
                 call = context.simulation_evaluator(candidates)
             if call not in candidates and (
-                call is not PassCall.PASS or call not in context.legal_calls
+                self.simulated_call_map
+                or call is not PassCall.PASS
+                or call not in context.legal_calls
             ):
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned "

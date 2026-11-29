@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "2nt-system"
-version = "1.3.0"
+version = "1.4.0"
 name = "2NT System"
 
 partner_opening_calls = ["2NT"]
@@ -81,6 +81,32 @@ establishes_fit = "hearts"
 after_opening_calls = ["PASS", "3D", "PASS"]
 call = "4S"
 establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3S", "PASS"]
+call = "3NT"
+min_hcp = 20
+max_hcp = 21
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3S", "PASS"]
+call = "4C"
+establishes_fit = "clubs"
+min_hcp = 20
+max_hcp = 21
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3S", "PASS"]
+call = "4D"
+establishes_fit = "diamonds"
+min_hcp = 20
+max_hcp = 21
+
+[[rules]]
+id = "minor-suits-simulate-game"
+evaluate_calls = ["3NT", "5C", "5D"]
+simulated_call_map = { "5C" = "4C", "5D" = "4D" }
+when = { after_opening_calls = ["PASS", "3S", "PASS"] }
 
 [[rules]]
 id = "spade-transfer-three-spades"

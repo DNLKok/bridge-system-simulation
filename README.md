@@ -116,7 +116,10 @@ With four or more hearts, opener bids the lowest four-level suit containing an
 ace or king, except that with exactly four hearts a lowest spade control is
 shown by 4H; without an ace or king opener also bids 4H. Completion or
 superacceptance confirms the transferred-major fit. Evaluating a superaccept
-requires per-suit honors in the hand profile.
+requires per-suit honors in the hand profile. Over 3S, opener simulates 3NT,
+5C, and 5D, declaring each. A winning 3NT is bid directly; a winning minor
+game is shown by 4C or 4D, confirming that minor fit. Ties favor 3NT, then
+clubs.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
