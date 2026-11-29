@@ -120,6 +120,13 @@ requires per-suit honors in the hand profile. Over 3S, opener simulates 3NT,
 5C, and 5D, declaring each. A winning 3NT is bid directly; a winning minor
 game is shown by 4C or 4D, confirming that minor fit. Ties favor 3NT, then
 clubs.
+Over 3C, opener bids a five-card major, 3D with a four-card major and no
+five-card major, or 3NT with neither. After 3D, responder bids 3H with only
+four spades, 3S with only four hearts, 4D with both, or 3NT with neither.
+Over 4D, opener confirms a four-card major fit; with both majors opener bids
+the one with more suit HCP, favoring hearts on a tie. Over opener's 3H or 3S,
+responder raises with three-card support; without support, responder bids 4C
+or 4D with slam interest and a five-card minor, otherwise 3NT.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate

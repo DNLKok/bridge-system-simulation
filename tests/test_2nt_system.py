@@ -11,6 +11,7 @@ from bridge_sim import (
     AuctionEntry,
     Bid,
     Call,
+    Deal,
     DecisionContext,
     Denomination,
     HandProfile,
@@ -479,6 +480,115 @@ class TwoNTSystemTests(unittest.TestCase):
                          AuctionEntry(Seat.WEST, PassCall.PASS)),
                 seat=Seat.NORTH,
             ))
+
+    def test_three_club_continuations(self) -> None:
+        cases = (
+            (("3C",), HandProfile(20, (5, 2, 3, 3)), "3S"),
+            (("3C",), HandProfile(20, (2, 5, 3, 3)), "3H"),
+            (("3C",), HandProfile(20, (4, 3, 4, 2)), "3D"),
+            (("3C",), HandProfile(20, (3, 4, 4, 2)), "3D"),
+            (("3C",), HandProfile(20, (4, 4, 3, 2)), "3D"),
+            (("3C",), HandProfile(20, (3, 3, 4, 3)), "3NT"),
+            (("3C", "3D"), HandProfile(7, (4, 3, 4, 2)), "3H"),
+            (("3C", "3D"), HandProfile(7, (3, 4, 4, 2)), "3S"),
+            (("3C", "3D"), HandProfile(7, (4, 4, 4, 1)), "4D"),
+            (("3C", "3D"), HandProfile(7, (3, 3, 5, 2)), "3NT"),
+            (("3C", "3D", "4D"), HandProfile(20, (3, 4, 4, 2)), "4H"),
+            (("3C", "3D", "4D"), HandProfile(20, (4, 3, 4, 2)), "4S"),
+            (("3C", "3D", "4D"), HandProfile(20, (4, 4, 3, 2), (7, 4, 5, 4)), "4S"),
+            (("3C", "3D", "4D"), HandProfile(20, (4, 4, 3, 2), (4, 7, 5, 4)), "4H"),
+            (("3C", "3D", "4D"), HandProfile(20, (4, 4, 3, 2), (5, 5, 5, 5)), "4H"),
+            (("3C", "3H"), HandProfile(10, (4, 3, 4, 2)), "4H"),
+            (("3C", "3H"), HandProfile(10, (4, 3, 5, 1)), "4H"),
+            (("3C", "3H"), HandProfile(10, (4, 2, 2, 5)), "4C"),
+            (("3C", "3H"), HandProfile(10, (4, 2, 5, 2)), "4D"),
+            (("3C", "3H"), HandProfile(9, (4, 2, 5, 2)), "3NT"),
+            (("3C", "3H"), HandProfile(10, (4, 2, 4, 3)), "3NT"),
+            (("3C", "3S"), HandProfile(10, (3, 4, 4, 2)), "4S"),
+            (("3C", "3S"), HandProfile(10, (3, 4, 5, 1)), "4S"),
+            (("3C", "3S"), HandProfile(10, (2, 4, 2, 5)), "4C"),
+            (("3C", "3S"), HandProfile(10, (2, 4, 5, 2)), "4D"),
+            (("3C", "3S"), HandProfile(9, (2, 4, 5, 2)), "3NT"),
+        )
+        for calls, hand, expected in cases:
+            with self.subTest(calls=calls, hand=hand):
+                auction = list(AUCTION)
+                for index, call in enumerate(calls):
+                    seat = Seat.SOUTH if index % 2 == 0 else Seat.NORTH
+                    auction.extend((
+                        AuctionEntry(seat, Bid(int(call[0]), Denomination(call[1:]))),
+                        AuctionEntry(seat.next, PassCall.PASS),
+                    ))
+                context = replace(
+                    _context(hand), auction=tuple(auction),
+                    seat=Seat.NORTH if len(calls) % 2 else Seat.SOUTH,
+                )
+                self.assertEqual(
+                    self.system.choose_call(context),
+                    Bid(int(expected[0]), Denomination(expected[1:])),
+                )
+
+        with self.assertRaisesRegex(ValueError, "per-suit HCP"):
+            self.module.choose(replace(
+                _context(HandProfile(20, (4, 4, 3, 2))),
+                auction=(
+                    *AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, Denomination.CLUBS)),
+                    AuctionEntry(Seat.WEST, PassCall.PASS),
+                    AuctionEntry(Seat.NORTH, Bid(3, Denomination.DIAMONDS)),
+                    AuctionEntry(Seat.EAST, PassCall.PASS),
+                    AuctionEntry(Seat.SOUTH, Bid(4, Denomination.DIAMONDS)),
+                    AuctionEntry(Seat.WEST, PassCall.PASS),
+                ),
+                seat=Seat.NORTH,
+            ))
+
+    def test_three_club_major_fits_and_full_auctions(self) -> None:
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *self.system.modules),
+            PassCall.PASS,
+        )
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        for opener, responder, expected_bids, fit in (
+            (HandProfile(20, (4, 4, 3, 2), (7, 4, 5, 4)),
+             HandProfile(10, (4, 4, 4, 1)), ("2NT", "3C", "3D", "4D", "4S"),
+             Denomination.SPADES),
+            (HandProfile(20, (4, 4, 3, 2), (4, 7, 5, 4)),
+             HandProfile(10, (4, 4, 4, 1)), ("2NT", "3C", "3D", "4D", "4H"),
+             Denomination.HEARTS),
+            (HandProfile(20, (5, 2, 3, 3)),
+             HandProfile(7, (3, 4, 5, 1)), ("2NT", "3C", "3S", "4S"),
+             Denomination.SPADES),
+            (HandProfile(20, (2, 5, 3, 3)),
+             HandProfile(7, (4, 3, 5, 1)), ("2NT", "3C", "3H", "4H"),
+             Denomination.HEARTS),
+            (HandProfile(20, (4, 3, 4, 2)),
+             HandProfile(7, (4, 3, 5, 1)), ("2NT", "3C", "3D", "3H", "4S"),
+             None),
+            (HandProfile(20, (3, 4, 4, 2)),
+             HandProfile(7, (3, 4, 5, 1)), ("2NT", "3C", "3D", "3S", "4H"),
+             None),
+            (HandProfile(20, (4, 3, 4, 2)),
+             HandProfile(7, (3, 4, 5, 1)), ("2NT", "3C", "3D", "3S", "3NT"),
+             None),
+            (HandProfile(20, (3, 3, 4, 3)),
+             HandProfile(7, (4, 4, 4, 1)), ("2NT", "3C", "3NT"), None),
+        ):
+            with self.subTest(expected_bids=expected_bids):
+                other = HandProfile(3, (3, 3, 3, 4))
+                deal = Deal({Seat.NORTH: opener, Seat.SOUTH: responder,
+                             Seat.EAST: other, Seat.WEST: other})
+                result = run_auction(deal, system, opponents)
+                bids = tuple(str(entry.call) for entry in result.entries
+                             if isinstance(entry.call, Bid))
+                self.assertEqual(bids, expected_bids)
+                if fit is not None:
+                    state = _context_with_public_signals(
+                        replace(_context(responder), auction=result.entries, seat=Seat.SOUTH),
+                        system.modules,
+                    )
+                    self.assertEqual(state.fit_states[fit].public, PublicFitState.FIT_ESTABLISHED)
 
     def test_major_transfer_rebids_confirm_only_actual_fits(self) -> None:
         cases = (
