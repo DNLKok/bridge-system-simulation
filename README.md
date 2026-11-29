@@ -103,6 +103,11 @@ Its rules and public signals are then scoped to that full auction.
 To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
+System module references may set `enabled_auctions` to restrict the module to
+specific exact auction histories. Each array starts with the opening bid and
+includes all subsequent calls, including opponents' passes; passes before the
+opening are ignored. An empty array disables the module. Omitting the option
+leaves it enabled at all auctions where its normal conditions match.
 Modules with `partner_opening_calls` may also set `allow_opening = true` to
 apply their rules when the auction contains only passes; imported rules must
 then require an opening auction.
@@ -176,6 +181,17 @@ simulates passing, 3NT and 5C.
 After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
 fit and a game force; the generic game-force module handles the continuation.
 The 4C rebid shows a good club suit rather than a splinter.
+After 1C-1H; 1S, responder with 4+ spades raises to 2S with 8-9 HCP or 3S
+with 10-11, both invitational. With 12+ and a club or diamond splinter
+(at most one card and at most 2 HCP in that suit), responder bids 4D or 4C,
+preferring 4D if both qualify; each establishes a spade fit and game force.
+Without four spades, responder bids 2H with 9-11 and 6+ hearts, 3C with
+10-11 and 3+ clubs, or 2C with 8-9 and 3+ clubs, in that order. Otherwise,
+10-11 bids 2NT and 8-9 bids 1NT; all these bids are invitational. With 12+
+and no splinter, responder bids artificial game-forcing 2D.
+Over 2D, opener bids 2S with 5+ spades, 2H with 3+ hearts, 3D with 4+
+diamonds, 3C with 6+ clubs, or 2NT otherwise, in that order; the generic
+game-force continuation then applies.
 After 1C-1D, opener bids 1H with 12-14 balanced or unbalanced four-card hearts,
 otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
@@ -192,17 +208,22 @@ Both spade raises establish a fit.
 After 1C-1D-1H, responder bids 1NT with 6-11 and 4=4 majors, 2H with 5-7 and
 five hearts, 2D with 9-11 and six diamonds, 2C with at most 9 and at least
 5D-4C, passes with at most 7 and four hearts, or bids 1S otherwise, in that
-order. Over 1S, opener bids 1NT with 12-14 balanced; otherwise, with at most
+order. Over 2H, opener uses the generic invitation simulation. Over 1S, opener
+bids 1NT with 12-14 balanced; otherwise, with at most
 three spades, four hearts and five clubs, bids 2C with at most 15 or 2H with
 16+. With 4=4=1=4 or 4=4=0=5, opener bids 2D with at most 15 or 2S with 16+.
+After 1C-1D-2NT, responder simulates pass, 3C, 3NT and 5C.
 
 After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 0-5 weak, 6 invitational, 7-11 game-forcing and 12+ slam interest. Opener is
 minimum with 18 HCP and maximum with 19 for its invitation and super-accept
 rules. After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
 invitational, 12-17 game-forcing and 18+ slam interest; opener is minimum
-with 12 HCP and maximum with 13-14. Later game-forcing continuations use generic logic. Dutch Doubleton is
-not included in an existing system manifest.
+with 12 HCP and maximum with 13-14. Both adaptations use the same generic
+invitation handling as a 1NT opening, subject to the same higher-priority
+limited-hand simulations. Later game-forcing continuations use generic logic.
+The [Dutch Doubleton system](systems/dutch-doubleton.toml)
+combines these responses with the standard 2/1 GF system's other modules.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
 responder, opener passes with at most 12 HCP; any other rebid establishes a
@@ -234,6 +255,32 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+After 1X-1M; 2M, responder uses the generic invitation simulation. The raise
+shows at least three-card support; a major fit is confirmed only when the
+known suit lengths total at least eight.
+After 1m-1M; 3m, responder with 8+ HCP and six cards in the major bids 3M.
+Otherwise, after a 1S response, 8+ HCP with at least five spades and four
+hearts bids 3H. Both bids are game-forcing and show the specified lengths;
+the generic game-force continuation then applies. Other hands use the
+limited-hand simulation in the standard and Dutch Doubleton systems.
+
+The [third-suit-game-forcing module](systems/modules/third-suit-game-forcing.toml),
+enabled in the standard 2/1 GF and Dutch Doubleton systems,
+handles responder's rebid after uncontested 1m-1X; 2m, where X is a suit.
+After 1C-1S; 2C, 2H shows 8-11 HCP, five spades and four hearts and is
+invitational. After 1C-1H; 2C, 2S shows 12+ HCP, five hearts and four spades
+and is game forcing. Otherwise, with 9-11 HCP, responder rebids a six-card X,
+raises the minor with at least two cards, or bids 2NT, in that order; each is
+invitational. With 12+ HCP, responder instead bids the cheapest available
+unbid suit, an artificial game force (for example 2S after 1D-1H; 2D).
+With at most 8 HCP and no higher-priority bid, responder passes.
+
+To use it in another system, add the module ahead of competing rules, and
+include the generic invitation and game-force continuation modules. If their
+references use `enabled_auctions`, enable them on the corresponding
+continuations; the third-suit module must also be enabled when its signaling
+bid is made.
+
 The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
 2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
 Opener bids 3C with 15-17 HCP and four clubs; 2C with at most 15 and three
@@ -290,8 +337,8 @@ direct major signoff. This assumes a 1S response denies four spades with five
 hearts; after 1H, a responder with five spades has longer hearts.
 Invitational responder uses 2C followed by 2D, then shows the majors, bids a
 six-card minor or three-card diamond support after 1D, or invites with 2NT.
-Those second calls publicly establish an invitation; opener's invitational
-continuations are not defined here.
+Those second calls publicly establish an invitation; the limited-hand module
+handles opener's continuations in the standard and Dutch Doubleton systems.
 Game-forcing or slam-interested responder with three-card heart support after
 1H-1S bids 4H or 3H respectively. Otherwise a 5-5 two-suiter uses 2NT-3C,
 followed by the second suit, or the original major when clubs are the second
@@ -437,6 +484,47 @@ it considers pass or 3NT. A public fit is established when the partnership's
 announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
+
+The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
+is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
+[Stayman-Jacoby](systems/standard-stayman-jacoby.toml), and
+[Dutch Doubleton](systems/dutch-doubleton.toml) system manifests. The
+1NT continuations are also enabled after the two Dutch Doubleton 1NT rebids.
+On the listed 1NT continuations it takes priority over older invitational
+responses. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+Before game and outside a game force or slam-interest auction, it simulates pass,
+3NT, every known major and minor game,
+and the cheapest available contract in each known fit. A standing contract in
+that fit is represented by pass; duplicate and illegal calls are removed.
+The existing simulation uses the auction's Dealer constraints and partner's
+inferred HCP bounds, regardless of their width, and selects the highest
+expected IMP result. If no HCP bounds are known, the full 0-37 range is used.
+
+For example, to enable it only immediately after an uncontested 1NT opening
+or 1C-1H-1NT, add the following module reference to a system manifest:
+
+```toml
+[[modules]]
+id = "after-partner-limited-the-hand"
+version = "1.0.0"
+path = "modules/after-partner-limited-the-hand.toml"
+after_partner_limited_the_hand_auctions = [
+  ["1NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS"],
+]
+```
+
+This module-specific setting has the same exact-history semantics as
+`enabled_auctions`, and cannot be used alongside it in the same module
+reference. Later continuations must be listed separately. Module priority
+follows their order in the system manifest.
+
+HCP bounds are tracked per seat from matching rules and explicit public
+signals, intersected across calls. Alternative rules are conservatively
+combined, including possible fallback or out-of-book calls; the engine does
+not attempt to prove that earlier rule priorities or hand shapes eliminate an
+alternative. These bounds constrain simulated hands but do not determine
+whether the module applies.
 
 ## Standard bidding-system test
 

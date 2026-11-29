@@ -388,6 +388,7 @@ class StandardTestReportTests(unittest.TestCase):
             tuple(module.module_id for module in north_south.modules),
             (
                 "standard-openings",
+                "after-partner-limited-the-hand",
                 "respond-to-invitational-only",
                 "stayman-gf-fit-raises",
                 "stayman-transfer-nt-corrections",

@@ -1,0 +1,225 @@
+schema_version = 1
+kind = "module"
+id = "third-suit-game-forcing"
+version = "1.0.0"
+name = "Third suit game forcing"
+
+partner_opening_calls = ["1C", "1D"]
+uncontested_partner_opening = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"]
+call = "2D"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "2H"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "2S"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "2H"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"]
+call = "2H"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"]
+call = "2S"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"]
+call = "3C"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "3C"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "3C"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"]
+call = "3D"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"]
+call = "3D"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"]
+call = "2NT"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "2NT"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "2NT"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"]
+call = "2NT"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"]
+call = "2NT"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"]
+call = "2H"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "2D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "2S"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "2D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"]
+call = "2S"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"]
+call = "2H"
+establishes_game_force = true
+
+[[rules]]
+id = "one-club-spades-invite-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"], min_hcp = 8, max_hcp = 11, suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
+
+[[rules]]
+id = "one-club-hearts-game-force-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"], min_hcp = 12, suit_lengths = { hearts = { min = 5 }, spades = { min = 4 } } }
+
+[[rules]]
+id = "rebid-diamonds-invitation"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"], min_hcp = 9, max_hcp = 11, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "one-club-rebid-hearts-invitation"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"], min_hcp = 9, max_hcp = 11, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "one-diamond-rebid-hearts-invitation"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"], min_hcp = 9, max_hcp = 11, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "one-club-rebid-spades-invitation"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"], min_hcp = 9, max_hcp = 11, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "one-diamond-rebid-spades-invitation"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"], min_hcp = 9, max_hcp = 11, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "raise-clubs-invitation"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "PASS", "2C", "PASS"], ["PASS", "1H", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "2C", "PASS"]], min_hcp = 9, max_hcp = 11, suit_lengths = { clubs = { min = 2 } } }
+
+[[rules]]
+id = "raise-diamonds-invitation"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "2D", "PASS"]], min_hcp = 9, max_hcp = 11, suit_lengths = { diamonds = { min = 2 } } }
+
+[[rules]]
+id = "notrump-invitation-clubs"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "PASS", "2C", "PASS"], ["PASS", "1H", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "2C", "PASS"]], min_hcp = 9, max_hcp = 11 }
+
+[[rules]]
+id = "notrump-invitation-diamonds"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "2D", "PASS"]], min_hcp = 9, max_hcp = 11 }
+
+[[rules]]
+id = "one-club-diamonds-artificial-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"], min_hcp = 12 }
+
+[[rules]]
+id = "one-club-major-artificial-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1H", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "2C", "PASS"]], min_hcp = 12 }
+
+[[rules]]
+id = "one-diamond-hearts-artificial-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"], min_hcp = 12 }
+
+[[rules]]
+id = "one-diamond-spades-artificial-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"], min_hcp = 12 }
+
+[[rules]]
+id = "one-club-pass-weak"
+call = "PASS"
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "PASS", "2C", "PASS"], ["PASS", "1H", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "2C", "PASS"]], max_hcp = 8 }
+
+[[rules]]
+id = "one-diamond-pass-weak"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "2D", "PASS"]], max_hcp = 8 }

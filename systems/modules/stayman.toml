@@ -34,7 +34,7 @@ establishes_game_force = true
 
 [[public_signals]]
 after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS"]
-call_above = "3H"
+call_above = "3S"
 establishes_game_force = true
 
 [[public_signals]]

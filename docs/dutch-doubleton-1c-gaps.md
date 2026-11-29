@@ -11,47 +11,36 @@ first gap.
 Unless noted, the gap applies to **every hand consistent with the preceding
 calls**. Slash-separated calls are alternatives.
 
-## Direct responses
-
-| Auction | Missing action |
-|---|---|
-| 1C-2D/2H/2S | Opener |
-
-## After 1C-1H or 1S
-
-| Auction | Missing action |
-|---|---|
-| 1C-1H; 1S/2C/2H/3C | Responder |
-| 1C-1S; 2C/2S/3C | Responder |
-| 1C-1H; 1NT-2C; 2D-2H/2NT/3C/3D | Opener, 12-14 balanced |
-| 1C-1S; 1NT-2C; 2D-2H/2S/2NT/3C/3D | Opener, 12-14 balanced |
-
-The last two rows are XYNT invitation continuations; responder has 10-11 HCP
-under the applicable XYNT rules.
-
 ## After 1C-1D
 
 | Auction | Missing action |
 |---|---|
-| 1C-1D; 2C/2D/2NT/3C | Responder |
-| 1C-1D; 1H-1NT/2C/2D/2H | Opener |
-| 1C-1D; 1S-1NT/2C/2D/2S/2NT/3S | Opener |
-| 1C-1D; 1H-1S; 2C/2D/2H/2S | Responder |
-
-## After 1C-1D; 1NT
-
-| Auction | Missing action |
-|---|---|
-| 1C-1D; 1NT-2C; 2D-2NT | Opener, 18-19 balanced |
-| 1C-1D; 1NT-2C; 2H-2S/3H | Opener, 18-19 balanced |
-| 1C-1D; 1NT-2C; 2S-2NT | Opener, 18-19 balanced |
-| 1C-1D; 1NT-2D; 2H-2NT | Opener, 18-19 balanced |
-| 1C-1D; 1NT-2H; 2S-2NT | Opener, 18-19 balanced |
+| 1C-1D; 2D | Responder |
+| 1C-1D; 1H-1S; 2H/2S | Responder |
 
 ## Solved from the original audit
 
 | Auction | Defined action |
 |---|---|
+| 1C-1H; 1S | Responder raises or splinters with spade support, otherwise invites or bids game-forcing 2D; opener has defined rebids over 2D. |
+| 1C-1D/1H/1S; 2C | Responder uses third-suit game forcing, including an explicit pass with at most 8 HCP when no higher-priority bid applies. |
+| 1C-1D; 2NT | Responder simulates pass, 3C, 3NT and 5C. |
+| 1C-1D; 1H-2H | Opener uses the generic invitation simulation. |
+| 1C-1H; 2H and 1C-1S; 2S | Responder uses the generic invitation simulation without assuming a major fit. |
+| 1C-1D; 1NT-2C; 2H-2S | Opener uses the generic invitation simulation. |
+| 1C-1H/1S; 3C | Responder shows a six-card major or 5+ spades and 4+ hearts with 8+ HCP, or uses the limited-hand simulation. |
+| 1C-2D/2H/2S | Opener uses the limited-hand simulation. |
+| 1C-1H; 1NT-2C; 2D-2H/2NT/3C/3D | Opener uses the limited-hand simulation. |
+| 1C-1S; 1NT-2C; 2D-2H/2S/2NT/3C/3D | Opener uses the limited-hand simulation. |
+| 1C-1D; 3C | Responder uses the limited-hand simulation. |
+| 1C-1D; 1H-1NT/2C/2D | Opener uses the limited-hand simulation. |
+| 1C-1D; 1S-1NT/2C/2D/2S/2NT/3S | Opener uses the limited-hand simulation. |
+| 1C-1D; 1H-1S; 2C/2D | Responder uses the limited-hand simulation. |
+| 1C-1D; 1NT-2C; 2D-2NT | Opener uses the limited-hand simulation. |
+| 1C-1D; 1NT-2C; 2H-3H | Opener uses the limited-hand simulation. |
+| 1C-1D; 1NT-2C; 2S-2NT | Opener uses the limited-hand simulation. |
+| 1C-1D; 1NT-2D; 2H-2NT | Opener uses the limited-hand simulation. |
+| 1C-1D; 1NT-2H; 2S-2NT | Opener uses the limited-hand simulation. |
 | 1C-2NT | Opener bids 3C; responder passes. |
 | 1C-3C | Opener simulates pass, 3NT and 5C. |
 | 1C-1NT; 2C | Unpassed responder passes. |
@@ -71,4 +60,6 @@ inverted minor, 1m-1M, XYNT and the generic GF continuation. Both passed and
 unpassed responders were considered; not every listed branch is reachable by
 a passed hand. Each listed auction was checked with a physically possible
 deal. Simulation alternatives are included as possible choices, not guaranteed
-outcomes.
+outcomes. The newly enabled simulations are scoped in the
+[Dutch Doubleton system](../systems/dutch-doubleton.toml); their later
+continuations have not been audited.

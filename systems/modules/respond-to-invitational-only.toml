@@ -4,6 +4,52 @@ id = "respond-to-invitational-only"
 version = "1.0.0"
 name = "Respond to exactly invitational calls"
 
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "PASS", "1H", "PASS"]
+call = "2H"
+establishes_invitation = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1H", "PASS"]
+call = "2H"
+opening_call = "1C"
+establishes_invitation = true
+suit_lengths = { hearts = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "2S"
+opening_call = "1C"
+establishes_invitation = true
+suit_lengths = { spades = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1H", "PASS"]
+call = "2H"
+opening_call = "1D"
+establishes_invitation = true
+suit_lengths = { hearts = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "2S"
+opening_call = "1D"
+establishes_invitation = true
+suit_lengths = { spades = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "2S"
+opening_call = "1H"
+establishes_invitation = true
+suit_lengths = { spades = { min = 3 } }
+dealer_constraint_only = true
+
 [[rules]]
 id = "simulate-pass-or-game-after-invitation"
 respond_to_invitation = true
