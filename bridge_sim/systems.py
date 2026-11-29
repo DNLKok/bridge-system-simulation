@@ -138,6 +138,7 @@ class RuleCondition:
     min_suit_length: int | None = None
     max_suit_length: int | None = None
     min_suit_hcp: int | None = None
+    max_suit_hcp: int | None = None
     max_outside_major_length: int | None = None
     longest_qualifying_suit_min_length: int | None = None
     suit_tie_order: tuple[Denomination, ...] | None = None
@@ -259,6 +260,14 @@ class RuleCondition:
                         "unavailable in this hand profile."
                     )
                 if suit_hcp[suit_index] < self.min_suit_hcp:
+                    return False
+            if self.max_suit_hcp is not None:
+                if suit_hcp is None:
+                    raise ValueError(
+                        "This bidding rule requires per-suit HCP, which is "
+                        "unavailable in this hand profile."
+                    )
+                if suit_hcp[suit_index] > self.max_suit_hcp:
                     return False
             if self.max_outside_major_length is not None:
                 if any(
@@ -457,6 +466,10 @@ class RuleCondition:
             if self.min_suit_hcp is not None:
                 expressions.append(
                     f"(hcp({seat_name}, {suit_name}) >= {self.min_suit_hcp})"
+                )
+            if self.max_suit_hcp is not None:
+                expressions.append(
+                    f"(hcp({seat_name}, {suit_name}) <= {self.max_suit_hcp})"
                 )
             if self.max_outside_major_length is not None:
                 expressions.extend(
@@ -1670,6 +1683,7 @@ def _parse_condition(
         "min_suit_length",
         "max_suit_length",
         "min_suit_hcp",
+        "max_suit_hcp",
         "max_outside_major_length",
         "longest_qualifying_suit_min_length",
         "suit_tie_order",
@@ -1758,6 +1772,7 @@ def _parse_condition(
         "min_suit_length": _parse_integer_condition(value, "min_suit_length", 0, 13),
         "max_suit_length": _parse_integer_condition(value, "max_suit_length", 0, 13),
         "min_suit_hcp": _parse_integer_condition(value, "min_suit_hcp", 0, 10),
+        "max_suit_hcp": _parse_integer_condition(value, "max_suit_hcp", 0, 10),
         "max_outside_major_length": _parse_integer_condition(
             value, "max_outside_major_length", 0, 13
         ),
@@ -1905,6 +1920,13 @@ def _parse_condition(
         > suit_length_values["max_suit_length"]
     ):
         raise ValueError("min_suit_length cannot be greater than max_suit_length.")
+    if (
+        suit_length_values["min_suit_hcp"] is not None
+        and suit_length_values["max_suit_hcp"] is not None
+        and suit_length_values["min_suit_hcp"]
+        > suit_length_values["max_suit_hcp"]
+    ):
+        raise ValueError("min_suit_hcp cannot be greater than max_suit_hcp.")
     if (
         suit_length_values["longest_qualifying_suit_min_length"] is not None
         and (
