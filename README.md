@@ -252,6 +252,23 @@ Otherwise, after a 1S response, 8+ HCP with at least five spades and four
 hearts bids 3H. Both bids are game-forcing and show the specified lengths;
 the generic game-force continuation then applies. Other hands use the
 limited-hand simulation in the standard and Dutch Doubleton systems.
+
+The optional [third-suit-game-forcing module](systems/modules/third-suit-game-forcing.toml)
+handles responder's rebid after uncontested 1m-1X; 2m, where X is a suit.
+After 1C-1S; 2C, 2H shows 8-11 HCP, five spades and four hearts and is
+invitational. After 1C-1H; 2C, 2S shows 12+ HCP, five hearts and four spades
+and is game forcing. Otherwise, with 9-11 HCP, responder rebids a six-card X,
+raises the minor with at least two cards, or bids 2NT, in that order; each is
+invitational. With 12+ HCP, responder instead bids the cheapest available
+unbid suit, an artificial game force (for example 2S after 1D-1H; 2D).
+Other hands are left to subsequent modules or the system fallback.
+
+To use it, add the module to a system manifest ahead of competing rules, and
+include the generic invitation and game-force continuation modules. If their
+references use `enabled_auctions`, enable them on the corresponding
+continuations; the third-suit module must also be enabled when its signaling
+bid is made. It is not enabled in the existing system manifests.
+
 The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
 2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
 Opener bids 3C with 15-17 HCP and four clubs; 2C with at most 15 and three
