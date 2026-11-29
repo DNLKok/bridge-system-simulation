@@ -20,7 +20,7 @@ establishes_fit = "spades"
 opening_call = "1H"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "3C"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1H"
@@ -38,13 +38,13 @@ establishes_game_force = true
 opening_call = "1H"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "4C"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "4D"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1H"
@@ -56,7 +56,7 @@ establishes_game_force = true
 opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "3C"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1S"
@@ -74,19 +74,19 @@ establishes_game_force = true
 opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "4C"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "4D"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "4H"
-establishes_game_force = true
+sets_auction_strength = "slam_interest"
 
 [[public_signals]]
 opening_call = "1S"
@@ -133,3 +133,184 @@ maas_1m_2nt_continuation = true
 [rules.when]
 opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
+
+[[rules]]
+id = "maas-responder-shows-club-shortage-after-one-heart-two-notrump-three-clubs"
+call = "4C"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+suit_lengths = { clubs = { max = 1 } }
+
+[[rules]]
+id = "maas-responder-shows-diamond-shortage-after-one-heart-two-notrump-three-clubs"
+call = "4D"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+suit_lengths = { diamonds = { max = 1 } }
+
+[[rules]]
+id = "maas-responder-shows-club-shortage-after-one-spade-two-notrump-three-clubs"
+call = "4C"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+suit_lengths = { clubs = { max = 1 } }
+
+[[rules]]
+id = "maas-responder-shows-diamond-shortage-after-one-spade-two-notrump-three-clubs"
+call = "4D"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+suit_lengths = { diamonds = { max = 1 } }
+
+[[rules]]
+id = "maas-responder-shows-heart-shortage-after-one-spade-two-notrump-three-clubs"
+call = "4H"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+suit_lengths = { hearts = { max = 1 } }
+
+[[rules]]
+id = "maas-responder-bids-three-diamonds-with-12-plus-and-four-card-major-after-one-heart-two-notrump-three-clubs"
+call = "3D"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 12
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "maas-responder-bids-three-diamonds-with-12-plus-and-four-card-major-after-one-spade-two-notrump-three-clubs"
+call = "3D"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 12
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "maas-responder-bids-three-hearts-with-10-to-11-and-three-card-major-after-one-heart-two-notrump-three-clubs"
+call = "3H"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 10
+max_hcp = 11
+suit_lengths = { hearts = { min = 3, max = 3 } }
+
+[[rules]]
+id = "maas-responder-bids-three-hearts-with-10-to-11-and-three-card-major-after-one-spade-two-notrump-three-clubs"
+call = "3H"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 10
+max_hcp = 11
+suit_lengths = { spades = { min = 3, max = 3 } }
+
+[[rules]]
+id = "maas-responder-bids-three-spades-with-10-to-11-and-four-card-major-after-one-heart-two-notrump-three-clubs"
+call = "3S"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 10
+max_hcp = 11
+suit_lengths = { hearts = { min = 4 } }
+
+[[rules]]
+id = "maas-responder-bids-three-spades-with-10-to-11-and-four-card-major-after-one-spade-two-notrump-three-clubs"
+call = "3S"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 10
+max_hcp = 11
+suit_lengths = { spades = { min = 4 } }
+
+[[rules]]
+id = "maas-responder-bids-three-notrump-with-12-plus-and-three-card-major-after-one-heart-two-notrump-three-clubs"
+call = "3NT"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 12
+suit_lengths = { hearts = { min = 3, max = 3 } }
+
+[[rules]]
+id = "maas-responder-bids-three-notrump-with-12-plus-and-three-card-major-after-one-spade-two-notrump-three-clubs"
+call = "3NT"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3C", "PASS"]
+min_hcp = 12
+suit_lengths = { spades = { min = 3, max = 3 } }
+
+[[rules]]
+id = "maas-responder-simulates-four-hearts-versus-four-spades-after-one-heart-two-notrump-three-spades"
+evaluate_calls = ["4H", "4S"]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3S", "PASS"]
+
+[[rules]]
+id = "maas-responder-simulates-four-spades-versus-four-hearts-after-one-spade-two-notrump-three-hearts"
+evaluate_calls = ["4S", "4H"]
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3H", "PASS"]
+
+[[rules]]
+id = "maas-responder-simulates-three-hearts-versus-notrump-or-game-with-12-hcp-opener"
+evaluate_calls = ["PASS", "3NT", "4H"]
+opposite_hcp_range = [12, 12]
+explanation = "Compares staying in 3H against 3NT and 4H with opener constrained to 12 HCP."
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3H", "PASS"]
+
+[[rules]]
+id = "maas-responder-simulates-three-spades-versus-notrump-or-game-with-12-hcp-opener"
+evaluate_calls = ["PASS", "3NT", "4S"]
+opposite_hcp_range = [12, 12]
+explanation = "Compares staying in 3S against 3NT and 4S with opener constrained to 12 HCP."
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3S", "PASS"]
+
+[[rules]]
+id = "maas-responder-simulates-three-versus-four-hearts-after-three-diamonds"
+evaluate_calls = ["3H", "4H"]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3D", "PASS"]
+
+[[rules]]
+id = "maas-responder-simulates-three-versus-four-spades-after-three-diamonds"
+evaluate_calls = ["3S", "4S"]
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3D", "PASS"]

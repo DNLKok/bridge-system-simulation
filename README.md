@@ -98,6 +98,11 @@ passed or unpassed hand in uncontested auctions. Its continuations simulate
 game/slam branches, or rerun the game comparison opposite 11 HCP after 3M.
 Opposite-hand HCP constraints are inclusive ranges; these Maas simulations use
 single-point ranges.
+The opener's 3C and shortage jumps show Slam Interest. After 3C, responder
+jumps with a biddable shortage or describes support and strength; after 3oM,
+responder simulates 4M versus 4oM. After 3M, responder compares staying in 3M
+against 3NT and 4M with opener constrained to 12 HCP, and after 3D compares
+3M versus 4M.
 The [traditional preempts module](systems/modules/traditional-preempts.toml)
 demonstrates suit-aware rules and can be loaded as the
 [traditional preempts system](systems/traditional-preempts.toml). It covers

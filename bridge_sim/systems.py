@@ -26,6 +26,7 @@ class OutOfBookDecision(str, Enum):
 
 
 class AuctionStrength(str, Enum):
+    SLAM_INTEREST = "slam_interest"
     GAME_FORCING = "game_forcing"
     GAME_MIGHT_STILL_BE_POSSIBLE = "game_might_still_be_possible"
     GAME_NO_LONGER_POSSIBLE = "game_no_longer_possible"
@@ -518,6 +519,7 @@ class BiddingRule:
     respond_to_invitation: bool = False
     show_extra_suit_length: bool = False
     maas_1m_2nt_continuation: bool = False
+    opposite_hcp_range: tuple[int, int] | None = None
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
@@ -529,10 +531,6 @@ class BiddingRule:
         elif self.maas_1m_2nt_continuation:
             call = _maas_1m_2nt_continuation(context, self.rule_id)
         elif self.evaluate_calls or self.respond_to_invitation:
-            if context.simulation_evaluator is None:
-                raise RuntimeError(
-                    f"Rule {self.rule_id!r} requires a simulation evaluator."
-                )
             candidates = (
                 _invitation_response_calls(context)
                 if self.respond_to_invitation
@@ -544,7 +542,20 @@ class BiddingRule:
             )
             if not candidates:
                 return None
-            call = context.simulation_evaluator(candidates)
+            if self.opposite_hcp_range is not None:
+                evaluator = context.opposite_hcp_simulation_evaluator
+                if evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires an opposite-HCP-range "
+                        "simulation evaluator."
+                    )
+                call = evaluator(candidates, self.opposite_hcp_range)
+            else:
+                if context.simulation_evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires a simulation evaluator."
+                    )
+                call = context.simulation_evaluator(candidates)
             if call not in candidates and (
                 call is not PassCall.PASS or call not in context.legal_calls
             ):
@@ -1288,6 +1299,7 @@ def _parse_rule(
         "respond_to_invitation",
         "show_extra_suit_length",
         "maas_1m_2nt_continuation",
+        "opposite_hcp_range",
         "explanation",
     }
     missing = required - set(value)
@@ -1332,6 +1344,16 @@ def _parse_rule(
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
             "show_extra_suit_length, or maas_1m_2nt_continuation."
         )
+    evaluate_calls = "evaluate_calls" in value
+    opposite_hcp_range = (
+        _parse_opposite_hcp_range(value["opposite_hcp_range"], index)
+        if "opposite_hcp_range" in value
+        else None
+    )
+    if opposite_hcp_range is not None and not evaluate_calls:
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range requires evaluate_calls."
+        )
 
     rule_id = value["id"]
     if not isinstance(rule_id, str) or not rule_id.strip():
@@ -1362,7 +1384,6 @@ def _parse_rule(
             f"Module rule {index} maas_1m_2nt_continuation requires an "
             "uncontested 1M-PASS-2NT-PASS auction."
         )
-    evaluate_calls = "evaluate_calls" in value
     if (
         jump_to_game_in_gf
         or respond_to_invitation
@@ -1418,6 +1439,7 @@ def _parse_rule(
         respond_to_invitation,
         show_extra_suit_length,
         maas_1m_2nt_continuation,
+        opposite_hcp_range,
     )
 
 
@@ -1891,6 +1913,29 @@ def _parse_auction_strength(value: object, source: str) -> AuctionStrength:
             f"{source} auction strength must be one of "
             f"{', '.join(strength.value for strength in AuctionStrength)}."
         ) from error
+
+
+def _parse_opposite_hcp_range(value: object, index: int) -> tuple[int, int]:
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or any(
+            not isinstance(points, int)
+            or isinstance(points, bool)
+            or not 0 <= points <= 37
+            for points in value
+        )
+    ):
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range must be an inclusive "
+            "two-integer range from 0 to 37."
+        )
+    minimum, maximum = value
+    if minimum > maximum:
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range minimum exceeds maximum."
+        )
+    return minimum, maximum
 
 
 def _parse_integer_condition(

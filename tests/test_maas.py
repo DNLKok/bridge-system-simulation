@@ -47,12 +47,17 @@ def _bid(value: str) -> Bid:
     return Bid(int(value[0]), denomination)
 
 
+def _call(value: str) -> Call:
+    return PassCall.PASS if value.upper() == "PASS" else _bid(value)
+
+
 def _context(
     calls: tuple[Call, ...],
     hand: HandProfile,
     *,
     dealer: Seat = Seat.NORTH,
     opposite_hcp_results: dict[int, str] | None = None,
+    simulation_call: str | None = None,
 ) -> DecisionContext:
     seat = dealer
     auction: list[AuctionEntry] = []
@@ -69,7 +74,15 @@ def _context(
         minimum_hcp, maximum_hcp = opposite_hcp_range
         if minimum_hcp != maximum_hcp:
             raise AssertionError("Maas simulations should use a single-point range.")
-        selected = _bid(opposite_hcp_results[minimum_hcp])
+        selected = _call(opposite_hcp_results[minimum_hcp])
+        if selected not in candidates:
+            raise AssertionError(f"{selected!s} is not a configured simulation call.")
+        return selected
+
+    def simulate(candidates: Sequence[Call]) -> Call:
+        if simulation_call is None:
+            raise AssertionError("This context does not define simulation results.")
+        selected = _call(simulation_call)
         if selected not in candidates:
             raise AssertionError(f"{selected!s} is not a configured simulation call.")
         return selected
@@ -81,6 +94,7 @@ def _context(
         seat=seat,
         dealer=dealer,
         vulnerability=Vulnerability.NONE,
+        simulation_evaluator=simulate if simulation_call is not None else None,
         opposite_hcp_simulation_evaluator=(
             simulate_opposite_hcp if opposite_hcp_results is not None else None
         ),
@@ -228,23 +242,113 @@ class MaasTests(unittest.TestCase):
                 )
                 self.assertEqual(self.system.choose_call(context), _bid(expected))
 
+    def test_responder_replies_to_three_clubs_with_shortage_or_strength(self) -> None:
+        cases = (
+            ("1H", 12, (3, 4, 5, 1), "4C"),
+            ("1H", 12, (3, 4, 1, 5), "4D"),
+            ("1S", 12, (4, 1, 4, 4), "4H"),
+            ("1H", 12, (3, 4, 3, 3), "3D"),
+            ("1S", 12, (4, 3, 3, 3), "3D"),
+            ("1H", 10, (4, 3, 3, 3), "3H"),
+            ("1S", 10, (3, 4, 3, 3), "3H"),
+            ("1H", 10, (3, 4, 3, 3), "3S"),
+            ("1S", 10, (4, 3, 3, 3), "3S"),
+            ("1H", 12, (4, 3, 3, 3), "3NT"),
+            ("1S", 12, (3, 4, 3, 3), "3NT"),
+            ("1H", 10, (1, 3, 4, 5), "3H"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                        _bid("3C"),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(hcp, shape),
+                )
+                self.assertEqual(self.system.choose_call(context), _bid(expected))
+
+    def test_responder_simulates_games_after_three_other_major(self) -> None:
+        cases = (
+            ("1H", "3S", "4S"),
+            ("1S", "3H", "4H"),
+        )
+        for opening, opener_call, simulation_call in cases:
+            with self.subTest(opening=opening, opener_call=opener_call):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                        _bid(opener_call),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(11, (3, 4, 3, 3)),
+                    simulation_call=simulation_call,
+                )
+                self.assertEqual(
+                    self.system.choose_call(context),
+                    _bid(simulation_call),
+                )
+
+    def test_responder_simulates_three_major_notrump_and_game_with_12_hcp_opener(self) -> None:
+        context = _context(
+            (
+                _bid("1H"),
+                PassCall.PASS,
+                _bid("2NT"),
+                PassCall.PASS,
+                _bid("3H"),
+                PassCall.PASS,
+            ),
+            HandProfile(11, (3, 4, 3, 3)),
+            opposite_hcp_results={12: "PASS"},
+        )
+        self.assertIs(self.system.choose_call(context), PassCall.PASS)
+
+    def test_responder_simulates_three_versus_four_major_after_three_diamonds(self) -> None:
+        cases = (("1H", "4H"), ("1S", "4S"))
+        for opening, best_game in cases:
+            with self.subTest(opening=opening):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                        _bid("3D"),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(12, (3, 4, 3, 3)),
+                    simulation_call=best_game,
+                )
+                self.assertEqual(
+                    self.system.choose_call(context),
+                    _bid(best_game),
+                )
+
     def test_game_force_continuations_are_publicly_signaled(self) -> None:
         continuations = (
-            ("1H", "3C"),
-            ("1H", "3S"),
-            ("1H", "3NT"),
-            ("1H", "4C"),
-            ("1H", "4D"),
-            ("1H", "4H"),
-            ("1S", "3C"),
-            ("1S", "3H"),
-            ("1S", "3NT"),
-            ("1S", "4C"),
-            ("1S", "4D"),
-            ("1S", "4H"),
-            ("1S", "4S"),
+            ("1H", "3C", AuctionStrength.SLAM_INTEREST),
+            ("1H", "3S", AuctionStrength.GAME_FORCING),
+            ("1H", "3NT", AuctionStrength.GAME_FORCING),
+            ("1H", "4C", AuctionStrength.SLAM_INTEREST),
+            ("1H", "4D", AuctionStrength.SLAM_INTEREST),
+            ("1H", "4H", AuctionStrength.GAME_FORCING),
+            ("1S", "3C", AuctionStrength.SLAM_INTEREST),
+            ("1S", "3H", AuctionStrength.GAME_FORCING),
+            ("1S", "3NT", AuctionStrength.GAME_FORCING),
+            ("1S", "4C", AuctionStrength.SLAM_INTEREST),
+            ("1S", "4D", AuctionStrength.SLAM_INTEREST),
+            ("1S", "4H", AuctionStrength.SLAM_INTEREST),
+            ("1S", "4S", AuctionStrength.GAME_FORCING),
         )
-        for opening, continuation in continuations:
+        for opening, continuation, strength in continuations:
             with self.subTest(opening=opening, continuation=continuation):
                 context = _context(
                     (
@@ -258,7 +362,7 @@ class MaasTests(unittest.TestCase):
                     HandProfile(12, (3, 4, 3, 3)),
                 )
                 state = _context_with_public_signals(context, self.system.modules)
-                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertIs(state.auction_strength, strength)
                 fit = (
                     Denomination.HEARTS
                     if opening == "1H"
