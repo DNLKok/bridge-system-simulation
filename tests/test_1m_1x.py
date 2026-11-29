@@ -52,7 +52,9 @@ class OneMajorOneResponseTests(unittest.TestCase):
             ("1H", "1S", 12, (3, 5, 3, 2), "1NT"),
             ("1H", "1S", 14, (2, 5, 3, 3), "1NT"),
             ("1H", "1S", 15, (3, 5, 3, 2), None),
-            ("1H", "1S", 13, (2, 6, 3, 2), None),
+            ("1H", "1S", 18, (2, 5, 3, 3), "2NT"),
+            ("1H", "1S", 19, (3, 5, 3, 2), "2NT"),
+            ("1H", "1S", 13, (2, 6, 3, 2), "2H"),
             ("1H", "1NT", 12, (3, 5, 3, 2), "PASS"),
             ("1S", "1NT", 14, (5, 3, 3, 2), "PASS"),
             ("1H", "1NT", 15, (4, 5, 4, 0), "PASS"),
@@ -78,11 +80,25 @@ class OneMajorOneResponseTests(unittest.TestCase):
             (18, (5, 6, 1, 1), (7, 8, 2, 1), "4C"),
             (19, (5, 6, 1, 1), (7, 6, 2, 4), "4D"),
             (19, (4, 5, 1, 3), (7, 7, 4, 1), "4S"),
-            (20, (4, 5, 2, 2), None, None),
+            (12, (2, 5, 2, 4), None, "2C"),
+            (12, (2, 5, 4, 2), None, "2D"),
+            (15, (0, 5, 4, 4), None, "2C"),
+            (15, (3, 5, 1, 4), None, "2C"),
+            (20, (4, 5, 4, 0), None, "4C"),
+            (21, (4, 5, 0, 4), None, "4D"),
+            (21, (4, 5, 3, 1), (7, 9, 2, 3), "4S"),
+            (20, (4, 5, 2, 2), None, "4S"),
             (14, (3, 6, 2, 2), None, "2S"),
             (14, (3, 5, 3, 2), None, "1NT"),
-            (15, (3, 6, 2, 2), None, None),
-            (14, (2, 6, 3, 2), None, None),
+            (15, (3, 6, 2, 2), None, "3H"),
+            (12, (2, 6, 3, 2), None, "2H"),
+            (14, (2, 6, 3, 2), None, "2H"),
+            (15, (2, 6, 3, 2), None, "3H"),
+            (17, (2, 6, 3, 2), None, "3H"),
+            (18, (2, 6, 3, 2), None, "3NT"),
+            (21, (2, 6, 3, 2), None, "3NT"),
+            (16, (1, 6, 4, 2), None, "2D"),
+            (20, (1, 6, 4, 2), None, "2D"),
         )
         for hcp, shape, suit_hcp, expected in cases:
             with self.subTest(hcp=hcp, shape=shape, suit_hcp=suit_hcp):
@@ -111,6 +127,34 @@ class OneMajorOneResponseTests(unittest.TestCase):
                 self.assertEqual(state.fit_states[Denomination.SPADES].public, expected)
                 if call == "2S":
                     self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 3)
+
+    def test_one_heart_one_spade_two_hearts_public_shape(self) -> None:
+        base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
+        after = replace(
+            base,
+            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("2H")),
+                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH,
+        )
+        state = _context_with_public_signals(after, (self.module,))
+        self.assertGreaterEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 6)
+        self.assertLessEqual(state.fit_states[Denomination.SPADES].partner_length.maximum, 2)
+        for suit in (Denomination.DIAMONDS, Denomination.CLUBS):
+            self.assertLessEqual(state.fit_states[suit].partner_length.maximum, 3)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+
+    def test_one_heart_one_spade_game_force_signals(self) -> None:
+        base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
+        for call, game_force in (("2NT", True), ("3NT", True), ("3H", False)):
+            after = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(call)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+            )
+            with self.subTest(call=call):
+                state = _context_with_public_signals(after, (self.module,))
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, game_force)
 
     def test_support_shortage_dealer_constraints_respect_honors_and_priority(self) -> None:
         cases = (
@@ -143,6 +187,43 @@ class OneMajorOneResponseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "per-suit HCP"):
             self.module.choose(context("1H", "1S", HandProfile(18, (4, 5, 3, 1))))
 
+    def test_dealer_respects_new_rebid_priorities_and_boundaries(self) -> None:
+        cases = (
+            ("1H", "1S", "2C", "HAK987, DQJ98, CKQJ9", True),
+            ("1H", "1S", "2D", "HAK987, DQJ98, CKQJ9", False),
+            ("1H", "1S", "2D", "S2, HAK987, DQJ98, CKQ3", True),
+            ("1H", "1S", "2D", "SKQ98, HAK987, DQJ98", False),
+            ("1H", "1S", "2H", "SK9, HAKQ987, D987, C32", True),
+            ("1H", "1S", "2H", "SAQ, HAKQ987, D987, C32", False),
+            ("1H", "1S", "2H", "SKQ9, HAKQ987, D98, C32", False),
+            ("1H", "1S", "2H", "SK9, HAK9876, DQJ98, C2", False),
+            ("1H", "1S", "2NT", "SAK, HAKQ98, DQ98, C987", True),
+            ("1H", "1S", "3NT", "SAK, HAKQ987, DQJ9, CQ2", True),
+            ("1H", "1S", "3H", "SAK, HAKQ987, DQJ9, CQ2", False),
+            ("1H", "1S", "4C", "SAKQJ, HAKQJ9, D9876", True),
+            ("1H", "1S", "2D", "SAKQJ, HAKQJ9, D9876", False),
+            ("1S", "1NT", "2S", "SAK98765432, C432", True),
+            ("1S", "1NT", "3NT", "SAKQJT9, HAK, DQJ9, C32", True),
+        )
+        for opening, response, call, cards, expected in cases:
+            opener = context(opening, response, HandProfile(0, (3, 3, 3, 4)))
+            condition = self.module.dealer_call_condition(opener, bid(call))
+            self.assertTrue(condition.selects_call)
+            with self.subTest(opening=opening, response=response, call=call, cards=cards), \
+                    tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "major-rebid.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_new_suits_and_six_card_major_priorities(self) -> None:
         cases = (
             ("1H", 14, (1, 6, 2, 4), "2C"),
@@ -153,12 +234,18 @@ class OneMajorOneResponseTests(unittest.TestCase):
             ("1S", 18, (5, 4, 0, 4), "3C"),
             ("1S", 19, (4, 4, 3, 2), "3H"),
             ("1H", 18, (4, 4, 3, 2), "2NT"),
-            ("1H", 18, (5, 5, 2, 1), None),
+            ("1H", 18, (5, 5, 2, 1), "2S"),
+            ("1H", 10, (0, 7, 3, 3), "2H"),
+            ("1H", 7, (0, 10, 0, 3), "2H"),
             ("1H", 11, (2, 6, 3, 2), "2H"),
             ("1H", 14, (4, 6, 2, 1), "2H"),
             ("1H", 15, (4, 6, 2, 1), "3H"),
             ("1H", 16, (4, 6, 2, 1), "2S"),
             ("1H", 19, (4, 6, 2, 1), "2S"),
+            ("1H", 20, (5, 6, 1, 1), "2S"),
+            ("1H", 21, (3, 6, 2, 2), "3NT"),
+            ("1S", 10, (7, 3, 3, 0), "2S"),
+            ("1S", 7, (10, 0, 0, 3), "2S"),
             ("1S", 14, (6, 2, 3, 2), "2S"),
             ("1S", 15, (6, 2, 3, 2), "3S"),
             ("1S", 17, (6, 2, 3, 2), "3S"),
@@ -166,7 +253,8 @@ class OneMajorOneResponseTests(unittest.TestCase):
             ("1H", 19, (2, 6, 3, 2), "3NT"),
             ("1H", 18, (2, 5, 3, 3), "2NT"),
             ("1S", 19, (5, 2, 3, 3), "2NT"),
-            ("1S", 20, (6, 2, 3, 2), None),
+            ("1S", 20, (6, 2, 3, 2), "3NT"),
+            ("1S", 21, (6, 2, 3, 2), "3NT"),
         )
         for opening, hcp, shape, expected in cases:
             with self.subTest(opening=opening, hcp=hcp, shape=shape):
