@@ -2646,6 +2646,7 @@ def _public_signal_dealer_condition(
             signal.min_hcp is not None
             or signal.max_hcp is not None
             or signal.suit_lengths
+            or signal.sets_auction_strength is AuctionStrength.SLAM_INTEREST
         )
         and _public_signal_matches(context, observed_call, signal)
     ]
@@ -2668,6 +2669,8 @@ def _public_signal_dealer_condition(
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
         branches.append(tuple(expressions))
 
+    if any(not branch for branch in branches):
+        return DealerCallCondition(selects_call=True)
     if len(branches) == 1:
         return DealerCallCondition(branches[0], selects_call=True)
     alternatives = [

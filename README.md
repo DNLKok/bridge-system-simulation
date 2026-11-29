@@ -103,10 +103,11 @@ jumps with a biddable shortage or describes support and strength; after 3oM,
 responder simulates 4M versus 4oM. After 3M, responder compares staying in 3M
 against 3NT and 4M with opener constrained to 12 HCP, and after 3D compares
 3M versus 4M. After 1S-2NT, 3H is publicly described as a game force with
-14+ HCP and four or more hearts, while 3D is publicly described as exactly
-13 HCP and 3S as exactly 12 HCP. These public ranges constrain responder
-simulations; opener's private choice of these calls remains based on its
-configured simulation.
+14+ HCP and four or more hearts, 3D as exactly 13 HCP, and 3S as exactly
+12 HCP. After 1H-2NT, the matching meanings are 3S with 14+ HCP and four or
+more spades, 3D with exactly 13 HCP, and 3H with exactly 12 HCP. These public
+ranges constrain responder simulations; opener's private choice remains based
+on its configured simulation.
 The [traditional preempts module](systems/modules/traditional-preempts.toml)
 demonstrates suit-aware rules and can be loaded as the
 [traditional preempts system](systems/traditional-preempts.toml). It covers

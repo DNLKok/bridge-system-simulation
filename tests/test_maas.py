@@ -231,6 +231,54 @@ class MaasTests(unittest.TestCase):
         self.assertIn("hcp(north) >= 12", script)
         self.assertIn("hcp(north) <= 12", script)
 
+    def test_heart_continuation_signals_constrain_opener_as_declared(self) -> None:
+        cases = (
+            ("3S", ("hcp(north) >= 14", "spades(north) >= 4")),
+            ("3D", ("hcp(north) >= 13", "hcp(north) <= 13")),
+            ("3H", ("hcp(north) >= 12", "hcp(north) <= 12")),
+        )
+        for call, expressions in cases:
+            with self.subTest(call=call):
+                script = generate_dealer_script(
+                    perspective=Seat.SOUTH,
+                    hand=CardHand(("AKQJ", "AKQ", "AKQ", "AKQ")),
+                    auction=(
+                        AuctionEntry(Seat.NORTH, _bid("1H")),
+                        AuctionEntry(Seat.EAST, PassCall.PASS),
+                        AuctionEntry(Seat.SOUTH, _bid("2NT")),
+                        AuctionEntry(Seat.WEST, PassCall.PASS),
+                        AuctionEntry(Seat.NORTH, _bid(call)),
+                        AuctionEntry(Seat.EAST, PassCall.PASS),
+                    ),
+                    partner_system=self.system,
+                    opponent_system=load_system(
+                        ROOT / "systems" / "always-pass.toml"
+                    ),
+                    dealer=Seat.NORTH,
+                    vulnerability=Vulnerability.NONE,
+                )
+                for expression in expressions:
+                    self.assertIn(expression, script)
+
+    def test_heart_slam_interest_signal_accepts_dynamic_continuation(self) -> None:
+        script = generate_dealer_script(
+            perspective=Seat.SOUTH,
+            hand=CardHand(("AKQJ", "AKQ", "AKQ", "AKQ")),
+            auction=(
+                AuctionEntry(Seat.NORTH, _bid("1H")),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, _bid("2NT")),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, _bid("3C")),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+            ),
+            partner_system=self.system,
+            opponent_system=load_system(ROOT / "systems" / "always-pass.toml"),
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+        )
+        self.assertIn("north 1H:", script)
+
     def test_10_hcp_game_choice_then_13_hcp_slam_try_shows_shortage(self) -> None:
         cases = (
             ("1H", (3, 4, 1, 5), "4D"),
@@ -349,6 +397,22 @@ class MaasTests(unittest.TestCase):
         )
         self.assertEqual(self.system.choose_call(context), _bid("3S"))
 
+    def test_heart_three_spades_decision_ignores_public_hcp(self) -> None:
+        context = _context(
+            (_bid("1H"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
+            HandProfile(13, (4, 3, 4, 2)),
+            opposite_hcp_results={10: "4H", 13: "4H"},
+        )
+        self.assertEqual(self.system.choose_call(context), _bid("3S"))
+
+    def test_heart_three_hearts_decision_ignores_public_hcp(self) -> None:
+        context = _context(
+            (_bid("1H"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
+            HandProfile(15, (3, 4, 3, 3)),
+            opposite_hcp_results={10: "3H", 11: "3H"},
+        )
+        self.assertEqual(self.system.choose_call(context), _bid("3H"))
+
     def test_responder_replies_to_three_clubs_with_shortage_or_strength(self) -> None:
         cases = (
             ("1H", 12, (3, 4, 5, 1), "4C"),
@@ -443,6 +507,7 @@ class MaasTests(unittest.TestCase):
         continuations = (
             ("1H", "3C", AuctionStrength.SLAM_INTEREST),
             ("1H", "3S", AuctionStrength.GAME_FORCING),
+            ("1H", "3D", AuctionStrength.GAME_FORCING),
             ("1H", "3NT", AuctionStrength.GAME_FORCING),
             ("1H", "4C", AuctionStrength.SLAM_INTEREST),
             ("1H", "4D", AuctionStrength.SLAM_INTEREST),
