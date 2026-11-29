@@ -11,12 +11,6 @@ first gap.
 Unless noted, the gap applies to **every hand consistent with the preceding
 calls**. Slash-separated calls are alternatives.
 
-## After 1C-1H or 1S
-
-| Auction | Missing action |
-|---|---|
-| 1C-1H; 1S | Responder |
-
 ## After 1C-1D
 
 | Auction | Missing action |
@@ -28,6 +22,7 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Defined action |
 |---|---|
+| 1C-1H; 1S | Responder raises or splinters with spade support, otherwise invites or bids game-forcing 2D; opener has defined rebids over 2D. |
 | 1C-1D/1H/1S; 2C | Responder uses third-suit game forcing, including an explicit pass with at most 8 HCP when no higher-priority bid applies. |
 | 1C-1D; 2NT | Responder simulates pass, 3C, 3NT and 5C. |
 | 1C-1D; 1H-2H | Opener uses the generic invitation simulation. |

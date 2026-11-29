@@ -181,6 +181,17 @@ simulates passing, 3NT and 5C.
 After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
 fit and a game force; the generic game-force module handles the continuation.
 The 4C rebid shows a good club suit rather than a splinter.
+After 1C-1H; 1S, responder with 4+ spades raises to 2S with 8-9 HCP or 3S
+with 10-11, both invitational. With 12+ and a club or diamond splinter
+(at most one card and at most 2 HCP in that suit), responder bids 4D or 4C,
+preferring 4D if both qualify; each establishes a spade fit and game force.
+Without four spades, responder bids 2H with 9-11 and 6+ hearts, 3C with
+10-11 and 3+ clubs, or 2C with 8-9 and 3+ clubs, in that order. Otherwise,
+10-11 bids 2NT and 8-9 bids 1NT; all these bids are invitational. With 12+
+and no splinter, responder bids artificial game-forcing 2D.
+Over 2D, opener bids 2S with 5+ spades, 2H with 3+ hearts, 3D with 4+
+diamonds, 3C with 6+ clubs, or 2NT otherwise, in that order; the generic
+game-force continuation then applies.
 After 1C-1D, opener bids 1H with 12-14 balanced or unbalanced four-card hearts,
 otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
