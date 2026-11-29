@@ -163,8 +163,9 @@ The [XYNT module](systems/modules/XYNT.toml) handles uncontested
 1X-1H/1S; 1NT auctions. Responder is weak with 0-9 HCP unbalanced or 0-10
 balanced, invitational with 10-11 unbalanced or 11 balanced, game-forcing
 with 12-17, and slam-interested with 18+. Balanced means 4333, 4432, or 5332.
-Weak responder bids 2H with 5+ spades and 4+ hearts after a 1S response;
-opener compares passing 2H with correcting to 2S by simulation. Otherwise,
+Weak responder bids 2H with 5+ spades and 4+ hearts after a 1m-1S response;
+opener compares passing 2H with correcting to 2S by simulation. The 2H
+signoff is not used after 1H-1S. Otherwise,
 responder bids a five-card major, uses 2C to sign off in diamonds with five
 diamonds or three-card support for a 1D opening, uses 2NT to sign off in
 six-card clubs, or passes. Opener completes the minor relays and passes a
@@ -173,8 +174,24 @@ hearts; after 1H, a responder with five spades has longer hearts.
 Invitational responder uses 2C followed by 2D, then shows the majors, bids a
 six-card minor or three-card diamond support after 1D, or invites with 2NT.
 Those second calls publicly establish an invitation; opener's invitational
-continuations and game-forcing/slam-interest sequences are not defined here.
-XYNT is not included in an existing system manifest.
+continuations are not defined here.
+Game-forcing or slam-interested responder with three-card heart support after
+1H-1S bids 4H or 3H respectively. Otherwise a 5-5 two-suiter uses 2NT-3C,
+followed by the second suit, or the original major when clubs are the second
+suit; this final bid establishes a game force. With a six-card major and no
+other five-card suit, responder bids 4M with game values or 3M with slam
+interest; both establish the fit. A five-card major, other slam-interest
+hands, and 4=4 majors with a qualifying minor use game-forcing 2D.
+Opener shows support for responder's major, then an applicable four-card
+other major, or bids 2NT. Responder announces a known major fit immediately.
+After 1m-1H; 1NT-2D; 2H, 2S shows exactly 4=4 majors; opener raises with
+four spades or bids 2NT, after which responder shows a qualifying minor.
+With a four-card major and a five-card minor, responder otherwise bids the
+minor at the three level, rejecting major fits. After a 1D opening, 3D also
+shows a fit with four or more diamonds. With game values and no more specific
+bid, responder bids 3NT. Other game-forcing continuations use generic logic;
+generic slam exploration is not yet implemented. XYNT is not included in an
+existing system manifest.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
@@ -269,8 +286,11 @@ engine combines its actual suit length with partner's advertised range to
 derive a private fit, not-yet-known, or no-fit assessment. Invitational signals
 remain active only for the partner's next call. No current convention sets the
 game-no-longer-possible state. The 1NT module marks its specified
-responder bids and continuations this way. The reusable
-[jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
+responder bids and continuations this way. Signals with suit-length
+constraints also advertise those lengths. A signal
+can set `dealer_constraint_only = true` when its hand constraints supplement
+another module's call selection rather than selecting the call itself. The
+reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a
 confirmed minor fit, it simulates 3NT against the minor-suit game and chooses

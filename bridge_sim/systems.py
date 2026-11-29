@@ -122,6 +122,7 @@ class PublicAuctionSignal:
     suit_lengths: tuple[
         tuple[Denomination, int | None, int | None], ...
     ] = ()
+    dealer_constraint_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -1005,9 +1006,11 @@ class BiddingModule:
             context,
             observed_call,
         )
-        if public_condition is not None:
+        if public_condition is not None and public_condition.selects_call:
             return public_condition
-        expressions: list[str] = []
+        expressions: list[str] = (
+            list(public_condition.expressions) if public_condition is not None else []
+        )
         matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
             condition = rule.dealer_call_condition(context, observed_call)
@@ -1659,6 +1662,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         "min_hcp",
         "max_hcp",
         "suit_lengths",
+        "dealer_constraint_only",
         "call",
         "call_above",
         "establishes_fit",
@@ -1770,6 +1774,18 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             signal.get("max_hcp"),
         )
         suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
+        dealer_constraint_only = signal.get("dealer_constraint_only", False)
+        if not isinstance(dealer_constraint_only, bool):
+            raise ValueError(
+                f"Public signal {index} dealer_constraint_only must be a boolean."
+            )
+        if dealer_constraint_only and not (
+            min_hcp is not None or max_hcp is not None or suit_lengths
+        ):
+            raise ValueError(
+                f"Public signal {index} dealer_constraint_only requires "
+                "a public hand constraint."
+            )
         if (
             establishes_fit is None
             and rejects_fit is None
@@ -1804,6 +1820,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 min_hcp,
                 max_hcp,
                 suit_lengths,
+                dealer_constraint_only,
             )
         )
     return tuple(signals)
@@ -2885,6 +2902,7 @@ def _public_signal_dealer_condition(
 
     seat_name = _SEAT_NAMES[context.seat]
     branches: list[tuple[str, ...]] = []
+    constraints: list[str] = []
     for signal in matching_signals:
         expressions = []
         if signal.min_hcp is not None:
@@ -2897,18 +2915,23 @@ def _public_signal_dealer_condition(
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
-        branches.append(tuple(expressions))
+        if signal.dealer_constraint_only:
+            constraints.extend(expressions)
+        else:
+            branches.append(tuple(expressions))
 
+    if not branches:
+        return DealerCallCondition(tuple(constraints))
     if any(not branch for branch in branches):
-        return DealerCallCondition(selects_call=True)
+        return DealerCallCondition(tuple(constraints), selects_call=True)
     if len(branches) == 1:
-        return DealerCallCondition(branches[0], selects_call=True)
+        return DealerCallCondition((*constraints, *branches[0]), selects_call=True)
     alternatives = [
         "(" + " && ".join(branch) + ")"
         for branch in branches
     ]
     return DealerCallCondition(
-        ("(" + " || ".join(alternatives) + ")",),
+        (*constraints, "(" + " || ".join(alternatives) + ")"),
         selects_call=True,
     )
 
@@ -3038,15 +3061,56 @@ def _infer_public_suit_lengths(
             ranges = _rule_suit_length_ranges(rule.condition, observed_call)
             if ranges is not None:
                 alternatives.append(ranges)
-    if not alternatives:
-        return {}
-    return {
+    inferred = {
         suit: SuitLengthRange(
             min(option[suit].minimum for option in alternatives),
             max(option[suit].maximum for option in alternatives),
         )
         for suit in _SUIT_ORDER
-    }
+    } if alternatives else {}
+    for module in modules:
+        if not _matches_module_opening(context, module):
+            continue
+        matching = [
+            signal
+            for signal in module.public_signals
+            if signal.suit_lengths
+            and _public_signal_matches(context, observed_call, signal)
+        ]
+        if not matching:
+            continue
+        selecting = [signal for signal in matching if not signal.dealer_constraint_only]
+        groups = ([selecting] if selecting else []) + [
+            [signal] for signal in matching if signal.dealer_constraint_only
+        ]
+        for group in groups:
+            for suit in _SUIT_ORDER:
+                ranges = [
+                    next(
+                        (
+                            SuitLengthRange(
+                                minimum if minimum is not None else 0,
+                                maximum if maximum is not None else 13,
+                            )
+                            for signal_suit, minimum, maximum in signal.suit_lengths
+                            if signal_suit is suit
+                        ),
+                        SuitLengthRange(),
+                    )
+                    for signal in group
+                ]
+                signal_minimum = min(item.minimum for item in ranges)
+                signal_maximum = max(item.maximum for item in ranges)
+                current = inferred.get(suit, SuitLengthRange())
+                minimum = max(current.minimum, signal_minimum)
+                maximum = min(current.maximum, signal_maximum)
+                if minimum > maximum:
+                    raise RuntimeError(
+                        f"Auction call {observed_call!s} has contradictory "
+                        f"public {suit.value} length constraints."
+                    )
+                inferred[suit] = SuitLengthRange(minimum, maximum)
+    return inferred
 
 
 def _rule_suit_length_ranges(
@@ -3530,8 +3594,22 @@ def _dealer_call_condition(
 ) -> DealerCallCondition:
     expressions: list[str] = []
     for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        constraint = _public_signal_dealer_condition(
+            tuple(signal for signal in module.public_signals if signal.dealer_constraint_only),
+            module_context,
+            observed_call,
+        )
+        if constraint is not None:
+            expressions.extend(constraint.expressions)
+    for module in modules:
         condition = module.dealer_call_condition(context, observed_call)
-        expressions.extend(condition.expressions)
+        expressions.extend(
+            expression for expression in condition.expressions
+            if expression not in expressions
+        )
         if condition.impossible:
             raise ValueError(
                 f"Call {observed_call!s} is inconsistent with the "
