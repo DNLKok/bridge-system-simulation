@@ -18,6 +18,18 @@ establishes_fit = "spades"
 
 [[public_signals]]
 opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS", "3S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1H"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "3C"
 sets_auction_strength = "slam_interest"

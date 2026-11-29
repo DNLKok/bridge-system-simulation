@@ -1,5 +1,6 @@
 import unittest
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction_assistant import generate_dealer_script
@@ -568,6 +569,82 @@ class MaasTests(unittest.TestCase):
                     state.fit_states[fit].public,
                     PublicFitState.FIT_ESTABLISHED,
                 )
+
+    def test_three_other_major_then_four_other_major_establishes_new_fit(self) -> None:
+        cases = (
+            ("1H", "3S", "4S", Denomination.HEARTS, Denomination.SPADES),
+            ("1S", "3H", "4H", Denomination.SPADES, Denomination.HEARTS),
+        )
+        for opening, opener_call, responder_call, old_fit, new_fit in cases:
+            with self.subTest(opening=opening):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                        _bid(opener_call),
+                        PassCall.PASS,
+                        _bid(responder_call),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(12, (3, 4, 3, 3)),
+                )
+                state = _context_with_public_signals(
+                    context,
+                    self.system.modules,
+                )
+                self.assertIs(
+                    state.fit_states[old_fit].public,
+                    PublicFitState.FIT_ESTABLISHED,
+                )
+                self.assertIs(
+                    state.fit_states[new_fit].public,
+                    PublicFitState.FIT_ESTABLISHED,
+                )
+
+    def test_game_force_simulates_pass_against_another_major_game(self) -> None:
+        auction = (
+            _bid("1S"),
+            PassCall.PASS,
+            _bid("2NT"),
+            PassCall.PASS,
+            _bid("3H"),
+            PassCall.PASS,
+            _bid("4H"),
+            PassCall.PASS,
+        )
+        for simulation_call in ("PASS", "4S"):
+            with self.subTest(simulation_call=simulation_call):
+                context = _context(
+                    auction,
+                    HandProfile(12, (5, 5, 1, 2)),
+                    simulation_call=simulation_call,
+                )
+                self.assertEqual(
+                    self.system.choose_call(context),
+                    _call(simulation_call),
+                )
+
+    def test_game_force_passes_when_current_fit_game_is_only_major_game(self) -> None:
+        context = _context(
+            (
+                _bid("1H"),
+                PassCall.PASS,
+                _bid("2NT"),
+                PassCall.PASS,
+                _bid("3S"),
+                PassCall.PASS,
+                _bid("4S"),
+                PassCall.PASS,
+            ),
+            HandProfile(12, (3, 5, 3, 2)),
+        )
+        context = replace(
+            context,
+            legal_calls=frozenset({PassCall.PASS}),
+        )
+        self.assertIs(self.system.choose_call(context), PassCall.PASS)
 
 
 if __name__ == "__main__":

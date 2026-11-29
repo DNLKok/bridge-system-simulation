@@ -3076,6 +3076,39 @@ def _jump_to_game_in_gf(
         legal_major_games = [
             call for call in major_game_candidates if call in context.legal_calls
         ]
+        current_contract = next(
+            (
+                entry
+                for entry in reversed(context.auction)
+                if isinstance(entry.call, Bid)
+            ),
+            None,
+        )
+        current_contract_is_known_major_fit = (
+            current_contract is not None
+            and isinstance(current_contract.call, Bid)
+            and _same_partnership(current_contract.seat, context.seat)
+            and _is_game_bid(current_contract.call)
+            and current_contract.call.denomination in major_fits
+        )
+        if (
+            current_contract_is_known_major_fit
+            and PassCall.PASS in context.legal_calls
+        ):
+            simulation_candidates = [PassCall.PASS, *legal_major_games]
+            if len(simulation_candidates) == 1:
+                return PassCall.PASS
+            if context.simulation_evaluator is None:
+                raise RuntimeError(
+                    f"Rule {rule_id!r} requires a simulation evaluator."
+                )
+            call = context.simulation_evaluator(simulation_candidates)
+            if call not in simulation_candidates:
+                raise RuntimeError(
+                    f"Simulation for rule {rule_id!r} returned "
+                    f"unconfigured call {call!s}."
+                )
+            return call
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None
