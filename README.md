@@ -91,6 +91,13 @@ The 1NT and passout examples remain separate systems, each referencing its own
 module. Their rules are data in [systems/modules/](systems/modules/); the
 loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
+The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
+module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
+passed or unpassed hand in uncontested auctions. Its continuations simulate
+3M/3NT/4M opposite 10 HCP, then compare 6M against 4M opposite 13 HCP on the
+game/slam branches, or rerun the game comparison opposite 11 HCP after 3M.
+Opposite-hand HCP constraints are inclusive ranges; these Maas simulations use
+single-point ranges.
 The [traditional preempts module](systems/modules/traditional-preempts.toml)
 demonstrates suit-aware rules and can be loaded as the
 [traditional preempts system](systems/traditional-preempts.toml). It covers
@@ -252,8 +259,8 @@ and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
-openings, the 2/1 GF response module, Schuler Shift, and the generic game-force
-continuation.
+openings, Maas, the 2/1 GF response module, Schuler Shift, and the generic
+game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and

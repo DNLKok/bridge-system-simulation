@@ -11,6 +11,11 @@ version = "1.0.0"
 path = "modules/standard-openings.toml"
 
 [[modules]]
+id = "maas"
+version = "1.0.0"
+path = "modules/maas.toml"
+
+[[modules]]
 id = "2/1-gf"
 version = "1.0.0"
 path = "modules/2-1-gf.toml"

@@ -53,6 +53,7 @@ def generate_dealer_script(
     produce: int = 1,
     generate: int = DEFAULT_GENERATE_LIMIT,
     unconstrained_entries: Sequence[int] = (),
+    opposite_hcp_range: tuple[int, int] | None = None,
 ) -> str:
     """Generate a Dealer script, optionally skipping hypothetical call constraints."""
     if not isinstance(perspective, Seat):
@@ -74,6 +75,7 @@ def generate_dealer_script(
         raise ValueError(
             "unconstrained_entries must contain valid auction entry indices."
         )
+    _validate_opposite_hcp_range(opposite_hcp_range)
 
     partner_policy = _load_policy(partner_system)
     opponent_policy = _load_policy(opponent_system)
@@ -86,6 +88,20 @@ def generate_dealer_script(
         vulnerability,
         frozenset(unconstrained_entries),
     )
+    if opposite_hcp_range is not None:
+        minimum_hcp, maximum_hcp = opposite_hcp_range
+        opposite_seat = perspective.next.next
+        constraints.append(
+            (
+                f"opposite hand has {minimum_hcp}-{maximum_hcp} HCP",
+                " && ".join(
+                    (
+                        f"(hcp({_SEAT_NAMES[opposite_seat]}) >= {minimum_hcp})",
+                        f"(hcp({_SEAT_NAMES[opposite_seat]}) <= {maximum_hcp})",
+                    )
+                ),
+            )
+        )
 
     predeal_cards = ", ".join(
         f"{suit}{cards}"
@@ -257,6 +273,26 @@ def _same_partnership(left: Seat, right: Seat) -> bool:
 def _validate_count(value: int, name: str) -> None:
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
         raise ValueError(f"{name} must be a positive integer.")
+
+
+def _validate_opposite_hcp_range(value: object) -> None:
+    if value is None:
+        return
+    if (
+        not isinstance(value, tuple)
+        or len(value) != 2
+        or any(
+            not isinstance(points, int)
+            or isinstance(points, bool)
+            or not 0 <= points <= 37
+            for points in value
+        )
+        or value[0] > value[1]
+    ):
+        raise ValueError(
+            "opposite_hcp_range must be an inclusive (minimum, maximum) pair "
+            "between 0 and 37."
+        )
 
 
 def _parse_call(token: str) -> Call:

@@ -87,7 +87,10 @@ def run_auction(
             else north_south_system
         )
 
-        def evaluate_candidates(candidates: Sequence[Call]) -> Call:
+        def evaluate_candidate_calls(
+            candidates: Sequence[Call],
+            opposite_hcp_range: tuple[int, int] | None,
+        ) -> Call:
             if not isinstance(deal, PBNBoard):
                 raise RuntimeError(
                     "Simulation-based bidding requires a PBNBoard with the "
@@ -124,11 +127,21 @@ def run_auction(
                     n=simulation_n,
                     seed=resolved_simulation_seed,
                     unconstrained_entries=unconstrained_entries,
+                    opposite_hcp_range=opposite_hcp_range,
                 )
             except NoDealsGeneratedError:
                 _warn_no_compatible_deals()
                 return PassCall.PASS
             return _highest_rated_call(candidates, ratings)
+
+        def evaluate_candidates(candidates: Sequence[Call]) -> Call:
+            return evaluate_candidate_calls(candidates, None)
+
+        def evaluate_candidates_with_opposite_hcp(
+            candidates: Sequence[Call],
+            opposite_hcp_range: tuple[int, int],
+        ) -> Call:
+            return evaluate_candidate_calls(candidates, opposite_hcp_range)
 
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
@@ -138,6 +151,9 @@ def run_auction(
             dealer=dealer,
             vulnerability=vulnerability,
             simulation_evaluator=evaluate_candidates,
+            opposite_hcp_simulation_evaluator=(
+                evaluate_candidates_with_opposite_hcp
+            ),
         )
         if isinstance(system, CompositeBiddingSystem):
             call = system.choose_call_with_state(

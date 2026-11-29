@@ -1,0 +1,135 @@
+schema_version = 1
+kind = "module"
+id = "maas"
+version = "1.0.0"
+name = "Maas"
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS"]
+call = "2NT"
+establishes_fit = "hearts"
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS"]
+call = "2NT"
+establishes_fit = "spades"
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3C"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3S"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3NT"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4C"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4H"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3C"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3H"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3NT"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4C"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4H"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "4S"
+establishes_game_force = true
+
+[[rules]]
+id = "maas-raise-one-heart-to-two-notrump"
+call = "2NT"
+explanation = "1M-2NT shows 10-14 HCP and 3+ cards in support. It has highest priority by passed or unpassed hand in uncontested auctions only."
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS"]
+min_hcp = 10
+max_hcp = 14
+suit_lengths = { hearts = { min = 3 } }
+
+[[rules]]
+id = "maas-raise-one-spade-to-two-notrump"
+call = "2NT"
+explanation = "1M-2NT shows 10-14 HCP and 3+ cards in support. It has highest priority by passed or unpassed hand in uncontested auctions only."
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS"]
+min_hcp = 10
+max_hcp = 14
+suit_lengths = { spades = { min = 3 } }
+
+[[rules]]
+id = "maas-one-heart-two-notrump-continuations"
+maas_1m_2nt_continuation = true
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+
+[[rules]]
+id = "maas-one-spade-two-notrump-continuations"
+maas_1m_2nt_continuation = true
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]

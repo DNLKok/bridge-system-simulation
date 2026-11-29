@@ -84,6 +84,9 @@ class DecisionContext:
     own_suit_lengths: Mapping[Denomination, SuitLengthRange] = field(
         default_factory=_default_suit_lengths
     )
+    opposite_hcp_simulation_evaluator: (
+        Callable[[Sequence[Call], tuple[int, int]], Call] | None
+    ) = None
 
 
 @dataclass(frozen=True)
@@ -514,6 +517,7 @@ class BiddingRule:
     jump_to_game_in_gf: bool = False
     respond_to_invitation: bool = False
     show_extra_suit_length: bool = False
+    maas_1m_2nt_continuation: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
@@ -522,6 +526,8 @@ class BiddingRule:
             call = _jump_to_game_in_gf(context, self.rule_id)
         elif self.show_extra_suit_length:
             call = _extra_length_call(context)
+        elif self.maas_1m_2nt_continuation:
+            call = _maas_1m_2nt_continuation(context, self.rule_id)
         elif self.evaluate_calls or self.respond_to_invitation:
             if context.simulation_evaluator is None:
                 raise RuntimeError(
@@ -559,7 +565,11 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
-        if self.evaluate_calls or self.respond_to_invitation:
+        if (
+            self.evaluate_calls
+            or self.respond_to_invitation
+            or self.maas_1m_2nt_continuation
+        ):
             return DealerCallCondition()
         if self.show_extra_suit_length:
             return _extra_length_dealer_condition(
@@ -774,6 +784,104 @@ class BiddingRule:
         if common is not None:
             selection = f"({common}) && ({selection})"
         return DealerCallCondition((selection,), selects_call=True)
+
+
+def _maas_1m_2nt_continuation(
+    context: DecisionContext,
+    rule_id: str,
+) -> Call:
+    evaluator = context.opposite_hcp_simulation_evaluator
+    if evaluator is None:
+        raise RuntimeError(
+            f"Rule {rule_id!r} requires an opposite-HCP-range simulation evaluator."
+        )
+    opening = next(
+        (
+            entry.call
+            for entry in context.auction
+            if isinstance(entry.call, Bid)
+        ),
+        None,
+    )
+    if not isinstance(opening, Bid) or opening.denomination not in (
+        Denomination.HEARTS,
+        Denomination.SPADES,
+    ):
+        raise RuntimeError(
+            f"Rule {rule_id!r} requires a one-level major-suit opening."
+        )
+
+    major = opening.denomination
+    three_major = Bid(3, major)
+    four_major = Bid(4, major)
+    three_notrump = Bid(3, Denomination.NOTRUMP)
+    result_at_10 = evaluator(
+        (three_major, three_notrump, four_major),
+        (10, 10),
+    )
+    if result_at_10 not in (three_major, three_notrump, four_major):
+        raise RuntimeError(
+            f"Simulation for rule {rule_id!r} returned an unconfigured call."
+        )
+
+    if result_at_10 in (four_major, three_notrump):
+        six_major = Bid(6, major)
+        slam_result = evaluator((four_major, six_major), (13, 13))
+        if slam_result not in (four_major, six_major):
+            raise RuntimeError(
+                f"Simulation for rule {rule_id!r} returned an unconfigured call."
+            )
+        if slam_result == six_major:
+            return _maas_shortage_call(context, major)
+        if result_at_10 == four_major:
+            other_major = (
+                Denomination.SPADES
+                if major is Denomination.HEARTS
+                else Denomination.HEARTS
+            )
+            other_major_length = context.hand.shape[_SUIT_ORDER.index(other_major)]
+            if other_major_length >= 4:
+                return Bid(3, other_major)
+            return four_major
+        return three_notrump
+
+    result_at_11 = evaluator(
+        (three_major, three_notrump, four_major),
+        (11, 11),
+    )
+    if result_at_11 not in (three_major, three_notrump, four_major):
+        raise RuntimeError(
+            f"Simulation for rule {rule_id!r} returned an unconfigured call."
+        )
+    if result_at_11 in (four_major, three_notrump):
+        return Bid(3, Denomination.DIAMONDS)
+    return three_major
+
+
+def _maas_shortage_call(
+    context: DecisionContext,
+    major: Denomination,
+) -> Bid:
+    four_major_order = Bid(4, major).order
+    biddable_shortages = [
+        suit
+        for suit in _SUIT_ORDER
+        if suit is not major
+        and Bid(4, suit).order < four_major_order
+        and context.hand.shape[_SUIT_ORDER.index(suit)] <= 1
+    ]
+    if not biddable_shortages:
+        return Bid(3, Denomination.CLUBS)
+    shortest_length = min(
+        context.hand.shape[_SUIT_ORDER.index(suit)]
+        for suit in biddable_shortages
+    )
+    shortage = next(
+        suit
+        for suit in biddable_shortages
+        if context.hand.shape[_SUIT_ORDER.index(suit)] == shortest_length
+    )
+    return Bid(4, shortage)
 
 
 @dataclass(frozen=True)
@@ -1179,6 +1287,7 @@ def _parse_rule(
         "jump_to_game_in_gf",
         "respond_to_invitation",
         "show_extra_suit_length",
+        "maas_1m_2nt_continuation",
         "explanation",
     }
     missing = required - set(value)
@@ -1205,17 +1314,23 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} show_extra_suit_length must be a boolean."
         )
+    maas_1m_2nt_continuation = value.get("maas_1m_2nt_continuation", False)
+    if not isinstance(maas_1m_2nt_continuation, bool):
+        raise ValueError(
+            f"Module rule {index} maas_1m_2nt_continuation must be a boolean."
+        )
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
         + int(respond_to_invitation)
         + int(show_extra_suit_length)
+        + int(maas_1m_2nt_continuation)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
-            "show_extra_suit_length."
+            "show_extra_suit_length, or maas_1m_2nt_continuation."
         )
 
     rule_id = value["id"]
@@ -1235,8 +1350,25 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} respond_to_invitation requires invitation = true."
         )
+    if maas_1m_2nt_continuation and (
+        condition.opening_call not in (
+            Bid(1, Denomination.HEARTS),
+            Bid(1, Denomination.SPADES),
+        )
+        or condition.after_opening_calls
+        != (PassCall.PASS, Bid(2, Denomination.NOTRUMP), PassCall.PASS)
+    ):
+        raise ValueError(
+            f"Module rule {index} maas_1m_2nt_continuation requires an "
+            "uncontested 1M-PASS-2NT-PASS auction."
+        )
     evaluate_calls = "evaluate_calls" in value
-    if jump_to_game_in_gf or respond_to_invitation or show_extra_suit_length:
+    if (
+        jump_to_game_in_gf
+        or respond_to_invitation
+        or show_extra_suit_length
+        or maas_1m_2nt_continuation
+    ):
         preferred_calls = ()
     elif "call" in value:
         preferred_calls = (_parse_call(value["call"]),)
@@ -1285,6 +1417,7 @@ def _parse_rule(
         jump_to_game_in_gf,
         respond_to_invitation,
         show_extra_suit_length,
+        maas_1m_2nt_continuation,
     )
 
 
