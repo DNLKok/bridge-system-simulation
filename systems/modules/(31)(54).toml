@@ -1,0 +1,135 @@
+schema_version = 1
+kind = "module"
+id = "(31)(54)"
+version = "1.0.0"
+name = "(31)(54)"
+
+partner_opening_calls = ["1NT"]
+uncontested_partner_opening = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "3H"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "3S"
+establishes_game_force = true
+
+[strength_ranges]
+"Slam interest" = { min_hcp = 15 }
+GF = { min_hcp = 9, max_hcp = 14 }
+Invitational = { min_hcp = 8, max_hcp = 8 }
+Weak = { min_hcp = 0, max_hcp = 7 }
+
+[[rules]]
+id = "3s-with-1-3-5-4"
+call = "3S"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 1
+max = 1
+
+[rules.when.suit_lengths.hearts]
+min = 3
+max = 3
+
+[rules.when.suit_lengths.diamonds]
+min = 5
+max = 5
+
+[rules.when.suit_lengths.clubs]
+min = 4
+max = 4
+
+[[rules]]
+id = "3s-with-1-3-4-5"
+call = "3S"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 1
+max = 1
+
+[rules.when.suit_lengths.hearts]
+min = 3
+max = 3
+
+[rules.when.suit_lengths.diamonds]
+min = 4
+max = 4
+
+[rules.when.suit_lengths.clubs]
+min = 5
+max = 5
+
+[[rules]]
+id = "3h-with-3-1-5-4"
+call = "3H"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 3
+max = 3
+
+[rules.when.suit_lengths.hearts]
+min = 1
+max = 1
+
+[rules.when.suit_lengths.diamonds]
+min = 5
+max = 5
+
+[rules.when.suit_lengths.clubs]
+min = 4
+max = 4
+
+[[rules]]
+id = "3h-with-3-1-4-5"
+call = "3H"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 3
+max = 3
+
+[rules.when.suit_lengths.hearts]
+min = 1
+max = 1
+
+[rules.when.suit_lengths.diamonds]
+min = 4
+max = 4
+
+[rules.when.suit_lengths.clubs]
+min = 5
+max = 5
+
+[[rules]]
+id = "simulate-over-three-spades"
+evaluate_calls = ["3NT", "4H", "5C", "5D"]
+
+[rules.when]
+after_opening_calls = ["PASS", "3S", "PASS"]
+
+[[rules]]
+id = "simulate-over-three-hearts"
+evaluate_calls = ["3NT", "4S", "5C", "5D"]
+
+[rules.when]
+after_opening_calls = ["PASS", "3H", "PASS"]
+

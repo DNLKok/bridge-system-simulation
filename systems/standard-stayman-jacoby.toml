@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "system"
 id = "standard-stayman-jacoby"
-version = "1.7.0"
+version = "1.8.0"
 name = "Standard openings + Stayman-Jacoby"
 on_no_match = "PASS"
 
@@ -31,6 +31,6 @@ version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"
 
 [[modules]]
-id = "stayman-jacoby"
-version = "1.4.0"
-path = "modules/stayman-jacoby.toml"
+id = "1nt-system"
+version = "1.5.0"
+path = "modules/1nt-system.toml"

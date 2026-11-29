@@ -186,9 +186,14 @@ when HCP plus the lengths of the two longest suits total at least 20, then
 handles balanced notrump and strong openings before choosing a longest-suit
 1-level opening. Its standalone system is
 [systems/standard-openings.toml](systems/standard-openings.toml).
-The [Stayman-Jacoby module](systems/modules/stayman-jacoby.toml) applies after
-partner opens 1NT while the opponents pass. It declares reusable HCP ranges at
-the top: Weak 0-7, Invitational 8, GF 9-14, and Slam interest 15+. Its
+The [1NT module](systems/modules/1nt-system.toml) applies after partner opens
+1NT while the opponents pass. It imports [Stayman](systems/modules/stayman.toml),
+[Jacoby](systems/modules/jacoby.toml), [club transfer](systems/modules/club-transfer.toml),
+[diamond transfer](systems/modules/diamond-transfer.toml),
+[(31)(54)](<systems/modules/(31)(54).toml>), and
+[Texas transfer](systems/modules/texas-transfer.toml), preserving the original
+response priorities. These modules use HCP ranges Weak 0-7, Invitational 8,
+GF 9-14, and Slam interest 15+. The 1NT module's
 specified transfers and relays are handled directly; after 2♠, responder shows
 the cheapest legal diamond/heart/spade shortage, or bids 3NT with GF and 4♣
 with slam interest when without shortage. The opener's choices after 3♦, 3♥,
@@ -229,7 +234,7 @@ inferred suit-length promises. For the hand currently choosing a call, the
 engine combines its actual suit length with partner's advertised range to
 derive a private fit, not-yet-known, or no-fit assessment. Invitational signals
 remain active only for the partner's next call. No current convention sets the
-game-no-longer-possible state. The Stayman-Jacoby module marks its specified
+game-no-longer-possible state. The 1NT module marks its specified
 responder bids and continuations this way. The reusable
 [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds

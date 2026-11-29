@@ -1,0 +1,234 @@
+schema_version = 1
+kind = "module"
+id = "club-transfer"
+version = "1.0.0"
+name = "Club transfer"
+
+partner_opening_calls = ["1NT"]
+uncontested_partner_opening = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "2S"
+establishes_fit = "clubs"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+call_above = "3C"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+call_above = "3C"
+establishes_game_force = true
+
+[strength_ranges]
+"Slam interest" = { min_hcp = 15 }
+GF = { min_hcp = 9, max_hcp = 14 }
+Invitational = { min_hcp = 8, max_hcp = 8 }
+Weak = { min_hcp = 0, max_hcp = 7 }
+
+[[rules]]
+id = "2s-with-six-card-clubs"
+call = "2S"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+suit = "clubs"
+min_suit_length = 6
+max_outside_major_length = 3
+
+[[rules]]
+id = "opener-chooses-two-notrump-with-club-queen"
+call = "2NT"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS"]
+suit = "clubs"
+min_suit_length = 3
+min_suit_hcp = 2
+
+[[rules]]
+id = "opener-otherwise-relays-two-spades-to-three-clubs"
+call = "3C"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS"]
+
+[[rules]]
+id = "weak-responder-passes-three-club-relay-after-two-spades"
+call = "PASS"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["Weak"]
+
+[[rules]]
+id = "invitational-responder-passes-three-club-relay-after-two-spades"
+call = "PASS"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["Invitational"]
+
+[[rules]]
+id = "slam-or-gf-responder-shows-diamond-shortage-over-three-clubs"
+call = "3D"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.diamonds]
+max = 1
+
+[[rules]]
+id = "slam-or-gf-responder-shows-heart-shortage-over-three-clubs"
+call = "3H"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.hearts]
+max = 1
+
+[[rules]]
+id = "slam-or-gf-responder-shows-spade-shortage-over-three-clubs"
+call = "3S"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+max = 1
+
+[[rules]]
+id = "gf-responder-without-shortage-bids-three-notrump-over-three-clubs"
+call = "3NT"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["GF"]
+
+[rules.when.suit_lengths.spades]
+min = 2
+
+[rules.when.suit_lengths.hearts]
+min = 2
+
+[rules.when.suit_lengths.diamonds]
+min = 2
+
+[rules.when.suit_lengths.clubs]
+min = 2
+
+[[rules]]
+id = "slam-responder-without-shortage-bids-four-clubs-over-three-clubs"
+call = "4C"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "3C", "PASS"]
+strengths = ["Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 2
+
+[rules.when.suit_lengths.hearts]
+min = 2
+
+[rules.when.suit_lengths.diamonds]
+min = 2
+
+[rules.when.suit_lengths.clubs]
+min = 2
+
+[[rules]]
+id = "weak-responder-bids-three-clubs-over-two-notrump"
+call = "3C"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["Weak"]
+
+[[rules]]
+id = "invitational-responder-bids-three-notrump-over-two-notrump"
+call = "3NT"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["Invitational"]
+
+[[rules]]
+id = "gf-responder-shows-diamond-shortage-over-two-notrump"
+call = "3D"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.diamonds]
+max = 1
+
+[[rules]]
+id = "gf-responder-shows-heart-shortage-over-two-notrump"
+call = "3H"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.hearts]
+max = 1
+
+[[rules]]
+id = "gf-responder-shows-spade-shortage-over-two-notrump"
+call = "3S"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["GF", "Slam interest"]
+
+[rules.when.suit_lengths.spades]
+max = 1
+
+[[rules]]
+id = "gf-responder-without-shortage-bids-three-notrump-over-two-notrump"
+call = "3NT"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["GF"]
+
+[rules.when.suit_lengths.spades]
+min = 2
+
+[rules.when.suit_lengths.hearts]
+min = 2
+
+[rules.when.suit_lengths.diamonds]
+min = 2
+
+[rules.when.suit_lengths.clubs]
+min = 2
+
+[[rules]]
+id = "slam-responder-without-shortage-bids-four-clubs-over-two-notrump"
+call = "4C"
+
+[rules.when]
+after_opening_calls = ["PASS", "2S", "PASS", "2NT", "PASS"]
+strengths = ["Slam interest"]
+
+[rules.when.suit_lengths.spades]
+min = 2
+
+[rules.when.suit_lengths.hearts]
+min = 2
+
+[rules.when.suit_lengths.diamonds]
+min = 2
+
+[rules.when.suit_lengths.clubs]
+min = 2

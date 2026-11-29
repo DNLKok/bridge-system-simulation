@@ -392,7 +392,7 @@ class StandardTestReportTests(unittest.TestCase):
                 "stayman-gf-fit-raises",
                 "stayman-transfer-nt-corrections",
                 "jump-to-game-in-GF",
-                "stayman-jacoby",
+                "1nt-system",
             ),
         )
         self.assertEqual(load_system(settings.east_west_system).modules, ())

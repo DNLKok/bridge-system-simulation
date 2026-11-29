@@ -1,0 +1,75 @@
+schema_version = 1
+kind = "module"
+id = "texas-transfer"
+version = "1.0.0"
+name = "Texas transfers"
+
+partner_opening_calls = ["1NT"]
+uncontested_partner_opening = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4D"
+establishes_fit = "hearts"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+call = "4H"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[strength_ranges]
+"Slam interest" = { min_hcp = 15 }
+GF = { min_hcp = 9, max_hcp = 14 }
+Invitational = { min_hcp = 8, max_hcp = 8 }
+Weak = { min_hcp = 0, max_hcp = 7 }
+
+[[rules]]
+id = "4h-transfer-to-spades"
+call = "4H"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF"]
+suit = "spades"
+min_suit_length = 6
+
+[[rules]]
+id = "4d-transfer-to-hearts"
+call = "4D"
+
+[rules.when]
+after_opening_calls = ["PASS"]
+strengths = ["GF"]
+suit = "hearts"
+min_suit_length = 6
+
+[[rules]]
+id = "opener-completes-spade-transfer"
+call = "4S"
+
+[rules.when]
+after_opening_calls = ["PASS", "4H", "PASS"]
+
+[[rules]]
+id = "responder-passes-spade-transfer-completion"
+call = "PASS"
+
+[rules.when]
+after_opening_calls = ["PASS", "4H", "PASS", "4S", "PASS"]
+
+[[rules]]
+id = "opener-completes-heart-transfer"
+call = "4H"
+
+[rules.when]
+after_opening_calls = ["PASS", "4D", "PASS"]
+
+[[rules]]
+id = "responder-passes-heart-transfer-completion"
+call = "PASS"
+
+[rules.when]
+after_opening_calls = ["PASS", "4D", "PASS", "4H", "PASS"]
+

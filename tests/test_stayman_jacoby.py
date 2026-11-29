@@ -40,7 +40,7 @@ from bridge_sim.systems import (
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_PATH = ROOT / "systems" / "modules" / "stayman-jacoby.toml"
+MODULE_PATH = ROOT / "systems" / "modules" / "1nt-system.toml"
 SYSTEM_PATH = ROOT / "systems" / "standard-stayman-jacoby.toml"
 GAME_FORCE_MODULE_PATH = ROOT / "systems" / "modules" / "jump-to-game-in-GF.toml"
 LEGAL_CALLS = frozenset(
@@ -109,6 +109,60 @@ def _selected_call(decision: ModuleDecision | None) -> Call:
 class StaymanJacobyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(MODULE_PATH)
+
+    def test_extracted_conventions_responses_and_continuations(self) -> None:
+        cases = (
+            ("stayman", HandProfile(8, (4, 4, 3, 2)), Bid(2, Denomination.CLUBS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(2, Denomination.DIAMONDS)),
+            ("jacoby", HandProfile(9, (5, 3, 3, 2)), Bid(2, Denomination.HEARTS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(2, Denomination.SPADES)),
+            ("jacoby", HandProfile(9, (3, 5, 3, 2)), Bid(2, Denomination.DIAMONDS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(2, Denomination.HEARTS)),
+            ("club-transfer", HandProfile(9, (1, 1, 5, 6)), Bid(2, Denomination.SPADES),
+             HandProfile(15, (3, 3, 3, 4), (5, 4, 5, 1)), Bid(3, Denomination.CLUBS)),
+            ("diamond-transfer", HandProfile(9, (3, 3, 6, 1)), Bid(3, Denomination.CLUBS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(3, Denomination.DIAMONDS)),
+            ("diamond-transfer", HandProfile(8, (3, 3, 6, 1)), Bid(3, Denomination.DIAMONDS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(3, Denomination.NOTRUMP)),
+            ("(31)(54)", HandProfile(9, (3, 1, 5, 4)), Bid(3, Denomination.HEARTS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(5, Denomination.DIAMONDS)),
+            ("(31)(54)", HandProfile(9, (1, 3, 5, 4)), Bid(3, Denomination.SPADES),
+             HandProfile(15, (3, 3, 4, 3)), Bid(5, Denomination.DIAMONDS)),
+            ("texas-transfer", HandProfile(9, (2, 6, 3, 2)), Bid(4, Denomination.DIAMONDS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(4, Denomination.HEARTS)),
+            ("texas-transfer", HandProfile(9, (6, 2, 3, 2)), Bid(4, Denomination.HEARTS),
+             HandProfile(15, (3, 3, 4, 3)), Bid(4, Denomination.SPADES)),
+        )
+        for module_id, responder, response, opener, continuation in cases:
+            with self.subTest(module=module_id, response=response):
+                module = load_module(ROOT / "systems" / "modules" / f"{module_id}.toml")
+                self.assertEqual(_selected_call(module.choose(_context(responder))), response)
+                self.assertIsNone(module.choose(_context(responder, ())))
+                auction = (
+                    Bid(1, Denomination.NOTRUMP), PassCall.PASS, response, PassCall.PASS,
+                )
+                opener_context = _auction_context(
+                    opener, auction, Seat.NORTH,
+                    simulation_evaluator=lambda candidates: candidates[-1],
+                )
+                imported_decision = module.choose(opener_context)
+                composed_decision = self.module.choose(opener_context)
+                self.assertEqual(_selected_call(imported_decision), continuation)
+                self.assertIsNotNone(imported_decision)
+                self.assertIsNotNone(composed_decision)
+                assert imported_decision is not None
+                assert composed_decision is not None
+                self.assertEqual(
+                    imported_decision.rule_id, composed_decision.rule_id,
+                )
+                imported_state = _context_with_public_signals(opener_context, (module,))
+                composed_state = _context_with_public_signals(opener_context, (self.module,))
+                self.assertEqual(imported_state.auction_strength, composed_state.auction_strength)
+                self.assertEqual(imported_state.invitation, composed_state.invitation)
+                self.assertEqual(
+                    {suit: fit.public for suit, fit in imported_state.fit_states.items()},
+                    {suit: fit.public for suit, fit in composed_state.fit_states.items()},
+                )
 
     def test_priority_calls_and_exact_suit_distributions(self) -> None:
         cases = (
