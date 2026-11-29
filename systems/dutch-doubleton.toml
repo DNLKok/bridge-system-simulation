@@ -1,0 +1,206 @@
+schema_version = 1
+kind = "system"
+id = "dutch-doubleton-2-1-gf"
+version = "1.0.0"
+name = "Standard openings + Dutch Doubleton and 2/1 GF"
+on_no_match = "PASS"
+
+[[modules]]
+id = "standard-openings"
+version = "1.1.0"
+path = "modules/standard-openings.toml"
+
+[[modules]]
+id = "third-suit-game-forcing"
+version = "1.0.0"
+path = "modules/third-suit-game-forcing.toml"
+
+[[modules]]
+id = "respond-to-invitational-only"
+version = "1.0.0"
+path = "modules/respond-to-invitational-only.toml"
+enabled_auctions = [
+  ["1H", "PASS", "2C", "PASS"],
+  ["1H", "PASS", "2D", "PASS"],
+  ["1S", "PASS", "2C", "PASS"],
+  ["1S", "PASS", "2D", "PASS"],
+  ["1S", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "2C", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "1S", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "2D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1S", "PASS", "3S", "PASS"],
+  ["1D", "PASS", "1S", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS", "2D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS", "3C", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS", "2D", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS", "3C", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1H", "PASS", "1S", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "2C", "PASS", "2D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "2C", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "2C", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "2C", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2C", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2C", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2C", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "3D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "3D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
+]
+
+[[modules]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "modules/dutch-doubleton.toml"
+
+[[modules]]
+id = "maas"
+version = "1.0.0"
+path = "modules/maas.toml"
+
+[[modules]]
+id = "2/1-gf"
+version = "1.0.0"
+path = "modules/2-1-gf.toml"
+
+[[modules]]
+id = "schuler-shift"
+version = "1.0.0"
+path = "modules/schuler-shift.toml"
+
+[[modules]]
+id = "gf-inverted-minor"
+version = "1.0.0"
+path = "modules/gf-inverted-minor.toml"
+
+[[modules]]
+id = "1m-1M"
+version = "1.1.0"
+path = "modules/1m-1M.toml"
+
+[[modules]]
+id = "1D-1NT"
+version = "1.0.0"
+path = "modules/1D-1NT.toml"
+
+[[modules]]
+id = "XYNT"
+version = "1.1.0"
+path = "modules/XYNT.toml"
+
+[[modules]]
+id = "jump-to-game-in-GF"
+version = "1.0.0"
+path = "modules/jump-to-game-in-GF.toml"
+game_force_activation_strengths = ["slam_interest"]
+
+[[modules]]
+id = "after-partner-limited-the-hand"
+version = "1.0.0"
+path = "modules/after-partner-limited-the-hand.toml"
+after_partner_limited_the_hand_auctions = [
+  ["1C", "PASS", "1H", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "3C", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "3D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "3H", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "2D", "PASS"],
+  ["1C", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "2C", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "2D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "1NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "2C", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "2D", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1S", "PASS", "3S", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "2C", "PASS"],
+  ["1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "2D", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["1C", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["1D", "PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["1D", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
+  ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+]

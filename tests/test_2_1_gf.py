@@ -2,8 +2,10 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Sequence
 
-from bridge_sim.deals import Vulnerability
+from bridge_sim.auction_assistant import generate_dealer_script
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import (
     AuctionEntry,
     Bid,
@@ -15,6 +17,7 @@ from bridge_sim.model import (
     Seat,
 )
 from bridge_sim.model_assistant import _auction_state
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
     DealerCallCondition,
@@ -538,6 +541,178 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
         self.module = load_module(MODULE_PATH)
         self.system = load_system(SYSTEM_PATH)
 
+    def test_passed_responder_minimum_opener_and_signoff(self) -> None:
+        prefix = (
+            PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS,
+            _bid("2C"), PassCall.PASS,
+        )
+        for system_path in (SYSTEM_PATH, ROOT / "systems" / "dutch-doubleton.toml"):
+            system = load_system(system_path)
+            for hcp, shape in ((10, (2, 2, 5, 4)), (13, (2, 2, 5, 4))):
+                with self.subTest(system=system_path.name, hcp=hcp):
+                    context = _context(prefix, HandProfile(hcp, shape))
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(decision.call, PassCall.PASS)
+                    self.assertEqual(system.choose_call(context), PassCall.PASS)
+            for hcp, diamonds in ((10, 6), (13, 6), (13, 7)):
+                for selected in (PassCall.PASS, _bid("2D")):
+                    with self.subTest(system=system_path.name, hcp=hcp, diamonds=diamonds, selected=selected):
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.append(tuple(candidates))
+                            return selected
+
+                        hand = HandProfile(hcp, (2, 2, diamonds, 9 - diamonds))
+                        context = replace(_context(prefix, hand), simulation_evaluator=evaluate)
+                        self.assertEqual(system.choose_call(context), selected)
+                        self.assertEqual(seen, [(PassCall.PASS, _bid("2D"))])
+
+            responder = _context(
+                prefix + (_bid("2D"), PassCall.PASS),
+                HandProfile(10, (2, 2, 3, 6)),
+            )
+            state = _context_with_public_signals(responder, system.modules, system.fallback)
+            self.assertEqual(state.partner_hcp_range, (0, 13))
+            self.assertEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 6)
+            self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+            for selected in (PassCall.PASS, _bid("3C")):
+                with self.subTest(system=system_path.name, responder=selected):
+                    seen_with_hcp: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
+
+                    def evaluate_responder(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                        seen_with_hcp.append((tuple(candidates), hcp))
+                        return selected
+
+                    self.assertEqual(system.choose_call(replace(
+                        responder, opposite_hcp_simulation_evaluator=evaluate_responder,
+                    )), selected)
+                    self.assertEqual(seen_with_hcp, [((PassCall.PASS, _bid("3C")), (0, 13))])
+            opener = _context(
+                prefix + (_bid("2D"), PassCall.PASS, _bid("3C"), PassCall.PASS),
+                HandProfile(13, (2, 2, 7, 2)),
+            )
+            decision = self.module.choose(opener)
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertEqual(decision.call, PassCall.PASS)
+            self.assertEqual(system.choose_call(opener), PassCall.PASS)
+
+    def test_passed_responder_strong_opener_activates_generic_game_force(self) -> None:
+        prefix = (
+            PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS,
+            _bid("2C"), PassCall.PASS,
+        )
+        cases = (
+            ((4, 4, 5, 0), "2H"),
+            ((4, 2, 6, 1), "2S"),
+            ((2, 3, 5, 3), "2NT"),
+            ((2, 2, 6, 3), "3C"),
+            ((3, 3, 7, 0), "3D"),
+        )
+        for system_path in (SYSTEM_PATH, ROOT / "systems" / "dutch-doubleton.toml"):
+            system = load_system(system_path)
+            generic = next(module for module in system.modules if module.module_id == "jump-to-game-in-GF")
+            for shape, call in cases:
+                for hcp in (14, 18):
+                    with self.subTest(system=system_path.name, shape=shape, hcp=hcp):
+                        opener = _context(prefix, HandProfile(hcp, shape))
+                        self.assertEqual(str(system.choose_call(opener)), call)
+                        responder = _context(
+                            prefix + (_bid(call), PassCall.PASS),
+                            HandProfile(10, (2, 2, 3, 6)),
+                        )
+                        legal_calls, _ = _auction_state(
+                            responder.auction, responder.dealer, responder.seat,
+                        )
+                        responder = replace(
+                            responder, legal_calls=legal_calls,
+                            simulation_evaluator=lambda options: options[-1],
+                        )
+                        state = _context_with_public_signals(
+                            responder, system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                        self.assertIsNotNone(state.partner_hcp_range)
+                        assert state.partner_hcp_range is not None
+                        self.assertEqual(state.partner_hcp_range[0], 14)
+                        if call == "3C":
+                            self.assertEqual(
+                                state.fit_states[Denomination.CLUBS].public,
+                                PublicFitState.FIT_ESTABLISHED,
+                            )
+                        decision = generic.choose(state)
+                        self.assertIsNotNone(decision)
+                        assert decision is not None
+                        self.assertEqual(system.choose_call(responder), decision.call)
+
+    def test_passed_responder_two_diamond_dealer_constraints(self) -> None:
+        opener = _context((
+            PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS,
+            _bid("2C"), PassCall.PASS,
+        ))
+        for call, cards, accepted in (
+            ("2D", "S2, HK3, DAKQ987, CJ987", True),
+            ("2D", "S2, HA3, DAKQ987, CJ987", False),
+            ("2D", "S2, HK3, DAKQ98, CJ9876", False),
+            ("PASS", "S2, HK3, DAKQ987, CJ987", True),
+            ("PASS", "S2, HA3, DAKQ987, CJ987", False),
+            ("PASS", "S2, HK3, DAKQ98, CJ9876", True),
+        ):
+            with self.subTest(call=call, cards=cards), TemporaryDirectory() as directory:
+                observed = PassCall.PASS if call == "PASS" else _bid(call)
+                condition = self.system.dealer_call_condition(opener, observed)
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal south {cards}",
+                )
+                path = Path(directory) / "opener.dealer"
+                path.write_text(script, encoding="utf-8")
+                if accepted:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_responder_simulation_dealer_script_constrains_opener(self) -> None:
+        responder = _context(
+            (PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS,
+             _bid("2C"), PassCall.PASS, _bid("2D"), PassCall.PASS),
+            HandProfile(10, (2, 2, 3, 6)),
+        )
+        script = generate_dealer_script(
+            perspective=responder.seat,
+            hand=CardHand(("K2", "J2", "J32", "AJ8765")),
+            auction=responder.auction,
+            partner_system=self.system,
+            opponent_system=self.system,
+            dealer=responder.dealer,
+            vulnerability=Vulnerability.NONE,
+            produce=1,
+            generate=1000,
+            unconstrained_entries=(1, 3, 5, 7),
+            opposite_hcp_range=(0, 13),
+        )
+        for cards, accepted in (
+            ("S3, HA3, DAKQ987, CT943", True),
+            ("S3, HA3, DAKQ987, CQT94", False),
+        ):
+            with self.subTest(cards=cards), TemporaryDirectory() as directory:
+                path = Path(directory) / "responder.dealer"
+                path.write_text(
+                    script.replace("vulnerable none", f"vulnerable none\npredeal south {cards}"),
+                    encoding="utf-8",
+                )
+                if accepted:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_opener_rebids_cheapest_qualifying_call(self) -> None:
         cases = (
             ((1, 4, 6, 2), "2D"),
@@ -546,19 +721,17 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
             ((3, 3, 5, 2), "2NT"),
             ((2, 2, 5, 4), "3C"),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for shape, expected in cases:
-                with self.subTest(passed=passed, shape=shape):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS,
-                                  _bid("2C"), PassCall.PASS),
-                        HandProfile(14, shape),
-                    )
-                    decision = self.module.choose(context)
-                    self.assertIsNotNone(decision)
-                    self.assertEqual(str(decision.call), expected)
-                    self.assertEqual(str(self.system.choose_call(context)), expected)
+        for shape, expected in cases:
+            with self.subTest(shape=shape):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+                    HandProfile(14, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+                self.assertEqual(str(self.system.choose_call(context)), expected)
 
     def test_responder_rebid_priorities_and_four_five_exception(self) -> None:
         cases = (
@@ -588,17 +761,14 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
             ("3C", (3, 2, 2, 6), "4C"),
             ("3C", (3, 3, 2, 5), "3NT"),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, shape, expected in cases:
-                with self.subTest(passed=passed, rebid=rebid, shape=shape):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS,
-                                  _bid("2C"), PassCall.PASS,
-                                  _bid(rebid), PassCall.PASS),
-                        HandProfile(12 if not passed else 10, shape),
-                    )
-                    self.assertEqual(str(self.system.choose_call(context)), expected)
+        for rebid, shape, expected in cases:
+            with self.subTest(rebid=rebid, shape=shape):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS,
+                     _bid(rebid), PassCall.PASS),
+                    HandProfile(12, shape),
+                )
+                self.assertEqual(str(self.system.choose_call(context)), expected)
 
     def test_responder_club_rebid_dealer_condition_excludes_four_diamonds(self) -> None:
         context = _context(
@@ -633,22 +803,18 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
             ("2H", "3H", (2, 4, 4, 3), "4H"),
             ("2D", "3D", (1, 2, 7, 3), None),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, response, shape, expected in cases:
-                with self.subTest(passed=passed, rebid=rebid, response=response, shape=shape):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
-                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
-                                  _bid(response), PassCall.PASS),
-                        HandProfile(14, shape),
-                    )
-                    decision = self.module.choose(context)
-                    self.assertEqual(
-                        None if decision is None else str(decision.call), expected
-                    )
-                    if expected is not None:
-                        self.assertEqual(str(self.system.choose_call(context)), expected)
+        for rebid, response, shape, expected in cases:
+            with self.subTest(rebid=rebid, response=response, shape=shape):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS,
+                     _bid(response), PassCall.PASS),
+                    HandProfile(14, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+                if expected is not None:
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
 
     def test_opener_third_bid_raises_known_major_fit_first(self) -> None:
         cases = (
@@ -664,22 +830,18 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
             ("2NT", "3H", (3, 3, 5, 2), None),
             ("2NT", "3S", (3, 3, 5, 2), None),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, response, shape, expected in cases:
-                with self.subTest(passed=passed, rebid=rebid, response=response, shape=shape):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
-                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
-                                  _bid(response), PassCall.PASS),
-                        HandProfile(14, shape),
-                    )
-                    decision = self.module.choose(context)
-                    self.assertEqual(
-                        None if decision is None else str(decision.call), expected
-                    )
-                    if expected is not None:
-                        self.assertEqual(str(self.system.choose_call(context)), expected)
+        for rebid, response, shape, expected in cases:
+            with self.subTest(rebid=rebid, response=response, shape=shape):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS,
+                     _bid(response), PassCall.PASS),
+                    HandProfile(14, shape),
+                )
+                decision = self.module.choose(context)
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+                if expected is not None:
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
 
     def test_opener_third_bid_major_raises_confirm_fit(self) -> None:
         cases = (
@@ -689,54 +851,37 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
             ("2H", "3H", "4H", Denomination.HEARTS),
             ("2S", "3S", "4S", Denomination.SPADES),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, response, raise_call, major in cases:
-                with self.subTest(passed=passed, rebid=rebid, response=response):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
-                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
-                                  _bid(response), PassCall.PASS, _bid(raise_call),
-                                  PassCall.PASS),
-                    )
-                    state = _context_with_public_signals(context, self.system.modules)
-                    self.assertEqual(
-                        state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED
-                    )
-                    self.assertEqual(
-                        state.auction_strength,
-                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
-                        if passed else AuctionStrength.GAME_FORCING,
-                    )
+        for rebid, response, raise_call, major in cases:
+            with self.subTest(rebid=rebid, response=response):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS,
+                     _bid(response), PassCall.PASS, _bid(raise_call),
+                     PassCall.PASS),
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
 
     def test_opener_third_bid_confirms_club_fit_and_preserves_force(self) -> None:
         sequences = (
             ("2D", "2H"), ("2D", "2S"), ("2D", "2NT"),
             ("2H", "2S"), ("2H", "2NT"), ("2S", "2NT"),
         )
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, response in sequences:
-                with self.subTest(passed=passed, rebid=rebid, response=response):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
-                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
-                                  _bid(response), PassCall.PASS, _bid("3C"),
-                                  PassCall.PASS),
-                    )
-                    state = _context_with_public_signals(context, self.system.modules)
-                    self.assertEqual(
-                        state.fit_states[Denomination.CLUBS].public,
-                        PublicFitState.FIT_ESTABLISHED,
-                    )
-                    self.assertEqual(
-                        state.fit_states[Denomination.CLUBS].partner_length.minimum, 3
-                    )
-                    self.assertEqual(
-                        state.auction_strength,
-                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
-                        if passed else AuctionStrength.GAME_FORCING,
-                    )
+        for rebid, response in sequences:
+            with self.subTest(rebid=rebid, response=response):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS,
+                     _bid(response), PassCall.PASS, _bid("3C"), PassCall.PASS),
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(
+                    state.fit_states[Denomination.CLUBS].public,
+                    PublicFitState.FIT_ESTABLISHED,
+                )
+                self.assertEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 3)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
 
     def test_opener_third_bid_advertises_seven_diamonds(self) -> None:
         context = _context(
@@ -804,27 +949,19 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
         self.assertIsNone(self.module.choose(context))
 
     def test_major_raises_confirm_fit_and_preserve_force_status(self) -> None:
-        for passed in (False, True):
-            prefix = (PassCall.PASS, PassCall.PASS) if passed else ()
-            for rebid, response, major in (
+        for rebid, response, major in (
                 ("2H", "3H", Denomination.HEARTS),
                 ("2S", "3S", Denomination.SPADES),
-            ):
-                with self.subTest(passed=passed, rebid=rebid):
-                    context = _context(
-                        prefix + (_bid("1D"), PassCall.PASS, _bid("2C"),
-                                  PassCall.PASS, _bid(rebid), PassCall.PASS,
-                                  _bid(response), PassCall.PASS),
-                    )
-                    state = _context_with_public_signals(context, self.system.modules)
-                    self.assertEqual(
-                        state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED
-                    )
-                    self.assertEqual(
-                        state.auction_strength,
-                        AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
-                        if passed else AuctionStrength.GAME_FORCING,
-                    )
+        ):
+            with self.subTest(rebid=rebid):
+                context = _context(
+                    (_bid("1D"), PassCall.PASS, _bid("2C"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS,
+                     _bid(response), PassCall.PASS),
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(state.fit_states[major].public, PublicFitState.FIT_ESTABLISHED)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
 
     def test_natural_major_after_two_notrump_does_not_confirm_fit(self) -> None:
         for response, major, shape in (
@@ -873,6 +1010,276 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
 class TwoOverOneGFTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(MODULE_PATH)
+
+    def test_weak_responder_passes_only_after_other_responses(self) -> None:
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for opening, weak_shape, defined_call, six_hcp_call in (
+                ("1D", (3, 3, 4, 3), "2NT", "1NT"),
+                ("1H", (3, 4, 3, 3), "3H", "2H"),
+                ("1S", (4, 3, 3, 3), "3S", "2S"),
+            ):
+                for hcp, shape, expected in (
+                    (0, (3, 3, 3, 4), "PASS"),
+                    (5, (3, 3, 3, 4), "PASS"),
+                    (5, weak_shape, defined_call),
+                    (6, (3, 3, 3, 4), six_hcp_call),
+                ):
+                    with self.subTest(passed=bool(prefix), opening=opening, hcp=hcp, shape=shape):
+                        context = _context(
+                            prefix + (_bid(opening), PassCall.PASS), HandProfile(hcp, shape),
+                        )
+                        decision = self.module.choose(context)
+                        self.assertIsNotNone(decision)
+                        assert decision is not None
+                        self.assertEqual(str(decision.call), expected)
+
+    def test_after_game_routes_standard_openings_to_generic_game_force(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        generic = next(
+            module for module in system.modules if module.module_id == "jump-to-game-in-GF"
+        )
+        auctions = [
+            ("1D", "1H", "3NT"), ("1D", "1S", "3NT"),
+            ("1D", "1NT", "3NT"),
+            ("1H", "2NT", "3H", "3NT"), ("1H", "2NT", "3H", "4H"),
+            ("1S", "2NT", "3S", "3NT"), ("1S", "2NT", "3S", "4S"),
+        ]
+        for major in ("H", "S"):
+            auctions.extend(
+                ("1D", "1" + major, "2" + major, game)
+                for game in ("3NT", "4" + major, "5C", "5D")
+            )
+            auctions.extend(
+                ("1D", "1" + major, "3D", game) for game in ("3NT", "5C", "5D")
+            )
+            for invitation in ("2" + major, "2NT", "3D"):
+                games = ("3NT", "5D", "4" + major) if invitation == "2" + major else ("3NT", "5D")
+                auctions.extend(("1D", "1" + major, "2D", invitation, game) for game in games)
+            for invitation, games in (
+                ("2NT", ("3NT",)), ("3D", ("3NT", "5D")),
+                ("3C", ("3NT", "5C")), ("2" + major, ("3NT", "4" + major)),
+            ):
+                auctions.extend(
+                    ("1D", "1" + major, "1NT", "2C", "2D", invitation, game)
+                    for game in games
+                )
+        auctions.append(("1D", "1S", "1NT", "2C", "2D", "2H", "3NT"))
+        for rebid in ("2H", "2S", "3C", "3D"):
+            auctions.append(("1D", "1NT", rebid, "3NT"))
+        for rebid in ("2H", "2S"):
+            auctions.append(("1D", "1NT", rebid, "2NT", "3NT"))
+            auctions.extend(("1D", "1NT", rebid, "3D", game) for game in ("3NT", "5D"))
+        for rebid, invitation, games in (
+            ("2C", "3D", ("3NT", "5D")), ("2D", "3D", ("3NT", "5D")),
+            ("2C", "3C", ("3NT", "5C")),
+        ):
+            auctions.extend(("1D", "1NT", rebid, invitation, game) for game in games)
+        auctions.extend((
+            ("1D", "2C", "2NT", "3NT"),
+            ("1D", "2C", "3C", "3NT"),
+            ("1D", "2H", "3NT"), ("1D", "2H", "4H"),
+        ))
+
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for auction in auctions:
+                with self.subTest(passed=bool(prefix), auction=auction):
+                    calls = prefix + tuple(
+                        call for text in auction for call in (_bid(text), PassCall.PASS)
+                    )
+                    context = _context(calls, HandProfile(14, (2, 2, 5, 4)))
+                    legal_calls, _ = _auction_state(
+                        context.auction, context.dealer, context.seat,
+                    )
+                    context = replace(
+                        context, legal_calls=legal_calls,
+                        simulation_evaluator=lambda options: options[0],
+                    )
+                    state = _context_with_public_signals(
+                        context, system.modules, system.fallback,
+                    )
+                    self.assertTrue(state.game_reached)
+                    decision = generic.choose(state)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(system.choose_call(context), decision.call)
+
+    def test_after_game_preserves_scope_and_corrects_to_a_major_fit(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        generic = next(
+            module for module in system.modules if module.module_id == "jump-to-game-in-GF"
+        )
+        for auction, shape, expected in (
+            (("1D", "1H", "2H", "3NT"), (2, 4, 5, 2), "4H"),
+            (("1H", "2NT", "3H", "3NT"), (2, 5, 4, 2), "4H"),
+            (("1S", "2NT", "3S", "3NT"), (5, 2, 4, 2), "4S"),
+            (("1C", "1H", "3NT"), (2, 5, 4, 2), None),
+            (("1D", "1H", "2C"), (2, 5, 4, 2), None),
+        ):
+            with self.subTest(auction=auction):
+                context = _context(
+                    tuple(call for text in auction for call in (_bid(text), PassCall.PASS)),
+                    HandProfile(14, shape),
+                )
+                legal_calls, _ = _auction_state(context.auction, context.dealer, context.seat)
+                context = replace(context, legal_calls=legal_calls)
+                state = _context_with_public_signals(
+                    context, system.modules, system.fallback,
+                )
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                decision = generic.choose(state)
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+                if expected is not None:
+                    self.assertEqual(str(system.choose_call(context)), expected)
+
+        contested = _context(
+            (_bid("1D"), PassCall.PASS, _bid("1H"), _bid("1S"),
+             _bid("3NT"), PassCall.PASS),
+            HandProfile(14, (2, 5, 4, 2)),
+        )
+        state = _context_with_public_signals(contested, system.modules, system.fallback)
+        self.assertTrue(state.game_reached)
+        self.assertIsNone(generic.choose(state))
+
+    def test_one_diamond_two_hearts_uses_invitation_simulation(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for shape, candidates in (
+                ((2, 2, 5, 4), (PassCall.PASS, _bid("4H"))),
+                ((3, 1, 5, 4), (PassCall.PASS, _bid("3NT"))),
+            ):
+                for selected in candidates:
+                    with self.subTest(passed=bool(prefix), shape=shape, selected=selected):
+                        calls = prefix + (
+                            _bid("1D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
+                        )
+                        context = _context(calls, HandProfile(14, shape))
+                        legal_calls, _ = _auction_state(
+                            context.auction, context.dealer, context.seat,
+                        )
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(options: Sequence[Call]) -> Call:
+                            seen.append(tuple(options))
+                            return selected
+
+                        context = replace(
+                            context, legal_calls=legal_calls, simulation_evaluator=evaluate,
+                        )
+                        state = _context_with_public_signals(
+                            context, system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.invitation)
+                        self.assertEqual(
+                            state.fit_states[Denomination.HEARTS].partner_length.minimum, 6,
+                        )
+                        self.assertEqual(state.partner_hcp_range, (0, 8))
+                        self.assertEqual(system.choose_call(context), selected)
+                        self.assertEqual(seen, [candidates])
+
+    def test_one_diamond_two_notrump_signs_off_in_three_diamonds(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for hcp, shape in ((9, (1, 1, 6, 5)), (14, (2, 2, 5, 4)), (21, (2, 2, 5, 4))):
+                with self.subTest(passed=bool(prefix), opener_hcp=hcp):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
+                        HandProfile(hcp, shape),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), "3D")
+                    self.assertEqual(str(system.choose_call(context)), "3D")
+            for hcp in (0, 5):
+                with self.subTest(passed=bool(prefix), responder_hcp=hcp):
+                    context = _context(
+                        prefix + (
+                            _bid("1D"), PassCall.PASS, _bid("2NT"), PassCall.PASS,
+                            _bid("3D"), PassCall.PASS,
+                        ),
+                        HandProfile(hcp, (3, 3, 4, 3)),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(decision.call, PassCall.PASS)
+                    self.assertEqual(system.choose_call(context), PassCall.PASS)
+        contested = _context(
+            (_bid("1D"), DoubleCall.DOUBLE, _bid("2NT"), PassCall.PASS),
+        )
+        self.assertIsNone(self.module.choose(contested))
+
+    def test_direct_responses_use_invitation_simulation(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        cases = (
+            ("1D", "2S", (2, 2, 5, 4), (7, (6, 2, 2, 3)), ("4S",), True),
+            ("1D", "3C", (2, 2, 5, 4), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1D", "3D", (2, 2, 5, 4), (7, (2, 2, 5, 4)), ("5D", "3NT"), True),
+            ("1H", "2H", (2, 5, 3, 3), (8, (2, 3, 4, 4)), ("4H",), True),
+            ("1H", "2S", (2, 5, 3, 3), (7, (6, 1, 3, 3)), ("4S",), True),
+            ("1H", "3C", (2, 5, 3, 3), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1H", "3D", (2, 5, 3, 3), (10, (2, 2, 6, 3)), ("5D", "3NT"), False),
+            ("1H", "3H", (2, 5, 3, 3), (4, (2, 4, 3, 4)), ("4H",), True),
+            ("1S", "2S", (5, 2, 3, 3), (8, (3, 2, 4, 4)), ("4S",), True),
+            ("1S", "3C", (5, 2, 3, 3), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
+            ("1S", "3D", (5, 2, 3, 3), (10, (2, 2, 6, 3)), ("5D", "3NT"), False),
+            ("1S", "3H", (5, 2, 3, 3), (10, (2, 6, 3, 2)), ("4H",), False),
+            ("1S", "3S", (5, 2, 3, 3), (4, (4, 2, 3, 4)), ("4S",), True),
+        )
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for opening, response, shape, responder, games, passed_allowed in cases:
+                if prefix and not passed_allowed:
+                    continue
+                responder_context = _context(
+                    prefix + (_bid(opening), PassCall.PASS),
+                    HandProfile(*responder),
+                )
+                self.assertEqual(str(system.choose_call(responder_context)), response)
+                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                for selected in expected:
+                    with self.subTest(passed=bool(prefix), opening=opening,
+                                      response=response, selected=selected):
+                        calls = prefix + (
+                            _bid(opening), PassCall.PASS, _bid(response), PassCall.PASS,
+                        )
+                        context = _context(calls, HandProfile(14, shape))
+                        legal_calls, _ = _auction_state(
+                            context.auction, context.dealer, context.seat,
+                        )
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(options: Sequence[Call]) -> Call:
+                            seen.append(tuple(options))
+                            return selected
+
+                        context = replace(
+                            context, legal_calls=legal_calls, simulation_evaluator=evaluate,
+                        )
+                        state = _context_with_public_signals(
+                            context, system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.invitation)
+                        self.assertEqual(
+                            state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                        )
+                        self.assertEqual(system.choose_call(context), selected)
+                        self.assertEqual(seen, [expected])
+
+    def test_direct_response_simulations_are_standard_system_only(self) -> None:
+        context = _context(
+            (_bid("1D"), PassCall.PASS, _bid("2S"), PassCall.PASS),
+            HandProfile(14, (2, 2, 5, 4)),
+        )
+        for system_path in (
+            ROOT / "systems" / "dutch-doubleton.toml",
+            ROOT / "systems" / "standard-stayman-jacoby.toml",
+        ):
+            with self.subTest(system=system_path.name):
+                system = load_system(system_path)
+                state = _context_with_public_signals(
+                    context, system.modules, system.fallback,
+                )
+                self.assertFalse(state.invitation)
 
     def test_only_agreed_two_over_one_responses_establish_game_force(self) -> None:
         cases = (
@@ -1309,6 +1716,66 @@ class TwoOverOneGFTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_passed_hand_major_two_over_one_uses_invitation_simulation(self) -> None:
+        cases = (
+            ("1H", "2C", (2, 2, 4, 5), (2, 5, 3, 3), ("5C", "3NT")),
+            ("1H", "2D", (2, 2, 5, 4), (2, 5, 3, 3), ("5D", "3NT")),
+            ("1S", "2C", (2, 3, 3, 5), (5, 2, 3, 3), ("5C", "3NT")),
+            ("1S", "2D", (2, 3, 5, 3), (5, 2, 3, 3), ("5D", "3NT")),
+            ("1S", "2H", (2, 5, 3, 3), (5, 3, 2, 3), ("4H",)),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for opening, response, responder_shape, opener_shape, games in cases:
+                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                for prefix in (
+                    (PassCall.PASS, PassCall.PASS),
+                    (PassCall.PASS, PassCall.PASS, PassCall.PASS),
+                ):
+                    responder = _context(
+                        prefix + (_bid(opening), PassCall.PASS),
+                        HandProfile(10, responder_shape),
+                    )
+                    self.assertEqual(system.choose_call(responder), _bid(response))
+                    for selected in expected:
+                        with self.subTest(system=system_name, opening=opening, response=response,
+                                          prefix=prefix, selected=selected):
+                            opener = _context(
+                                prefix + (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                                HandProfile(14, opener_shape),
+                            )
+                            legal_calls, _ = _auction_state(opener.auction, opener.dealer, opener.seat)
+                            seen: list[tuple[Call, ...]] = []
+
+                            def evaluate(candidates: Sequence[Call]) -> Call:
+                                seen.append(tuple(candidates))
+                                return selected
+
+                            opener = replace(opener, legal_calls=legal_calls, simulation_evaluator=evaluate)
+                            state = _context_with_public_signals(opener, system.modules, system.fallback)
+                            self.assertTrue(state.invitation)
+                            self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                            self.assertEqual(state.partner_hcp_range, (10, 11))
+                            self.assertEqual(system.choose_call(opener), selected)
+                            self.assertEqual(seen, [expected])
+
+                for prefix in ((), (PassCall.PASS,)):
+                    with self.subTest(system=system_name, opening=opening, response=response, prefix=prefix):
+                        opener = _context(
+                            prefix + (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                            HandProfile(14, opener_shape),
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertFalse(state.invitation)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+            for calls in (
+                (PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+                (PassCall.PASS, PassCall.PASS, _bid("1H"), DoubleCall.DOUBLE, _bid("2C"), PassCall.PASS),
+            ):
+                state = _context_with_public_signals(_context(calls), system.modules, system.fallback)
+                self.assertFalse(state.invitation)
+
     def test_passed_hand_three_level_jump_exceptions(self) -> None:
         cases = (
             ("1H", 0, (3, 4, 3, 3), "3H"),
@@ -1317,8 +1784,8 @@ class TwoOverOneGFTests(unittest.TestCase):
             ("1S", 5, (4, 3, 3, 3), "3S"),
             ("1H", 6, (3, 4, 3, 3), "2H"),
             ("1S", 6, (4, 3, 3, 3), "2S"),
-            ("1H", 5, (3, 3, 3, 4), None),
-            ("1S", 5, (3, 3, 3, 4), None),
+            ("1H", 5, (3, 3, 3, 4), "PASS"),
+            ("1S", 5, (3, 3, 3, 4), "PASS"),
             ("1H", 12, (1, 4, 4, 4), "3S"),
             ("1H", 12, (0, 4, 5, 4), "3S"),
             ("1H", 12, (2, 4, 4, 3), "2NT"),
@@ -1350,7 +1817,10 @@ class TwoOverOneGFTests(unittest.TestCase):
                     (_bid(opening), PassCall.PASS),
                     HandProfile(0, (3, 3, 3, 4)),
                 )
-                self.assertIsNone(self.module.choose(context))
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, PassCall.PASS)
 
     def test_one_diamond_weak_major_jumps_take_priority_over_weak_raise(self) -> None:
         cases = (

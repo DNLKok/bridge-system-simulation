@@ -89,6 +89,17 @@ class DecisionContext:
         Callable[[Sequence[Call], tuple[int, int]], Call] | None
     ) = None
     partner_declarer_simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None
+    partner_hcp_range: tuple[int, int] | None = None
+
+    def __post_init__(self) -> None:
+        bounds = self.partner_hcp_range
+        if bounds is not None and (
+            not isinstance(bounds, tuple)
+            or len(bounds) != 2
+            or any(not isinstance(value, int) or isinstance(value, bool) for value in bounds)
+            or not 0 <= bounds[0] <= bounds[1] <= 37
+        ):
+            raise ValueError("partner_hcp_range must be an inclusive HCP pair from 0 to 37.")
 
 
 @dataclass(frozen=True)
@@ -122,6 +133,7 @@ class PublicAuctionSignal:
     suit_lengths: tuple[
         tuple[Denomination, int | None, int | None], ...
     ] = ()
+    dealer_constraint_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -148,7 +160,7 @@ class RuleCondition:
         tuple[Denomination, int | None, int | None], ...
     ] = ()
     suit_length_comparisons: tuple[
-        tuple[Denomination, str, Denomination, int | None], ...
+        tuple[Denomination, str, Denomination, int | None, int], ...
     ] = ()
     suit_quality_tiebreak: tuple[
         Denomination,
@@ -182,7 +194,10 @@ class RuleCondition:
             return False
         if self.min_rule_of_20 is not None:
             top_two_suits = sorted(context.hand.shape, reverse=True)[:2]
-            if context.hand.hcp + sum(top_two_suits) < self.min_rule_of_20:
+            if (
+                context.hand.hcp < 12
+                and context.hand.hcp + sum(top_two_suits) < self.min_rule_of_20
+            ):
                 return False
         if self.shapes is not None and context.hand.canonical_shape not in self.shapes:
             return False
@@ -194,13 +209,14 @@ class RuleCondition:
                 return False
             if maximum is not None and length > maximum:
                 return False
-        for suit, comparison, other_suit, other_minimum in (
+        for suit, comparison, other_suit, other_minimum, offset in (
             self.suit_length_comparisons
         ):
             length = context.hand.shape[_SUIT_ORDER.index(suit)]
             other_length = context.hand.shape[_SUIT_ORDER.index(other_suit)]
             if other_minimum is not None and other_length < other_minimum:
                 continue
+            other_length += offset
             matches_comparison = {
                 ">": length > other_length,
                 ">=": length >= other_length,
@@ -405,7 +421,7 @@ class RuleCondition:
             expressions.append("(" + " || ".join(range_expressions) + ")")
         if self.min_rule_of_20 is not None:
             expressions.append(
-                "("
+                f"((hcp({seat_name}) >= 12) || "
                 + " || ".join(
                     f"((hcp({seat_name}) + {_SUIT_NAMES[first]}({seat_name}) + "
                     f"{_SUIT_NAMES[second]}({seat_name})) >= "
@@ -432,14 +448,16 @@ class RuleCondition:
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
-        for suit, comparison, other_suit, other_minimum in (
+        for suit, comparison, other_suit, other_minimum, offset in (
             self.suit_length_comparisons
         ):
             suit_name = _SUIT_NAMES[suit]
             other_suit_name = _SUIT_NAMES[other_suit]
+            other_length = f"{other_suit_name}({seat_name})"
+            if offset:
+                other_length = f"({other_length} {'+' if offset > 0 else '-'} {abs(offset)})"
             comparison_expression = (
-                f"({suit_name}({seat_name}) {comparison} "
-                f"{other_suit_name}({seat_name}))"
+                f"({suit_name}({seat_name}) {comparison} {other_length})"
             )
             if other_minimum is not None:
                 comparison_expression = (
@@ -558,11 +576,29 @@ class BiddingRule:
     opposite_hcp_range: tuple[int, int] | None = None
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
     simulate_partner_declarer: bool = False
+    after_partner_limited: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
             return None
-        if self.jump_to_game_in_gf:
+        if self.after_partner_limited:
+            if not _partner_limited_applies(context):
+                return None
+            candidates = _limited_hand_response_calls(context)
+            if not candidates:
+                raise RuntimeError(f"Rule {self.rule_id!r} has no legal simulation candidates.")
+            evaluator = context.opposite_hcp_simulation_evaluator
+            if evaluator is None:
+                raise RuntimeError(
+                    f"Rule {self.rule_id!r} requires an opposite-HCP-range simulation evaluator."
+                )
+            hcp_range = context.partner_hcp_range or (0, 37)
+            call = evaluator(candidates, hcp_range)
+            if call not in candidates:
+                raise RuntimeError(
+                    f"Simulation for rule {self.rule_id!r} returned unconfigured call {call!s}."
+                )
+        elif self.jump_to_game_in_gf:
             call = _jump_to_game_in_gf(context, self.rule_id)
         elif self.show_extra_suit_length:
             call = _extra_length_call(context)
@@ -630,6 +666,14 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
+        if self.after_partner_limited:
+            if not _partner_limited_applies(context):
+                return DealerCallCondition()
+            candidates = _limited_hand_response_calls(context, all_possible_fits=True)
+            return DealerCallCondition(
+                selects_call=observed_call in candidates,
+                impossible=observed_call not in candidates,
+            )
         if self.simulated_call_map:
             return DealerCallCondition()
         if self.evaluate_calls:
@@ -973,9 +1017,20 @@ class BiddingModule:
     stop_after_major_fit: bool = False
     game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
     allow_opening: bool = False
+    enabled_auctions: tuple[tuple[Call, ...], ...] | None = None
+    game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
-        if context.auction_strength in self.game_force_activation_strengths:
+        if (
+            context.auction_strength in self.game_force_activation_strengths
+            or (
+                context.game_reached
+                and self.game_force_activation_after_game_openings
+                and _matches_partner_opening(
+                    context, self.game_force_activation_after_game_openings, True, False,
+                )
+            )
+        ):
             return replace(
                 context,
                 auction_strength=AuctionStrength.GAME_FORCING,
@@ -1005,9 +1060,11 @@ class BiddingModule:
             context,
             observed_call,
         )
-        if public_condition is not None:
+        if public_condition is not None and public_condition.selects_call:
             return public_condition
-        expressions: list[str] = []
+        expressions: list[str] = (
+            list(public_condition.expressions) if public_condition is not None else []
+        )
         matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
             condition = rule.dealer_call_condition(context, observed_call)
@@ -1072,7 +1129,7 @@ class CompositeBiddingSystem:
         self,
         context: DecisionContext,
     ) -> Call | OutOfBookDecision:
-        context = _context_with_public_signals(context, self.modules)
+        context = _context_with_public_signals(context, self.modules, self.fallback)
         return self._choose_call_from_context(context)
 
     def choose_call_with_state(
@@ -1115,7 +1172,7 @@ class CompositeBiddingSystem:
         context: DecisionContext,
         observed_call: Call,
     ) -> DealerCallCondition:
-        context = _context_with_public_signals(context, self.modules)
+        context = _context_with_public_signals(context, self.modules, self.fallback)
         return _dealer_call_condition(
             self.modules,
             self.fallback,
@@ -1144,7 +1201,13 @@ def load_module(path: str | Path) -> BiddingModule:
     return _load_module(Path(path), ())
 
 
-def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
+def _load_module(
+    path: Path,
+    loading_paths: tuple[Path, ...],
+    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
+    *,
+    require_strength_overrides: bool = False,
+) -> BiddingModule:
     module_path = path.resolve()
     if module_path in loading_paths:
         raise ValueError(f"Cyclic module import involving {module_path}.")
@@ -1204,6 +1267,17 @@ def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
     if not isinstance(stop_after_major_fit, bool):
         raise ValueError("stop_after_major_fit must be a boolean.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
+    if strength_overrides:
+        unknown = set(strength_overrides) - set(strength_ranges)
+        if unknown and require_strength_overrides:
+            raise ValueError(
+                f"Module {module_id!r} lacks overridden strength ranges: "
+                f"{', '.join(sorted(unknown))}."
+            )
+        strength_ranges.update(
+            (name, bounds) for name, bounds in strength_overrides.items()
+            if name in strength_ranges
+        )
     raw_rules = config.get("rules", [])
     if not isinstance(raw_rules, list):
         raise ValueError("Module rules must be an array of tables.")
@@ -1215,12 +1289,15 @@ def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
     raw_imports = config.get("imports", [])
     if not isinstance(raw_imports, list):
         raise ValueError("Module imports must be an array of tables.")
-    imported_ids: set[str] = set()
+    imported_ids: set[tuple[str, str]] = set()
     for index, reference in enumerate(raw_imports):
         imported = _load_module_reference(
             reference, module_path, f"Module import {index}", loading_paths,
+            strength_overrides=strength_overrides,
         )
-        if imported.module_id in imported_ids:
+        import_prefix = reference.get("rule_id_prefix", "") if isinstance(reference, dict) else ""
+        import_key = (imported.module_id, import_prefix)
+        if import_key in imported_ids:
             raise ValueError(f"Module imports {imported.module_id!r} more than once.")
         if (
             imported.opponent_opening_calls != opening_calls
@@ -1241,7 +1318,7 @@ def _load_module(path: Path, loading_paths: tuple[Path, ...]) -> BiddingModule:
             )
         rules.extend(imported.rules)
         public_signals.extend(imported.public_signals)
-        imported_ids.add(imported.module_id)
+        imported_ids.add(import_key)
     if not rules and not public_signals:
         raise ValueError("A module must define at least one rule or public signal.")
     rule_ids = [rule.rule_id for rule in rules]
@@ -1282,12 +1359,26 @@ def _load_module_reference(
     loading_paths: tuple[Path, ...],
     *,
     allow_game_force_activation: bool = False,
+    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
 ) -> BiddingModule:
     if not isinstance(reference, dict):
         raise ValueError(f"{label} must be a table.")
     reference_keys = {"id", "version", "path"}
+    if not allow_game_force_activation:
+        reference_keys.update(
+            key for key in (
+                "strength_ranges", "after_opening_prefix",
+                "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix",
+            ) if key in reference
+        )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
         reference_keys.add("game_force_activation_strengths")
+    if allow_game_force_activation and "game_force_activation_after_game_openings" in reference:
+        reference_keys.add("game_force_activation_after_game_openings")
+    if allow_game_force_activation and "enabled_auctions" in reference:
+        reference_keys.add("enabled_auctions")
+    if allow_game_force_activation and "after_partner_limited_the_hand_auctions" in reference:
+        reference_keys.add("after_partner_limited_the_hand_auctions")
     _require_keys(reference, reference_keys, label)
     module_id = reference["id"]
     module_version = reference["version"]
@@ -1304,7 +1395,16 @@ def _load_module_reference(
     module_path = Path(path_text)
     if not module_path.is_absolute():
         module_path = owner_path.parent / module_path
-    module = _load_module(module_path, loading_paths)
+    if strength_overrides and "strength_ranges" in reference:
+        raise ValueError(f"{label} cannot override inherited strength ranges.")
+    reference_strengths = (
+        _parse_strength_ranges(reference["strength_ranges"])
+        if "strength_ranges" in reference else strength_overrides
+    )
+    module = _load_module(
+        module_path, loading_paths, reference_strengths,
+        require_strength_overrides="strength_ranges" in reference,
+    )
     owner = "System" if allow_game_force_activation else "Module"
     if module.module_id != module_id:
         raise ValueError(
@@ -1316,6 +1416,73 @@ def _load_module_reference(
             f"{owner} pins {module_id!r} at {module_version}, but {module_path} "
             f"contains version {module.version}."
         )
+    if "rule_hcp_ranges" in reference:
+        overrides = _parse_strength_ranges(reference["rule_hcp_ranges"])
+        unknown = set(overrides) - {rule.rule_id for rule in module.rules}
+        if unknown:
+            raise ValueError(f"{label} overrides unknown rules: {', '.join(sorted(unknown))}.")
+        module = replace(module, rules=tuple(
+            replace(rule, condition=replace(
+                rule.condition,
+                min_hcp=overrides[rule.rule_id][0],
+                max_hcp=overrides[rule.rule_id][1],
+            )) if rule.rule_id in overrides else rule
+            for rule in module.rules
+        ))
+    if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
+        raise ValueError(f"{label} must provide both an auction prefix and partner openings.")
+    if "after_opening_prefix" in reference:
+        raw_prefix = reference["after_opening_prefix"]
+        if not isinstance(raw_prefix, list) or not raw_prefix or len(raw_prefix) % 2:
+            raise ValueError(f"{label} auction prefix must contain complete call pairs.")
+        prefix = tuple(_parse_call(call) for call in raw_prefix)
+        if (
+            any(prefix[index] is not PassCall.PASS for index in range(0, len(prefix), 2))
+            or any(not isinstance(prefix[index], Bid) for index in range(1, len(prefix), 2))
+            or module.partner_opening_calls != frozenset((prefix[-1],))
+            or module.opponent_opening_calls is not None
+            or not module.uncontested_partner_opening
+            or module.unpassed_responder
+            or module.allow_opening
+            or any(
+                rule.condition.opening_call is not None
+                or (rule.condition.after_opening_calls is None
+                    and rule.condition.after_opening_calls_any is None)
+                for rule in module.rules
+            )
+            or any(signal.opening_call is not None for signal in module.public_signals)
+        ):
+            raise ValueError(f"{label} cannot adapt this module to the auction prefix.")
+        module = replace(
+            module,
+            partner_opening_calls=_parse_partner_opening_calls(reference["partner_opening_calls"]),
+            rules=tuple(
+                replace(rule, condition=replace(
+                    rule.condition,
+                    after_opening_calls=(
+                        prefix + rule.condition.after_opening_calls
+                        if rule.condition.after_opening_calls is not None else None
+                    ),
+                    after_opening_calls_any=(
+                        tuple(prefix + calls for calls in rule.condition.after_opening_calls_any)
+                        if rule.condition.after_opening_calls_any is not None else None
+                    ),
+                ))
+                for rule in module.rules
+            ),
+            public_signals=tuple(
+                replace(signal, after_opening_calls=prefix + signal.after_opening_calls)
+                for signal in module.public_signals
+            ),
+        )
+    if "rule_id_prefix" in reference:
+        rule_id_prefix = reference["rule_id_prefix"]
+        if not isinstance(rule_id_prefix, str) or not rule_id_prefix.strip():
+            raise ValueError(f"{label} rule_id_prefix must be a non-empty string.")
+        module = replace(module, rules=tuple(
+            replace(rule, rule_id=rule_id_prefix + rule.rule_id)
+            for rule in module.rules
+        ))
     if "game_force_activation_strengths" in reference:
         module = replace(
             module,
@@ -1323,6 +1490,32 @@ def _load_module_reference(
                 reference["game_force_activation_strengths"], label,
             ),
         )
+    if "game_force_activation_after_game_openings" in reference:
+        module = replace(
+            module,
+            game_force_activation_after_game_openings=_parse_partner_opening_calls(
+                reference["game_force_activation_after_game_openings"],
+            ),
+        )
+    limited_auctions_key = "after_partner_limited_the_hand_auctions"
+    if limited_auctions_key in reference:
+        if module_id != "after-partner-limited-the-hand":
+            raise ValueError(f"{label} {limited_auctions_key} is only valid for after-partner-limited-the-hand.")
+        if "enabled_auctions" in reference:
+            raise ValueError(f"{label} cannot specify both enabled_auctions and {limited_auctions_key}.")
+    auctions_key = limited_auctions_key if limited_auctions_key in reference else "enabled_auctions"
+    if auctions_key in reference:
+        raw_auctions = reference[auctions_key]
+        if not isinstance(raw_auctions, list) or any(
+            not isinstance(auction, list) or not auction for auction in raw_auctions
+        ):
+            raise ValueError(f"{label} {auctions_key} must be an array of non-empty call arrays.")
+        auctions = tuple(tuple(_parse_call(call) for call in auction) for auction in raw_auctions)
+        if any(not isinstance(auction[0], Bid) for auction in auctions):
+            raise ValueError(f"{label} {auctions_key} must start with an opening bid.")
+        if len(set(auctions)) != len(auctions):
+            raise ValueError(f"{label} {auctions_key} cannot contain duplicates.")
+        module = replace(module, enabled_auctions=auctions)
     return module
 
 
@@ -1467,6 +1660,7 @@ def _parse_rule(
         "respond_to_invitation",
         "show_extra_suit_length",
         "maas_1m_2nt_continuation",
+        "after_partner_limited",
         "opposite_hcp_range",
         "simulated_call_map",
         "simulate_partner_declarer",
@@ -1501,18 +1695,22 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} maas_1m_2nt_continuation must be a boolean."
         )
+    after_partner_limited = value.get("after_partner_limited", False)
+    if not isinstance(after_partner_limited, bool):
+        raise ValueError(f"Module rule {index} after_partner_limited must be a boolean.")
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
         + int(respond_to_invitation)
         + int(show_extra_suit_length)
         + int(maas_1m_2nt_continuation)
+        + int(after_partner_limited)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
-            "show_extra_suit_length, or maas_1m_2nt_continuation."
+            "show_extra_suit_length, maas_1m_2nt_continuation, or after_partner_limited."
         )
     evaluate_calls = "evaluate_calls" in value
     opposite_hcp_range = (
@@ -1569,6 +1767,7 @@ def _parse_rule(
         or respond_to_invitation
         or show_extra_suit_length
         or maas_1m_2nt_continuation
+        or after_partner_limited
     ):
         preferred_calls = ()
     elif "call" in value:
@@ -1642,6 +1841,7 @@ def _parse_rule(
         opposite_hcp_range,
         simulated_call_map,
         simulate_partner_declarer,
+        after_partner_limited,
     )
 
 
@@ -1659,6 +1859,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         "min_hcp",
         "max_hcp",
         "suit_lengths",
+        "dealer_constraint_only",
         "call",
         "call_above",
         "establishes_fit",
@@ -1770,6 +1971,18 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             signal.get("max_hcp"),
         )
         suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
+        dealer_constraint_only = signal.get("dealer_constraint_only", False)
+        if not isinstance(dealer_constraint_only, bool):
+            raise ValueError(
+                f"Public signal {index} dealer_constraint_only must be a boolean."
+            )
+        if dealer_constraint_only and not (
+            min_hcp is not None or max_hcp is not None or suit_lengths
+        ):
+            raise ValueError(
+                f"Public signal {index} dealer_constraint_only requires "
+                "a public hand constraint."
+            )
         if (
             establishes_fit is None
             and rejects_fit is None
@@ -1804,6 +2017,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 min_hcp,
                 max_hcp,
                 suit_lengths,
+                dealer_constraint_only,
             )
         )
     return tuple(signals)
@@ -2256,7 +2470,7 @@ def _parse_suit_lengths(
 def _parse_suit_length_comparisons(
     value: object,
     index: int,
-) -> tuple[tuple[Denomination, str, Denomination, int | None], ...]:
+) -> tuple[tuple[Denomination, str, Denomination, int | None, int], ...]:
     if value is None:
         return ()
     if not isinstance(value, list) or not value:
@@ -2264,10 +2478,10 @@ def _parse_suit_length_comparisons(
             f"Module rule {index} suit_length_comparisons must be a non-empty array."
         )
     comparisons: list[
-        tuple[Denomination, str, Denomination, int | None]
+        tuple[Denomination, str, Denomination, int | None, int]
     ] = []
     required = {"suit", "comparison", "other_suit"}
-    allowed = required | {"other_min_length"}
+    allowed = required | {"other_min_length", "other_offset"}
     for comparison in value:
         if (
             not isinstance(comparison, dict)
@@ -2277,7 +2491,7 @@ def _parse_suit_length_comparisons(
             raise ValueError(
                 f"Module rule {index} suit length comparison must define "
                 "suit, comparison, and other_suit, with optional "
-                "other_min_length."
+                "other_min_length and other_offset."
             )
         suit_name = comparison["suit"]
         relation = comparison["comparison"]
@@ -2303,7 +2517,8 @@ def _parse_suit_length_comparisons(
             0,
             13,
         )
-        comparisons.append((suit, relation, other_suit, other_min_length))
+        offset = _parse_integer_condition(comparison, "other_offset", -13, 13)
+        comparisons.append((suit, relation, other_suit, other_min_length, offset if offset is not None else 0))
     if len(set(comparisons)) != len(comparisons):
         raise ValueError(
             f"Module rule {index} repeats a suit length comparison."
@@ -2569,6 +2784,15 @@ def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
+    if module.enabled_auctions is not None:
+        first_call = next(
+            (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+            None,
+        )
+        if first_call is None or tuple(
+            entry.call for entry in context.auction[first_call:]
+        ) not in module.enabled_auctions:
+            return False
     if module.stop_after_major_fit and any(
         context.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED
         for suit in (Denomination.HEARTS, Denomination.SPADES)
@@ -2591,8 +2815,9 @@ def _matches_module_opening(
 def _context_with_public_signals(
     context: DecisionContext,
     modules: Sequence[BiddingModule],
+    fallback: Call | OutOfBookDecision | None = None,
 ) -> DecisionContext:
-    return AuctionStateGenerator(modules, context).context_for(context)
+    return AuctionStateGenerator(modules, context, fallback=fallback).context_for(context)
 
 
 class AuctionStateGenerator:
@@ -2602,8 +2827,15 @@ class AuctionStateGenerator:
         self,
         modules: Sequence[BiddingModule],
         initial_context: DecisionContext | None = None,
+        *,
+        fallback: Call | OutOfBookDecision | None = None,
     ) -> None:
         self.modules = tuple(modules)
+        self._fallback = fallback
+        self._track_hcp = any(
+            rule.after_partner_limited for module in modules for rule in module.rules
+        )
+        self._advertised_hcp = {seat: (0, 37) for seat in Seat}
         self._strengths = {
             0: AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
             1: AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
@@ -2632,6 +2864,8 @@ class AuctionStateGenerator:
                 initial_context.auction_strength
             )
         partner = initial_context.seat.next.next
+        if initial_context.partner_hcp_range is not None:
+            self._advertised_hcp[partner] = initial_context.partner_hcp_range
         for suit, assessment in initial_context.fit_states.items():
             if assessment.public is not PublicFitState.FIT_UNKNOWN:
                 self._public_fit_updates[current_partnership][suit] = (
@@ -2671,7 +2905,17 @@ class AuctionStateGenerator:
             self._game_reached,
             self._invitation_signal_seat,
             self._invitation_active,
+            self._advertised_hcp,
         )
+        if self._track_hcp:
+            inferred_hcp = _infer_public_hcp_range(
+                before_call, self.modules, entry.call, self._fallback,
+            )
+            minimum, maximum = self._advertised_hcp[entry.seat]
+            self._advertised_hcp[entry.seat] = (
+                max(minimum, inferred_hcp[0]),
+                min(maximum, inferred_hcp[1]),
+            )
         if isinstance(entry.call, Bid):
             inferred_ranges = _infer_public_suit_lengths(
                 before_call,
@@ -2743,6 +2987,12 @@ class AuctionStateGenerator:
                 "The context auction must contain exactly the calls already "
                 "processed by this state generator."
             )
+        partner = context.seat.next.next
+        minimum, maximum = self._advertised_hcp[partner]
+        if minimum > maximum:
+            raise RuntimeError(
+                f"Auction contradicts the advertised HCP range for {partner.name}."
+            )
         return _context_from_auction_state(
             context,
             self._strengths,
@@ -2751,6 +3001,7 @@ class AuctionStateGenerator:
             self._game_reached,
             self._invitation_signal_seat,
             self._invitation_active,
+            self._advertised_hcp,
             preserve_explicit_game_reached=True,
         )
 
@@ -2763,6 +3014,7 @@ def _context_from_auction_state(
     game_reached_by_partnership: Mapping[int, bool],
     invitation_signal_seat: Seat | None,
     invitation_active: bool,
+    advertised_hcp: Mapping[Seat, tuple[int, int]],
     *,
     preserve_explicit_game_reached: bool = False,
 ) -> DecisionContext:
@@ -2809,6 +3061,11 @@ def _context_from_auction_state(
         own_suit_lengths=dict(advertised_lengths[context.seat]),
         game_reached=game_reached,
         invitation=invitation,
+        partner_hcp_range=(
+            advertised_hcp[partner]
+            if advertised_hcp[partner][0] <= advertised_hcp[partner][1]
+            else None
+        ),
     )
 
 
@@ -2885,6 +3142,7 @@ def _public_signal_dealer_condition(
 
     seat_name = _SEAT_NAMES[context.seat]
     branches: list[tuple[str, ...]] = []
+    constraints: list[str] = []
     for signal in matching_signals:
         expressions = []
         if signal.min_hcp is not None:
@@ -2897,18 +3155,23 @@ def _public_signal_dealer_condition(
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
-        branches.append(tuple(expressions))
+        if signal.dealer_constraint_only:
+            constraints.extend(expressions)
+        else:
+            branches.append(tuple(expressions))
 
+    if not branches:
+        return DealerCallCondition(tuple(constraints))
     if any(not branch for branch in branches):
-        return DealerCallCondition(selects_call=True)
+        return DealerCallCondition(tuple(constraints), selects_call=True)
     if len(branches) == 1:
-        return DealerCallCondition(branches[0], selects_call=True)
+        return DealerCallCondition((*constraints, *branches[0]), selects_call=True)
     alternatives = [
         "(" + " && ".join(branch) + ")"
         for branch in branches
     ]
     return DealerCallCondition(
-        ("(" + " || ".join(alternatives) + ")",),
+        (*constraints, "(" + " || ".join(alternatives) + ")"),
         selects_call=True,
     )
 
@@ -3009,6 +3272,14 @@ def _infer_public_suit_lengths(
             continue
         for rule in module.rules:
             if (
+                rule.after_partner_limited
+                and rule.condition.matches_public_context(context)
+                and _partner_limited_applies(context)
+                and _limited_hand_may_select(context, observed_call)
+            ):
+                alternatives.append({suit: SuitLengthRange() for suit in _SUIT_ORDER})
+                continue
+            if (
                 rule.show_extra_suit_length
                 and rule.condition.matches_public_context(context)
                 and observed_call in _extra_length_candidates(
@@ -3038,15 +3309,193 @@ def _infer_public_suit_lengths(
             ranges = _rule_suit_length_ranges(rule.condition, observed_call)
             if ranges is not None:
                 alternatives.append(ranges)
-    if not alternatives:
-        return {}
-    return {
+    inferred = {
         suit: SuitLengthRange(
             min(option[suit].minimum for option in alternatives),
             max(option[suit].maximum for option in alternatives),
         )
         for suit in _SUIT_ORDER
-    }
+    } if alternatives else {}
+    for module in modules:
+        if not _matches_module_opening(context, module):
+            continue
+        matching = [
+            signal
+            for signal in module.public_signals
+            if signal.suit_lengths
+            and _public_signal_matches(context, observed_call, signal)
+        ]
+        if not matching:
+            continue
+        selecting = [signal for signal in matching if not signal.dealer_constraint_only]
+        groups = ([selecting] if selecting else []) + [
+            [signal] for signal in matching if signal.dealer_constraint_only
+        ]
+        for group in groups:
+            for suit in _SUIT_ORDER:
+                ranges = [
+                    next(
+                        (
+                            SuitLengthRange(
+                                minimum if minimum is not None else 0,
+                                maximum if maximum is not None else 13,
+                            )
+                            for signal_suit, minimum, maximum in signal.suit_lengths
+                            if signal_suit is suit
+                        ),
+                        SuitLengthRange(),
+                    )
+                    for signal in group
+                ]
+                signal_minimum = min(item.minimum for item in ranges)
+                signal_maximum = max(item.maximum for item in ranges)
+                current = inferred.get(suit, SuitLengthRange())
+                minimum = max(current.minimum, signal_minimum)
+                maximum = min(current.maximum, signal_maximum)
+                if minimum > maximum:
+                    raise RuntimeError(
+                        f"Auction call {observed_call!s} has contradictory "
+                        f"public {suit.value} length constraints."
+                    )
+                inferred[suit] = SuitLengthRange(minimum, maximum)
+    return inferred
+
+
+def _infer_public_hcp_range(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Call,
+    fallback: Call | OutOfBookDecision | None,
+) -> tuple[int, int]:
+    alternatives: list[tuple[int, int]] = []
+    if fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
+        alternatives.append((0, 37))
+    for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        for rule in module.rules:
+            if not rule.condition.matches_public_context(module_context):
+                continue
+            if rule.after_partner_limited:
+                possible = (
+                    _partner_limited_applies(module_context)
+                    and _limited_hand_may_select(module_context, observed_call)
+                )
+            elif (
+                rule.jump_to_game_in_gf
+                or rule.respond_to_invitation
+                or rule.show_extra_suit_length
+                or rule.maas_1m_2nt_continuation
+            ):
+                possible = True
+            else:
+                mapped_calls = {
+                    dict(rule.simulated_call_map).get(call, call)
+                    for call in rule.preferred_calls
+                }
+                possible = observed_call in mapped_calls or (
+                    rule.evaluate_calls and observed_call is PassCall.PASS
+                )
+            if not possible:
+                continue
+            condition = rule.condition
+            for minimum, maximum in condition.hcp_ranges or ((None, None),):
+                low = max(condition.min_hcp or 0, minimum or 0)
+                high = min(
+                    condition.max_hcp if condition.max_hcp is not None else 37,
+                    maximum if maximum is not None else 37,
+                )
+                if low <= high:
+                    alternatives.append((low, high))
+    bounds = (
+        (min(low for low, _ in alternatives), max(high for _, high in alternatives))
+        if alternatives else (0, 37)
+    )
+    for module in modules:
+        if not _matches_module_opening(context, module):
+            continue
+        matching = [
+            signal for signal in module.public_signals
+            if (signal.min_hcp is not None or signal.max_hcp is not None)
+            and _public_signal_matches(context, observed_call, signal)
+        ]
+        selecting = [signal for signal in matching if not signal.dealer_constraint_only]
+        groups = ([selecting] if selecting else []) + [
+            [signal] for signal in matching if signal.dealer_constraint_only
+        ]
+        for group in groups:
+            low = min(signal.min_hcp if signal.min_hcp is not None else 0 for signal in group)
+            high = max(signal.max_hcp if signal.max_hcp is not None else 37 for signal in group)
+            bounds = max(bounds[0], low), min(bounds[1], high)
+    return bounds
+
+
+def _partner_limited_applies(context: DecisionContext) -> bool:
+    standing = next(
+        (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+        None,
+    )
+    return (
+        not context.game_reached
+        and (standing is None or not _is_game_bid(standing))
+        and context.auction_strength not in (
+            AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
+        )
+    )
+
+
+def _limited_hand_response_calls(
+    context: DecisionContext,
+    *,
+    all_possible_fits: bool = False,
+) -> tuple[Call, ...]:
+    suits = (
+        Denomination.HEARTS, Denomination.SPADES,
+        Denomination.CLUBS, Denomination.DIAMONDS,
+    )
+    fits = tuple(
+        suit for suit in suits
+        if (
+            context.fit_states[suit].public is not PublicFitState.FIT_REJECTED
+            if all_possible_fits
+            else context.fit_states[suit].private is PrivateFitState.FIT
+        )
+    )
+    candidates: list[Call] = [PassCall.PASS, Bid(3, Denomination.NOTRUMP)]
+    candidates.extend(Bid(4, suit) for suit in fits if suit in suits[:2])
+    standing = next(
+        (entry for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+        None,
+    )
+    for suit in fits:
+        if (
+            standing is not None
+            and isinstance(standing.call, Bid)
+            and standing.call.denomination is suit
+            and _same_partnership(standing.seat, context.seat)
+            and PassCall.PASS in context.legal_calls
+        ):
+            continue
+        cheapest = next(
+            (Bid(level, suit) for level in range(1, 8)
+             if Bid(level, suit) in context.legal_calls),
+            None,
+        )
+        if cheapest is not None:
+            candidates.append(cheapest)
+    candidates.extend(Bid(5, suit) for suit in fits if suit in suits[2:])
+    return tuple(dict.fromkeys(call for call in candidates if call in context.legal_calls))
+
+
+def _limited_hand_may_select(context: DecisionContext, call: Call) -> bool:
+    if call is PassCall.PASS or call == Bid(3, Denomination.NOTRUMP):
+        return True
+    return (
+        isinstance(call, Bid)
+        and call.denomination is not Denomination.NOTRUMP
+        and context.fit_states[call.denomination].public is not PublicFitState.FIT_REJECTED
+    )
 
 
 def _rule_suit_length_ranges(
@@ -3530,8 +3979,22 @@ def _dealer_call_condition(
 ) -> DealerCallCondition:
     expressions: list[str] = []
     for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        constraint = _public_signal_dealer_condition(
+            tuple(signal for signal in module.public_signals if signal.dealer_constraint_only),
+            module_context,
+            observed_call,
+        )
+        if constraint is not None:
+            expressions.extend(constraint.expressions)
+    for module in modules:
         condition = module.dealer_call_condition(context, observed_call)
-        expressions.extend(condition.expressions)
+        expressions.extend(
+            expression for expression in condition.expressions
+            if expression not in expressions
+        )
         if condition.impossible:
             raise ValueError(
                 f"Call {observed_call!s} is inconsistent with the "

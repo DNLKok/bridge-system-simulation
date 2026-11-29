@@ -119,6 +119,10 @@ runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 
+Suit-length comparisons may specify `other_offset` to add a signed integer to
+the other suit's length before comparing. The optional `other_min_length`
+threshold still applies to that suit's actual, unadjusted length.
+
 Simulation rules can map hypothetical evaluated calls to actual bids with
 `simulated_call_map` and use `simulate_partner_declarer = true` to evaluate
 contract bids from partner's seat. Mapped simulation rules do not change public

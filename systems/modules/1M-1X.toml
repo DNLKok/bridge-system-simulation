@@ -1,0 +1,243 @@
+schema_version = 1
+kind = "module"
+id = "1M-1X"
+version = "1.3.0"
+name = "One major, one-level response"
+
+partner_opening_calls = ["1H", "1S"]
+uncontested_partner_opening = true
+
+[strength_ranges]
+weak_notrump = { min_hcp = 12, max_hcp = 14 }
+very_strong_notrump = { min_hcp = 18, max_hcp = 19 }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4C"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4D"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "2NT"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "3NT"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "2NT"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "3NT"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "3C"
+establishes_game_force = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "3D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "1NT", "PASS"]
+call = "3H"
+establishes_game_force = true
+
+[[rules]]
+id = "one-spade-raise-minimum-four-card-support"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-invitational-four-card-support"
+call = "3S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-void-clubs"
+call = "4C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 }, clubs = { max = 0 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-short-clubs"
+call = "4C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } }, suit = "clubs", max_suit_length = 1, max_suit_hcp = 2 }
+
+[[rules]]
+id = "one-spade-raise-strong-void-diamonds"
+call = "4D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 }, diamonds = { max = 0 } } }
+
+[[rules]]
+id = "one-spade-raise-strong-short-diamonds"
+call = "4D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } }, suit = "diamonds", max_suit_length = 1, max_suit_hcp = 2 }
+
+[[rules]]
+id = "one-spade-raise-strong-four-card-support"
+call = "4S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-raise-minimum-unbalanced-three-card-support"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 14, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 3, max = 3 } } }
+
+[[rules]]
+id = "weak-notrump-after-one-spade"
+call = "1NT"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], strengths = ["weak_notrump"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "very-strong-notrump-after-one-spade"
+call = "2NT"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], strengths = ["very_strong_notrump"], shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { max = 3 } } }
+
+[[rules]]
+id = "one-spade-new-clubs"
+call = "2C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], suit_lengths = { clubs = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-new-diamonds"
+call = "2D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], suit_lengths = { diamonds = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-minimum-six-hearts"
+call = "2H"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 6 }, spades = { max = 2 }, diamonds = { max = 3 }, clubs = { max = 3 } } }
+
+[[rules]]
+id = "one-spade-intermediate-six-hearts"
+call = "3H"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 6 }, spades = { max = 3 }, diamonds = { max = 3 }, clubs = { max = 3 } } }
+
+[[rules]]
+id = "one-spade-strong-six-hearts"
+call = "3NT"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 6 }, spades = { max = 3 }, diamonds = { max = 3 }, clubs = { max = 3 } } }
+
+[[rules]]
+id = "pass-weak-notrump"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], strengths = ["weak_notrump"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "pass-four-spades-five-hearts"
+call = "PASS"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 15, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 5, max = 5 } } }
+
+[[rules]]
+id = "strong-jump-in-clubs"
+call = "3C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } } }
+
+[[rules]]
+id = "strong-jump-in-diamonds"
+call = "3D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 4 } } }
+
+[[rules]]
+id = "strong-jump-in-hearts"
+call = "3H"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "new-clubs"
+call = "2C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } } }
+
+[[rules]]
+id = "new-diamonds"
+call = "2D"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 17, suit_lengths = { diamonds = { min = 4 } } }
+
+[[rules]]
+id = "new-hearts"
+call = "2H"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 17, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "strong-four-card-spades"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 16, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "strong-four-spades-with-long-hearts"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 }, hearts = { min = 5 } } }
+
+[[rules]]
+id = "very-strong-notrump"
+call = "2NT"
+when = { after_opening_calls = ["PASS", "1NT", "PASS"], strengths = ["very_strong_notrump"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "minimum-six-hearts"
+call = "2H"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "minimum-six-spades"
+call = "2S"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "intermediate-six-hearts"
+call = "3H"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "intermediate-six-spades"
+call = "3S"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "strong-six-hearts"
+call = "3NT"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "strong-six-spades"
+call = "3NT"
+when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "new-spades"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1NT", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 4 } } }

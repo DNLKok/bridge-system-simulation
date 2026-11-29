@@ -3,8 +3,10 @@ import unittest
 from pathlib import Path
 
 from bridge_sim.auction_assistant import generate_dealer_script
-from bridge_sim.deals import CardHand, DealerProvider, Vulnerability
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, PassCall, Seat
+from bridge_sim.standard_test import _conditional_dealer_script
+from bridge_sim.systems import DecisionContext, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +40,7 @@ class AuctionAssistantTests(unittest.TestCase):
             "((hcp(north) + spades(north) + hearts(north)) >= 20)",
             script,
         )
+        self.assertIn("(hcp(north) >= 12)", script)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "standard-opening.dealer"
             path.write_text(script, encoding="utf-8")
@@ -46,13 +49,49 @@ class AuctionAssistantTests(unittest.TestCase):
         hand = board.hands[Seat.NORTH]
         spades, hearts, diamonds, clubs = hand.shape
         rule_of_20 = hand.hcp + sum(sorted(hand.shape, reverse=True)[:2])
-        self.assertGreaterEqual(rule_of_20, 20)
+        self.assertTrue(hand.hcp >= 12 or rule_of_20 >= 20)
         self.assertGreaterEqual(spades, 5)
         self.assertFalse(
             (hearts >= 5 and hearts > spades)
             or (diamonds >= 4 and diamonds > spades)
             or (clubs >= 2 and clubs > spades)
         )
+
+    def test_opening_and_pass_dealer_constraints_include_twelve_hcp_exception(self) -> None:
+        system = load_system(STANDARD_OPENINGS_SYSTEM)
+        context = DecisionContext(
+            hand=CardHand(("A72", "764", "AT3", "A864")).profile,
+            auction=(),
+            legal_calls=frozenset({
+                PassCall.PASS,
+                *(Bid(1, denomination) for denomination in Denomination),
+                Bid(2, Denomination.CLUBS),
+                Bid(2, Denomination.NOTRUMP),
+            }),
+            seat=Seat.NORTH,
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+        )
+        for call, cards, accepted in (
+            (Bid(1, Denomination.CLUBS), "SA72, H764, DAT3, CA864", True),
+            (PassCall.PASS, "SA72, H764, DAT3, CA864", False),
+            (Bid(1, Denomination.CLUBS), "SK72, H764, DAT3, CA864", False),
+            (PassCall.PASS, "SK72, H764, DAT3, CA864", True),
+        ):
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                condition = system.dealer_call_condition(context, call)
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "opening.dealer"
+                path.write_text(script, encoding="utf-8")
+                if accepted:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_generates_predeal_and_positive_rule_constraint_for_prior_bid(self) -> None:
         script = generate_dealer_script(
