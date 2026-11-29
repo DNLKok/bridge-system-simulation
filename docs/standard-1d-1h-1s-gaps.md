@@ -2,8 +2,9 @@
 
 Analysis as of 2026-11-29, for
 [standard openings + 2/1 GF](../systems/standard-2-1-gf.toml).
-The audit found **113 distinct first-gap auction sequences** within the scope
-below.
+The original audit found **113 distinct first-gap auction sequences** within
+the scope below. Later gaps exposed by newly defined continuations have not
+been audited.
 
 ## How to read this report
 
@@ -18,8 +19,6 @@ below.
   a row. Asterisks mark branches found only with an initially passed responder;
   daggers mark branches found only with an initially unpassed responder.
 - Simulated bids are listed as possible choices, not as guaranteed winners.
-  Some follow-up gaps are after such a choice of game: the practical action
-  might well be pass, but the system has no explicit rule for it.
 - The search enumerated hand shapes and HCP, including relevant suit-HCP
   distinctions, and approximated compatibility between the two hands. Thus
   the initial list was a set of candidate gaps. Each listed auction was then
@@ -40,52 +39,17 @@ combination of separately observed profiles is a possible physical deal.
 
 | Auction | Missing action |
 |---|---|
-| 1D | Responder, **partial**: 0-5 HCP, fewer than six cards in each major and fewer than four diamonds. The passed-responder search also found a 12-HCP 3=3=3=4 profile, in spades-hearts-diamonds-clubs order. |
-| 1D-2H/2S/2NT/3D | Opener |
+| 1D | Responder, **partial**: a passed hand with 12 HCP and a 3=3=3=4 profile, in spades-hearts-diamonds-clubs order. |
+| 1D-2S/2NT/3D | Opener |
 | 1D-3C † | Opener |
-| 1D-1H; 1S/2C/3NT | Responder |
-| 1D-1S; 2C/2H/3NT | Responder |
-| 1D-1NT; 3NT | Responder |
+| 1D-1H; 1S/2C | Responder |
+| 1D-1S; 2C/2H | Responder |
 
 ### After a raise or jump rebid
 
 | Auction | Missing action |
 |---|---|
-| 1D-1H; 2H-3NT/4H/5C/5D | Opener, after responder's simulation choice |
-| 1D-1S; 2S-3NT/4S/5C/5D | Opener, after responder's simulation choice |
-| 1D-1M; 3D-3NT/4C/5C/5D | Opener, after responder's simulation choice |
-
-### After third-suit invitations
-
-| Auction | Missing action |
-|---|---|
-| 1D-1H; 2D-2H; 3NT/4H/5D | Responder, after opener's simulation choice |
-| 1D-1S; 2D-2S; 3NT/4S/5D | Responder, after opener's simulation choice |
-| 1D-1M; 2D-2NT/3D; 3NT/5D | Responder, after opener's simulation choice |
-
-### After 1D-1NT
-
-| Auction | Missing action |
-|---|---|
-| 1D-1NT; 2H/2S/3C/3D-3NT | Opener |
-| 1D-1NT; 2H/2S-2NT; 3NT | Responder, after opener's simulation choice |
-| 1D-1NT; 2H/2S-3D; 3NT/5D | Responder, after opener's simulation choice |
-| 1D-1NT; 2C-3D; 3NT/5D | Responder, after opener's simulation choice |
-| 1D-1NT; 2D-3D; 3NT/5D † | Responder, after opener's simulation choice |
-| 1D-1NT; 2C-3C; 3NT/5C † | Responder, after opener's simulation choice |
-
-### After XYNT
-
-In each row, opener's last call is a possible simulation choice.
-
-| Auction | Missing action |
-|---|---|
-| 1D-1H; 1NT-2C; 2D-2H; 3NT/4H | Responder |
-| 1D-1S; 1NT-2C; 2D-2S; 3NT/4S | Responder |
-| 1D-1S; 1NT-2C; 2D-2H; 3NT | Responder |
-| 1D-1M; 1NT-2C; 2D-2NT; 3NT | Responder |
-| 1D-1M; 1NT-2C; 2D-3D; 3NT/5D | Responder |
-| 1D-1M; 1NT-2C; 2D-3C; 3NT/5C † | Responder |
+| 1D-1M; 3D-4C | Opener, after responder's simulation choice; 4C is below game. |
 
 ### Passed responder: 1D-2C
 
@@ -98,8 +62,8 @@ to hands for which the preceding decision was defined.
 | 1D-2C; 2D-2NT * | Opener, **partial**: exactly six diamonds and at most two clubs. |
 | 1D-2C; 2H/2S-3C * | Opener |
 | 1D-2C; 2H/2S-2NT * | Opener, **partial**: at most two clubs and at most six diamonds. |
-| 1D-2C; 2NT-3C/3NT * | Opener |
-| 1D-2C; 3C-4C/3NT * | Opener |
+| 1D-2C; 2NT-3C * | Opener |
+| 1D-2C; 3C-4C * | Opener; 4C is below game. |
 | 1D-2C; 2D-3C; 3D * | Responder |
 | 1D-2C; 2D-2NT; 3C/3D * | Responder |
 | 1D-2C; 2H/2S-2NT; 3C * | Responder |
@@ -108,21 +72,25 @@ to hands for which the preceding decision was defined.
 
 | Auction | Missing action |
 |---|---|
-| 1H | Responder, **partial**: 0-5 HCP and at most three hearts, except hands with six or more spades and at most two hearts. |
 | 1H-1S/1NT/2H/2S/3H | Opener |
 | 1H-3C/3D † | Opener |
 | 1H-2C/2D * | Opener |
-| 1H-2NT; 3H-3NT/4H | Opener, after responder's simulation choice |
 
 ## 1S
 
 | Auction | Missing action |
 |---|---|
-| 1S | Responder, **partial**: 0-5 HCP and at most three spades. |
 | 1S-1NT/2S/3S | Opener |
 | 1S-3C/3D/3H † | Opener |
 | 1S-2C/2D/2H * | Opener |
-| 1S-2NT; 3S-3NT/4S | Opener, after responder's simulation choice |
+
+## Solved from the original audit
+
+| Auction | Defined action |
+|---|---|
+| 1D-2H | Opener uses the generic invitation simulation. |
+| 1D/1H/1S | Responder with at most 5 HCP passes if no other response applies. The 12-HCP passed-hand gap after 1D remains. |
+| All original game-level gaps after 1D/1H/1S | The generic game-force continuation decides after the partnership reaches game. Existing higher-priority rules still apply. |
 
 The existing [1M-1X module](../systems/modules/1M-1X.toml) contains
 rebid rules for 1H-1S and 1M-1NT, but is not included in this standard

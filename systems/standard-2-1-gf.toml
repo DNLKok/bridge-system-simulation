@@ -55,6 +55,8 @@ id = "respond-to-invitational-only"
 version = "1.0.0"
 path = "modules/respond-to-invitational-only.toml"
 enabled_auctions = [
+  ["1D", "PASS"],
+  ["1D", "PASS", "2H", "PASS"],
   ["1C", "PASS", "1H", "PASS"],
   ["1C", "PASS", "1H", "PASS", "2H", "PASS"],
   ["1C", "PASS", "1S", "PASS"],
@@ -88,6 +90,7 @@ id = "jump-to-game-in-GF"
 version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"
 game_force_activation_strengths = ["slam_interest"]
+game_force_activation_after_game_openings = ["1D", "1H", "1S"]
 
 [[modules]]
 id = "after-partner-limited-the-hand"

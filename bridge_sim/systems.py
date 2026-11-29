@@ -1012,9 +1012,19 @@ class BiddingModule:
     game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
     allow_opening: bool = False
     enabled_auctions: tuple[tuple[Call, ...], ...] | None = None
+    game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
-        if context.auction_strength in self.game_force_activation_strengths:
+        if (
+            context.auction_strength in self.game_force_activation_strengths
+            or (
+                context.game_reached
+                and self.game_force_activation_after_game_openings
+                and _matches_partner_opening(
+                    context, self.game_force_activation_after_game_openings, True, False,
+                )
+            )
+        ):
             return replace(
                 context,
                 auction_strength=AuctionStrength.GAME_FORCING,
@@ -1357,6 +1367,8 @@ def _load_module_reference(
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
         reference_keys.add("game_force_activation_strengths")
+    if allow_game_force_activation and "game_force_activation_after_game_openings" in reference:
+        reference_keys.add("game_force_activation_after_game_openings")
     if allow_game_force_activation and "enabled_auctions" in reference:
         reference_keys.add("enabled_auctions")
     if allow_game_force_activation and "after_partner_limited_the_hand_auctions" in reference:
@@ -1470,6 +1482,13 @@ def _load_module_reference(
             module,
             game_force_activation_strengths=_parse_auction_strength_set(
                 reference["game_force_activation_strengths"], label,
+            ),
+        )
+    if "game_force_activation_after_game_openings" in reference:
+        module = replace(
+            module,
+            game_force_activation_after_game_openings=_parse_partner_opening_calls(
+                reference["game_force_activation_after_game_openings"],
             ),
         )
     limited_auctions_key = "after_partner_limited_the_hand_auctions"

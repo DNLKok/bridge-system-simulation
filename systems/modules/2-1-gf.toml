@@ -871,6 +871,21 @@ after_opening_calls = ["PASS"]
 min_hcp = 6
 max_hcp = 11
 
+[[rules]]
+id = "pass-weak-one-diamond-response"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls = ["PASS"], max_hcp = 5 }
+
+[[rules]]
+id = "pass-weak-one-heart-response"
+call = "PASS"
+when = { opening_call = "1H", after_opening_calls = ["PASS"], max_hcp = 5 }
+
+[[rules]]
+id = "pass-weak-one-spade-response"
+call = "PASS"
+when = { opening_call = "1S", after_opening_calls = ["PASS"], max_hcp = 5 }
+
 # Opener's rebid after 1D-2C.
 [[rules]]
 id = "one-diamond-two-clubs-rebid-diamonds"

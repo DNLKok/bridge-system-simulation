@@ -473,7 +473,14 @@ major fit, it corrects to a legal major game when available.
 Composite systems can set `game_force_activation_strengths` on a module
 reference to apply this behavior to selected auction strengths only within
 that module; other modules still see the original strength. The standard 2/1 GF
-system uses this setting to activate the continuation for Slam Interest.
+system uses this setting to activate the continuation for Slam Interest. It
+also uses `game_force_activation_after_game_openings` to apply the generic
+continuation once its partnership reaches game after an uncontested 1D, 1H,
+or 1S opening, without changing the public auction strength. Earlier matching
+rules retain priority.
+
+After a 1D, 1H, or 1S opening, a responder with at most 5 HCP passes when
+no higher-priority response applies.
 
 The reusable
 [respond-to-invitational-only module](systems/modules/respond-to-invitational-only.toml)
@@ -484,6 +491,8 @@ it considers pass or 3NT. A public fit is established when the partnership's
 announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
+In the standard 2/1 GF system, it also handles opener's rebid after
+the weak 1D-2H response, which shows at least six hearts and 0-8 HCP.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
 is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),

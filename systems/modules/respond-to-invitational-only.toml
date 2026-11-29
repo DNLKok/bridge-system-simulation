@@ -5,6 +5,12 @@ version = "1.0.0"
 name = "Respond to exactly invitational calls"
 
 [[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS"]
+call = "2H"
+establishes_invitation = true
+
+[[public_signals]]
 opening_call = "1C"
 after_opening_calls = ["PASS", "1D", "PASS", "1H", "PASS"]
 call = "2H"
