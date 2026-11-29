@@ -284,8 +284,6 @@ class TwoNTSystemTests(unittest.TestCase):
         cases = (
             (Bid(4, Denomination.CLUBS), Bid(4, Denomination.HEARTS)),
             (Bid(4, Denomination.DIAMONDS), Bid(4, Denomination.SPADES)),
-            (Bid(4, Denomination.HEARTS), Bid(5, Denomination.CLUBS)),
-            (Bid(4, Denomination.SPADES), Bid(5, Denomination.DIAMONDS)),
         )
         for transfer, expected in cases:
             with self.subTest(transfer=transfer):
@@ -304,6 +302,64 @@ class TwoNTSystemTests(unittest.TestCase):
                     ),
                 )
                 self.assertEqual(self.system.choose_call(context), expected)
+
+    def test_four_level_minor_transfers_simulate_notrump_and_game(self) -> None:
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *self.system.modules),
+            PassCall.PASS,
+        )
+        diamond_hands = {
+            Seat.NORTH: CardHand(("KJ5", "AKQJ", "A632", "K5")),
+            Seat.EAST: CardHand(("AQ96", "T987", "K4", "AQJ")),
+            Seat.SOUTH: CardHand(("T87", "3", "QJT9875", "T9")),
+            Seat.WEST: CardHand(("432", "6542", "", "876432")),
+        }
+        for transfer, minor in (
+            (Denomination.HEARTS, Denomination.CLUBS),
+            (Denomination.SPADES, Denomination.DIAMONDS),
+        ):
+            hands = (
+                {
+                    seat: CardHand((hand.suits[0], hand.suits[1], hand.suits[3], hand.suits[2]))
+                    for seat, hand in diamond_hands.items()
+                }
+                if minor is Denomination.CLUBS else diamond_hands
+            )
+            board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, hands)
+            candidates = (Bid(4, Denomination.NOTRUMP), Bid(5, minor))
+            for winner in candidates:
+                with self.subTest(transfer=transfer, winner=winner):
+                    ratings = tuple(
+                        CallRating(call, 1.0 if call == winner else 0.0)
+                        for call in candidates
+                    )
+                    with patch(
+                        "bridge_sim.model_assistant.rate_candidate_calls",
+                        return_value=ratings,
+                    ) as rate_calls:
+                        result = run_auction(
+                            board, system, opponents, simulation_n=1, simulation_seed=3,
+                        )
+                    rate_calls.assert_called_once()
+                    self.assertEqual(rate_calls.call_args.kwargs["candidates"], candidates)
+                    self.assertEqual(rate_calls.call_args.kwargs["perspective"], Seat.NORTH)
+                    self.assertIsNone(rate_calls.call_args.kwargs["bid_declarer"])
+                    self.assertEqual(result.entries[2].call, Bid(4, transfer))
+                    self.assertEqual(result.entries[4].call, winner)
+                    self.assertIsNotNone(result.contract)
+                    assert result.contract is not None
+                    self.assertEqual(result.contract.declarer, Seat.NORTH)
+                    self.assertEqual(result.contract.denomination, winner.denomination)
+                    self.assertEqual(result.contract.level, winner.level)
+            self.assertEqual(
+                _highest_rated_call(
+                    candidates, tuple(CallRating(call, 0.0) for call in candidates),
+                ),
+                candidates[0],
+            )
 
     def test_opener_simulates_minor_suit_games_after_three_spades(self) -> None:
         candidates = (

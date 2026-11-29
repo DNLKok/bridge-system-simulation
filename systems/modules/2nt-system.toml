@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "2nt-system"
-version = "1.5.0"
+version = "1.6.0"
 name = "2NT System"
 
 partner_opening_calls = ["2NT"]
@@ -121,6 +121,16 @@ establishes_fit = "hearts"
 after_opening_calls = ["PASS", "3C", "PASS", "3D", "PASS", "4D", "PASS"]
 call = "4S"
 establishes_fit = "spades"
+
+[[rules]]
+id = "four-hearts-simulate-clubs-or-notrump"
+evaluate_calls = ["4NT", "5C"]
+when = { after_opening_calls = ["PASS", "4H", "PASS"] }
+
+[[rules]]
+id = "four-spades-simulate-diamonds-or-notrump"
+evaluate_calls = ["4NT", "5D"]
+when = { after_opening_calls = ["PASS", "4S", "PASS"] }
 
 [[rules]]
 id = "three-clubs-opener-five-spades"

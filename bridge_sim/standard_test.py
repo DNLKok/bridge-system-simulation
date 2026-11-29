@@ -16,7 +16,7 @@ from typing import Sequence
 from weasyprint import HTML
 
 from .auction import run_auction
-from .auction_assistant import DEFAULT_GENERATE_LIMIT
+from .auction_assistant import DEFAULT_GENERATE_LIMIT, _deduplicate_dealer_shapes
 from .deals import DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from .dds import TablesPBN4Solver
 from .model import (
@@ -762,7 +762,28 @@ def _conditional_dealer_conditions(
                 raise
             decision = None
         if decision is not None:
-            conditions.extend(decision.expressions)
+            mapped_expressions = tuple(
+                rule.condition.dealer_expression(context.seat)
+                for module in system.modules
+                if _matches_module_opening(context, module)
+                for rule in module.rules
+                if (
+                    rule.evaluate_calls
+                    and entry.call in dict(rule.simulated_call_map).values()
+                    and rule.condition.matches_public_context(context)
+                )
+            )
+            if decision.expressions and mapped_expressions:
+                if all(expression is not None for expression in mapped_expressions):
+                    branches = (
+                        " && ".join(decision.expressions),
+                        *mapped_expressions,
+                    )
+                    conditions.append(
+                        "(" + " || ".join(f"({branch})" for branch in branches) + ")"
+                    )
+            else:
+                conditions.extend(decision.expressions)
         auction.append(entry)
     return tuple(conditions)
 
@@ -775,7 +796,10 @@ def _has_simulation_candidate(
     return any(
         _matches_module_opening(context, module)
         and rule.evaluate_calls
-        and call in rule.preferred_calls
+        and (
+            call in rule.preferred_calls
+            or call in dict(rule.simulated_call_map).values()
+        )
         and rule.condition.matches_public_context(context)
         for module in system.modules
         for rule in module.rules
@@ -800,6 +824,8 @@ def _conditional_dealer_script(
         f"vulnerable {vulnerability_name}",
     ]
     if conditions:
+        shape_definitions, conditions = _deduplicate_dealer_shapes(conditions)
+        lines.extend(shape_definitions)
         condition_names = []
         for index, condition in enumerate(conditions, start=1):
             name = f"conditionalcondition{index}"
@@ -836,7 +862,14 @@ def _matches_prefix_without_simulation(
                 )
             )
         except RuntimeError as error:
-            if "requires a simulation evaluator" in str(error):
+            if any(
+                message in str(error)
+                for message in (
+                    "requires a simulation evaluator.",
+                    "requires a partner-declarer simulation evaluator.",
+                    "requires an opposite-HCP-range simulation evaluator.",
+                )
+            ):
                 return None
             raise
         if call is OutOfBookDecision.OUT_OF_BOOK:

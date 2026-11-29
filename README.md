@@ -99,7 +99,9 @@ the system includes the generic game-force continuation. The four-level
 transfers establish a fit in the announced suit: 4C hearts, 4D spades,
 4H clubs, and 4S diamonds. With no four-card major, 4H/4S show a 7+ card
 minor with 0-9 HCP or a 6+ card minor with 10+ HCP; the slam-interest minor
-responses take priority over 4NT. NT responses reject 5-card majors; a 4-card major
+responses take priority over 4NT. Over 4H or 4S, opener simulates 4NT against
+5C or 5D respectively and bids the winner, favoring 4NT on a tie.
+NT responses reject 5-card majors; a 4-card major
 is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
 the per-suit HCP needed to test this doubleton condition. When both qualify,
@@ -295,6 +297,9 @@ whose system-produced auction matches the configured prefix, runs the
 remaining auction, and uses the same standard dealer/vulnerability rotation and
 PDF layout as the unrestricted test. The report records the requested prefix,
 systems, settings, and the per-board deal-generation seeds.
+Simulation-mapped responses are included as possible prefix matches during
+deal generation and checked against the actual simulated auction afterward;
+this does not change their public descriptions.
 
 To accept any one of several prefixes, use `auction_any` with an array of call
 arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata

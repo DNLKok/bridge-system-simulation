@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 from typing import Sequence
 
@@ -126,14 +127,36 @@ def generate_dealer_script(
             f"// {call_label}: {condition}"
             for call_label, condition in constraints
         )
+        shape_definitions, expressions = _deduplicate_dealer_shapes(
+            tuple(condition for _, condition in constraints)
+        )
+        lines.extend(shape_definitions)
         lines.append(
             "condition "
             + " && ".join(
-                f"({condition})" for _, condition in constraints
+                f"({condition})" for condition in expressions
             )
         )
     lines.extend(("", "action printpbn", ""))
     return "\n".join(lines)
+
+
+def _deduplicate_dealer_shapes(
+    conditions: Sequence[str],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    pattern = re.compile(r"shape\([^()]*\)")
+    matches = [match.group() for condition in conditions for match in pattern.finditer(condition)]
+    if len(matches) <= 32:
+        return (), tuple(conditions)
+    names = {
+        expression: f"conditionalshape{index}"
+        for index, expression in enumerate(dict.fromkeys(matches), start=1)
+    }
+    definitions = tuple(f"{name} = {expression}" for expression, name in names.items())
+    return definitions, tuple(
+        pattern.sub(lambda match: names[match.group()], condition)
+        for condition in conditions
+    )
 
 
 def _auction_conditions(

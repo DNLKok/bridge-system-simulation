@@ -7,7 +7,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from bridge_sim.deals import CardHand, PBNBoard, Vulnerability, parse_pbn
+from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
     AuctionEntry,
     AuctionResult,
@@ -30,6 +30,7 @@ from bridge_sim.standard_test import (
     _conditional_prefix_for_dealer,
     _double_dummy_table_html,
     _load_report_deals,
+    _matches_prefix_without_simulation,
     _render_pdf,
     _report_html,
     _output_filename,
@@ -40,7 +41,7 @@ from bridge_sim.standard_test import (
     load_settings,
     main,
 )
-from bridge_sim.systems import load_system
+from bridge_sim.systems import CompositeBiddingSystem, load_module, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -548,6 +549,58 @@ class StandardTestReportTests(unittest.TestCase):
             load_system(settings.east_west_system),
         )
         self.assertTrue(conditions)
+
+    def test_conditional_conditions_include_mapped_simulated_transfers(self) -> None:
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *load_system(ROOT / "systems/2nt-system.toml").modules),
+            PassCall.PASS,
+        )
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        for bid, suit in (
+            (Bid(3, Denomination.DIAMONDS), "hearts"),
+            (Bid(3, Denomination.HEARTS), "spades"),
+        ):
+            with self.subTest(bid=bid):
+                conditions = _conditional_dealer_conditions(
+                    (
+                        AuctionEntry(Seat.NORTH, Bid(2, Denomination.NOTRUMP)),
+                        AuctionEntry(Seat.EAST, PassCall.PASS),
+                        AuctionEntry(Seat.SOUTH, bid),
+                    ),
+                    Seat.NORTH, Vulnerability.NONE, system, opponents,
+                )
+                response = conditions[-1]
+                self.assertIn("(hcp(south) <= 2)", response)
+                self.assertIn(f"({suit}(south) >= 5)", response)
+                self.assertIn("(hcp(south) >= 3)", response)
+
+    def test_conditional_script_deduplicates_shape_expressions(self) -> None:
+        script = _conditional_dealer_script(
+            Seat.NORTH, Vulnerability.NONE, (" && ".join(
+                ["shape(north, any 4432)"] * 40
+            ),),
+        )
+        self.assertEqual(script.count("shape(north, any 4432)"), 1)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "condition.dealer"
+            path.write_text(script, encoding="utf-8")
+            self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+
+    def test_conditional_prefix_defers_partner_declarer_simulation(self) -> None:
+        system = load_system(ROOT / "systems/2nt-system.toml")
+        board = _statistics_board(1)
+        prefix = (AuctionEntry(Seat.NORTH, Bid(2, Denomination.NOTRUMP)),)
+        with patch.object(
+            CompositeBiddingSystem, "choose_call",
+            side_effect=RuntimeError(
+                "Rule 'weak-hearts' requires a partner-declarer simulation evaluator."
+            ),
+        ):
+            self.assertIsNone(
+                _matches_prefix_without_simulation(board, prefix, system, system)
+            )
 
     def test_settings_reject_advanced_out_of_book_logic(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
