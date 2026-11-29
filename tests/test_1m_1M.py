@@ -103,6 +103,206 @@ class OneMinorOneMajorTests(unittest.TestCase):
                 decision = self.module.choose(context(opening, response, HandProfile(hcp, shape)))
                 self.assertEqual(None if decision is None else str(decision.call), expected)
 
+    def test_one_diamond_one_heart_one_spade_responder_priorities(self) -> None:
+        cases = (
+            (6, (4, 5, 2, 2), None, "2S"),
+            (9, (4, 6, 2, 1), None, "2S"),
+            (10, (4, 5, 2, 2), None, "3S"),
+            (11, (4, 5, 2, 2), None, "3S"),
+            (12, (4, 5, 3, 1), (4, 5, 1, 2), "4C"),
+            (12, (4, 5, 3, 1), (4, 4, 1, 3), "2C"),
+            (12, (4, 5, 4, 0), (4, 5, 3, 0), "4C"),
+            (12, (4, 5, 2, 2), None, "2C"),
+            (9, (2, 6, 3, 2), None, "2H"),
+            (11, (2, 6, 3, 2), None, "2H"),
+            (8, (2, 6, 3, 2), None, "2D"),
+            (10, (2, 5, 3, 3), None, "3D"),
+            (11, (2, 5, 3, 3), None, "3D"),
+            (10, (3, 5, 2, 3), None, "2NT"),
+            (11, (3, 5, 2, 3), None, "2NT"),
+            (6, (2, 5, 3, 3), None, "2D"),
+            (9, (2, 5, 3, 3), None, "2D"),
+            (6, (3, 5, 2, 3), None, "1NT"),
+            (9, (3, 5, 2, 3), None, "1NT"),
+            (12, (2, 6, 3, 2), None, "2C"),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for hcp, shape, suit_hcp, expected in cases:
+                with self.subTest(system=system_name, hcp=hcp, shape=shape, suit_hcp=suit_hcp):
+                    base = context("1D", "1H", HandProfile(hcp, shape, suit_hcp))
+                    responder = replace(
+                        base,
+                        auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                                 AuctionEntry(Seat.EAST, PassCall.PASS)),
+                        seat=Seat.SOUTH,
+                        legal_calls=_legal_calls(bid("1S"), Seat.NORTH, 1, Seat.SOUTH),
+                    )
+                    self.assertEqual(system.choose_call(responder), bid(expected))
+
+    def test_one_diamond_one_heart_one_spade_invitations(self) -> None:
+        cases = (
+            (8, (4, 5, 2, 2), "2S", (4, 2, 5, 2), ("PASS", "4S")),
+            (10, (4, 5, 2, 2), "3S", (4, 2, 5, 2), ("PASS", "4S")),
+            (9, (2, 6, 3, 2), "2H", (4, 2, 5, 2), ("PASS", "4H")),
+            (10, (2, 5, 3, 3), "3D", (4, 2, 5, 2), ("PASS", "5D", "3NT")),
+            (10, (3, 5, 2, 3), "2NT", (4, 2, 5, 2), ("PASS", "3NT")),
+            (8, (2, 5, 3, 3), "2D", (4, 2, 5, 2), ("PASS", "5D", "3NT")),
+            (8, (3, 5, 2, 3), "1NT", (4, 2, 5, 2), ("PASS", "3NT")),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for hcp, shape, call, opener_shape, expected in cases:
+                for passed in (False, True):
+                    with self.subTest(system=system_name, call=call, passed=passed):
+                        base = context("1D", "1H", HandProfile(hcp, shape))
+                        prefix = ((AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                                   AuctionEntry(Seat.WEST, PassCall.PASS)) if passed else ())
+                        responder = replace(
+                            base, auction=(*prefix, *base.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                                           AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            seat=Seat.SOUTH, dealer=Seat.SOUTH if passed else Seat.NORTH,
+                            legal_calls=_legal_calls(bid("1S"), Seat.NORTH, 1, Seat.SOUTH),
+                        )
+                        self.assertEqual(system.choose_call(responder), bid(call))
+                        seen: list[tuple[str, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.append(tuple(str(candidate) for candidate in candidates))
+                            return candidates[-1]
+
+                        opener = replace(
+                            responder, hand=HandProfile(16, opener_shape),
+                            auction=(*responder.auction, AuctionEntry(Seat.SOUTH, bid(call)),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS)),
+                            seat=Seat.NORTH, legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
+                            simulation_evaluator=evaluate,
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertTrue(state.invitation)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                        if call in ("2S", "3S"):
+                            self.assertEqual(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
+                        self.assertEqual(str(system.choose_call(opener)), expected[-1])
+                        self.assertEqual(seen, [expected])
+
+    def test_one_diamond_one_heart_one_spade_game_force(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            generic = next(module for module in system.modules if module.module_id == "jump-to-game-in-GF")
+            for shape, call in (
+                ((5, 2, 6, 0), "2S"),
+                ((4, 3, 6, 0), "2H"),
+                ((4, 1, 6, 2), "2D"),
+                ((4, 0, 5, 4), "3C"),
+                ((4, 2, 5, 2), "2NT"),
+            ):
+                with self.subTest(system=system_name, shape=shape):
+                    base = context("1D", "1H", HandProfile(16, shape))
+                    self.assertEqual(system.choose_call(base), bid("1S"))
+                    opener = replace(
+                        base, auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                                       AuctionEntry(Seat.EAST, PassCall.PASS),
+                                       AuctionEntry(Seat.SOUTH, bid("2C")),
+                                       AuctionEntry(Seat.WEST, PassCall.PASS)),
+                        legal_calls=_legal_calls(bid("2C"), Seat.SOUTH, 1, Seat.NORTH),
+                    )
+                    state = _context_with_public_signals(opener, system.modules, system.fallback)
+                    self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                    self.assertEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 0)
+                    self.assertEqual(system.choose_call(opener), bid(call))
+                    responder = replace(
+                        opener, hand=HandProfile(12, (2, 5, 4, 2)), seat=Seat.SOUTH,
+                        auction=(*opener.auction, AuctionEntry(Seat.NORTH, bid(call)),
+                                 AuctionEntry(Seat.EAST, PassCall.PASS)),
+                        legal_calls=_legal_calls(bid(call), Seat.NORTH, 1, Seat.SOUTH),
+                        simulation_evaluator=lambda candidates: candidates[-1],
+                    )
+                    responder_state = _context_with_public_signals(responder, system.modules, system.fallback)
+                    if call == "2S":
+                        self.assertGreaterEqual(
+                            responder_state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 6,
+                        )
+                    if call == "3C":
+                        for suit, length in zip(
+                            (Denomination.SPADES, Denomination.HEARTS,
+                             Denomination.DIAMONDS, Denomination.CLUBS),
+                            shape, strict=True,
+                        ):
+                            known = responder_state.fit_states[suit].partner_length
+                            self.assertEqual((known.minimum, known.maximum), (length, length))
+                    decision = generic.choose(responder_state)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(system.choose_call(responder), decision.call)
+
+            splinter = replace(
+                context("1D", "1H", HandProfile(16, (4, 2, 5, 2))),
+                auction=(AuctionEntry(Seat.NORTH, bid("1D")), AuctionEntry(Seat.EAST, PassCall.PASS),
+                         AuctionEntry(Seat.SOUTH, bid("1H")), AuctionEntry(Seat.WEST, PassCall.PASS),
+                         AuctionEntry(Seat.NORTH, bid("1S")), AuctionEntry(Seat.EAST, PassCall.PASS),
+                         AuctionEntry(Seat.SOUTH, bid("4C")), AuctionEntry(Seat.WEST, PassCall.PASS)),
+                legal_calls=_legal_calls(bid("4C"), Seat.SOUTH, 1, Seat.NORTH),
+            )
+            state = _context_with_public_signals(splinter, system.modules, system.fallback)
+            self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+            self.assertEqual(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
+            self.assertEqual(system.choose_call(splinter), bid("4S"))
+
+    def test_one_diamond_one_heart_one_spade_scope_and_rebid_priority(self) -> None:
+        base = context("1D", "1H", HandProfile(16, (5, 3, 5, 0)))
+        opener = replace(
+            base, auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                           AuctionEntry(Seat.EAST, PassCall.PASS),
+                           AuctionEntry(Seat.SOUTH, bid("2C")),
+                           AuctionEntry(Seat.WEST, PassCall.PASS)),
+            legal_calls=_legal_calls(bid("2C"), Seat.SOUTH, 1, Seat.NORTH),
+        )
+        decision = self.module.choose(opener)
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.call, bid("2S"))
+
+        for opening, opponent in (("1C", PassCall.PASS), ("1D", DoubleCall.DOUBLE)):
+            with self.subTest(opening=opening, opponent=opponent):
+                initial = context(opening, "1H", HandProfile(10, (4, 5, 2, 2)))
+                responder = replace(
+                    initial, auction=(*initial.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                                      AuctionEntry(Seat.EAST, opponent)),
+                    seat=Seat.SOUTH,
+                    legal_calls=_legal_calls(bid("1S"), Seat.NORTH, 1, Seat.SOUTH),
+                )
+                self.assertIsNone(self.module.choose(responder))
+
+    def test_one_diamond_one_heart_one_spade_dealer_splinter_priority(self) -> None:
+        base = context("1D", "1H", HandProfile(12, (4, 5, 3, 1), (4, 5, 1, 2)))
+        responder = replace(
+            base, auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("1S")),
+                           AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH, legal_calls=_legal_calls(bid("1S"), Seat.NORTH, 1, Seat.SOUTH),
+        )
+        for call, cards, expected in (
+            ("4C", "SAKQJ, HAKQJ9, D987, C2", True),
+            ("2C", "SAKQJ, HAKQJ9, D987, C2", False),
+            ("4C", "SAKQJ, HAKQJ9, D987, CK", False),
+            ("2C", "SAKQJ, HAKQJ9, D987, CK", True),
+        ):
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                condition = self.module.dealer_call_condition(responder, bid(call))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal south {cards}",
+                )
+                path = Path(directory) / "diamond-heart-spade.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_responder_after_three_of_opening_minor(self) -> None:
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)

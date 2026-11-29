@@ -265,6 +265,17 @@ includes this module before the generic game-force continuation.
 After 1X-1M; 2M, responder uses the generic invitation simulation. The raise
 shows at least three-card support; a major fit is confirmed only when the
 known suit lengths total at least eight.
+After 1D-1H; 1S, responder with four spades raises to 2S with 6-9 HCP or
+3S with 10-11, both invitational and establishing a spade fit. With 12+ and
+four spades, 4C is a game-forcing spade-fit splinter with at most one club
+and at most 2 club HCP. Without four spades, responder bids invitational 2H
+with 9-11 and six hearts, 3D with 10-11 and three diamonds, 2NT with 10-11,
+2D with 6-9 and three diamonds, or 1NT with 6-9, in that order. Other hands
+with 12+ bid artificial game-forcing 2C. Over 2C, opener bids 2S with five
+spades, 2H with three hearts, 2D with six diamonds, 3C with four clubs, or
+2NT otherwise, in that order. The 2S rebid also implies at least six diamonds,
+and 3C shows 4=0=5=4. The generic game-force continuation follows
+these rebids and the 4C splinter; invitations use the invitation simulation.
 After 1m-1M; 3m, responder with 8+ HCP and six cards in the major bids 3M.
 Otherwise, after a 1S response, 8+ HCP with at least five spades and four
 hearts bids 3H. Both bids are game-forcing and show the specified lengths;
