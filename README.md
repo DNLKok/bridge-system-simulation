@@ -239,8 +239,9 @@ With a four-card major and a five-card minor, responder otherwise bids the
 minor at the three level, rejecting major fits. After a 1D opening, 3D also
 shows a fit with four or more diamonds. With game values and no more specific
 bid, responder bids 3NT. Other game-forcing continuations use generic logic;
-generic slam exploration is not yet implemented. XYNT is not included in an
-existing system manifest.
+generic slam exploration is not yet implemented. The standard 2/1 GF system
+includes XYNT before the generic game-force continuation; the module also
+recognizes 1H-1S; 1NT if that auction occurs.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
@@ -441,7 +442,7 @@ other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
 openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor,
-1m-1M rebids, and the generic game-force continuation.
+1m-1M rebids, XYNT, and the generic game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and

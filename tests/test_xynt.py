@@ -71,6 +71,51 @@ class XYNTTests(unittest.TestCase):
         decision = self.module.choose(context(calls, hand))
         self.assertEqual(None if decision is None else str(decision.call), expected)
 
+    def test_standard_system_enables_minor_auction_continuations(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
+        for opening in ("1C", "1D"):
+            for response, weak_shape, invite_shape in (
+                ("1H", (2, 5, 3, 3), (3, 4, 3, 3)),
+                ("1S", (5, 2, 3, 3), (4, 3, 3, 3)),
+            ):
+                initial = prefix(opening, response)
+                for hcp, shape, expected in (
+                    (8, weak_shape, "2H" if response == "1H" else "2S"),
+                    (11, invite_shape, "2C"),
+                    (12, weak_shape, "2D"),
+                ):
+                    with self.subTest(opening=opening, response=response, hcp=hcp):
+                        self.assertEqual(
+                            str(system.choose_call(context(initial, HandProfile(hcp, shape)))),
+                            expected,
+                        )
+                relay = (*initial, bid("2C"), PassCall.PASS)
+                with self.subTest(opening=opening, response=response, relay=True):
+                    self.assertEqual(
+                        str(system.choose_call(context(relay, HandProfile(12, (2, 3, 5, 3))))),
+                        "2D",
+                    )
+                game_force = (*initial, bid("2D"), PassCall.PASS)
+                state = _context_with_public_signals(
+                    context(game_force, HandProfile(12, (2, 3, 5, 3))), system.modules,
+                )
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_standard_system_runs_diamond_xynt_auction(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
+        deal = Deal({
+            Seat.NORTH: HandProfile(12, (2, 3, 5, 3)),
+            Seat.EAST: HandProfile(10, (4, 3, 2, 4)),
+            Seat.SOUTH: HandProfile(8, (5, 2, 4, 2)),
+            Seat.WEST: HandProfile(10, (2, 5, 2, 4)),
+        })
+        result = run_auction(deal, system, load_system(ROOT / "systems" / "always-pass.toml"))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1D", "PASS", "1S", "PASS", "1NT", "PASS", "2S",
+             "PASS", "PASS", "PASS"),
+        )
+
     def test_weak_responder_priorities_and_strength_boundaries(self) -> None:
         cases = (
             ("1H", "1S", 9, (5, 4, 2, 2), "2S"),
