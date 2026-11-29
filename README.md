@@ -395,8 +395,10 @@ cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
 The [standard openings module](systems/modules/standard-openings.toml) opens
-when HCP plus the lengths of the two longest suits total at least 20, then
-handles balanced notrump and strong openings before choosing a longest-suit
+with at least 12 HCP or when HCP plus the lengths of the two longest suits
+total at least 20. The `min_rule_of_20` condition applies this same 12-HCP
+alternative in both bidding and Dealer constraints. The module handles
+balanced notrump and strong openings before choosing a longest-suit
 1-level opening. Balanced 12-14 or 18-19 HCP hands with a five-card suit
 open that suit at the one level; without a five-card suit they open 1C.
 Balanced 15-17 HCP hands open 1NT, including with a five-card suit.

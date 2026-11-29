@@ -299,7 +299,13 @@ when = { min_hcp = 5 }
         system = load_system(STANDARD_OPENINGS_SYSTEM)
         legal_calls = _standard_opening_legal_calls()
         cases = (
-            (HandProfile(12, (4, 3, 3, 3)), PassCall.PASS),
+            (HandProfile(12, (4, 3, 3, 3)), Bid(1, Denomination.CLUBS)),
+            (HandProfile(12, (3, 4, 3, 3)), Bid(1, Denomination.CLUBS)),
+            (HandProfile(12, (3, 3, 4, 3)), Bid(1, Denomination.CLUBS)),
+            (HandProfile(12, (3, 3, 3, 4)), Bid(1, Denomination.CLUBS)),
+            (HandProfile(11, (4, 3, 3, 3)), PassCall.PASS),
+            (HandProfile(11, (5, 4, 2, 2)), Bid(1, Denomination.SPADES)),
+            (HandProfile(10, (5, 4, 2, 2)), PassCall.PASS),
             (HandProfile(12, (4, 4, 3, 2)), Bid(1, Denomination.CLUBS)),
             (HandProfile(12, (5, 3, 3, 2)), Bid(1, Denomination.SPADES)),
             (HandProfile(14, (3, 5, 2, 3)), Bid(1, Denomination.HEARTS)),

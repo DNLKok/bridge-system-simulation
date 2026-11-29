@@ -194,7 +194,10 @@ class RuleCondition:
             return False
         if self.min_rule_of_20 is not None:
             top_two_suits = sorted(context.hand.shape, reverse=True)[:2]
-            if context.hand.hcp + sum(top_two_suits) < self.min_rule_of_20:
+            if (
+                context.hand.hcp < 12
+                and context.hand.hcp + sum(top_two_suits) < self.min_rule_of_20
+            ):
                 return False
         if self.shapes is not None and context.hand.canonical_shape not in self.shapes:
             return False
@@ -417,7 +420,7 @@ class RuleCondition:
             expressions.append("(" + " || ".join(range_expressions) + ")")
         if self.min_rule_of_20 is not None:
             expressions.append(
-                "("
+                f"((hcp({seat_name}) >= 12) || "
                 + " || ".join(
                     f"((hcp({seat_name}) + {_SUIT_NAMES[first]}({seat_name}) + "
                     f"{_SUIT_NAMES[second]}({seat_name})) >= "
