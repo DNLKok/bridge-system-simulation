@@ -1235,13 +1235,15 @@ def _load_module(
     raw_imports = config.get("imports", [])
     if not isinstance(raw_imports, list):
         raise ValueError("Module imports must be an array of tables.")
-    imported_ids: set[str] = set()
+    imported_ids: set[tuple[str, str]] = set()
     for index, reference in enumerate(raw_imports):
         imported = _load_module_reference(
             reference, module_path, f"Module import {index}", loading_paths,
             strength_overrides=strength_overrides,
         )
-        if imported.module_id in imported_ids:
+        import_prefix = reference.get("rule_id_prefix", "") if isinstance(reference, dict) else ""
+        import_key = (imported.module_id, import_prefix)
+        if import_key in imported_ids:
             raise ValueError(f"Module imports {imported.module_id!r} more than once.")
         if (
             imported.opponent_opening_calls != opening_calls
@@ -1262,7 +1264,7 @@ def _load_module(
             )
         rules.extend(imported.rules)
         public_signals.extend(imported.public_signals)
-        imported_ids.add(imported.module_id)
+        imported_ids.add(import_key)
     if not rules and not public_signals:
         raise ValueError("A module must define at least one rule or public signal.")
     rule_ids = [rule.rule_id for rule in rules]
@@ -1312,7 +1314,7 @@ def _load_module_reference(
         reference_keys.update(
             key for key in (
                 "strength_ranges", "after_opening_prefix",
-                "partner_opening_calls", "rule_hcp_ranges",
+                "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -1413,6 +1415,14 @@ def _load_module_reference(
                 for signal in module.public_signals
             ),
         )
+    if "rule_id_prefix" in reference:
+        rule_id_prefix = reference["rule_id_prefix"]
+        if not isinstance(rule_id_prefix, str) or not rule_id_prefix.strip():
+            raise ValueError(f"{label} rule_id_prefix must be a non-empty string.")
+        module = replace(module, rules=tuple(
+            replace(rule, rule_id=rule_id_prefix + rule.rule_id)
+            for rule in module.rules
+        ))
     if "game_force_activation_strengths" in reference:
         module = replace(
             module,

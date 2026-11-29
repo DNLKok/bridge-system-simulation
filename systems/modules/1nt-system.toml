@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "1nt-system"
-version = "1.5.0"
+version = "1.6.0"
 name = "1NT System"
 
 partner_opening_calls = ["1NT"]
@@ -29,9 +29,12 @@ rule_order = [
     "2c-weak-with-four-spades-and-five-hearts",
     "2h-with-five-card-spades",
     "2d-with-five-card-hearts",
+    "weak-six-diamonds-transfer",
+    "weak-pass-without-another-response",
     "opener-bids-three-spades-over-two-hearts-15-hcp-with-four-plus-spades",
     "opener-bids-two-notrump-over-two-hearts-16-17-hcp-with-four-plus-spades",
     "opener-relays-two-hearts-to-two-spades",
+    "weak-responder-passes-spade-transfer",
     "responder-bids-three-hearts-over-opener-two-notrump-after-two-hearts",
     "opener-completes-two-hearts-transfer-after-two-notrump",
     "simulate-three-or-four-spades-after-direct-spade-fit",
@@ -52,6 +55,7 @@ rule_order = [
     "opener-bids-three-hearts-over-two-diamonds-15-hcp-with-four-plus-hearts",
     "opener-bids-two-notrump-over-two-diamonds-16-17-hcp-with-four-plus-hearts",
     "opener-relays-two-diamonds-to-two-hearts",
+    "weak-responder-passes-heart-transfer",
     "responder-bids-three-diamonds-over-opener-two-notrump-after-two-diamonds",
     "opener-completes-two-diamonds-transfer-after-two-notrump",
     "simulate-three-or-four-hearts-after-direct-heart-fit",
@@ -71,6 +75,7 @@ rule_order = [
     "slam-responder-shows-spade-shortage-over-two-hearts",
     "slam-responder-bids-four-hearts-without-shortage-over-two-hearts",
     "simulate-continuation-over-invitational-two-spades",
+    "responder-passes-after-invitational-two-spades",
     "opener-completes-spade-transfer",
     "responder-passes-spade-transfer-completion",
     "opener-completes-heart-transfer",
@@ -78,6 +83,7 @@ rule_order = [
     "opener-passes-three-notrump-response",
     "opener-passes-fifteen-over-two-notrump",
     "opener-raises-sixteen-seventeen-over-two-notrump",
+    "responder-passes-after-two-notrump-acceptance",
     "simulate-over-three-spades",
     "simulate-over-three-hearts",
     "simulate-three-notrump-versus-three-diamonds",
@@ -115,6 +121,7 @@ rule_order = [
     "weak-diamond-response-stayman-hand-passes-over-two-diamonds",
     "weak-responder-shows-hearts-over-stayman-two-diamonds",
     "weak-responder-shows-spades-over-stayman-two-diamonds",
+    "opener-passes-stayman-major-signoff",
     "invitational-responder-bids-two-notrump-with-four-card-major-over-stayman-two-diamonds",
     "invitational-responder-bids-two-notrump-with-four-card-heart-over-stayman-two-diamonds",
     "gf-or-slam-responder-shows-clubs-with-four-hearts-over-stayman-two-diamonds",
@@ -188,6 +195,68 @@ establishes_invitation = true
 GF = { min_hcp = 9, max_hcp = 14 }
 Invitational = { min_hcp = 8, max_hcp = 8 }
 Weak = { min_hcp = 0, max_hcp = 7 }
+
+[[rules]]
+id = "weak-six-diamonds-transfer"
+call = "3C"
+when = { after_opening_calls = ["PASS"], strengths = ["Weak"], suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "weak-pass-without-another-response"
+call = "PASS"
+when = { after_opening_calls = ["PASS"], strengths = ["Weak"] }
+
+[[rules]]
+id = "weak-responder-passes-spade-transfer"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "2H", "PASS", "2S", "PASS"], ["PASS", "2H", "PASS", "3S", "PASS"], ["PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS", "3S", "PASS"]], strengths = ["Weak"] }
+
+[[rules]]
+id = "weak-responder-passes-heart-transfer"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "2D", "PASS", "2H", "PASS"], ["PASS", "2D", "PASS", "3H", "PASS"], ["PASS", "2D", "PASS", "2NT", "PASS", "3D", "PASS", "3H", "PASS"]], strengths = ["Weak"] }
+
+[[rules]]
+id = "opener-passes-stayman-major-signoff"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"], ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"]] }
+
+[[rules]]
+id = "responder-passes-after-two-notrump-acceptance"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "2NT", "PASS", "3NT", "PASS"] }
+
+[[rules]]
+id = "responder-passes-after-invitational-two-spades"
+call = "PASS"
+when = { after_opening_calls_any = [
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "4C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "4D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "4H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "4S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "4NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "5C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "5D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "5H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "5S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "5NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "6C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "6D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "6H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "6S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "6NT", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "7C", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "7D", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "7H", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "7S", "PASS"],
+  ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "7NT", "PASS"],
+] }
 
 [[rules]]
 id = "3nt-gf-or-slam-interest-without-four-card-major"

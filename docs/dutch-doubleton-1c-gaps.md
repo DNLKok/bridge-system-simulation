@@ -2,7 +2,9 @@
 
 Analysis as of 2026-11-29.
 
-There are **70 distinct first-gap auctions**. Opponents pass throughout; a
+The original audit found **70 distinct first-gap auctions**. The unresolved
+rows below retain that audit's scope; later gaps exposed by newly defined
+continuations have not been audited. Opponents pass throughout; a
 fallback pass counts as undefined, even after game. Each branch stops at its
 first gap.
 
@@ -13,7 +15,7 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Missing action |
 |---|---|
-| 1C-2D/2H/2S/2NT/3C | Opener |
+| 1C-2D/2H/2S | Opener |
 | 1C-1NT; 2C | Responder; unpassed, 9-11 HCP with at least five clubs. Opener chose 2C in the simulation. |
 
 ## After 1C-1H or 1S
@@ -35,30 +37,31 @@ under the applicable XYNT rules.
 | 1C-1D; 2C/2D/2NT/3C | Responder |
 | 1C-1D; 1H-1NT/2C/2D/2H | Opener |
 | 1C-1D; 1S-1NT/2C/2D/2S/2NT/3S | Opener |
-| 1C-1D; 1H-1S; 1NT/2C/2D/2H/2S | Responder |
+| 1C-1D; 1H-1S; 2C/2D/2H/2S | Responder |
 
 ## After 1C-1D; 1NT
 
 | Auction | Missing action |
 |---|---|
-| 1C-1D; 1NT | Some weak responder hands, detailed below |
-| 1C-1D; 1NT-2D; 2H | Responder with 0-5 HCP |
-| 1C-1D; 1NT-2H; 2S | Responder with 0-5 HCP |
-| 1C-1D; 1NT-2NT; 3NT | Responder with 6 HCP |
-| 1C-1D; 1NT-2C; 2D-2H/2S/2NT | Opener, 18-19 balanced |
+| 1C-1D; 1NT-2C; 2D-2NT | Opener, 18-19 balanced |
 | 1C-1D; 1NT-2C; 2H-2S/3H | Opener, 18-19 balanced |
 | 1C-1D; 1NT-2C; 2S-2NT | Opener, 18-19 balanced |
 | 1C-1D; 1NT-2D; 2H-2NT | Opener, 18-19 balanced |
 | 1C-1D; 1NT-2H; 2S-2NT | Opener, 18-19 balanced |
-| 1C-1D; 1NT-2D; 2H-2S; 2NT/3H/3NT/4H/4S | Responder with 6 HCP, four spades and five hearts; opener's last call is a simulation choice |
 
-For the first row, the missing hands have **0-5 HCP**, at most four cards in
-each major, and either:
+## Solved from the original audit
 
-- at most five diamonds and at least two clubs; or
-- six or more diamonds and a four-card major.
-
-They must also qualify for the original 1D response.
+| Auction | Defined action |
+|---|---|
+| 1C-2NT | Opener bids 3C; responder passes. |
+| 1C-3C | Opener simulates pass, 3NT and 5C. |
+| 1C-1D; 1H-1S; 1NT | Responder uses the adapted 1NT structure; later continuations have not been audited. |
+| 1C-1D; 1NT | Weak responder hands without another action pass; weak hands with a four-card major and six diamonds transfer to diamonds and pass the relay. |
+| 1C-1D; 1NT-2D; 2H | Weak responder passes. |
+| 1C-1D; 1NT-2H; 2S | Weak responder passes. |
+| 1C-1D; 1NT-2NT; 3NT | Responder passes. |
+| 1C-1D; 1NT-2C; 2D-2H/2S | Opener passes. |
+| 1C-1D; 1NT-2D; 2H-2S; any opener bid | Responder passes. |
 
 **Scope:** standard openings, [Dutch Doubleton](../systems/modules/dutch-doubleton.toml),
 inverted minor, 1m-1M, XYNT and the generic GF continuation. Both passed and

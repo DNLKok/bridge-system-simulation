@@ -100,6 +100,9 @@ and its imports, and override individual rules' HCP bounds with
 specify both `partner_opening_calls` and `after_opening_prefix`; the prefix
 includes the intervening calls through the bid replacing the imported opening.
 Its rules and public signals are then scoped to that full auction.
+To import the same module more than once, use distinct `rule_id_prefix`
+strings to namespace the imported rule IDs. HCP overrides refer to the
+original IDs; a `rule_order` in the importing module uses the prefixed IDs.
 Modules with `partner_opening_calls` may also set `allow_opening = true` to
 apply their rules when the auction contains only passes; imported rules must
 then require an opening auction.
@@ -167,6 +170,8 @@ Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
 simulates passing 1NT against rebidding 2C; neither choice establishes a game
 force. With 14+ HCP, opener establishes a game force: bid 2NT when balanced,
 otherwise the cheapest unbid four-card suit, or 3C if none is available.
+After 1C-2NT, opener bids 3C and responder passes. After 1C-3C, opener
+simulates passing, 3NT and 5C.
 After 1C-1D, opener bids 1H with 12-14 balanced or unbalanced four-card hearts,
 otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
@@ -190,7 +195,9 @@ three spades, four hearts and five clubs, bids 2C with at most 15 or 2H with
 After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 0-5 weak, 6 invitational, 7-11 game-forcing and 12+ slam interest. Opener is
 minimum with 18 HCP and maximum with 19 for its invitation and super-accept
-rules. Later game-forcing continuations use generic logic. Dutch Doubleton is
+rules. After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
+invitational, 12-17 game-forcing and 18+ slam interest; opener is minimum
+with 12 HCP and maximum with 13-14. Later game-forcing continuations use generic logic. Dutch Doubleton is
 not included in an existing system manifest.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
@@ -354,6 +361,12 @@ and 3♠ are evaluated with sampled deals and double-dummy scores against par.
 Over a 2♦ or 2♥ transfer, opener's 2NT rebid with 16-17 HCP and 3M rebid with
 15 HCP require at least four cards in the transferred major and exclude 4333
 hands.
+Weak hands without another response pass. With six or more diamonds and a
+four-card major, a weak responder transfers with 3C and passes 3D; an
+applicable five-card-major transfer retains priority. Weak responders also
+pass accepted Jacoby transfers. Responder passes after a 2NT invitation is
+accepted with 3NT, and after 2D-2H-2S and any opener bid. Opener passes
+after 2C-2D-2H or 2C-2D-2S.
 After 2♥ and 2♦, the opener's major-suit fit responses and the responder's
 continuations are specified, with game choices evaluated by simulation.
 On the GF minor rebids after these transfers, opener shows a three-card major

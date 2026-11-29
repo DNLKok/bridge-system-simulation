@@ -1,6 +1,8 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Sequence
 
 from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
@@ -165,7 +167,7 @@ partner_opening_calls = ["1C"]
 uncontested_partner_opening = true
 [[imports]]
 id = "1nt-system"
-version = "1.5.0"
+version = "1.6.0"
 path = "{module_path}"
 '''
         cases = (
@@ -173,6 +175,8 @@ path = "{module_path}"
             ('partner_opening_calls = ["1C"]\nafter_opening_prefix = ["PASS", "1D"]', "cannot adapt"),
             ('strength_ranges = { Unknown = { min_hcp = 1 } }', "lacks overridden"),
             ('rule_hcp_ranges = { unknown = { min_hcp = 1 } }', "unknown rules"),
+            ('rule_id_prefix = ""', "non-empty string"),
+            ('rule_id_prefix = 42', "non-empty string"),
         )
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "parent.toml"
@@ -181,6 +185,119 @@ path = "{module_path}"
                     path.write_text(parent + extra + "\n", encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, error):
                         load_module(path)
+            adapted = parent + 'partner_opening_calls = ["1C"]\nafter_opening_prefix = ["PASS", "1D", "PASS", "1NT"]\n'
+            repeated = adapted[adapted.index("[[imports]]"):]
+            path.write_text(adapted + repeated, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "more than once"):
+                load_module(path)
+            path.write_text(
+                adapted + 'rule_id_prefix = "same-"\n'
+                + repeated + 'rule_id_prefix = "same-"\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "more than once"):
+                load_module(path)
+
+    def test_direct_club_raises(self) -> None:
+        for passed in (False, True):
+            before = (PassCall.PASS, PassCall.PASS) if passed else ()
+            for hcp in (12, 19):
+                for response, expected in (("2NT", "3C"), ("3C", "5C")):
+                    calls = (*before, bid("1C"), PassCall.PASS, bid(response), PassCall.PASS)
+                    ctx = context(calls, HandProfile(hcp, (3, 3, 3, 4)))
+                    candidates: list[tuple[str, ...]] = []
+                    def evaluate(options: Sequence[Call]) -> Call:
+                        choices = tuple(options)
+                        candidates.append(tuple(str(call) for call in choices))
+                        return choices[-1]
+                    decision = self.module.choose(replace(ctx, simulation_evaluator=evaluate))
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), expected)
+                    if response == "3C":
+                        self.assertEqual(candidates, [("PASS", "3NT", "5C")])
+            calls = (*before, bid("1C"), PassCall.PASS, bid("2NT"), PassCall.PASS, bid("3C"), PassCall.PASS)
+            self.assert_decision(calls, 0, (1, 2, 4, 6), "PASS")
+
+    def test_reused_notrump_boundaries_and_continuations(self) -> None:
+        original = load_module(ROOT / "systems/modules/1nt-system.toml")
+        for passed in (False, True):
+            earlier = (PassCall.PASS, PassCall.PASS) if passed else ()
+            opening = (*earlier, bid("1NT"), PassCall.PASS)
+            for module, initial, weak, invite, slam, minimum, maximum in (
+                (original, opening, 7, 8, 15, 15, 16),
+                (self.module, sequence("1NT", passed=passed), 5, 6, 12, 18, 19),
+                (self.module, sequence("1H", "1S", "1NT", passed=passed), 10, 11, 18, 12, 13),
+            ):
+                def check(suffix: tuple[str, ...], hcp: int, shape: tuple[int, int, int, int], expected: str) -> None:
+                    calls = initial + tuple(item for call in suffix for item in (bid(call), PassCall.PASS))
+                    decision = module.choose(context(calls, HandProfile(hcp, shape)))
+                    self.assertIsNotNone(decision, (calls, hcp, shape))
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), expected, (calls, hcp, shape))
+
+                with self.subTest(passed=passed, initial=initial):
+                    check((), 0, (3, 3, 4, 3), "PASS")
+                    check((), weak, (3, 3, 4, 3), "PASS")
+                    check((), invite, (3, 3, 4, 3), "2NT")
+                    check((), invite + 1, (3, 3, 4, 3), "3NT")
+                    check(("3C", "3D"), slam - 1, (3, 2, 6, 2), "3NT")
+                    check(("3C", "3D"), slam, (3, 2, 6, 2), "4D")
+                    for shape in ((4, 1, 6, 2), (1, 4, 6, 2)):
+                        check((), weak, shape, "3C")
+                        check(("3C", "3D"), weak, shape, "PASS")
+                    check((), weak, (5, 1, 6, 1), "2H")
+                    check((), weak, (1, 5, 4, 3), "2D")
+                    check(("2D", "2H"), weak, (1, 5, 4, 3), "PASS")
+                    check(("2H", "2S"), weak, (5, 1, 4, 3), "PASS")
+                    check(("2D", "3H"), weak, (1, 5, 4, 3), "PASS")
+                    check(("2H", "3S"), weak, (5, 1, 4, 3), "PASS")
+                    check(("2D", "2NT", "3D", "3H"), weak, (1, 5, 4, 3), "PASS")
+                    check(("2H", "2NT", "3H", "3S"), weak, (5, 1, 4, 3), "PASS")
+                    check(("2NT", "3NT"), invite, (3, 3, 4, 3), "PASS")
+                    for major in ("2H", "2S"):
+                        check(("2C", "2D", major), minimum, (3, 3, 4, 3), "PASS")
+                        check(("2C", "2D", major), maximum, (3, 3, 4, 3), "PASS")
+                    check(("2NT",), minimum, (3, 3, 4, 3), "PASS")
+                    check(("2NT",), maximum, (3, 3, 4, 3), "3NT")
+                    check(("2H",), minimum, (4, 3, 2, 4), "3S")
+                    check(("2H",), maximum, (4, 3, 2, 4), "2NT")
+                    check(("2D",), minimum, (3, 4, 2, 4), "3H")
+                    check(("2D",), maximum, (3, 4, 2, 4), "2NT")
+                    if maximum == 13:
+                        check(("2NT",), 14, (3, 3, 4, 3), "3NT")
+                        check(("2D",), 14, (3, 4, 2, 4), "2NT")
+                        check(("2H",), 14, (4, 3, 2, 4), "2NT")
+                    opener_calls = ("2NT",) + tuple(
+                        f"{level}{denom.value}" for level in range(3, 8) for denom in Denomination
+                    )
+                    for call in opener_calls:
+                        check(("2D", "2H", "2S", call), invite, (4, 5, 2, 2), "PASS")
+
+    def test_weak_rebid_public_signals(self) -> None:
+        transfer = _context_with_public_signals(
+            context(sequence("1H", "1S", "1NT", "2H", "2NT"), HandProfile(11, (5, 3, 3, 2))),
+            (self.module,),
+        )
+        self.assertEqual(transfer.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_composed_auction_with_weak_rebid_notrump(self) -> None:
+        system = CompositeBiddingSystem(
+            "dutch-test", "1.0.0", "Dutch Doubleton test",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"), self.module),
+            PassCall.PASS,
+        )
+        deal = Deal({
+            Seat.NORTH: HandProfile(12, (4, 3, 2, 4)),
+            Seat.EAST: HandProfile(8, (3, 4, 3, 3)),
+            Seat.SOUTH: HandProfile(10, (3, 3, 4, 3)),
+            Seat.WEST: HandProfile(10, (3, 3, 4, 3)),
+        })
+        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1C", "PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "1NT", "PASS", "PASS", "PASS"),
+        )
 
     def test_public_signals_and_scope(self) -> None:
         for call, fit, force in (("2S", True, False), ("3S", True, False), ("2H", False, True)):
@@ -208,6 +325,8 @@ path = "{module_path}"
             (sequence("1NT"), "3NT", "SQ98, HKJ9, D9876, C987", False),
             (sequence("1NT", "2NT"), "PASS", "SAKQ9, HAKQ, D98, C9876", True),
             (sequence("1NT", "2NT"), "3NT", "SAKQ9, HAKQ, D98, C9876", False),
+            (sequence("1H", "1S", "1NT"), "PASS", "SQ98, HKJ9, D9876, C987", True),
+            (sequence("1H", "1S", "1NT"), "2NT", "SQ98, HKJ9, D9876, C987", False),
         )
         for calls, call, cards, expected in cases:
             observed = PassCall.PASS if call == "PASS" else bid(call)
