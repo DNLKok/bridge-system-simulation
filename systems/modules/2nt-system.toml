@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "2nt-system"
-version = "1.2.0"
+version = "1.3.0"
 name = "2NT System"
 
 partner_opening_calls = ["2NT"]
@@ -31,6 +31,126 @@ establishes_fit = "clubs"
 after_opening_calls = ["PASS"]
 call = "4S"
 establishes_fit = "diamonds"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3H", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3H", "PASS"]
+call = "4C"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3H", "PASS"]
+call = "4D"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3H", "PASS"]
+call = "4H"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3H", "PASS"]
+call = "4S"
+establishes_fit = "spades"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3D", "PASS"]
+call = "3H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3D", "PASS"]
+call = "4C"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3D", "PASS"]
+call = "4D"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3D", "PASS"]
+call = "4H"
+establishes_fit = "hearts"
+
+[[public_signals]]
+after_opening_calls = ["PASS", "3D", "PASS"]
+call = "4S"
+establishes_fit = "hearts"
+
+[[rules]]
+id = "spade-transfer-three-spades"
+call = "3S"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { min = 3, max = 3 } } }
+
+[[rules]]
+id = "spade-transfer-short-spades"
+call = "3NT"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { max = 2 } } }
+
+[[rules]]
+id = "spade-transfer-four-clubs"
+call = "4C"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { min = 4 } }, suit = "clubs", has_ace_or_king = true }
+
+[[rules]]
+id = "spade-transfer-four-diamonds"
+call = "4D"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { min = 4 } }, suit = "diamonds", has_ace_or_king = true }
+
+[[rules]]
+id = "spade-transfer-four-hearts"
+call = "4H"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { min = 4 } }, suit = "hearts", has_ace_or_king = true }
+
+[[rules]]
+id = "spade-transfer-four-spades"
+call = "4S"
+when = { after_opening_calls = ["PASS", "3H", "PASS"], suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "heart-transfer-three-hearts"
+call = "3H"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 3, max = 3 } } }
+
+[[rules]]
+id = "heart-transfer-short-hearts-five-spades"
+call = "3S"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 2, max = 2 }, spades = { min = 5 } } }
+
+[[rules]]
+id = "heart-transfer-short-hearts"
+call = "3NT"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { max = 2 } } }
+
+[[rules]]
+id = "heart-transfer-four-clubs"
+call = "4C"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 4 } }, suit = "clubs", has_ace_or_king = true }
+
+[[rules]]
+id = "heart-transfer-four-diamonds"
+call = "4D"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 4 } }, suit = "diamonds", has_ace_or_king = true }
+
+[[rules]]
+id = "heart-transfer-four-hearts-honor"
+call = "4H"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 4 } }, suit = "hearts", has_ace_or_king = true }
+
+[[rules]]
+id = "heart-transfer-four-spades"
+call = "4S"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 5 } }, suit = "spades", has_ace_or_king = true }
+
+[[rules]]
+id = "heart-transfer-four-hearts-fallback"
+call = "4H"
+when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 4 } } }
 
 [[rules]]
 id = "slam-six-diamonds-no-major"

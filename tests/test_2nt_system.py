@@ -185,7 +185,8 @@ class TwoNTSystemTests(unittest.TestCase):
         )
         system = CompositeBiddingSystem(
             "2nt-integration", "1.0.0", "2NT integration",
-            (load_module(ROOT / "systems/modules/standard-openings.toml"), self.module),
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *self.system.modules),
             PassCall.PASS,
         )
         opponents = load_system(ROOT / "systems/always-pass.toml")
@@ -198,6 +199,12 @@ class TwoNTSystemTests(unittest.TestCase):
         ) as rate_calls:
             result = run_auction(board, system, opponents, simulation_n=1, simulation_seed=3)
         self.assertIn(AuctionEntry(Seat.SOUTH, Bid(3, Denomination.HEARTS)), result.entries)
+        self.assertIn(AuctionEntry(Seat.NORTH, Bid(3, Denomination.SPADES)), result.entries)
+        self.assertIn(AuctionEntry(Seat.SOUTH, Bid(4, Denomination.SPADES)), result.entries)
+        self.assertIsNotNone(result.contract)
+        assert result.contract is not None
+        self.assertEqual(result.contract.declarer, Seat.NORTH)
+        rate_calls.assert_called_once()
         self.assertEqual(rate_calls.call_args.kwargs["bid_declarer"], Seat.NORTH)
         self.assertEqual(
             rate_calls.call_args.kwargs["candidates"],
@@ -295,6 +302,105 @@ class TwoNTSystemTests(unittest.TestCase):
                     ),
                 )
                 self.assertEqual(self.system.choose_call(context), expected)
+
+    def test_opener_rebids_after_major_transfers(self) -> None:
+        cases = (
+            ("3H", (3, 4, 3, 3), None, "3S"),
+            ("3H", (2, 4, 4, 3), None, "3NT"),
+            ("3H", (1, 4, 4, 4), None, "3NT"),
+            ("3H", (4, 3, 3, 3), ("K", "A", "A", "K"), "4C"),
+            ("3H", (4, 3, 3, 3), ("K", "A", "K", "QJ"), "4D"),
+            ("3H", (4, 3, 3, 3), ("K", "K", "QJ", "QJ"), "4H"),
+            ("3H", (4, 3, 3, 3), ("A", "QJ", "QJ", "QJ"), "4S"),
+            ("3H", (4, 3, 3, 3), ("", "", "", ""), "4S"),
+            ("3D", (4, 3, 3, 3), None, "3H"),
+            ("3D", (5, 2, 3, 3), None, "3S"),
+            ("3D", (4, 2, 4, 3), None, "3NT"),
+            ("3D", (4, 1, 4, 4), None, "3NT"),
+            ("3D", (3, 4, 3, 3), ("K", "A", "A", "K"), "4C"),
+            ("3D", (3, 4, 3, 3), ("K", "A", "K", "QJ"), "4D"),
+            ("3D", (3, 4, 3, 3), ("K", "K", "QJ", "QJ"), "4H"),
+            ("3D", (3, 4, 3, 3), ("A", "QJ", "QJ", "QJ"), "4H"),
+            ("3D", (3, 5, 3, 2), ("A", "QJ", "QJ", "QJ"), "4S"),
+            ("3D", (3, 4, 3, 3), ("", "", "", ""), "4H"),
+            ("3D", (3, 5, 3, 2), ("", "", "", ""), "4H"),
+        )
+        for transfer, shape, honors, rebid in cases:
+            with self.subTest(transfer=transfer, shape=shape, honors=honors):
+                hand = HandProfile(20, shape, suit_honors=honors)
+                transfer_bid = Bid(3, Denomination(transfer[1:]))
+                auction = (*AUCTION, AuctionEntry(Seat.SOUTH, transfer_bid),
+                           AuctionEntry(Seat.WEST, PassCall.PASS))
+                context = replace(
+                    _context(hand),
+                    auction=auction,
+                    seat=Seat.NORTH,
+                    legal_calls=frozenset(
+                        {PassCall.PASS, *(
+                            Bid(level, denomination)
+                            for level in range(3, 8)
+                            for denomination in Denomination
+                            if Bid(level, denomination).order > transfer_bid.order
+                        )}
+                    ),
+                )
+                expected = Bid(int(rebid[0]), Denomination(rebid[1:]))
+                self.assertEqual(self.system.choose_call(context), expected)
+
+        with self.assertRaisesRegex(ValueError, "suit honors"):
+            self.module.choose(replace(
+                _context(HandProfile(20, (4, 3, 3, 3))),
+                auction=(*AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, Denomination.HEARTS)),
+                         AuctionEntry(Seat.WEST, PassCall.PASS)),
+                seat=Seat.NORTH,
+            ))
+
+    def test_major_transfer_rebids_confirm_only_actual_fits(self) -> None:
+        cases = (
+            (Denomination.HEARTS, "3S", Denomination.SPADES, True),
+            (Denomination.HEARTS, "3NT", Denomination.SPADES, False),
+            (Denomination.HEARTS, "4C", Denomination.SPADES, True),
+            (Denomination.HEARTS, "4D", Denomination.SPADES, True),
+            (Denomination.HEARTS, "4H", Denomination.SPADES, True),
+            (Denomination.HEARTS, "4S", Denomination.SPADES, True),
+            (Denomination.DIAMONDS, "3H", Denomination.HEARTS, True),
+            (Denomination.DIAMONDS, "3S", Denomination.HEARTS, False),
+            (Denomination.DIAMONDS, "3NT", Denomination.HEARTS, False),
+            (Denomination.DIAMONDS, "4C", Denomination.HEARTS, True),
+            (Denomination.DIAMONDS, "4D", Denomination.HEARTS, True),
+            (Denomination.DIAMONDS, "4H", Denomination.HEARTS, True),
+            (Denomination.DIAMONDS, "4S", Denomination.HEARTS, True),
+        )
+        for transfer, rebid, major, fit in cases:
+            with self.subTest(transfer=transfer, rebid=rebid):
+                context = replace(
+                    _context(HandProfile(5, (5, 3, 3, 2))),
+                    auction=(
+                        *AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, transfer)),
+                        AuctionEntry(Seat.WEST, PassCall.PASS),
+                        AuctionEntry(Seat.NORTH, Bid(int(rebid[0]), Denomination(rebid[1:]))),
+                        AuctionEntry(Seat.EAST, PassCall.PASS),
+                    ),
+                    seat=Seat.SOUTH,
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(
+                    state.fit_states[major].public is PublicFitState.FIT_ESTABLISHED,
+                    fit,
+                )
+
+    def test_ace_or_king_condition_dealer_and_validation(self) -> None:
+        condition = _parse_condition(
+            {"suit": "clubs", "has_ace_or_king": True}, 0, {}
+        )
+        self.assertIn("hascard(south, AC)", condition.dealer_expression(Seat.SOUTH) or "")
+        self.assertIn("hascard(south, KC)", condition.dealer_expression(Seat.SOUTH) or "")
+        for invalid in (
+            {"has_ace_or_king": True},
+            {"suit": "clubs", "has_ace_or_king": "yes"},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                _parse_condition(invalid, 0, {})
 
     def test_balanced_four_card_major_notrump_and_empty_doubleton(self) -> None:
         expectations = (

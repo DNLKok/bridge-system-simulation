@@ -140,6 +140,7 @@ class RuleCondition:
     max_suit_length: int | None = None
     min_suit_hcp: int | None = None
     max_suit_hcp: int | None = None
+    has_ace_or_king: bool | None = None
     max_outside_major_length: int | None = None
     longest_qualifying_suit_min_length: int | None = None
     suit_tie_order: tuple[Denomination, ...] | None = None
@@ -269,6 +270,15 @@ class RuleCondition:
                         "unavailable in this hand profile."
                     )
                 if suit_hcp[suit_index] > self.max_suit_hcp:
+                    return False
+            if self.has_ace_or_king is not None:
+                if context.hand.suit_honors is None:
+                    raise ValueError(
+                        "This bidding rule requires suit honors, which are "
+                        "unavailable in this hand profile."
+                    )
+                honors = context.hand.suit_honors[suit_index]
+                if ("A" in honors or "K" in honors) is not self.has_ace_or_king:
                     return False
             if self.max_outside_major_length is not None:
                 if any(
@@ -472,6 +482,13 @@ class RuleCondition:
                 expressions.append(
                     f"(hcp({seat_name}, {suit_name}) <= {self.max_suit_hcp})"
                 )
+            if self.has_ace_or_king is not None:
+                suit_code = _SUIT_CARD_CODES[self.suit]
+                honor = (
+                    f"(hascard({seat_name}, A{suit_code}) || "
+                    f"hascard({seat_name}, K{suit_code}))"
+                )
+                expressions.append(honor if self.has_ace_or_king else f"!({honor})")
             if self.max_outside_major_length is not None:
                 expressions.extend(
                     f"({major_name}({seat_name}) <= "
@@ -1737,6 +1754,7 @@ def _parse_condition(
         "max_suit_length",
         "min_suit_hcp",
         "max_suit_hcp",
+        "has_ace_or_king",
         "max_outside_major_length",
         "longest_qualifying_suit_min_length",
         "suit_tie_order",
@@ -1821,6 +1839,11 @@ def _parse_condition(
         if not isinstance(raw_suit, str):
             raise ValueError(f"Module rule {index} suit must be a suit name.")
         suit = _parse_suit(raw_suit, index)
+    has_ace_or_king = value.get("has_ace_or_king")
+    if has_ace_or_king is not None and not isinstance(has_ace_or_king, bool):
+        raise ValueError(f"Module rule {index} has_ace_or_king must be a boolean.")
+    if has_ace_or_king is not None and suit is None:
+        raise ValueError(f"Module rule {index} has_ace_or_king requires a suit.")
     suit_length_values = {
         "min_suit_length": _parse_integer_condition(value, "min_suit_length", 0, 13),
         "max_suit_length": _parse_integer_condition(value, "max_suit_length", 0, 13),
@@ -2012,6 +2035,7 @@ def _parse_condition(
         no_contract_bid=no_contract_bid,
         opponent_opening_calls=opponent_opening_calls,
         suit=suit,
+        has_ace_or_king=has_ace_or_king,
         suit_tie_order=suit_tie_order,
         suit_lengths=suit_lengths,
         suit_length_comparisons=suit_length_comparisons,

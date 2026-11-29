@@ -107,9 +107,16 @@ the per-suit HCP needed to test this doubleton condition. When both qualify,
 simulates passing 2NT against game in each qualifying major, with opener as
 declarer. If a major game wins, responder bids its three-level transfer (3D
 for hearts, 3H for spades); otherwise responder passes. Passing wins ties
-against game, and spades wins ties between major games. No specialized
-continuation to these transfers is defined yet; the generic game-force module
-applies instead.
+against game, and spades wins ties between major games. Over 3H (spades),
+opener bids 3S with exactly three spades, 3NT with two or fewer, and with four
+or more bids the lowest four-level suit containing an ace or king, or 4S if
+none. Over 3D (hearts), the corresponding rebids are 3H with three hearts,
+3S with two hearts and five spades, and 3NT otherwise with at most two hearts.
+With four or more hearts, opener bids the lowest four-level suit containing an
+ace or king, except that with exactly four hearts a lowest spade control is
+shown by 4H; without an ace or king opener also bids 4H. Completion or
+superacceptance confirms the transferred-major fit. Evaluating a superaccept
+requires per-suit honors in the hand profile.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate

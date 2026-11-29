@@ -1,13 +1,13 @@
 schema_version = 1
 kind = "system"
 id = "2nt-system"
-version = "1.2.0"
+version = "1.3.0"
 name = "2NT System"
 on_no_match = "PASS"
 
 [[modules]]
 id = "2nt-system"
-version = "1.2.0"
+version = "1.3.0"
 path = "modules/2nt-system.toml"
 
 [[modules]]
