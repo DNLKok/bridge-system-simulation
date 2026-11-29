@@ -29,3 +29,4 @@ path = "modules/schuler-shift.toml"
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"
+game_force_activation_strengths = ["slam_interest"]

@@ -911,8 +911,18 @@ class BiddingModule:
     unpassed_responder: bool = False
     public_signals: tuple[PublicAuctionSignal, ...] = ()
     stop_after_major_fit: bool = False
+    game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
+
+    def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
+        if context.auction_strength in self.game_force_activation_strengths:
+            return replace(
+                context,
+                auction_strength=AuctionStrength.GAME_FORCING,
+            )
+        return context
 
     def choose(self, context: DecisionContext) -> ModuleDecision | None:
+        context = self._context_for_activation(context)
         if not _matches_module_opening(context, self):
             return None
         for rule in self.rules:
@@ -926,6 +936,7 @@ class BiddingModule:
         context: DecisionContext,
         observed_call: Call,
     ) -> DealerCallCondition:
+        context = self._context_for_activation(context)
         if not _matches_module_opening(context, self):
             return DealerCallCondition()
         public_condition = _public_signal_dealer_condition(
@@ -1168,9 +1179,12 @@ def _load_composite_system(
     for index, reference in enumerate(raw_modules):
         if not isinstance(reference, dict):
             raise ValueError(f"System module reference {index} must be a table.")
+        reference_keys = {"id", "version", "path"}
+        if "game_force_activation_strengths" in reference:
+            reference_keys.add("game_force_activation_strengths")
         _require_keys(
             reference,
-            {"id", "version", "path"},
+            reference_keys,
             f"system module reference {index}",
         )
         module_id = reference["id"]
@@ -1200,6 +1214,14 @@ def _load_composite_system(
             raise ValueError(
                 f"System pins {module_id!r} at {module_version}, but {module_path} "
                 f"contains version {module.version}."
+            )
+        if "game_force_activation_strengths" in reference:
+            module = replace(
+                module,
+                game_force_activation_strengths=_parse_auction_strength_set(
+                    reference["game_force_activation_strengths"],
+                    f"System module reference {index}",
+                ),
             )
         modules.append(module)
         seen_ids.add(module_id)
@@ -1938,6 +1960,25 @@ def _parse_auction_strength(value: object, source: str) -> AuctionStrength:
             f"{source} auction strength must be one of "
             f"{', '.join(strength.value for strength in AuctionStrength)}."
         ) from error
+
+
+def _parse_auction_strength_set(
+    value: object,
+    source: str,
+) -> frozenset[AuctionStrength]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(
+            f"{source} game_force_activation_strengths must be a non-empty array."
+        )
+    strengths = tuple(
+        _parse_auction_strength(strength, source)
+        for strength in value
+    )
+    if len(set(strengths)) != len(strengths):
+        raise ValueError(
+            f"{source} game_force_activation_strengths cannot repeat a strength."
+        )
+    return frozenset(strengths)
 
 
 def _parse_opposite_hcp_range(value: object, index: int) -> tuple[int, int]:

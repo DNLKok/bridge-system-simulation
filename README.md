@@ -184,6 +184,10 @@ confirmed minor fit, it simulates 3NT against the minor-suit game and chooses
 the better-scoring option. Without a confirmed suit fit it bids 3NT. If the
 partnership has already reached game, it still corrects to a legal major-suit
 game when a major fit is known; otherwise it passes.
+Composite systems can set `game_force_activation_strengths` on a module
+reference to apply this behavior to selected auction strengths only within
+that module; other modules still see the original strength. The standard 2/1 GF
+system uses this setting to activate the continuation for Slam Interest.
 
 The reusable
 [respond-to-invitational-only module](systems/modules/respond-to-invitational-only.toml)

@@ -374,6 +374,29 @@ class MaasTests(unittest.TestCase):
                     _bid(expected_call),
                 )
 
+    def test_splinter_slam_interest_forces_game_in_the_major_fit(self) -> None:
+        cases = (
+            ("1S", "4C", "4S"),
+            ("1S", "4D", "4S"),
+            ("1S", "4H", "4S"),
+            ("1H", "4C", "4H"),
+            ("1H", "4D", "4H"),
+        )
+        for opening, splinter, expected in cases:
+            with self.subTest(opening=opening, splinter=splinter):
+                context = _context(
+                    (
+                        _bid(opening),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                        _bid(splinter),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(12, (3, 3, 4, 3)),
+                )
+                self.assertEqual(self.system.choose_call(context), _bid(expected))
+
     def test_3m_game_choice_runs_11_hcp_simulation(self) -> None:
         cases = (
             ({10: "3H", 11: "4H"}, "3D"),
