@@ -572,9 +572,9 @@ class StandardTestReportTests(unittest.TestCase):
                     Seat.NORTH, Vulnerability.NONE, system, opponents,
                 )
                 response = conditions[-1]
-                self.assertIn("(hcp(south) <= 2)", response)
+                self.assertIn("(hcp(south) <= 3)", response)
                 self.assertIn(f"({suit}(south) >= 5)", response)
-                self.assertIn("(hcp(south) >= 3)", response)
+                self.assertIn("(hcp(south) >= 4)", response)
 
     def test_conditional_script_deduplicates_shape_expressions(self) -> None:
         script = _conditional_dealer_script(

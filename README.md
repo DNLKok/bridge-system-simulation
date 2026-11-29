@@ -93,7 +93,7 @@ loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
 The [2NT system](systems/2nt-system.toml) composes the
 [2NT response module](systems/modules/2nt-system.toml), which handles weak
-0-2 HCP, game-forcing 3-9 HCP, and slam-interest 10+ HCP continuations after
+0-3 HCP, game-forcing 4-9 HCP, and slam-interest 10+ HCP continuations after
 an uncontested 2NT opening. Every response bid establishes a game force, and
 the system includes the generic game-force continuation. The four-level
 transfers establish a fit in the announced suit: 4C hearts, 4D spades,
@@ -106,7 +106,7 @@ is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
 the per-suit HCP needed to test this doubleton condition. When both qualify,
 3S takes priority over 3NT except with 5-4-2-2 shape, which prefers 3NT
-(or 4NT with slam interest). With 0-2 HCP and a 5+ card major, responder
+(or 4NT with slam interest). With 0-3 HCP and a 5+ card major, responder
 simulates passing 2NT against game in each qualifying major, with opener as
 declarer. If a major game wins, responder bids its three-level transfer (3D
 for hearts, 3H for spades); otherwise responder passes. Passing wins ties

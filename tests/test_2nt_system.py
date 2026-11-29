@@ -109,7 +109,7 @@ class TwoNTSystemTests(unittest.TestCase):
                     seen.append(tuple(candidates))
                     return winner
 
-                decision = self.module.choose(_context(HandProfile(2, shape), evaluate))
+                decision = self.module.choose(_context(HandProfile(3, shape), evaluate))
                 self.assertIsNotNone(decision)
                 assert decision is not None
                 self.assertEqual(decision.call, expected_call)
@@ -218,7 +218,10 @@ class TwoNTSystemTests(unittest.TestCase):
     def test_priority_and_strength_thresholds(self) -> None:
         expectations = (
             (HandProfile(2, (3, 3, 3, 4)), PassCall.PASS),
-            (HandProfile(3, (3, 1, 5, 4)), Bid(3, Denomination.SPADES)),
+            (HandProfile(3, (3, 3, 3, 4)), PassCall.PASS),
+            (HandProfile(4, (3, 3, 3, 4)), Bid(3, Denomination.NOTRUMP)),
+            (HandProfile(3, (3, 1, 5, 4)), PassCall.PASS),
+            (HandProfile(4, (3, 1, 5, 4)), Bid(3, Denomination.SPADES)),
             (HandProfile(9, (3, 3, 4, 3)), Bid(3, Denomination.NOTRUMP)),
             (HandProfile(10, (3, 3, 4, 3)), Bid(4, Denomination.NOTRUMP)),
             (HandProfile(0, (3, 3, 7, 0)), Bid(4, Denomination.SPADES)),
@@ -226,9 +229,14 @@ class TwoNTSystemTests(unittest.TestCase):
             (HandProfile(3, (3, 3, 7, 0)), Bid(4, Denomination.SPADES)),
             (HandProfile(10, (2, 2, 7, 2)), Bid(4, Denomination.SPADES)),
             (HandProfile(5, (3, 1, 5, 4)), Bid(3, Denomination.SPADES)),
-            (HandProfile(3, (6, 3, 2, 2)), Bid(4, Denomination.DIAMONDS)),
-            (HandProfile(3, (3, 6, 2, 2)), Bid(4, Denomination.CLUBS)),
-            (HandProfile(3, (5, 5, 2, 1)), Bid(3, Denomination.HEARTS)),
+            (HandProfile(3, (6, 3, 2, 2)), PassCall.PASS),
+            (HandProfile(4, (6, 3, 2, 2)), Bid(4, Denomination.DIAMONDS)),
+            (HandProfile(3, (3, 6, 2, 2)), PassCall.PASS),
+            (HandProfile(4, (3, 6, 2, 2)), Bid(4, Denomination.CLUBS)),
+            (HandProfile(3, (5, 5, 2, 1)), PassCall.PASS),
+            (HandProfile(4, (5, 5, 2, 1)), Bid(3, Denomination.HEARTS)),
+            (HandProfile(3, (4, 3, 3, 3)), PassCall.PASS),
+            (HandProfile(4, (4, 3, 3, 3)), Bid(3, Denomination.NOTRUMP)),
         )
         for hand, expected in expectations:
             with self.subTest(hand=hand):
@@ -254,7 +262,8 @@ class TwoNTSystemTests(unittest.TestCase):
         for shape in ((2, 2, 5, 4), (2, 2, 4, 5)):
             for hcp, expected in (
                 (2, PassCall.PASS),
-                (3, Bid(3, Denomination.NOTRUMP)),
+                (3, PassCall.PASS),
+                (4, Bid(3, Denomination.NOTRUMP)),
                 (9, Bid(3, Denomination.NOTRUMP)),
                 (10, Bid(4, Denomination.NOTRUMP)),
             ):
@@ -826,7 +835,7 @@ class TwoNTSystemTests(unittest.TestCase):
                 if total_hcp > 37:
                     continue
                 strength = (
-                    "weak" if total_hcp <= 2 else "game" if total_hcp <= 9 else "slam"
+                    "weak" if total_hcp <= 3 else "game" if total_hcp <= 9 else "slam"
                 )
                 zero_suits = tuple(points == 0 for points in suit_hcp)
                 hcp_classes.setdefault((strength, zero_suits), suit_hcp)
