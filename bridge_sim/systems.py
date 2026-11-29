@@ -141,6 +141,7 @@ class RuleCondition:
     min_hcp: int | None = None
     max_hcp: int | None = None
     hcp_ranges: tuple[tuple[int | None, int | None], ...] = ()
+    disabled_strengths: bool = False
     min_rule_of_20: int | None = None
     shapes: frozenset[tuple[int, int, int, int]] | None = None
     excluded_shapes: frozenset[tuple[int, int, int, int]] = frozenset()
@@ -337,6 +338,8 @@ class RuleCondition:
         return True
 
     def matches_public_context(self, context: DecisionContext) -> bool:
+        if self.disabled_strengths:
+            return False
         if (
             self.unpassed_responder is not None
             and _is_unpassed_responder(context) is not self.unpassed_responder
@@ -1204,7 +1207,7 @@ def load_module(path: str | Path) -> BiddingModule:
 def _load_module(
     path: Path,
     loading_paths: tuple[Path, ...],
-    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
+    strength_overrides: Mapping[str, tuple[int | None, int | None] | None] | None = None,
     *,
     require_strength_overrides: bool = False,
 ) -> BiddingModule:
@@ -1281,7 +1284,7 @@ def _load_module(
     raw_rules = config.get("rules", [])
     if not isinstance(raw_rules, list):
         raise ValueError("Module rules must be an array of tables.")
-    public_signals = list(_parse_public_signals(config.get("public_signals")))
+    public_signals = list(_parse_public_signals(config.get("public_signals"), strength_ranges))
     rules = list(
         _parse_rule(rule, index, strength_ranges)
         for index, rule in enumerate(raw_rules)
@@ -1359,7 +1362,7 @@ def _load_module_reference(
     loading_paths: tuple[Path, ...],
     *,
     allow_game_force_activation: bool = False,
-    strength_overrides: Mapping[str, tuple[int | None, int | None]] | None = None,
+    strength_overrides: Mapping[str, tuple[int | None, int | None] | None] | None = None,
 ) -> BiddingModule:
     if not isinstance(reference, dict):
         raise ValueError(f"{label} must be a table.")
@@ -1418,15 +1421,18 @@ def _load_module_reference(
         )
     if "rule_hcp_ranges" in reference:
         overrides = _parse_strength_ranges(reference["rule_hcp_ranges"])
+        if any(bounds is None for bounds in overrides.values()):
+            raise ValueError(f"{label} cannot disable a rule HCP range.")
+        rule_ranges = {name: bounds for name, bounds in overrides.items() if bounds is not None}
         unknown = set(overrides) - {rule.rule_id for rule in module.rules}
         if unknown:
             raise ValueError(f"{label} overrides unknown rules: {', '.join(sorted(unknown))}.")
         module = replace(module, rules=tuple(
             replace(rule, condition=replace(
                 rule.condition,
-                min_hcp=overrides[rule.rule_id][0],
-                max_hcp=overrides[rule.rule_id][1],
-            )) if rule.rule_id in overrides else rule
+                min_hcp=rule_ranges[rule.rule_id][0],
+                max_hcp=rule_ranges[rule.rule_id][1],
+            )) if rule.rule_id in rule_ranges else rule
             for rule in module.rules
         ))
     if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
@@ -1647,7 +1653,7 @@ def _legacy_system(
 def _parse_rule(
     value: object,
     index: int,
-    strength_ranges: dict[str, tuple[int | None, int | None]],
+    strength_ranges: dict[str, tuple[int | None, int | None] | None],
 ) -> BiddingRule:
     if not isinstance(value, dict):
         raise ValueError(f"Module rule {index} must be a TOML table.")
@@ -1845,7 +1851,10 @@ def _parse_rule(
     )
 
 
-def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
+def _parse_public_signals(
+    value: object,
+    strength_ranges: Mapping[str, tuple[int | None, int | None] | None],
+) -> tuple[PublicAuctionSignal, ...]:
     if value is None:
         return ()
     if not isinstance(value, list) or not value:
@@ -1858,6 +1867,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         "unpassed_responder",
         "min_hcp",
         "max_hcp",
+        "strength",
         "suit_lengths",
         "dealer_constraint_only",
         "call",
@@ -1970,6 +1980,22 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             signal.get("min_hcp"),
             signal.get("max_hcp"),
         )
+        if "strength" in signal:
+            strength = signal["strength"]
+            if (
+                not isinstance(strength, str)
+                or strength not in strength_ranges
+                or strength_ranges[strength] is None
+                or "min_hcp" in signal
+                or "max_hcp" in signal
+            ):
+                raise ValueError(
+                    f"Public signal {index} strength must reference an enabled "
+                    "strength range and cannot be combined with HCP bounds."
+                )
+            bounds = strength_ranges[strength]
+            assert bounds is not None
+            min_hcp, max_hcp = bounds
         suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
         dealer_constraint_only = signal.get("dealer_constraint_only", False)
         if not isinstance(dealer_constraint_only, bool):
@@ -2026,7 +2052,7 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
 def _parse_condition(
     value: object,
     index: int,
-    strength_ranges: dict[str, tuple[int | None, int | None]],
+    strength_ranges: dict[str, tuple[int | None, int | None] | None],
 ) -> RuleCondition:
     if not isinstance(value, dict):
         raise ValueError(f"Module rule {index} when must be a TOML table.")
@@ -2319,6 +2345,7 @@ def _parse_condition(
         min_hcp=min_hcp,
         max_hcp=max_hcp,
         hcp_ranges=hcp_ranges,
+        disabled_strengths="strengths" in value and not hcp_ranges,
         min_rule_of_20=min_rule_of_20,
         shapes=shapes,
         excluded_shapes=excluded_shapes,
@@ -2717,7 +2744,7 @@ def _suit_overcall_dealer_expression(
 
 def _parse_strength_references(
     value: object,
-    strength_ranges: dict[str, tuple[int | None, int | None]],
+    strength_ranges: dict[str, tuple[int | None, int | None] | None],
     index: int,
 ) -> tuple[tuple[int | None, int | None], ...]:
     if value is None:
@@ -2734,20 +2761,25 @@ def _parse_strength_references(
         )
     if len(set(value)) != len(value):
         raise ValueError(f"Module rule {index} strengths must not repeat a range.")
-    return tuple(strength_ranges[name] for name in value)
+    return tuple(
+        bounds for name in value if (bounds := strength_ranges[name]) is not None
+    )
 
 
 def _parse_strength_ranges(
     value: object,
-) -> dict[str, tuple[int | None, int | None]]:
+) -> dict[str, tuple[int | None, int | None] | None]:
     if value is None:
         return {}
     if not isinstance(value, dict) or not value:
         raise ValueError("strength_ranges must be a non-empty table.")
-    ranges: dict[str, tuple[int | None, int | None]] = {}
+    ranges: dict[str, tuple[int | None, int | None] | None] = {}
     for name, bounds in value.items():
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Strength range names must be non-empty strings.")
+        if isinstance(bounds, dict) and set(bounds) == {"disabled"} and bounds["disabled"] is True:
+            ranges[name] = None
+            continue
         if (
             not isinstance(bounds, dict)
             or not bounds

@@ -16,7 +16,13 @@ from bridge_sim import (
     Vulnerability,
     load_system,
 )
-from bridge_sim.systems import _parse_condition, load_module
+from bridge_sim.systems import (
+    _infer_public_suit_lengths,
+    _parse_condition,
+    _parse_public_signals,
+    _parse_strength_ranges,
+    load_module,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,6 +167,88 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_disabled_strength_ranges_and_public_signals(self) -> None:
+        ranges = _parse_strength_ranges({
+            "weak": {"disabled": True},
+            "game": {"min_hcp": 3, "max_hcp": 8},
+        })
+        decision_context = context(
+            HandProfile(5, (4, 3, 3, 3)), (),
+            frozenset({Bid(1, Denomination.CLUBS)}), Seat.NORTH,
+        )
+        disabled = _parse_condition({"strengths": ["weak"]}, 0, ranges)
+        mixed = _parse_condition({"strengths": ["weak", "game"]}, 0, ranges)
+        self.assertFalse(disabled.matches_public_context(decision_context))
+        self.assertFalse(disabled.matches(decision_context))
+        self.assertTrue(mixed.matches(decision_context))
+        self.assertFalse(mixed.matches(context(
+            HandProfile(2, (4, 3, 3, 3)), (),
+            frozenset({Bid(1, Denomination.CLUBS)}), Seat.NORTH,
+        )))
+        for invalid in (
+            {"disabled": False}, {"disabled": True, "min_hcp": 0},
+            {"disabled": "true"}, {},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                _parse_strength_ranges({"weak": invalid})
+        for signal in (
+            {"strength": "weak"},
+            {"strength": "unknown"},
+            {"strength": "game", "min_hcp": 3},
+            {"strength": ["game"]},
+        ):
+            with self.subTest(signal=signal), self.assertRaises(ValueError):
+                _parse_public_signals(
+                    [{"after_opening_calls": [], "call": "1C", **signal}],
+                    ranges,
+                )
+        signals = _parse_public_signals(
+            [{"after_opening_calls": [], "call": "1C", "strength": "game"}],
+            ranges,
+        )
+        self.assertEqual((signals[0].min_hcp, signals[0].max_hcp), (3, 8))
+
+    def test_disabled_rules_are_excluded_from_dealer_and_inference(self) -> None:
+        module_text = """\
+schema_version = 1
+kind = "module"
+id = "test-strengths"
+version = "1.0.0"
+name = "Test strengths"
+partner_opening_calls = ["1NT"]
+uncontested_partner_opening = true
+strength_ranges = { weak = { disabled = true }, game = { min_hcp = 3 } }
+[[rules]]
+id = "disabled"
+call = "2C"
+when = { after_opening_calls = ["PASS"], strengths = ["weak"], suit_lengths = { clubs = { min = 4 } } }
+[[rules]]
+id = "enabled"
+call = "2C"
+when = { after_opening_calls = ["PASS"], strengths = ["game"], suit_lengths = { clubs = { min = 6 } } }
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "strengths.toml"
+            path.write_text(module_text, encoding="utf-8")
+            module = load_module(path)
+        decision_context = context(
+            HandProfile(5, (2, 2, 3, 6)),
+            (AuctionEntry(Seat.NORTH, Bid(1, Denomination.NOTRUMP)),
+             AuctionEntry(Seat.EAST, PassCall.PASS)),
+            frozenset({Bid(2, Denomination.CLUBS)}), Seat.SOUTH,
+        )
+        call = Bid(2, Denomination.CLUBS)
+        decision = module.choose(decision_context)
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.rule_id, "enabled")
+        dealer = module.dealer_call_condition(decision_context, call)
+        self.assertTrue(dealer.selects_call)
+        self.assertIn("clubs(south) >= 6", " ".join(dealer.expressions))
+        self.assertNotIn("clubs(south) >= 4", " ".join(dealer.expressions))
+        inferred = _infer_public_suit_lengths(decision_context, (module,), call)
+        self.assertEqual(inferred[Denomination.CLUBS].minimum, 6)
+
     def test_imported_rules_follow_explicit_order(self) -> None:
         child = """\
 schema_version = 1
@@ -264,6 +352,25 @@ when = { min_hcp = 5 }
                     child_path.write_text(child_text, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, error):
                         load_module(parent_path)
+            child_path.write_text(child, encoding="utf-8")
+            for override, error in (
+                ("{ disabled = true }", "cannot disable"),
+                ("{ min_hcp = 12, max_hcp = 14 }", None),
+            ):
+                parent_path.write_text(
+                    parent.replace(
+                        'path = "child.toml"',
+                        f'path = "child.toml"\nrule_hcp_ranges = {{ child-rule = {override} }}',
+                    ),
+                    encoding="utf-8",
+                )
+                if error is not None:
+                    with self.assertRaisesRegex(ValueError, error):
+                        load_module(parent_path)
+                else:
+                    module = load_module(parent_path)
+                    child_rule = next(rule for rule in module.rules if rule.rule_id == "child-rule")
+                    self.assertEqual((child_rule.condition.min_hcp, child_rule.condition.max_hcp), (12, 14))
 
     def test_alternative_after_opening_calls(self) -> None:
         condition = _parse_condition(

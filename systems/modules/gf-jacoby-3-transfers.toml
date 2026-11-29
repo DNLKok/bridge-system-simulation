@@ -7,6 +7,11 @@ name = "Game-forcing Jacoby three-level transfers"
 partner_opening_calls = ["2NT"]
 uncontested_partner_opening = true
 
+[strength_ranges]
+weak = { min_hcp = 0, max_hcp = 3 }
+game_forcing = { min_hcp = 4, max_hcp = 9 }
+slam_interest = { min_hcp = 10 }
+
 [[public_signals]]
 after_opening_calls = ["PASS", "3H", "PASS"]
 call = "3S"
@@ -130,31 +135,31 @@ when = { after_opening_calls = ["PASS", "3D", "PASS"], suit_lengths = { hearts =
 [[rules]]
 id = "game-five-spades"
 call = "3H"
-when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { spades = { min = 5 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["game_forcing", "slam_interest"], suit_lengths = { spades = { min = 5 } } }
 
 [[rules]]
 id = "game-five-hearts"
 call = "3D"
-when = { after_opening_calls = ["PASS"], min_hcp = 4, suit_lengths = { hearts = { min = 5 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["game_forcing", "slam_interest"], suit_lengths = { hearts = { min = 5 } } }
 
 [[rules]]
 id = "weak-both-majors-simulate-game"
 evaluate_calls = ["PASS", "4S", "4H"]
 simulated_call_map = { "4S" = "3H", "4H" = "3D" }
 simulate_partner_declarer = true
-when = { after_opening_calls = ["PASS"], max_hcp = 3, suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["weak"], suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } } }
 
 [[rules]]
 id = "weak-spades-simulate-game"
 evaluate_calls = ["PASS", "4S"]
 simulated_call_map = { "4S" = "3H" }
 simulate_partner_declarer = true
-when = { after_opening_calls = ["PASS"], max_hcp = 3, suit_lengths = { spades = { min = 5 }, hearts = { max = 4 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["weak"], suit_lengths = { spades = { min = 5 }, hearts = { max = 4 } } }
 
 [[rules]]
 id = "weak-hearts-simulate-game"
 evaluate_calls = ["PASS", "4H"]
 simulated_call_map = { "4H" = "3D" }
 simulate_partner_declarer = true
-when = { after_opening_calls = ["PASS"], max_hcp = 3, suit_lengths = { hearts = { min = 5 }, spades = { max = 4 } } }
+when = { after_opening_calls = ["PASS"], strengths = ["weak"], suit_lengths = { hearts = { min = 5 }, spades = { max = 4 } } }
 
