@@ -119,12 +119,17 @@ def rate_candidate_calls(
     dds_solver: _TrickTableSolver | None = None,
     unconstrained_entries: Sequence[int] = (),
     opposite_hcp_range: tuple[int, int] | None = None,
+    bid_declarer: Seat | None = None,
 ) -> tuple[CallRating, ...]:
     """Rate only the supplied legal calls against par on a sampled auction."""
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ValueError("seed must be a non-negative integer.")
     if not candidates or len(set(candidates)) != len(candidates):
         raise ValueError("candidates must be a non-empty sequence without duplicates.")
+    if bid_declarer is not None and bid_declarer not in (
+        perspective, perspective.next.next
+    ):
+        raise ValueError("bid_declarer must be on the perspective's partnership.")
     _validate_opposite_hcp_range(opposite_hcp_range)
     legal_calls, standing_contract = _auction_state(
         auction,
@@ -163,6 +168,7 @@ def rate_candidate_calls(
         standing_contract,
         perspective,
         auction,
+        bid_declarer,
     )
 
 
@@ -234,6 +240,7 @@ def run_model_assistant(
     def evaluate_candidates_with_opposite_hcp(
         candidates: Sequence[Call],
         opposite_hcp_range: tuple[int, int] | None,
+        bid_declarer: Seat | None = None,
     ) -> Call:
         try:
             ratings = rate_candidate_calls(
@@ -252,11 +259,17 @@ def run_model_assistant(
                 dds_solver=solver,
                 unconstrained_entries=unconstrained_entries,
                 opposite_hcp_range=opposite_hcp_range,
+                bid_declarer=bid_declarer,
             )
         except NoDealsGeneratedError:
             _warn_no_compatible_deals()
             return PassCall.PASS
         return _highest_rated_call(candidates, ratings)
+
+    def evaluate_candidates_for_partner(candidates: Sequence[Call]) -> Call:
+        return evaluate_candidates_with_opposite_hcp(
+            candidates, None, perspective.next.next
+        )
 
     system_decision = system.choose_call(
         DecisionContext(
@@ -270,6 +283,7 @@ def run_model_assistant(
             opposite_hcp_simulation_evaluator=(
                 evaluate_candidates_with_opposite_hcp
             ),
+            partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK
@@ -570,6 +584,7 @@ def _rate_calls(
     standing_contract: Contract | None,
     perspective: Seat,
     auction: Sequence[AuctionEntry],
+    bid_declarer: Seat | None = None,
 ) -> tuple[CallRating, ...]:
     call_scores: dict[Call, list[int]] = {
         call: [] for call in sorted(legal_calls, key=_call_order)
@@ -589,6 +604,7 @@ def _rate_calls(
                 perspective,
                 standing_contract,
                 auction,
+                bid_declarer,
             )
             imps_ns = calculate_imps(score_ns - par_score_ns)
             scores.append(
@@ -720,6 +736,7 @@ def _score_call_ns(
     perspective: Seat,
     standing_contract: Contract | None,
     auction: Sequence[AuctionEntry] = (),
+    bid_declarer: Seat | None = None,
 ) -> int:
     if call is PassCall.PASS:
         if standing_contract is None:
@@ -730,7 +747,7 @@ def _score_call_ns(
             contract = replace(contract, multiplier=2)
     elif isinstance(call, Bid):
         declaring_side = perspective in (Seat.NORTH, Seat.SOUTH)
-        declarer = next(
+        declarer = bid_declarer or next(
             (
                 entry.seat
                 for entry in auction

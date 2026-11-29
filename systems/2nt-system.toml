@@ -1,0 +1,16 @@
+schema_version = 1
+kind = "system"
+id = "2nt-system"
+version = "1.9.0"
+name = "2NT System"
+on_no_match = "PASS"
+
+[[modules]]
+id = "2nt-system"
+version = "1.9.0"
+path = "modules/2nt-system.toml"
+
+[[modules]]
+id = "jump-to-game-in-GF"
+version = "1.0.0"
+path = "modules/jump-to-game-in-GF.toml"

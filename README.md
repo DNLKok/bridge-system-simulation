@@ -87,10 +87,63 @@ example now stores its ordered call preferences in a module file.
 Modular system manifests use `kind = "system"` and list ordered, version-pinned
 modules by ID and relative TOML path. The first module rule that matches and
 selects a legal call wins; `on_no_match` explicitly supplies the fallback.
+Modules can similarly import version-pinned modules using `[[imports]]` with
+paths relative to the importing file. Imported rules and public signals share
+the importing module's opening activation, which must match the imported
+modules' activation. Rules default to local order followed by import order.
+If `rule_order` is present, it must list every local and imported rule ID
+exactly once, in priority order. Duplicate rule IDs and cyclic imports are
+rejected.
+Modules with `partner_opening_calls` may also set `allow_opening = true` to
+apply their rules when the auction contains only passes; imported rules must
+then require an opening auction.
 The 1NT and passout examples remain separate systems, each referencing its own
 module. Their rules are data in [systems/modules/](systems/modules/); the
 loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
+The [2NT system](systems/2nt-system.toml) composes the
+[2NT module](systems/modules/2nt-system.toml), which opens balanced 20-21 HCP
+hands and imports [Puppet Stayman](systems/modules/puppet-stayman.toml),
+[Jacoby three-level transfers](systems/modules/gf-jacoby-3-transfers.toml),
+[both-minors 3S](systems/modules/both-minors-3S.toml), and
+[Lisbon transfers](systems/modules/lisbon-transfers.toml). It handles weak
+0-3 HCP, game-forcing 4-9 HCP, and slam-interest 10+ HCP continuations after
+an uncontested 2NT opening. Every response bid establishes a game force, and
+the system includes the generic game-force continuation. The four-level
+transfers establish a fit in the announced suit: 4C hearts, 4D spades,
+4H clubs, and 4S diamonds. With no four-card major, 4H/4S show a 7+ card
+minor with 0-9 HCP or a 6+ card minor with 10+ HCP; the slam-interest minor
+responses take priority over 4NT. Over 4H or 4S, opener simulates 4NT against
+5C or 5D respectively and bids the winner, favoring 4NT on a tie.
+NT responses reject 5-card majors; a 4-card major
+is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
+the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
+the per-suit HCP needed to test this doubleton condition. When both qualify,
+3S takes priority over 3NT except with 5-4-2-2 shape, which prefers 3NT
+(or 4NT with slam interest). With 0-3 HCP and a 5+ card major, responder
+simulates passing 2NT against game in each qualifying major, with opener as
+declarer. If a major game wins, responder bids its three-level transfer (3D
+for hearts, 3H for spades); otherwise responder passes. Passing wins ties
+against game, and spades wins ties between major games. Over 3H (spades),
+opener bids 3S with exactly three spades, 3NT with two or fewer, and with four
+or more bids the lowest four-level suit containing an ace or king, or 4S if
+none. Over 3D (hearts), the corresponding rebids are 3H with three hearts,
+3S with two hearts and five spades, and 3NT otherwise with at most two hearts.
+With four or more hearts, opener bids the lowest four-level suit containing an
+ace or king, except that with exactly four hearts a lowest spade control is
+shown by 4H; without an ace or king opener also bids 4H. Completion or
+superacceptance confirms the transferred-major fit. Evaluating a superaccept
+requires per-suit honors in the hand profile. Over 3S, opener simulates 3NT,
+5C, and 5D, declaring each. A winning 3NT is bid directly; a winning minor
+game is shown by 4C or 4D, confirming that minor fit. Ties favor 3NT, then
+clubs.
+Over 3C, opener bids a five-card major, 3D with a four-card major and no
+five-card major, or 3NT with neither. After 3D, responder bids 3H with only
+four spades, 3S with only four hearts, 4D with both, or 3NT with neither.
+Over 4D, opener confirms a four-card major fit; with both majors opener bids
+the one with more suit HCP, favoring hearts on a tie. Over opener's 3H or 3S,
+responder raises with three-card support; without support, responder bids 4C
+or 4D with slam interest and a five-card minor, otherwise 3NT.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
@@ -133,9 +186,14 @@ when HCP plus the lengths of the two longest suits total at least 20, then
 handles balanced notrump and strong openings before choosing a longest-suit
 1-level opening. Its standalone system is
 [systems/standard-openings.toml](systems/standard-openings.toml).
-The [Stayman-Jacoby module](systems/modules/stayman-jacoby.toml) applies after
-partner opens 1NT while the opponents pass. It declares reusable HCP ranges at
-the top: Weak 0-7, Invitational 8, GF 9-14, and Slam interest 15+. Its
+The [1NT module](systems/modules/1nt-system.toml) applies after partner opens
+1NT while the opponents pass. It imports [Stayman](systems/modules/stayman.toml),
+[Jacoby](systems/modules/jacoby.toml), [club transfer](systems/modules/club-transfer.toml),
+[diamond transfer](systems/modules/diamond-transfer.toml),
+[(31)(54)](<systems/modules/(31)(54).toml>), and
+[Texas transfer](systems/modules/texas-transfer.toml), preserving the original
+response priorities. These modules use HCP ranges Weak 0-7, Invitational 8,
+GF 9-14, and Slam interest 15+. The 1NT module's
 specified transfers and relays are handled directly; after 2♠, responder shows
 the cheapest legal diamond/heart/spade shortage, or bids 3NT with GF and 4♣
 with slam interest when without shortage. The opener's choices after 3♦, 3♥,
@@ -176,7 +234,7 @@ inferred suit-length promises. For the hand currently choosing a call, the
 engine combines its actual suit length with partner's advertised range to
 derive a private fit, not-yet-known, or no-fit assessment. Invitational signals
 remain active only for the partner's next call. No current convention sets the
-game-no-longer-possible state. The Stayman-Jacoby module marks its specified
+game-no-longer-possible state. The 1NT module marks its specified
 responder bids and continuations this way. The reusable
 [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
@@ -259,6 +317,9 @@ whose system-produced auction matches the configured prefix, runs the
 remaining auction, and uses the same standard dealer/vulnerability rotation and
 PDF layout as the unrestricted test. The report records the requested prefix,
 systems, settings, and the per-board deal-generation seeds.
+Simulation-mapped responses are included as possible prefix matches during
+deal generation and checked against the actual simulated auction afterward;
+this does not change their public descriptions.
 
 To accept any one of several prefixes, use `auction_any` with an array of call
 arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata
