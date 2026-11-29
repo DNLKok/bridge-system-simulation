@@ -16,6 +16,7 @@ from bridge_sim import (
     Vulnerability,
     load_system,
 )
+from bridge_sim.systems import _parse_condition
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,6 +161,36 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_alternative_after_opening_calls(self) -> None:
+        condition = _parse_condition(
+            {"after_opening_calls_any": [["PASS", "2C"], ["PASS", "2D"]]},
+            0,
+            {},
+        )
+        for response, expected in (("2C", True), ("2D", True), ("2H", False)):
+            auction = (
+                AuctionEntry(Seat.NORTH, Bid(1, Denomination.SPADES)),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, Bid(2, Denomination(response[1:]))),
+            )
+            with self.subTest(response=response):
+                self.assertEqual(
+                    condition.matches_public_context(
+                        context(HandProfile(12, (4, 3, 3, 3)), auction,
+                                frozenset({PassCall.PASS}), Seat.WEST)
+                    ),
+                    expected,
+                )
+        for value in ([], ["PASS"], [1], None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                _parse_condition({"after_opening_calls_any": value}, 0, {})
+        with self.assertRaises(ValueError):
+            _parse_condition(
+                {"after_opening_calls": [], "after_opening_calls_any": [[]]},
+                0,
+                {},
+            )
+
     def test_standard_openings_apply_rule_of_20_and_call_priorities(self) -> None:
         system = load_system(STANDARD_OPENINGS_SYSTEM)
         legal_calls = _standard_opening_legal_calls()

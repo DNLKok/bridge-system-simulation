@@ -60,6 +60,10 @@ def _default_suit_fit_states() -> dict[Denomination, SuitFitAssessment]:
     return {suit: SuitFitAssessment() for suit in _SUIT_ORDER}
 
 
+def _default_suit_lengths() -> dict[Denomination, SuitLengthRange]:
+    return {suit: SuitLengthRange() for suit in _SUIT_ORDER}
+
+
 @dataclass(frozen=True)
 class DecisionContext:
     hand: HandProfile
@@ -77,6 +81,9 @@ class DecisionContext:
     )
     game_reached: bool = False
     invitation: bool = False
+    own_suit_lengths: Mapping[Denomination, SuitLengthRange] = field(
+        default_factory=_default_suit_lengths
+    )
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,8 @@ class PublicAuctionSignal:
     rejects_fit: Denomination | None
     sets_auction_strength: AuctionStrength | None
     establishes_invitation: bool
+    opening_call: Bid | None = None
+    unpassed_responder: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -126,6 +135,9 @@ class RuleCondition:
     suit_lengths: tuple[
         tuple[Denomination, int | None, int | None], ...
     ] = ()
+    suit_length_comparisons: tuple[
+        tuple[Denomination, str, Denomination, int | None], ...
+    ] = ()
     suit_quality_tiebreak: tuple[
         Denomination,
         Denomination,
@@ -137,6 +149,9 @@ class RuleCondition:
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
+    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    opening_call: Bid | None = None
+    unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
     invitation: bool | None = None
 
@@ -166,6 +181,20 @@ class RuleCondition:
             if minimum is not None and length < minimum:
                 return False
             if maximum is not None and length > maximum:
+                return False
+        for suit, comparison, other_suit, other_minimum in (
+            self.suit_length_comparisons
+        ):
+            length = context.hand.shape[_SUIT_ORDER.index(suit)]
+            other_length = context.hand.shape[_SUIT_ORDER.index(other_suit)]
+            if other_minimum is not None and other_length < other_minimum:
+                continue
+            matches_comparison = {
+                ">": length > other_length,
+                ">=": length >= other_length,
+                "==": length == other_length,
+            }[comparison]
+            if not matches_comparison:
                 return False
         if self.suit_quality_tiebreak is not None:
             preferred_suit, other_suit, strict = self.suit_quality_tiebreak
@@ -264,13 +293,21 @@ class RuleCondition:
 
     def matches_public_context(self, context: DecisionContext) -> bool:
         if (
+            self.unpassed_responder is not None
+            and _is_unpassed_responder(context) is not self.unpassed_responder
+        ):
+            return False
+        if (
             self.auction_strength is not None
             and context.auction_strength is not self.auction_strength
         ):
             return False
         if self.invitation is not None and context.invitation is not self.invitation:
             return False
-        if self.after_opening_calls is not None:
+        if (
+            self.after_opening_calls is not None
+            or self.after_opening_calls_any is not None
+        ):
             opening_index = next(
                 (
                     index
@@ -279,9 +316,34 @@ class RuleCondition:
                 ),
                 None,
             )
-            if opening_index is None or tuple(
+            if opening_index is None:
+                return False
+            calls = tuple(
                 entry.call for entry in context.auction[opening_index + 1 :]
-            ) != self.after_opening_calls:
+            )
+            if (
+                self.after_opening_calls is not None
+                and calls != self.after_opening_calls
+            ):
+                return False
+            if (
+                self.after_opening_calls_any is not None
+                and calls not in self.after_opening_calls_any
+            ):
+                return False
+        if self.opening_call is not None:
+            opening_index = next(
+                (
+                    index
+                    for index, entry in enumerate(context.auction)
+                    if entry.call is not PassCall.PASS
+                ),
+                None,
+            )
+            if (
+                opening_index is None
+                or context.auction[opening_index].call != self.opening_call
+            ):
                 return False
         if self.passout_seat is not None and (
             _is_passout_seat(context.auction) is not self.passout_seat
@@ -341,6 +403,21 @@ class RuleCondition:
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
+        for suit, comparison, other_suit, other_minimum in (
+            self.suit_length_comparisons
+        ):
+            suit_name = _SUIT_NAMES[suit]
+            other_suit_name = _SUIT_NAMES[other_suit]
+            comparison_expression = (
+                f"({suit_name}({seat_name}) {comparison} "
+                f"{other_suit_name}({seat_name}))"
+            )
+            if other_minimum is not None:
+                comparison_expression = (
+                    f"(({other_suit_name}({seat_name}) < {other_minimum}) "
+                    f"|| {comparison_expression})"
+                )
+            expressions.append(comparison_expression)
         if self.suit_quality_tiebreak is not None:
             preferred_suit, other_suit, strict = self.suit_quality_tiebreak
             preferred_name = _SUIT_NAMES[preferred_suit]
@@ -436,12 +513,15 @@ class BiddingRule:
     evaluate_calls: bool = False
     jump_to_game_in_gf: bool = False
     respond_to_invitation: bool = False
+    show_extra_suit_length: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
             return None
         if self.jump_to_game_in_gf:
             call = _jump_to_game_in_gf(context, self.rule_id)
+        elif self.show_extra_suit_length:
+            call = _extra_length_call(context)
         elif self.evaluate_calls or self.respond_to_invitation:
             if context.simulation_evaluator is None:
                 raise RuntimeError(
@@ -481,6 +561,10 @@ class BiddingRule:
             return DealerCallCondition()
         if self.evaluate_calls or self.respond_to_invitation:
             return DealerCallCondition()
+        if self.show_extra_suit_length:
+            return _extra_length_dealer_condition(
+                context, observed_call, self.condition.dealer_expression(context.seat)
+            )
         if self.jump_to_game_in_gf:
             private_fits = {
                 suit
@@ -701,7 +785,9 @@ class BiddingModule:
     opponent_opening_calls: frozenset[Bid] | None = None
     partner_opening_calls: frozenset[Bid] | None = None
     uncontested_partner_opening: bool = False
+    unpassed_responder: bool = False
     public_signals: tuple[PublicAuctionSignal, ...] = ()
+    stop_after_major_fit: bool = False
 
     def choose(self, context: DecisionContext) -> ModuleDecision | None:
         if not _matches_module_opening(context, self):
@@ -859,13 +945,16 @@ def load_module(path: str | Path) -> BiddingModule:
 
     if config.get("schema_version") != 1 or config.get("kind") != "module":
         raise ValueError(f"Unsupported module schema in {module_path}.")
-    module_keys = {"schema_version", "kind", "id", "version", "name", "rules"}
+    module_keys = {"schema_version", "kind", "id", "version", "name"}
     optional_keys = {
+        "rules",
         "opponent_opening_calls",
         "partner_opening_calls",
         "uncontested_partner_opening",
+        "unpassed_responder",
         "strength_ranges",
         "public_signals",
+        "stop_after_major_fit",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -887,10 +976,21 @@ def load_module(path: str | Path) -> BiddingModule:
         raise ValueError(
             "uncontested_partner_opening requires partner_opening_calls."
         )
+    unpassed_responder = config.get("unpassed_responder", False)
+    if not isinstance(unpassed_responder, bool):
+        raise ValueError("unpassed_responder must be a boolean.")
+    if unpassed_responder and partner_opening_calls is None:
+        raise ValueError("unpassed_responder requires partner_opening_calls.")
+    stop_after_major_fit = config.get("stop_after_major_fit", False)
+    if not isinstance(stop_after_major_fit, bool):
+        raise ValueError("stop_after_major_fit must be a boolean.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
-    raw_rules = config["rules"]
-    if not isinstance(raw_rules, list) or not raw_rules:
-        raise ValueError("A module must define at least one rule.")
+    raw_rules = config.get("rules", [])
+    if not isinstance(raw_rules, list):
+        raise ValueError("Module rules must be an array of tables.")
+    public_signals = _parse_public_signals(config.get("public_signals"))
+    if not raw_rules and not public_signals:
+        raise ValueError("A module must define at least one rule or public signal.")
     rules = tuple(
         _parse_rule(rule, index, strength_ranges)
         for index, rule in enumerate(raw_rules)
@@ -898,7 +998,6 @@ def load_module(path: str | Path) -> BiddingModule:
     rule_ids = [rule.rule_id for rule in rules]
     if len(set(rule_ids)) != len(rule_ids):
         raise ValueError(f"Module {module_id!r} defines duplicate rule IDs.")
-    public_signals = _parse_public_signals(config.get("public_signals"))
     return BiddingModule(
         module_id,
         version,
@@ -907,7 +1006,9 @@ def load_module(path: str | Path) -> BiddingModule:
         opening_calls,
         partner_opening_calls,
         uncontested_partner_opening,
+        unpassed_responder,
         public_signals,
+        stop_after_major_fit,
     )
 
 
@@ -1077,6 +1178,7 @@ def _parse_rule(
         "evaluate_calls",
         "jump_to_game_in_gf",
         "respond_to_invitation",
+        "show_extra_suit_length",
         "explanation",
     }
     missing = required - set(value)
@@ -1098,13 +1200,22 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} respond_to_invitation must be a boolean."
         )
-    call_modes = sum(
-        key in value for key in ("call", "try_calls", "evaluate_calls")
-    ) + int(jump_to_game_in_gf) + int(respond_to_invitation)
+    show_extra_suit_length = value.get("show_extra_suit_length", False)
+    if not isinstance(show_extra_suit_length, bool):
+        raise ValueError(
+            f"Module rule {index} show_extra_suit_length must be a boolean."
+        )
+    call_modes = (
+        sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
+        + int(jump_to_game_in_gf)
+        + int(respond_to_invitation)
+        + int(show_extra_suit_length)
+    )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
-            "evaluate_calls, respond_to_invitation, or jump_to_game_in_gf."
+            "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
+            "show_extra_suit_length."
         )
 
     rule_id = value["id"]
@@ -1125,7 +1236,7 @@ def _parse_rule(
             f"Module rule {index} respond_to_invitation requires invitation = true."
         )
     evaluate_calls = "evaluate_calls" in value
-    if jump_to_game_in_gf or respond_to_invitation:
+    if jump_to_game_in_gf or respond_to_invitation or show_extra_suit_length:
         preferred_calls = ()
     elif "call" in value:
         preferred_calls = (_parse_call(value["call"]),)
@@ -1173,6 +1284,7 @@ def _parse_rule(
         evaluate_calls,
         jump_to_game_in_gf,
         respond_to_invitation,
+        show_extra_suit_length,
     )
 
 
@@ -1185,6 +1297,8 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "opening_call",
+        "unpassed_responder",
         "call",
         "call_above",
         "establishes_fit",
@@ -1206,12 +1320,28 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             raise ValueError(
                 f"Public signal {index} must define after_opening_calls."
             )
+        unpassed_responder = signal.get("unpassed_responder")
+        if (
+            unpassed_responder is not None
+            and not isinstance(unpassed_responder, bool)
+        ):
+            raise ValueError(
+                f"Public signal {index} unpassed_responder must be a boolean."
+            )
         raw_calls = signal["after_opening_calls"]
         if not isinstance(raw_calls, list):
             raise ValueError(
                 f"Public signal {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+        opening_call: Bid | None = None
+        if "opening_call" in signal:
+            parsed_opening_call = _parse_call(signal["opening_call"])
+            if not isinstance(parsed_opening_call, Bid):
+                raise ValueError(
+                    f"Public signal {index} opening_call must be a contract bid."
+                )
+            opening_call = parsed_opening_call
         if ("call" in signal) == ("call_above" in signal):
             raise ValueError(
                 f"Public signal {index} must define exactly one of call "
@@ -1301,6 +1431,8 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 rejects_fit,
                 sets_auction_strength,
                 establishes_invitation,
+                opening_call,
+                unpassed_responder,
             )
         )
     return tuple(signals)
@@ -1331,6 +1463,7 @@ def _parse_condition(
         "longest_qualifying_suit_min_length",
         "suit_tie_order",
         "suit_lengths",
+        "suit_length_comparisons",
         "suit_quality_tiebreak",
         "suit_opening_min_lengths",
         "stopper_suit",
@@ -1338,6 +1471,9 @@ def _parse_condition(
         "nonjump_new_suit_overcall",
         "suit_overcall_tiers",
         "after_opening_calls",
+        "after_opening_calls_any",
+        "opening_call",
+        "unpassed_responder",
         "auction_strength",
         "game_force",
         "invitation",
@@ -1433,6 +1569,10 @@ def _parse_condition(
                 f"Module rule {index} suit_tie_order must not repeat a suit."
             )
     suit_lengths = _parse_suit_lengths(value.get("suit_lengths"), index)
+    suit_length_comparisons = _parse_suit_length_comparisons(
+        value.get("suit_length_comparisons"),
+        index,
+    )
     suit_quality_tiebreak = _parse_suit_quality_tiebreak(
         value.get("suit_quality_tiebreak"),
         index,
@@ -1464,6 +1604,12 @@ def _parse_condition(
         index,
     )
     after_opening_calls: tuple[Call, ...] | None = None
+    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    if "after_opening_calls" in value and "after_opening_calls_any" in value:
+        raise ValueError(
+            f"Module rule {index} cannot combine after_opening_calls "
+            "and after_opening_calls_any."
+        )
     if "after_opening_calls" in value:
         raw_calls = value["after_opening_calls"]
         if not isinstance(raw_calls, list):
@@ -1471,6 +1617,37 @@ def _parse_condition(
                 f"Module rule {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+    if "after_opening_calls_any" in value:
+        raw_alternatives = value["after_opening_calls_any"]
+        if (
+            not isinstance(raw_alternatives, list)
+            or not raw_alternatives
+            or any(not isinstance(calls, list) for calls in raw_alternatives)
+        ):
+            raise ValueError(
+                f"Module rule {index} after_opening_calls_any must be a "
+                "non-empty array of call arrays."
+            )
+        after_opening_calls_any = tuple(
+            tuple(_parse_call(call) for call in calls)
+            for calls in raw_alternatives
+        )
+    opening_call: Bid | None = None
+    if "opening_call" in value:
+        parsed_opening_call = _parse_call(value["opening_call"])
+        if not isinstance(parsed_opening_call, Bid):
+            raise ValueError(
+                f"Module rule {index} opening_call must be a contract bid."
+            )
+        opening_call = parsed_opening_call
+    unpassed_responder = value.get("unpassed_responder")
+    if (
+        unpassed_responder is not None
+        and not isinstance(unpassed_responder, bool)
+    ):
+        raise ValueError(
+            f"Module rule {index} unpassed_responder must be a boolean."
+        )
     if "auction_strength" in value and "game_force" in value:
         raise ValueError(
             f"Module rule {index} must not combine auction_strength and game_force."
@@ -1551,6 +1728,7 @@ def _parse_condition(
         suit=suit,
         suit_tie_order=suit_tie_order,
         suit_lengths=suit_lengths,
+        suit_length_comparisons=suit_length_comparisons,
         suit_quality_tiebreak=suit_quality_tiebreak,
         suit_opening_min_lengths=suit_opening_min_lengths,
         stopper_suit=stopper_suit,
@@ -1558,6 +1736,9 @@ def _parse_condition(
         nonjump_new_suit_overcall=nonjump_new_suit_overcall,
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,
+        after_opening_calls_any=after_opening_calls_any,
+        opening_call=opening_call,
+        unpassed_responder=unpassed_responder,
         auction_strength=auction_strength,
         invitation=invitation,
         **suit_length_values,
@@ -1641,6 +1822,64 @@ def _parse_suit_lengths(
     if len({suit for suit, _, _ in lengths}) != len(lengths):
         raise ValueError(f"Module rule {index} suit_lengths repeats a suit.")
     return tuple(lengths)
+
+
+def _parse_suit_length_comparisons(
+    value: object,
+    index: int,
+) -> tuple[tuple[Denomination, str, Denomination, int | None], ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not value:
+        raise ValueError(
+            f"Module rule {index} suit_length_comparisons must be a non-empty array."
+        )
+    comparisons: list[
+        tuple[Denomination, str, Denomination, int | None]
+    ] = []
+    required = {"suit", "comparison", "other_suit"}
+    allowed = required | {"other_min_length"}
+    for comparison in value:
+        if (
+            not isinstance(comparison, dict)
+            or required - set(comparison)
+            or set(comparison) - allowed
+        ):
+            raise ValueError(
+                f"Module rule {index} suit length comparison must define "
+                "suit, comparison, and other_suit, with optional "
+                "other_min_length."
+            )
+        suit_name = comparison["suit"]
+        relation = comparison["comparison"]
+        other_suit_name = comparison["other_suit"]
+        if not isinstance(suit_name, str) or not isinstance(other_suit_name, str):
+            raise ValueError(
+                f"Module rule {index} suit length comparison suit names "
+                "must be strings."
+            )
+        if not isinstance(relation, str) or relation not in {">", ">=", "=="}:
+            raise ValueError(
+                f"Module rule {index} suit length comparison must use >, >=, or ==."
+            )
+        suit = _parse_suit(suit_name, index)
+        other_suit = _parse_suit(other_suit_name, index)
+        if suit is other_suit:
+            raise ValueError(
+                f"Module rule {index} cannot compare a suit with itself."
+            )
+        other_min_length = _parse_integer_condition(
+            comparison,
+            "other_min_length",
+            0,
+            13,
+        )
+        comparisons.append((suit, relation, other_suit, other_min_length))
+    if len(set(comparisons)) != len(comparisons):
+        raise ValueError(
+            f"Module rule {index} repeats a suit length comparison."
+        )
+    return tuple(comparisons)
 
 
 def _parse_suit_quality_tiebreak(
@@ -1901,12 +2140,18 @@ def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
+    if module.stop_after_major_fit and any(
+        context.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    ):
+        return False
     if not _matches_opponent_opening(context, module.opponent_opening_calls):
         return False
     return _matches_partner_opening(
         context,
         module.partner_opening_calls,
         module.uncontested_partner_opening,
+        module.unpassed_responder,
     )
 
 
@@ -2128,6 +2373,7 @@ def _context_from_auction_state(
         context,
         auction_strength=strengths[partnership],
         fit_states=fit_states,
+        own_suit_lengths=dict(advertised_lengths[context.seat]),
         game_reached=game_reached,
         invitation=invitation,
     )
@@ -2159,6 +2405,17 @@ def _public_signal_matches(
     )
     if opening_index is None:
         return False
+    if (
+        signal.unpassed_responder is not None
+        and _is_unpassed_responder(context, opening_index)
+        is not signal.unpassed_responder
+    ):
+        return False
+    if (
+        signal.opening_call is not None
+        and context.auction[opening_index].call != signal.opening_call
+    ):
+        return False
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
     )
@@ -2174,6 +2431,91 @@ def _public_signal_matches(
     return True
 
 
+def _extra_length_candidates(
+    context: DecisionContext,
+    *,
+    require_legal: bool = True,
+) -> tuple[Bid, ...]:
+    own_bids = [
+        entry.call
+        for entry in context.auction
+        if entry.seat is context.seat and isinstance(entry.call, Bid)
+    ]
+    if context.game_reached or len(own_bids) < 2:
+        return ()
+    shown_suits = {bid.denomination for bid in own_bids}
+    highest_bid = max(
+        (entry.call for entry in context.auction if isinstance(entry.call, Bid)),
+        key=lambda bid: bid.order,
+    )
+    candidates: list[Bid] = []
+    for suit in _SUIT_ORDER:
+        if suit not in shown_suits or context.own_suit_lengths[suit].minimum == 0:
+            continue
+        for level in range(1, 4):
+            call = Bid(level, suit)
+            if (
+                highest_bid.order < call.order < Bid(3, Denomination.NOTRUMP).order
+                and (not require_legal or call in context.legal_calls)
+            ):
+                candidates.append(call)
+                break
+    return tuple(sorted(candidates, key=lambda bid: bid.order))
+
+
+def _extra_length_call(context: DecisionContext) -> Bid | None:
+    if any(
+        context.fit_states[suit].private is PrivateFitState.FIT
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    ):
+        return None
+    return next((
+        call
+        for call in _extra_length_candidates(context)
+        if context.hand.shape[_SUIT_ORDER.index(call.denomination)]
+        > context.own_suit_lengths[call.denomination].minimum
+    ), None)
+
+
+def _extra_length_dealer_condition(
+    context: DecisionContext,
+    observed_call: Call,
+    common: str | None,
+) -> DealerCallCondition:
+    candidates = _extra_length_candidates(context)
+    if not candidates:
+        return DealerCallCondition()
+    seat = _SEAT_NAMES[context.seat]
+    qualifiers = {
+        call: (
+            f"({_SUIT_NAMES[call.denomination]}({seat}) >= "
+            f"{context.own_suit_lengths[call.denomination].minimum + 1})"
+        )
+        for call in candidates
+    }
+    no_major_fit = " && ".join(
+        f"({_SUIT_NAMES[suit]}({seat}) + "
+        f"{context.fit_states[suit].partner_length.minimum} < 8)"
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    )
+    if observed_call not in qualifiers:
+        any_extra = " || ".join(qualifiers.values())
+        active = f"({no_major_fit}) && ({any_extra})"
+        if common is not None:
+            active = f"({common}) && ({active})"
+        return DealerCallCondition((f"!({active})",))
+    earlier = [
+        expression for call, expression in qualifiers.items()
+        if call.order < observed_call.order
+    ]
+    selection = f"({no_major_fit}) && {qualifiers[observed_call]}"
+    if earlier:
+        selection += " && !(" + " || ".join(earlier) + ")"
+    if common is not None:
+        selection = f"({common}) && ({selection})"
+    return DealerCallCondition((selection,), selects_call=True)
+
+
 def _infer_public_suit_lengths(
     context: DecisionContext,
     modules: Sequence[BiddingModule],
@@ -2184,6 +2526,25 @@ def _infer_public_suit_lengths(
         if not _matches_module_opening(context, module):
             continue
         for rule in module.rules:
+            if (
+                rule.show_extra_suit_length
+                and rule.condition.matches_public_context(context)
+                and observed_call in _extra_length_candidates(
+                    context, require_legal=False
+                )
+            ):
+                minimum = (
+                    context.own_suit_lengths[observed_call.denomination].minimum + 1
+                )
+                alternatives.append(
+                    {
+                        suit: SuitLengthRange(
+                            minimum if suit is observed_call.denomination else 0
+                        )
+                        for suit in _SUIT_ORDER
+                    }
+                )
+                continue
             if (
                 rule.jump_to_game_in_gf
                 or rule.respond_to_invitation
@@ -2481,6 +2842,7 @@ def _matches_partner_opening(
     context: DecisionContext,
     opening_calls: frozenset[Bid] | None,
     require_uncontested: bool,
+    require_unpassed_responder: bool,
 ) -> bool:
     if opening_calls is None:
         return True
@@ -2507,7 +2869,34 @@ def _matches_partner_opening(
         for entry in context.auction[opening_index + 1 :]
     ):
         return False
+    if (
+        require_unpassed_responder
+        and not _is_unpassed_responder(context, opening_index)
+    ):
+        return False
     return True
+
+
+def _is_unpassed_responder(
+    context: DecisionContext,
+    opening_index: int | None = None,
+) -> bool:
+    if opening_index is None:
+        opening_index = next(
+            (
+                index
+                for index, entry in enumerate(context.auction)
+                if entry.call is not PassCall.PASS
+            ),
+            None,
+        )
+    if opening_index is None:
+        return False
+    responder = context.auction[opening_index].seat.next.next
+    return not any(
+        entry.seat is responder and entry.call is PassCall.PASS
+        for entry in context.auction[:opening_index]
+    )
 
 
 def _matches_opponent_opening(

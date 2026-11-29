@@ -210,7 +210,8 @@ which are also listed separately. Statistics that require double-dummy results
 are calculated in one batch with the workspace `TablesPBN4` solver. Each deal
 shows a compass hand diagram, a double-dummy tricks table, the PAR score from
 North-South's perspective with all tied PAR contracts, and its complete
-auction. Double-dummy tables are included for passed-out deals as well. PDF
+auction. Double-dummy tables list North and South first, followed by East and
+West, and are included for passed-out deals as well. PDF
 rendering requires Chromium on `PATH`.
 
 ### Conditional auction tests
@@ -235,6 +236,10 @@ remaining auction, and uses the same standard dealer/vulnerability rotation and
 PDF layout as the unrestricted test. The report records the requested prefix,
 systems, settings, and the per-board deal-generation seeds.
 
+To accept any one of several prefixes, use `auction_any` with an array of call
+arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata
+lists the alternatives with `OR`.
+
 Run the copied configuration with:
 
 ```sh
@@ -245,6 +250,14 @@ The included example uses the composite systems in
 [systems/standard-stayman-jacoby.toml](systems/standard-stayman-jacoby.toml)
 and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
+
+The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
+openings, the 2/1 GF response module, Schuler Shift, and the generic game-force
+continuation.
+The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
+are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
+[simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and
+[simulation/2-1-gf-1s-report.toml](simulation/2-1-gf-1s-report.toml).
 
 Simulation-based bidding requires complete PBN deals; `run_auction` reports an
 error if such a rule is used with profile-only deals. Other out-of-book

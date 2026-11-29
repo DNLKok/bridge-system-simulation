@@ -108,13 +108,101 @@ The loader checks module IDs and pinned versions, rejects duplicate module
 references and invalid schemas, and preserves support for the older
 single-system TOML format by translating legacy definitions into the same
 generic rule representation. Module TOMLs contain ordered rules, conditions,
-and actions. The interpreter supports HCP bounds, shape sets, passout-seat
-conditions, a fixed call, or an ordered `try_calls` preference list. New
-agreements can be added by authoring module data using those primitives;
-adding a new condition primitive requires extending the generic interpreter.
-The runtime decision context includes hand, auction, legal calls, seat, dealer,
-and vulnerability, allowing future rules to use only information available to
-that bidder.
+and actions, and may also define public auction signals that update shared
+auction state. A signal-only module is valid when it describes an agreement
+without selecting a call. The interpreter supports HCP bounds, shape sets,
+passout-seat conditions, a fixed call, or an ordered `try_calls` preference
+list, suit-length comparisons, and opening-call-specific conditions. New
+agreements can be added by authoring module data using those primitives; adding
+a new condition primitive requires extending the generic interpreter. The
+runtime decision context includes hand, auction, legal calls, seat, dealer, and
+vulnerability, allowing future rules to use only information available to that
+bidder.
+
+Rules may use `after_opening_calls_any` to match any of several exact
+post-opening call sequences instead of a single `after_opening_calls` sequence.
+The two conditions cannot be combined. A module may set
+`stop_after_major_fit = true` to stop applying once its partnership has a
+publicly established heart or spade fit.
+The `show_extra_suit_length` action rebids the cheapest eligible previously
+bid suit below 3NT when the bidder has at least one card more than their public
+minimum. It applies after the bidder's second contract bid, and does not
+supersede a known major fit.
+
+The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
+1S, whether or not responder has passed previously. Passed-hand 2/1 responses
+show 10-11 HCP and at least five cards in the suit; over a major they deny
+three-card support. One-level suit responses take priority, and otherwise the
+longest qualifying 2/1 suit is bid, with the higher suit winning ties. These
+responses do not establish game force. Three-level jumps require an unpassed
+responder, except for the weak major jump raises, the 1D-3D raise and the
+1H-3S splinter. The major jump raises show 0-5 HCP and at least four-card
+support for passed and unpassed responders.
+The weak 1D-2NT diamond raise follows the weak 1D-2H and 1D-2S jump-shift
+priorities. The 1D-2D raise is game forcing with an unpassed responder; by a
+passed hand it shows 10-11 HCP and at least three diamonds, takes priority over
+2C but not a one-level major response, and does not establish game force.
+With an unpassed responder eligible for both 2C and 2D, 2D takes priority with
+at least five diamonds regardless of club length. One-level major responses
+retain their existing priority.
+The 1D-3D raise shows 6-9 HCP and at least four diamonds for either hand.
+
+After 1D-2C, opener chooses the cheapest qualifying rebid: 2D with six
+diamonds, 2H or 2S with four cards in that major, 2NT with a 5D-3-3-2
+shape, or 3C with four clubs. These continuations apply to both passed and
+unpassed responders; the original 2C is game forcing only when unpassed.
+Responder first confirms a known major fit. Otherwise, they choose the cheapest
+new four-card suit, six-card club rebid, or three-card diamond support, except
+that 3D with four diamonds takes priority over a six-card 3C rebid. With exactly
+four hearts and five clubs after 2S, 2NT takes priority over those choices. If
+none applies, responder bids the cheapest NT.
+A major bid after opener's 2NT can also be a natural four-card bid and does not
+by itself publicly confirm a fit, even when responder knows of one.
+On opener's third bid, a known eight-card fit in responder's second-bid major
+takes priority and opener raises that major one level. Otherwise, when
+available, 3C shows at least three clubs and confirms a fit; 3D shows at least
+seven diamonds. With neither, opener bids 2NT if it is still available. The
+minor-suit and NT rules do not prescribe higher bids.
+
+For an unpassed responder, 2C over a major shows 15+ HCP and three-card support,
+or 12+ HCP and five clubs, a 4-4-4-1 shape with a singleton in opener's major,
+or a balanced 4-3-3-3, 4-4-3-2, or 5-3-3-2 shape. After splinters, the 2NT
+raise takes priority, followed by the longest eligible five-card 2/1 suit,
+with higher-ranking suits winning ties, then the remaining 2C alternatives.
+Over 1H, compare an eligible 1S response by the same length and tie rules.
+The 2C alternatives establish game force but do not by themselves promise a
+major-suit fit. A splinter establishes game force and confirms the opener's
+major fit; 1M-2NT confirms the fit without establishing game force.
+
+The `schuler-shift` module handles opener's immediate uncontested rebid after
+an unpassed responder's 2/1 over 1H or 1S, before the generic game-force
+continuation. It stops applying once a major-suit fit is publicly established;
+a minor-suit fit does not stop it. Cheaper qualifying calls take priority. A new
+suit shows at least four cards; rebidding the opening major shows exactly five
+cards, at most three in the other major, and either at most 14 HCP or a balanced
+hand. A 2NT rebid shows at least six cards in the opening major. Three of a
+minor shows at least four cards in that minor and 15+ HCP, including when it
+raises responder's suit.
+On responder's next turn, a known major fit is bid at the cheapest level,
+choosing the cheapest major when both fit; that bid establishes the fit.
+Otherwise responder bids the cheapest natural unbid suit with four cards or
+rebids their initial suit with six, and bids the cheapest NT only if neither
+applies. After 1M-2C; 2NT, 3D requires at least five clubs as well as four
+diamonds; with a singleton in opener's major and 4-4-4 in the other suits,
+responder bids 3NT instead. When opener has shown a second suit and responder
+has at least five cards in their first suit and four in the fourth suit, NT
+instead competes by price with the fourth suit. If NT is cheaper, a six-card
+rebid still takes priority over it.
+
+From opener's third turn onward, an unconfirmed known major fit takes priority.
+Otherwise either partner rebids a previously bid suit below 3NT when holding
+more cards than publicly promised, choosing the cheapest eligible bid. The
+earlier Schuler rebid priorities remain unchanged. On opener's third turn,
+next come a four-card unbid suit below 3NT, support for responder's first suit
+with at least three cards, and the cheapest NT, in that order. A bid that can
+also show extra length without a fit does not by itself confirm the fit. Once
+a major fit is established or game has been reached, the existing continuation
+applies instead.
 
 A module rule stores the agreement itself:
 
