@@ -1,0 +1,10 @@
+schema_version = 1
+kind = "module"
+id = "after-partner-limited-the-hand"
+version = "1.0.0"
+name = "After partner limited the hand"
+
+[[rules]]
+id = "simulate-after-partner-limited"
+after_partner_limited = true
+when = { min_hcp = 0 }

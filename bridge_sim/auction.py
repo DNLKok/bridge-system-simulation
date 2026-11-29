@@ -64,7 +64,7 @@ def run_auction(
     multiplier = 1
     consecutive_passes = 0
     state_generators = {
-        id(system): AuctionStateGenerator(system.modules)
+        id(system): AuctionStateGenerator(system.modules, fallback=system.fallback)
         for system in (north_south_system, east_west_system)
         if isinstance(system, CompositeBiddingSystem)
     }

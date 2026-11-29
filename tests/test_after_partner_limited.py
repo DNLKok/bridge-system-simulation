@@ -1,0 +1,336 @@
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from typing import Sequence
+from unittest.mock import patch
+
+from bridge_sim.auction import _legal_calls, run_auction
+from bridge_sim.auction_assistant import generate_dealer_script
+from bridge_sim.deals import CardHand, PBNBoard, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, HandProfile, PassCall, Seat
+from bridge_sim.model_assistant import CallRating
+from bridge_sim.systems import (
+    AuctionStrength,
+    CompositeBiddingSystem,
+    DecisionContext,
+    OutOfBookDecision,
+    PrivateFitState,
+    SuitFitAssessment,
+    _context_with_public_signals,
+    load_module,
+    load_system,
+)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE = ROOT / "systems/modules/after-partner-limited-the-hand.toml"
+
+
+def bid(text: str) -> Bid:
+    return Bid(int(text[0]), Denomination(text[1:]))
+
+
+def context(calls: tuple[Call, ...], hcp_range: tuple[int, int] | None = (12, 15)) -> DecisionContext:
+    seat = Seat.NORTH
+    entries = []
+    current_bid = None
+    bidder = None
+    for call in calls:
+        entries.append(AuctionEntry(seat, call))
+        if isinstance(call, Bid):
+            current_bid, bidder = call, seat
+        seat = seat.next
+    return DecisionContext(
+        hand=HandProfile(10, (3, 4, 3, 3)),
+        auction=tuple(entries),
+        legal_calls=_legal_calls(current_bid, bidder, 1, seat),
+        seat=seat,
+        dealer=Seat.NORTH,
+        vulnerability=Vulnerability.NONE,
+        partner_hcp_range=hcp_range,
+    )
+
+
+class AfterPartnerLimitedTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module(MODULE)
+
+    def test_candidate_contracts_and_selection(self) -> None:
+        initial = context((bid("1NT"), PassCall.PASS))
+        for fits, expected in (
+            ((), ("PASS", "3NT")),
+            ((Denomination.HEARTS,), ("PASS", "3NT", "4H", "2H")),
+            ((Denomination.DIAMONDS,), ("PASS", "3NT", "2D", "5D")),
+            ((Denomination.HEARTS, Denomination.DIAMONDS),
+             ("PASS", "3NT", "4H", "2H", "2D", "5D")),
+            ((Denomination.HEARTS, Denomination.SPADES, Denomination.CLUBS, Denomination.DIAMONDS),
+             ("PASS", "3NT", "4H", "4S", "2H", "2S", "2C", "2D", "5C", "5D")),
+        ):
+            assessments = dict(initial.fit_states)
+            for suit in fits:
+                assessments[suit] = SuitFitAssessment(private=PrivateFitState.FIT)
+            for selected in expected:
+                seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
+
+                def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                    seen.append((tuple(str(call) for call in candidates), hcp))
+                    return next(call for call in candidates if str(call) == selected)
+
+                with self.subTest(fits=fits, selected=selected):
+                    decision = self.module.choose(replace(
+                        initial, fit_states=assessments, opposite_hcp_simulation_evaluator=evaluate,
+                    ))
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), selected)
+                    self.assertEqual(seen, [(expected, (12, 15))])
+
+    def test_standing_fit_is_pass_and_other_fit_is_cheapest_legal(self) -> None:
+        initial = context((
+            bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS,
+            bid("2H"), PassCall.PASS,
+        ))
+        fits = dict(initial.fit_states)
+        fits[Denomination.HEARTS] = SuitFitAssessment(private=PrivateFitState.FIT)
+        fits[Denomination.DIAMONDS] = SuitFitAssessment(private=PrivateFitState.FIT)
+        seen: list[tuple[str, ...]] = []
+
+        def evaluate(candidates: Sequence[Call], _hcp: tuple[int, int]) -> Call:
+            seen.append(tuple(str(call) for call in candidates))
+            return PassCall.PASS
+
+        self.module.choose(replace(initial, fit_states=fits, opposite_hcp_simulation_evaluator=evaluate))
+        self.assertEqual(seen, [("PASS", "3NT", "4H", "3D", "5D")])
+
+    def test_cheapest_fit_at_game_is_not_duplicated(self) -> None:
+        initial = context((bid("3S"), PassCall.PASS))
+        fits = dict(initial.fit_states)
+        fits[Denomination.HEARTS] = SuitFitAssessment(private=PrivateFitState.FIT)
+        seen: list[tuple[str, ...]] = []
+
+        def evaluate(candidates: Sequence[Call], _hcp: tuple[int, int]) -> Call:
+            seen.append(tuple(str(call) for call in candidates))
+            return bid("4H")
+
+        self.module.choose(replace(initial, fit_states=fits, opposite_hcp_simulation_evaluator=evaluate))
+        self.assertEqual(seen, [("PASS", "3NT", "4H")])
+
+    def test_eligibility_and_errors(self) -> None:
+        initial = context((bid("1NT"), PassCall.PASS))
+        evaluate = lambda calls, _hcp: calls[0]
+        for bounds, strength, game, applies in (
+            ((12, 15), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, True),
+            ((12, 16), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, False),
+            ((7, 7), AuctionStrength.GAME_NO_LONGER_POSSIBLE, False, True),
+            (None, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, False),
+            ((12, 15), AuctionStrength.GAME_FORCING, False, False),
+            ((12, 15), AuctionStrength.SLAM_INTEREST, False, False),
+            ((12, 15), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, True, False),
+        ):
+            with self.subTest(bounds=bounds, strength=strength, game=game):
+                decision = self.module.choose(replace(
+                    initial, partner_hcp_range=bounds, auction_strength=strength,
+                    game_reached=game, opposite_hcp_simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(decision is not None, applies)
+        with self.assertRaisesRegex(RuntimeError, "opposite-HCP-range"):
+            self.module.choose(initial)
+        with self.assertRaisesRegex(RuntimeError, "unconfigured call"):
+            self.module.choose(replace(
+                initial, opposite_hcp_simulation_evaluator=lambda _calls, _hcp: bid("6NT"),
+            ))
+        game = context((bid("1C"), bid("3NT"), PassCall.PASS, PassCall.PASS))
+        self.assertIsNone(self.module.choose(game))
+        with self.assertRaisesRegex(ValueError, "partner_hcp_range"):
+            replace(initial, partner_hcp_range=(16, 12))
+
+    def test_actual_auction_infers_opening_and_rebid_ranges(self) -> None:
+        openings = load_module(ROOT / "systems/modules/standard-openings.toml")
+        minor_rebids = load_module(ROOT / "systems/modules/1m-1M.toml")
+        modules = (openings, minor_rebids, self.module)
+        cases = (
+            ((bid("1NT"), PassCall.PASS), (15, 17)),
+            ((bid("1C"), PassCall.PASS, bid("1H"), PassCall.PASS,
+              bid("1NT"), PassCall.PASS), (12, 14)),
+        )
+        for calls, expected in cases:
+            initial = context(calls, None)
+            state = _context_with_public_signals(initial, modules, PassCall.PASS)
+            with self.subTest(calls=calls):
+                self.assertEqual(state.partner_hcp_range, expected)
+                seen: list[tuple[int, int]] = []
+
+                def evaluate(_candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                    seen.append(hcp)
+                    return PassCall.PASS
+
+                decision = self.module.choose(replace(state, opposite_hcp_simulation_evaluator=evaluate))
+                self.assertIsNotNone(decision)
+                self.assertEqual(seen, [expected])
+
+    def test_ambiguous_ranges_and_fallbacks_do_not_claim_a_limit(self) -> None:
+        text = '''\
+schema_version = 1
+kind = "module"
+id = "test-ranges"
+version = "1.0.0"
+name = "Test ranges"
+[[rules]]
+id = "first"
+call = "1C"
+when = { no_contract_bid = true, min_hcp = 10, max_hcp = 12 }
+[[rules]]
+id = "second"
+call = "1C"
+when = { no_contract_bid = true, min_hcp = 18, max_hcp = 19 }
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ranges.toml"
+            path.write_text(text, encoding="utf-8")
+            source = load_module(path)
+            initial = context((bid("1C"), PassCall.PASS), None)
+            state = _context_with_public_signals(initial, (source, self.module), PassCall.PASS)
+            self.assertEqual(state.partner_hcp_range, (10, 19))
+            self.assertIsNone(self.module.choose(state))
+            fallback_state = _context_with_public_signals(initial, (source, self.module), bid("1C"))
+            self.assertEqual(fallback_state.partner_hcp_range, (0, 37))
+            out_of_book = _context_with_public_signals(
+                initial, (source, self.module), OutOfBookDecision.OUT_OF_BOOK,
+            )
+            self.assertEqual(out_of_book.partner_hcp_range, (0, 37))
+
+    def test_explicit_hcp_signal_constrains_matching_auction(self) -> None:
+        text = '''\
+schema_version = 1
+kind = "module"
+id = "test-signal"
+version = "1.0.0"
+name = "Test signal"
+partner_opening_calls = ["1C"]
+[[public_signals]]
+after_opening_calls = ["PASS", "1H", "PASS"]
+call = "1NT"
+min_hcp = 12
+max_hcp = 14
+dealer_constraint_only = true
+[[rules]]
+id = "rebid"
+call = "1NT"
+when = { after_opening_calls = ["PASS", "1H", "PASS"] }
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "signal.toml"
+            path.write_text(text, encoding="utf-8")
+            source = load_module(path)
+            calls = (bid("1C"), PassCall.PASS, bid("1H"), PassCall.PASS,
+                     bid("1NT"), PassCall.PASS)
+            state = _context_with_public_signals(context(calls, None), (source, self.module), PassCall.PASS)
+            self.assertEqual(state.partner_hcp_range, (12, 14))
+
+    def test_replay_does_not_infer_a_convention_from_the_generic_bid(self) -> None:
+        modules = (
+            load_module(ROOT / "systems/modules/standard-openings.toml"),
+            self.module,
+            load_module(ROOT / "systems/modules/jacoby.toml"),
+        )
+        calls = (bid("1NT"), PassCall.PASS, bid("2H"), PassCall.PASS,
+                 bid("2S"), PassCall.PASS)
+        state = _context_with_public_signals(context(calls, None), modules, PassCall.PASS)
+        self.assertEqual(state.own_suit_lengths[Denomination.SPADES].minimum, 0)
+
+    def test_system_manifest_enables_only_specified_exact_auctions(self) -> None:
+        manifest = f'''\
+schema_version = 1
+kind = "system"
+id = "scoped"
+version = "1.0.0"
+name = "Scoped"
+on_no_match = "PASS"
+[[modules]]
+id = "standard-openings"
+version = "1.1.0"
+path = "{ROOT / "systems/modules/standard-openings.toml"}"
+[[modules]]
+id = "after-partner-limited-the-hand"
+version = "1.0.0"
+path = "{MODULE}"
+enabled_auctions = [["1NT", "PASS"]]
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "system.toml"
+            path.write_text(manifest, encoding="utf-8")
+            system = load_system(path)
+            for calls in (
+                (bid("1NT"), PassCall.PASS),
+                (PassCall.PASS, PassCall.PASS, bid("1NT"), PassCall.PASS),
+            ):
+                seen: list[tuple[int, int]] = []
+
+                def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                    seen.append(hcp)
+                    return bid("3NT")
+
+                with self.subTest(calls=calls):
+                    self.assertEqual(system.choose_call(replace(
+                        context(calls, None), opposite_hcp_simulation_evaluator=evaluate,
+                    )), bid("3NT"))
+                    self.assertEqual(seen, [(15, 17)])
+            unlisted = context((
+                bid("1NT"), PassCall.PASS, bid("2C"), PassCall.PASS,
+                bid("2D"), PassCall.PASS,
+            ), None)
+            self.assertEqual(system.choose_call(unlisted), PassCall.PASS)
+            path.write_text(manifest.replace('[["1NT", "PASS"]]', "[]"), encoding="utf-8")
+            self.assertEqual(load_system(path).choose_call(context((bid("1NT"), PassCall.PASS), None)), PassCall.PASS)
+            for invalid in (
+                '[[\"PASS\", \"1NT\"]]',
+                '[[]]',
+                '[[\"1NT\", \"PASS\"], [\"1NT\", \"PASS\"]]',
+                '\"1NT\"',
+            ):
+                with self.subTest(invalid=invalid):
+                    path.write_text(manifest.replace('[["1NT", "PASS"]]', invalid), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "enabled_auctions"):
+                        load_system(path)
+
+    def test_real_auction_passes_inferred_range_to_simulation(self) -> None:
+        system = CompositeBiddingSystem(
+            "limited-test", "1.0.0", "Limited test",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"), self.module),
+            PassCall.PASS,
+        )
+        board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, {
+            Seat.NORTH: CardHand(("AKQ7", "A43", "K32", "432")),
+            Seat.EAST: CardHand(("JT85", "JT9", "AQT", "987")),
+            Seat.SOUTH: CardHand(("96", "KQ2", "J98", "QJT65")),
+            Seat.WEST: CardHand(("432", "8765", "7654", "AK")),
+        })
+        with patch(
+            "bridge_sim.model_assistant.rate_candidate_calls",
+            return_value=(CallRating(PassCall.PASS, 0.0), CallRating(bid("3NT"), 1.0)),
+        ) as rate:
+            result = run_auction(board, system, load_system(ROOT / "systems/always-pass.toml"), simulation_n=1)
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1NT", "PASS", "3NT", "PASS", "PASS", "PASS"),
+        )
+        self.assertEqual(rate.call_args.kwargs["opposite_hcp_range"], (15, 17))
+        self.assertEqual(rate.call_args.kwargs["candidates"], (PassCall.PASS, bid("3NT")))
+        script = generate_dealer_script(
+            perspective=Seat.SOUTH,
+            hand=board.hands[Seat.SOUTH],
+            auction=result.entries[:2],
+            partner_system=system,
+            opponent_system=load_system(ROOT / "systems/always-pass.toml"),
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+            opposite_hcp_range=rate.call_args.kwargs["opposite_hcp_range"],
+        )
+        self.assertIn("(hcp(north) >= 15)", script)
+        self.assertIn("(hcp(north) <= 17)", script)
+
+
+if __name__ == "__main__":
+    unittest.main()

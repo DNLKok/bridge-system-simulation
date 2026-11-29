@@ -103,6 +103,11 @@ Its rules and public signals are then scoped to that full auction.
 To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
+System module references may set `enabled_auctions` to restrict the module to
+specific exact auction histories. Each array starts with the opening bid and
+includes all subsequent calls, including opponents' passes; passes before the
+opening are ignored. An empty array disables the module. Omitting the option
+leaves it enabled at all auctions where its normal conditions match.
 Modules with `partner_opening_calls` may also set `allow_opening = true` to
 apply their rules when the auction contains only passes; imported rules must
 then require an opening auction.
@@ -437,6 +442,39 @@ it considers pass or 3NT. A public fit is established when the partnership's
 announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
+
+The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
+is not enabled in an existing system. Before game and outside a game force or
+slam-interest auction, it applies when partner's advertised HCP range spans
+at most four values. It simulates pass, 3NT, every known major and minor game,
+and the cheapest available contract in each known fit. A standing contract in
+that fit is represented by pass; duplicate and illegal calls are removed.
+The existing simulation uses the auction's Dealer constraints and partner's
+inferred HCP bounds, and selects the highest expected IMP result.
+
+For example, to enable it only immediately after an uncontested 1NT opening
+or 1C-1H-1NT, add the following module reference to a system manifest:
+
+```toml
+[[modules]]
+id = "after-partner-limited-the-hand"
+version = "1.0.0"
+path = "modules/after-partner-limited-the-hand.toml"
+enabled_auctions = [
+  ["1NT", "PASS"],
+  ["1C", "PASS", "1H", "PASS", "1NT", "PASS"],
+]
+```
+
+Later continuations must be listed separately. Earlier modules retain priority
+over this fallback module.
+
+HCP bounds are tracked per seat from matching rules and explicit public
+signals, intersected across calls. Alternative rules are conservatively
+combined, including possible fallback or out-of-book calls; the engine does
+not attempt to prove that earlier rule priorities or hand shapes eliminate an
+alternative. Consequently a hand that is actually limited may not be recognized
+until an explicit range or a later call establishes a sufficiently narrow bound.
 
 ## Standard bidding-system test
 
