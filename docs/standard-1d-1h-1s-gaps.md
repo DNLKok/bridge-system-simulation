@@ -42,23 +42,6 @@ combination of separately observed profiles is a possible physical deal.
 | 1D-1H; 1S/2C | Responder |
 | 1D-1S; 2C/2H | Responder |
 
-### Passed responder: 1D-2C
-
-These are not the unpassed game-forcing 2/1 sequence. Later rows only apply
-to hands for which the preceding decision was defined.
-
-| Auction | Missing action |
-|---|---|
-| 1D-2C; 2D-3C * | Opener, **partial**: exactly six diamonds; with seven or more, 3D is defined. |
-| 1D-2C; 2D-2NT * | Opener, **partial**: exactly six diamonds and at most two clubs. |
-| 1D-2C; 2H/2S-3C * | Opener |
-| 1D-2C; 2H/2S-2NT * | Opener, **partial**: at most two clubs and at most six diamonds. |
-| 1D-2C; 2NT-3C * | Opener |
-| 1D-2C; 3C-4C * | Opener; 4C is below game. |
-| 1D-2C; 2D-3C; 3D * | Responder |
-| 1D-2C; 2D-2NT; 3C/3D * | Responder |
-| 1D-2C; 2H/2S-2NT; 3C * | Responder |
-
 ## 1H
 
 | Auction | Missing action |
@@ -77,6 +60,7 @@ to hands for which the preceding decision was defined.
 |---|---|
 | 1D-2H/2S/3C/3D; 1H-2H/2S/3C/3D/3H; 1S-2S/3C/3D/3H/3S | Opener uses the generic invitation simulation, even when the response is weak. |
 | 1D-2NT | Opener bids 3D; responder passes. |
+| Passed responder: 1D-2C | Opener passes or simulates 2C versus 2D with at most 13 HCP; after 2D, responder simulates pass versus 3C and opener passes 3C. With 14+ HCP opener's rebid establishes a game force. The former passed-hand continuation gaps are superseded. |
 | 1D-1M; 3D-4C | 4C establishes a club fit and game force; opener uses the generic game-force continuation. |
 | 1H-1S/1NT; 1S-1NT | Opener's rebids use the 1M-1X module; later continuations have not been audited. |
 | 1D/1H/1S | Responder with at most 5 HCP passes if no other response applies. The formerly missing 12-HCP passed hand after 1D now opens instead of passing. |

@@ -15,6 +15,59 @@ establishes_game_force = true
 unpassed_responder = true
 
 [[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "PASS"
+unpassed_responder = false
+max_hcp = 13
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "2D"
+unpassed_responder = false
+max_hcp = 13
+suit_lengths = { diamonds = { min = 6 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "2H"
+unpassed_responder = false
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "2S"
+unpassed_responder = false
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "2NT"
+unpassed_responder = false
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "3C"
+unpassed_responder = false
+establishes_fit = "clubs"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2C", "PASS"]
+call = "3D"
+unpassed_responder = false
+establishes_game_force = true
+
+[[public_signals]]
 after_opening_calls = ["PASS"]
 opening_call = "1D"
 call = "2D"
@@ -898,10 +951,57 @@ when = { opening_call = "1D", after_opening_calls = ["PASS", "2NT", "PASS", "3D"
 
 # Opener's rebid after 1D-2C.
 [[rules]]
+id = "passed-one-diamond-two-clubs-minimum-pass"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, max_hcp = 13, suit_lengths = { diamonds = { max = 5 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-minimum-six-diamonds"
+evaluate_calls = ["PASS", "2D"]
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, max_hcp = 13, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-strong-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, min_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-strong-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, min_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, min_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-strong-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, min_hcp = 14, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-strong-diamonds"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS"], unpassed_responder = false, min_hcp = 14, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-responder-simulation"
+evaluate_calls = ["PASS", "3C"]
+opposite_hcp_range = [0, 13]
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS"], unpassed_responder = false }
+
+[[rules]]
+id = "passed-one-diamond-two-clubs-responder-three-clubs-pass"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"], unpassed_responder = false }
+
+[[rules]]
 id = "one-diamond-two-clubs-rebid-diamonds"
 call = "2D"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS"]
 suit_lengths = { diamonds = { min = 6 } }
 
@@ -910,6 +1010,7 @@ id = "one-diamond-two-clubs-bid-hearts"
 call = "2H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS"]
 suit_lengths = { hearts = { min = 4 } }
 
@@ -918,6 +1019,7 @@ id = "one-diamond-two-clubs-bid-spades"
 call = "2S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS"]
 suit_lengths = { spades = { min = 4 } }
 
@@ -926,6 +1028,7 @@ id = "one-diamond-two-clubs-rebid-notrump"
 call = "2NT"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS"]
 shapes = ["5332"]
 suit_lengths = { diamonds = { min = 5, max = 5 } }
@@ -935,6 +1038,7 @@ id = "one-diamond-two-clubs-raise-clubs"
 call = "3C"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS"]
 suit_lengths = { clubs = { min = 4 } }
 
@@ -944,6 +1048,7 @@ id = "one-diamond-two-clubs-two-notrump-heart-fit"
 call = "3H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"]
 suit_lengths = { hearts = { min = 6 } }
 
@@ -952,6 +1057,7 @@ id = "one-diamond-two-clubs-two-notrump-spade-fit"
 call = "3S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2NT", "PASS"]
 suit_lengths = { spades = { min = 6 } }
 
@@ -960,6 +1066,7 @@ id = "one-diamond-two-clubs-confirm-heart-fit"
 call = "3H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS"]
 suit_lengths = { hearts = { min = 4 } }
 
@@ -968,6 +1075,7 @@ id = "one-diamond-two-clubs-confirm-spade-fit"
 call = "3S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS"]
 suit_lengths = { spades = { min = 4 } }
 
@@ -976,6 +1084,7 @@ id = "one-diamond-two-clubs-two-spades-four-five-notrump"
 call = "2NT"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2S", "PASS"]
 suit_lengths = { hearts = { min = 4, max = 4 }, clubs = { min = 5, max = 5 } }
 
@@ -984,6 +1093,7 @@ id = "one-diamond-two-clubs-two-diamonds-show-hearts"
 call = "2H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS"]
 suit_lengths = { hearts = { min = 4 } }
 
@@ -992,6 +1102,7 @@ id = "one-diamond-two-clubs-show-spades-at-two"
 call = "2S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS"],
@@ -1003,6 +1114,7 @@ id = "one-diamond-two-clubs-four-diamonds-before-six-clubs"
 call = "3D"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS"],
@@ -1016,6 +1128,7 @@ id = "one-diamond-two-clubs-rebid-clubs-at-three"
 call = "3C"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS"],
@@ -1029,6 +1142,7 @@ id = "one-diamond-two-clubs-support-diamonds"
 call = "3D"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS"],
@@ -1043,6 +1157,7 @@ id = "one-diamond-two-clubs-show-hearts-at-three"
 call = "3H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2S", "PASS"],
   ["PASS", "2C", "PASS", "2NT", "PASS"],
@@ -1055,6 +1170,7 @@ id = "one-diamond-two-clubs-show-spades-at-three"
 call = "3S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2NT", "PASS"],
   ["PASS", "2C", "PASS", "3C", "PASS"],
@@ -1066,6 +1182,7 @@ id = "one-diamond-two-clubs-rebid-clubs-at-four"
 call = "4C"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "3C", "PASS"]
 suit_lengths = { clubs = { min = 6 } }
 
@@ -1074,6 +1191,7 @@ id = "one-diamond-two-clubs-notrump-at-two"
 call = "2NT"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS"],
@@ -1085,6 +1203,7 @@ id = "one-diamond-two-clubs-notrump-at-three"
 call = "3NT"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2NT", "PASS"],
   ["PASS", "2C", "PASS", "3C", "PASS"],
@@ -1096,6 +1215,7 @@ id = "one-diamond-two-clubs-third-bid-raise-hearts-to-three"
 call = "3H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls = ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"]
 suit_lengths = { hearts = { min = 4 } }
 
@@ -1104,6 +1224,7 @@ id = "one-diamond-two-clubs-third-bid-raise-spades-to-three"
 call = "3S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"],
@@ -1115,6 +1236,7 @@ id = "one-diamond-two-clubs-third-bid-raise-hearts-to-four"
 call = "4H"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
   ["PASS", "2C", "PASS", "2S", "PASS", "3H", "PASS"],
@@ -1128,6 +1250,7 @@ id = "one-diamond-two-clubs-third-bid-raise-spades-to-four"
 call = "4S"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],
   ["PASS", "2C", "PASS", "2NT", "PASS", "3S", "PASS"],
@@ -1140,6 +1263,7 @@ id = "one-diamond-two-clubs-third-bid-club-fit"
 call = "3C"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
   ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
@@ -1155,6 +1279,7 @@ id = "one-diamond-two-clubs-third-bid-seven-diamonds"
 call = "3D"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
   ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],
@@ -1170,6 +1295,7 @@ id = "one-diamond-two-clubs-third-bid-seven-diamonds-after-three-clubs"
 call = "3D"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
   ["PASS", "2C", "PASS", "2H", "PASS", "3C", "PASS"],
@@ -1183,6 +1309,7 @@ id = "one-diamond-two-clubs-third-bid-notrump"
 call = "2NT"
 [rules.when]
 opening_call = "1D"
+unpassed_responder = true
 after_opening_calls_any = [
   ["PASS", "2C", "PASS", "2D", "PASS", "2H", "PASS"],
   ["PASS", "2C", "PASS", "2D", "PASS", "2S", "PASS"],

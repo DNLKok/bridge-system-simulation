@@ -224,6 +224,13 @@ invitation handling as a 1NT opening, subject to the same higher-priority
 limited-hand simulations. Later game-forcing continuations use generic logic.
 The [Dutch Doubleton system](systems/dutch-doubleton.toml)
 combines these responses with the standard 2/1 GF system's other modules.
+After a passed responder's 1D-2C, opener with at most 13 HCP passes with at
+most five diamonds; with six or more, opener simulates pass versus 2D. Over
+2D, responder simulates pass versus 3C using opener's maximum 13 HCP and six
+or more diamonds; opener passes 3C. With 14+ HCP, opener bids 2H with four
+hearts, 2S with four spades, 2NT when balanced, 3C with three clubs, or 3D
+with six diamonds, in that order. These rebids establish a game force, and
+3C confirms the club fit; the generic game-force continuation then applies.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
 responder, opener passes with at most 12 HCP; any other rebid establishes a
