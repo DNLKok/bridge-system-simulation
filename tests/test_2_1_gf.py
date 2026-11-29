@@ -1040,6 +1040,39 @@ class TwoOverOneGFTests(unittest.TestCase):
                         self.assertEqual(system.choose_call(context), selected)
                         self.assertEqual(seen, [candidates])
 
+    def test_one_diamond_two_notrump_signs_off_in_three_diamonds(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
+            for hcp, shape in ((9, (1, 1, 6, 5)), (14, (2, 2, 5, 4)), (21, (2, 2, 5, 4))):
+                with self.subTest(passed=bool(prefix), opener_hcp=hcp):
+                    context = _context(
+                        prefix + (_bid("1D"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
+                        HandProfile(hcp, shape),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), "3D")
+                    self.assertEqual(str(system.choose_call(context)), "3D")
+            for hcp in (0, 5):
+                with self.subTest(passed=bool(prefix), responder_hcp=hcp):
+                    context = _context(
+                        prefix + (
+                            _bid("1D"), PassCall.PASS, _bid("2NT"), PassCall.PASS,
+                            _bid("3D"), PassCall.PASS,
+                        ),
+                        HandProfile(hcp, (3, 3, 4, 3)),
+                    )
+                    decision = self.module.choose(context)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(decision.call, PassCall.PASS)
+                    self.assertEqual(system.choose_call(context), PassCall.PASS)
+        contested = _context(
+            (_bid("1D"), DoubleCall.DOUBLE, _bid("2NT"), PassCall.PASS),
+        )
+        self.assertIsNone(self.module.choose(contested))
+
     def test_direct_responses_use_invitation_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
         cases = (

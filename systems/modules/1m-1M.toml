@@ -165,6 +165,20 @@ suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } }
 establishes_game_force = true
 dealer_constraint_only = true
 
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "3D", "PASS"]
+call = "4C"
+establishes_fit = "clubs"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "3D", "PASS"]
+call = "4C"
+establishes_fit = "clubs"
+establishes_game_force = true
+
 [[rules]]
 id = "six-hearts-over-three-clubs"
 call = "3H"

@@ -263,6 +263,8 @@ Otherwise, after a 1S response, 8+ HCP with at least five spades and four
 hearts bids 3H. Both bids are game-forcing and show the specified lengths;
 the generic game-force continuation then applies. Other hands use the
 limited-hand simulation in the standard and Dutch Doubleton systems.
+If responder selects 4C after 1D-1M; 3D, it establishes a club fit and a
+game force, and the generic game-force continuation applies.
 
 The [third-suit-game-forcing module](systems/modules/third-suit-game-forcing.toml),
 enabled in the standard 2/1 GF and Dutch Doubleton systems,
@@ -497,6 +499,8 @@ In the standard 2/1 GF system, it also handles opener's rebid after
 1D-2H/2S/3C/3D, 1H-2H/2S/3C/3D/3H and
 1S-2S/3C/3D/3H/3S. This simulation does not change the responses'
 meanings; some are weak rather than invitational in strength.
+After the 0-5 HCP 1D-2NT response with four or more diamonds, opener bids
+3D and responder passes.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
 is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),

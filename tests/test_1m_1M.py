@@ -154,6 +154,92 @@ class OneMinorOneMajorTests(unittest.TestCase):
                         assert generic_decision is not None
                         self.assertEqual(system.choose_call(opener), generic_decision.call)
 
+    def test_four_clubs_after_three_diamonds_activates_game_force(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for response, responder_shape, opener_shape in (
+                ("1H", (0, 4, 1, 8), (3, 2, 6, 2)),
+                ("1S", (4, 0, 1, 8), (2, 3, 6, 2)),
+            ):
+                for passed in (False, True):
+                    with self.subTest(system=system_name, response=response, passed=passed):
+                        base = context("1D", response, HandProfile(6, responder_shape))
+                        prefix = (
+                            (AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                             AuctionEntry(Seat.WEST, PassCall.PASS))
+                            if passed else ()
+                        )
+                        base = replace(
+                            base, auction=(*prefix, *base.auction),
+                            dealer=Seat.SOUTH if passed else Seat.NORTH,
+                        )
+                        opener_hand = HandProfile(15, opener_shape)
+                        self.assertEqual(system.choose_call(replace(base, hand=opener_hand)), bid("3D"))
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call], _hcp: tuple[int, int]) -> Call:
+                            seen.append(tuple(candidates))
+                            return bid("4C")
+
+                        responder = replace(
+                            base,
+                            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("3D")),
+                                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            seat=Seat.SOUTH,
+                            legal_calls=_legal_calls(bid("3D"), Seat.NORTH, 1, Seat.SOUTH),
+                            opposite_hcp_simulation_evaluator=evaluate,
+                        )
+                        self.assertEqual(system.choose_call(responder), bid("4C"))
+                        self.assertIn(bid("4C"), seen[0])
+                        opener = replace(
+                            responder,
+                            hand=opener_hand,
+                            auction=(*responder.auction, AuctionEntry(Seat.SOUTH, bid("4C")),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS)),
+                            seat=Seat.NORTH,
+                            legal_calls=_legal_calls(bid("4C"), Seat.SOUTH, 1, Seat.NORTH),
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                        self.assertEqual(
+                            state.fit_states[Denomination.CLUBS].public,
+                            PublicFitState.FIT_ESTABLISHED,
+                        )
+                        self.assertEqual(system.choose_call(opener), bid("5C"))
+                        responder_after_game = replace(
+                            responder,
+                            auction=(*opener.auction, AuctionEntry(Seat.NORTH, bid("5C")),
+                                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            legal_calls=_legal_calls(bid("5C"), Seat.NORTH, 1, Seat.SOUTH),
+                        )
+                        self.assertEqual(system.choose_call(responder_after_game), PassCall.PASS)
+
+    def test_four_club_game_force_is_limited_to_diamond_jump_rebid(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
+        for opening, rebid, interference in (
+            ("1C", "3C", PassCall.PASS),
+            ("1D", "2D", PassCall.PASS),
+            ("1D", "3D", DoubleCall.DOUBLE),
+        ):
+            with self.subTest(opening=opening, rebid=rebid, interference=interference):
+                base = context(opening, "1H", HandProfile(15, (3, 2, 6, 2)))
+                opener = replace(
+                    base,
+                    auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(rebid)),
+                             AuctionEntry(Seat.EAST, interference),
+                             AuctionEntry(Seat.SOUTH, bid("4C")),
+                             AuctionEntry(Seat.WEST, PassCall.PASS)),
+                    legal_calls=_legal_calls(bid("4C"), Seat.SOUTH, 1, Seat.NORTH),
+                )
+                state = _context_with_public_signals(opener, system.modules, system.fallback)
+                self.assertEqual(
+                    state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                )
+                self.assertNotEqual(
+                    state.fit_states[Denomination.CLUBS].public,
+                    PublicFitState.FIT_ESTABLISHED,
+                )
+
     def test_two_major_raise_invitation_does_not_assume_four_card_support(self) -> None:
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)

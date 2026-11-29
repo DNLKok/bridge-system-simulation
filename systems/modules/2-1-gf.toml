@@ -886,6 +886,16 @@ id = "pass-weak-one-spade-response"
 call = "PASS"
 when = { opening_call = "1S", after_opening_calls = ["PASS"], max_hcp = 5 }
 
+[[rules]]
+id = "one-diamond-two-notrump-relay"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2NT", "PASS"] }
+
+[[rules]]
+id = "one-diamond-two-notrump-responder-pass"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "2NT", "PASS", "3D", "PASS"] }
+
 # Opener's rebid after 1D-2C.
 [[rules]]
 id = "one-diamond-two-clubs-rebid-diamonds"
