@@ -91,6 +91,24 @@ The 1NT and passout examples remain separate systems, each referencing its own
 module. Their rules are data in [systems/modules/](systems/modules/); the
 loader interprets the shared rule vocabulary. Existing single-system TOML
 1NT files remain loadable.
+The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
+module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
+passed or unpassed hand in uncontested auctions. Its continuations simulate
+3M/3NT/4M opposite 10 HCP, then compare 6M against 4M opposite 13 HCP on the
+game/slam branches, or rerun the game comparison opposite 11 HCP after 3M.
+Opposite-hand HCP constraints are inclusive ranges; these Maas simulations use
+single-point ranges.
+The opener's 3C and shortage jumps show Slam Interest. After 3C, responder
+jumps with a biddable shortage or describes support and strength; after 3oM,
+responder simulates 4M versus 4oM, and a 4oM response establishes that other
+major fit publicly. After 3M, responder compares staying in 3M against 3NT and
+4M with opener constrained to 12 HCP, and after 3D compares 3M versus 4M.
+After 1S-2NT, 3H is publicly described as a game force with
+14+ HCP and four or more hearts, 3D as exactly 13 HCP, and 3S as exactly
+12 HCP. After 1H-2NT, the matching meanings are 3S with 14+ HCP and four or
+more spades, 3D with exactly 13 HCP, and 3H with exactly 12 HCP. These public
+ranges constrain responder simulations; opener's private choice remains based
+on its configured simulation.
 The [traditional preempts module](systems/modules/traditional-preempts.toml)
 demonstrates suit-aware rules and can be loaded as the
 [traditional preempts system](systems/traditional-preempts.toml). It covers
@@ -165,8 +183,14 @@ in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a
 confirmed minor fit, it simulates 3NT against the minor-suit game and chooses
 the better-scoring option. Without a confirmed suit fit it bids 3NT. If the
-partnership has already reached game, it still corrects to a legal major-suit
-game when a major fit is known; otherwise it passes.
+partnership has already reached game in a known major fit, it simulates passing
+to retain the current contract against any other legal major game. If no other
+major game is legal, it passes; when the current contract is not in a known
+major fit, it corrects to a legal major game when available.
+Composite systems can set `game_force_activation_strengths` on a module
+reference to apply this behavior to selected auction strengths only within
+that module; other modules still see the original strength. The standard 2/1 GF
+system uses this setting to activate the continuation for Slam Interest.
 
 The reusable
 [respond-to-invitational-only module](systems/modules/respond-to-invitational-only.toml)
@@ -252,8 +276,8 @@ and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
-openings, the 2/1 GF response module, Schuler Shift, and the generic game-force
-continuation.
+openings, Maas, the 2/1 GF response module, Schuler Shift, and the generic
+game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and

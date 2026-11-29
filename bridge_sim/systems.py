@@ -26,6 +26,7 @@ class OutOfBookDecision(str, Enum):
 
 
 class AuctionStrength(str, Enum):
+    SLAM_INTEREST = "slam_interest"
     GAME_FORCING = "game_forcing"
     GAME_MIGHT_STILL_BE_POSSIBLE = "game_might_still_be_possible"
     GAME_NO_LONGER_POSSIBLE = "game_no_longer_possible"
@@ -84,6 +85,9 @@ class DecisionContext:
     own_suit_lengths: Mapping[Denomination, SuitLengthRange] = field(
         default_factory=_default_suit_lengths
     )
+    opposite_hcp_simulation_evaluator: (
+        Callable[[Sequence[Call], tuple[int, int]], Call] | None
+    ) = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,11 @@ class PublicAuctionSignal:
     establishes_invitation: bool
     opening_call: Bid | None = None
     unpassed_responder: bool | None = None
+    min_hcp: int | None = None
+    max_hcp: int | None = None
+    suit_lengths: tuple[
+        tuple[Denomination, int | None, int | None], ...
+    ] = ()
 
 
 @dataclass(frozen=True)
@@ -514,6 +523,8 @@ class BiddingRule:
     jump_to_game_in_gf: bool = False
     respond_to_invitation: bool = False
     show_extra_suit_length: bool = False
+    maas_1m_2nt_continuation: bool = False
+    opposite_hcp_range: tuple[int, int] | None = None
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
@@ -522,11 +533,9 @@ class BiddingRule:
             call = _jump_to_game_in_gf(context, self.rule_id)
         elif self.show_extra_suit_length:
             call = _extra_length_call(context)
+        elif self.maas_1m_2nt_continuation:
+            call = _maas_1m_2nt_continuation(context, self.rule_id)
         elif self.evaluate_calls or self.respond_to_invitation:
-            if context.simulation_evaluator is None:
-                raise RuntimeError(
-                    f"Rule {self.rule_id!r} requires a simulation evaluator."
-                )
             candidates = (
                 _invitation_response_calls(context)
                 if self.respond_to_invitation
@@ -538,7 +547,20 @@ class BiddingRule:
             )
             if not candidates:
                 return None
-            call = context.simulation_evaluator(candidates)
+            if self.opposite_hcp_range is not None:
+                evaluator = context.opposite_hcp_simulation_evaluator
+                if evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires an opposite-HCP-range "
+                        "simulation evaluator."
+                    )
+                call = evaluator(candidates, self.opposite_hcp_range)
+            else:
+                if context.simulation_evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires a simulation evaluator."
+                    )
+                call = context.simulation_evaluator(candidates)
             if call not in candidates and (
                 call is not PassCall.PASS or call not in context.legal_calls
             ):
@@ -559,7 +581,18 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
-        if self.evaluate_calls or self.respond_to_invitation:
+        if self.evaluate_calls:
+            candidates = tuple(
+                call
+                for call in self.preferred_calls
+                if call in context.legal_calls
+            )
+            if observed_call in candidates:
+                return DealerCallCondition(selects_call=True)
+            return DealerCallCondition()
+        if self.respond_to_invitation:
+            return DealerCallCondition()
+        if self.maas_1m_2nt_continuation:
             return DealerCallCondition()
         if self.show_extra_suit_length:
             return _extra_length_dealer_condition(
@@ -776,6 +809,105 @@ class BiddingRule:
         return DealerCallCondition((selection,), selects_call=True)
 
 
+def _maas_1m_2nt_continuation(
+    context: DecisionContext,
+    rule_id: str,
+) -> Call:
+    evaluator = context.opposite_hcp_simulation_evaluator
+    if evaluator is None:
+        raise RuntimeError(
+            f"Rule {rule_id!r} requires an opposite-HCP-range simulation evaluator."
+        )
+    opening = next(
+        (
+            entry.call
+            for entry in context.auction
+            if isinstance(entry.call, Bid)
+        ),
+        None,
+    )
+    if not isinstance(opening, Bid) or opening.denomination not in (
+        Denomination.HEARTS,
+        Denomination.SPADES,
+    ):
+        raise RuntimeError(
+            f"Rule {rule_id!r} requires a one-level major-suit opening."
+        )
+
+    major = opening.denomination
+    three_major = Bid(3, major)
+    four_major = Bid(4, major)
+    three_notrump = Bid(3, Denomination.NOTRUMP)
+    result_at_10 = evaluator(
+        (three_major, three_notrump, four_major),
+        (10, 10),
+    )
+    if result_at_10 not in (three_major, three_notrump, four_major):
+        raise RuntimeError(
+            f"Simulation for rule {rule_id!r} returned an unconfigured call."
+        )
+
+    if result_at_10 in (four_major, three_notrump):
+        if _is_unpassed_responder(context):
+            six_major = Bid(6, major)
+            slam_result = evaluator((four_major, six_major), (13, 13))
+            if slam_result not in (four_major, six_major):
+                raise RuntimeError(
+                    f"Simulation for rule {rule_id!r} returned an unconfigured call."
+                )
+            if slam_result == six_major:
+                return _maas_shortage_call(context, major)
+        if result_at_10 == four_major:
+            other_major = (
+                Denomination.SPADES
+                if major is Denomination.HEARTS
+                else Denomination.HEARTS
+            )
+            other_major_length = context.hand.shape[_SUIT_ORDER.index(other_major)]
+            if other_major_length >= 4:
+                return Bid(3, other_major)
+            return four_major
+        return three_notrump
+
+    result_at_11 = evaluator(
+        (three_major, three_notrump, four_major),
+        (11, 11),
+    )
+    if result_at_11 not in (three_major, three_notrump, four_major):
+        raise RuntimeError(
+            f"Simulation for rule {rule_id!r} returned an unconfigured call."
+        )
+    if result_at_11 in (four_major, three_notrump):
+        return Bid(3, Denomination.DIAMONDS)
+    return three_major
+
+
+def _maas_shortage_call(
+    context: DecisionContext,
+    major: Denomination,
+) -> Bid:
+    four_major_order = Bid(4, major).order
+    biddable_shortages = [
+        suit
+        for suit in _SUIT_ORDER
+        if suit is not major
+        and Bid(4, suit).order < four_major_order
+        and context.hand.shape[_SUIT_ORDER.index(suit)] <= 1
+    ]
+    if not biddable_shortages:
+        return Bid(3, Denomination.CLUBS)
+    shortest_length = min(
+        context.hand.shape[_SUIT_ORDER.index(suit)]
+        for suit in biddable_shortages
+    )
+    shortage = next(
+        suit
+        for suit in biddable_shortages
+        if context.hand.shape[_SUIT_ORDER.index(suit)] == shortest_length
+    )
+    return Bid(4, shortage)
+
+
 @dataclass(frozen=True)
 class BiddingModule:
     module_id: str
@@ -788,8 +920,18 @@ class BiddingModule:
     unpassed_responder: bool = False
     public_signals: tuple[PublicAuctionSignal, ...] = ()
     stop_after_major_fit: bool = False
+    game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
+
+    def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
+        if context.auction_strength in self.game_force_activation_strengths:
+            return replace(
+                context,
+                auction_strength=AuctionStrength.GAME_FORCING,
+            )
+        return context
 
     def choose(self, context: DecisionContext) -> ModuleDecision | None:
+        context = self._context_for_activation(context)
         if not _matches_module_opening(context, self):
             return None
         for rule in self.rules:
@@ -803,8 +945,16 @@ class BiddingModule:
         context: DecisionContext,
         observed_call: Call,
     ) -> DealerCallCondition:
+        context = self._context_for_activation(context)
         if not _matches_module_opening(context, self):
             return DealerCallCondition()
+        public_condition = _public_signal_dealer_condition(
+            self.public_signals,
+            context,
+            observed_call,
+        )
+        if public_condition is not None:
+            return public_condition
         expressions: list[str] = []
         matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
@@ -1038,9 +1188,12 @@ def _load_composite_system(
     for index, reference in enumerate(raw_modules):
         if not isinstance(reference, dict):
             raise ValueError(f"System module reference {index} must be a table.")
+        reference_keys = {"id", "version", "path"}
+        if "game_force_activation_strengths" in reference:
+            reference_keys.add("game_force_activation_strengths")
         _require_keys(
             reference,
-            {"id", "version", "path"},
+            reference_keys,
             f"system module reference {index}",
         )
         module_id = reference["id"]
@@ -1070,6 +1223,14 @@ def _load_composite_system(
             raise ValueError(
                 f"System pins {module_id!r} at {module_version}, but {module_path} "
                 f"contains version {module.version}."
+            )
+        if "game_force_activation_strengths" in reference:
+            module = replace(
+                module,
+                game_force_activation_strengths=_parse_auction_strength_set(
+                    reference["game_force_activation_strengths"],
+                    f"System module reference {index}",
+                ),
             )
         modules.append(module)
         seen_ids.add(module_id)
@@ -1179,6 +1340,8 @@ def _parse_rule(
         "jump_to_game_in_gf",
         "respond_to_invitation",
         "show_extra_suit_length",
+        "maas_1m_2nt_continuation",
+        "opposite_hcp_range",
         "explanation",
     }
     missing = required - set(value)
@@ -1205,17 +1368,33 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} show_extra_suit_length must be a boolean."
         )
+    maas_1m_2nt_continuation = value.get("maas_1m_2nt_continuation", False)
+    if not isinstance(maas_1m_2nt_continuation, bool):
+        raise ValueError(
+            f"Module rule {index} maas_1m_2nt_continuation must be a boolean."
+        )
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
         + int(respond_to_invitation)
         + int(show_extra_suit_length)
+        + int(maas_1m_2nt_continuation)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
-            "show_extra_suit_length."
+            "show_extra_suit_length, or maas_1m_2nt_continuation."
+        )
+    evaluate_calls = "evaluate_calls" in value
+    opposite_hcp_range = (
+        _parse_opposite_hcp_range(value["opposite_hcp_range"], index)
+        if "opposite_hcp_range" in value
+        else None
+    )
+    if opposite_hcp_range is not None and not evaluate_calls:
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range requires evaluate_calls."
         )
 
     rule_id = value["id"]
@@ -1235,8 +1414,24 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} respond_to_invitation requires invitation = true."
         )
-    evaluate_calls = "evaluate_calls" in value
-    if jump_to_game_in_gf or respond_to_invitation or show_extra_suit_length:
+    if maas_1m_2nt_continuation and (
+        condition.opening_call not in (
+            Bid(1, Denomination.HEARTS),
+            Bid(1, Denomination.SPADES),
+        )
+        or condition.after_opening_calls
+        != (PassCall.PASS, Bid(2, Denomination.NOTRUMP), PassCall.PASS)
+    ):
+        raise ValueError(
+            f"Module rule {index} maas_1m_2nt_continuation requires an "
+            "uncontested 1M-PASS-2NT-PASS auction."
+        )
+    if (
+        jump_to_game_in_gf
+        or respond_to_invitation
+        or show_extra_suit_length
+        or maas_1m_2nt_continuation
+    ):
         preferred_calls = ()
     elif "call" in value:
         preferred_calls = (_parse_call(value["call"]),)
@@ -1285,6 +1480,8 @@ def _parse_rule(
         jump_to_game_in_gf,
         respond_to_invitation,
         show_extra_suit_length,
+        maas_1m_2nt_continuation,
+        opposite_hcp_range,
     )
 
 
@@ -1299,6 +1496,9 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         "after_opening_calls",
         "opening_call",
         "unpassed_responder",
+        "min_hcp",
+        "max_hcp",
+        "suit_lengths",
         "call",
         "call_above",
         "establishes_fit",
@@ -1405,15 +1605,23 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             raise ValueError(
                 f"Public signal {index} establishes_invitation must be a boolean."
             )
+        min_hcp, max_hcp = _parse_hcp_range(
+            signal.get("min_hcp"),
+            signal.get("max_hcp"),
+        )
+        suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
         if (
             establishes_fit is None
             and rejects_fit is None
             and sets_auction_strength is None
             and not establishes_invitation
+            and min_hcp is None
+            and max_hcp is None
+            and not suit_lengths
         ):
             raise ValueError(
                 f"Public signal {index} must update a fit, auction strength, "
-                "or invitation."
+                "invitation, or public hand constraint."
             )
         if (
             (establishes_fit is not None or rejects_fit is not None)
@@ -1433,6 +1641,9 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 establishes_invitation,
                 opening_call,
                 unpassed_responder,
+                min_hcp,
+                max_hcp,
+                suit_lengths,
             )
         )
     return tuple(signals)
@@ -1758,6 +1969,48 @@ def _parse_auction_strength(value: object, source: str) -> AuctionStrength:
             f"{source} auction strength must be one of "
             f"{', '.join(strength.value for strength in AuctionStrength)}."
         ) from error
+
+
+def _parse_auction_strength_set(
+    value: object,
+    source: str,
+) -> frozenset[AuctionStrength]:
+    if not isinstance(value, list) or not value:
+        raise ValueError(
+            f"{source} game_force_activation_strengths must be a non-empty array."
+        )
+    strengths = tuple(
+        _parse_auction_strength(strength, source)
+        for strength in value
+    )
+    if len(set(strengths)) != len(strengths):
+        raise ValueError(
+            f"{source} game_force_activation_strengths cannot repeat a strength."
+        )
+    return frozenset(strengths)
+
+
+def _parse_opposite_hcp_range(value: object, index: int) -> tuple[int, int]:
+    if (
+        not isinstance(value, list)
+        or len(value) != 2
+        or any(
+            not isinstance(points, int)
+            or isinstance(points, bool)
+            or not 0 <= points <= 37
+            for points in value
+        )
+    ):
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range must be an inclusive "
+            "two-integer range from 0 to 37."
+        )
+    minimum, maximum = value
+    if minimum > maximum:
+        raise ValueError(
+            f"Module rule {index} opposite_hcp_range minimum exceeds maximum."
+        )
+    return minimum, maximum
 
 
 def _parse_integer_condition(
@@ -2431,6 +2684,55 @@ def _public_signal_matches(
     return True
 
 
+def _public_signal_dealer_condition(
+    signals: Sequence[PublicAuctionSignal],
+    context: DecisionContext,
+    observed_call: Call,
+) -> DealerCallCondition | None:
+    matching_signals = [
+        signal
+        for signal in signals
+        if (
+            signal.min_hcp is not None
+            or signal.max_hcp is not None
+            or signal.suit_lengths
+            or signal.sets_auction_strength is AuctionStrength.SLAM_INTEREST
+        )
+        and _public_signal_matches(context, observed_call, signal)
+    ]
+    if not matching_signals:
+        return None
+
+    seat_name = _SEAT_NAMES[context.seat]
+    branches: list[tuple[str, ...]] = []
+    for signal in matching_signals:
+        expressions = []
+        if signal.min_hcp is not None:
+            expressions.append(f"(hcp({seat_name}) >= {signal.min_hcp})")
+        if signal.max_hcp is not None:
+            expressions.append(f"(hcp({seat_name}) <= {signal.max_hcp})")
+        for suit, minimum, maximum in signal.suit_lengths:
+            suit_name = _SUIT_NAMES[suit]
+            if minimum is not None:
+                expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
+            if maximum is not None:
+                expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
+        branches.append(tuple(expressions))
+
+    if any(not branch for branch in branches):
+        return DealerCallCondition(selects_call=True)
+    if len(branches) == 1:
+        return DealerCallCondition(branches[0], selects_call=True)
+    alternatives = [
+        "(" + " && ".join(branch) + ")"
+        for branch in branches
+    ]
+    return DealerCallCondition(
+        ("(" + " || ".join(alternatives) + ")",),
+        selects_call=True,
+    )
+
+
 def _extra_length_candidates(
     context: DecisionContext,
     *,
@@ -2783,6 +3085,39 @@ def _jump_to_game_in_gf(
         legal_major_games = [
             call for call in major_game_candidates if call in context.legal_calls
         ]
+        current_contract = next(
+            (
+                entry
+                for entry in reversed(context.auction)
+                if isinstance(entry.call, Bid)
+            ),
+            None,
+        )
+        current_contract_is_known_major_fit = (
+            current_contract is not None
+            and isinstance(current_contract.call, Bid)
+            and _same_partnership(current_contract.seat, context.seat)
+            and _is_game_bid(current_contract.call)
+            and current_contract.call.denomination in major_fits
+        )
+        if (
+            current_contract_is_known_major_fit
+            and PassCall.PASS in context.legal_calls
+        ):
+            simulation_candidates = [PassCall.PASS, *legal_major_games]
+            if len(simulation_candidates) == 1:
+                return PassCall.PASS
+            if context.simulation_evaluator is None:
+                raise RuntimeError(
+                    f"Rule {rule_id!r} requires a simulation evaluator."
+                )
+            call = context.simulation_evaluator(simulation_candidates)
+            if call not in simulation_candidates:
+                raise RuntimeError(
+                    f"Simulation for rule {rule_id!r} returned "
+                    f"unconfigured call {call!s}."
+                )
+            return call
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None

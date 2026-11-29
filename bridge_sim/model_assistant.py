@@ -15,6 +15,7 @@ from .auction_assistant import (
     DEFAULT_GENERATE_LIMIT,
     _parse_auction,
     _parse_hand,
+    _validate_opposite_hcp_range,
     generate_dealer_script,
 )
 from .dds import TablesPBN4Solver
@@ -117,12 +118,14 @@ def rate_candidate_calls(
     dealer_provider: _BoardProvider | None = None,
     dds_solver: _TrickTableSolver | None = None,
     unconstrained_entries: Sequence[int] = (),
+    opposite_hcp_range: tuple[int, int] | None = None,
 ) -> tuple[CallRating, ...]:
     """Rate only the supplied legal calls against par on a sampled auction."""
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ValueError("seed must be a non-negative integer.")
     if not candidates or len(set(candidates)) != len(candidates):
         raise ValueError("candidates must be a non-empty sequence without duplicates.")
+    _validate_opposite_hcp_range(opposite_hcp_range)
     legal_calls, standing_contract = _auction_state(
         auction,
         dealer,
@@ -151,6 +154,7 @@ def rate_candidate_calls(
         provider=provider,
         solver=solver,
         unconstrained_entries=unconstrained_entries,
+        opposite_hcp_range=opposite_hcp_range,
     )
     return _rate_calls(
         boards,
@@ -225,6 +229,12 @@ def run_model_assistant(
     )
 
     def evaluate_candidates(candidates: Sequence[Call]) -> Call:
+        return evaluate_candidates_with_opposite_hcp(candidates, None)
+
+    def evaluate_candidates_with_opposite_hcp(
+        candidates: Sequence[Call],
+        opposite_hcp_range: tuple[int, int] | None,
+    ) -> Call:
         try:
             ratings = rate_candidate_calls(
                 perspective=perspective,
@@ -241,6 +251,7 @@ def run_model_assistant(
                 dealer_provider=provider,
                 dds_solver=solver,
                 unconstrained_entries=unconstrained_entries,
+                opposite_hcp_range=opposite_hcp_range,
             )
         except NoDealsGeneratedError:
             _warn_no_compatible_deals()
@@ -256,6 +267,9 @@ def run_model_assistant(
             dealer=dealer,
             vulnerability=vulnerability,
             simulation_evaluator=evaluate_candidates,
+            opposite_hcp_simulation_evaluator=(
+                evaluate_candidates_with_opposite_hcp
+            ),
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK
@@ -350,6 +364,7 @@ def _sample_auction_boards(
     provider: _BoardProvider,
     solver: _TrickTableSolver,
     unconstrained_entries: Sequence[int],
+    opposite_hcp_range: tuple[int, int] | None = None,
 ) -> tuple[
     tuple[PBNBoard, ...],
     tuple[TrickTable, ...],
@@ -365,6 +380,7 @@ def _sample_auction_boards(
         produce=n,
         generate=generate,
         unconstrained_entries=unconstrained_entries,
+        opposite_hcp_range=opposite_hcp_range,
     )
     with tempfile.TemporaryDirectory(prefix="bridge-model-assistant-") as directory:
         script_path = Path(directory) / "model-assistant.dealer"
