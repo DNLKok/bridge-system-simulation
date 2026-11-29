@@ -206,8 +206,9 @@ After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 minimum with 18 HCP and maximum with 19 for its invitation and super-accept
 rules. After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
 invitational, 12-17 game-forcing and 18+ slam interest; opener is minimum
-with 12 HCP and maximum with 13-14. Later game-forcing continuations use generic logic. Dutch Doubleton is
-not included in an existing system manifest.
+with 12 HCP and maximum with 13-14. Later game-forcing continuations use
+generic logic. The [Dutch Doubleton system](systems/dutch-doubleton.toml)
+combines these responses with the standard 2/1 GF system's other modules.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
 responder, opener passes with at most 12 HCP; any other rebid establishes a
@@ -295,8 +296,8 @@ direct major signoff. This assumes a 1S response denies four spades with five
 hearts; after 1H, a responder with five spades has longer hearts.
 Invitational responder uses 2C followed by 2D, then shows the majors, bids a
 six-card minor or three-card diamond support after 1D, or invites with 2NT.
-Those second calls publicly establish an invitation; opener's invitational
-continuations are not defined here.
+Those second calls publicly establish an invitation; the limited-hand module
+handles opener's continuations in the standard and Dutch Doubleton systems.
 Game-forcing or slam-interested responder with three-card heart support after
 1H-1S bids 4H or 3H respectively. Otherwise a 5-5 two-suiter uses 2NT-3C,
 followed by the second suit, or the original major when clubs are the second
@@ -444,13 +445,19 @@ their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
-is not enabled in an existing system. Before game and outside a game force or
-slam-interest auction, it applies when partner's advertised HCP range spans
-at most four values. It simulates pass, 3NT, every known major and minor game,
+is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
+[Stayman-Jacoby](systems/standard-stayman-jacoby.toml), and
+[Dutch Doubleton](systems/dutch-doubleton.toml) system manifests. The
+1NT continuations are also enabled after the two Dutch Doubleton 1NT rebids.
+On the listed 1NT continuations it takes priority over older invitational
+responses. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+Before game and outside a game force or slam-interest auction, it simulates pass,
+3NT, every known major and minor game,
 and the cheapest available contract in each known fit. A standing contract in
 that fit is represented by pass; duplicate and illegal calls are removed.
 The existing simulation uses the auction's Dealer constraints and partner's
-inferred HCP bounds, and selects the highest expected IMP result.
+inferred HCP bounds, regardless of their width, and selects the highest
+expected IMP result. If no HCP bounds are known, the full 0-37 range is used.
 
 For example, to enable it only immediately after an uncontested 1NT opening
 or 1C-1H-1NT, add the following module reference to a system manifest:
@@ -468,15 +475,15 @@ after_partner_limited_the_hand_auctions = [
 
 This module-specific setting has the same exact-history semantics as
 `enabled_auctions`, and cannot be used alongside it in the same module
-reference. Later continuations must be listed separately. Earlier modules
-retain priority over this fallback module.
+reference. Later continuations must be listed separately. Module priority
+follows their order in the system manifest.
 
 HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
 combined, including possible fallback or out-of-book calls; the engine does
 not attempt to prove that earlier rule priorities or hand shapes eliminate an
-alternative. Consequently a hand that is actually limited may not be recognized
-until an explicit range or a later call establishes a sufficiently narrow bound.
+alternative. These bounds constrain simulated hands but do not determine
+whether the module applies.
 
 ## Standard bidding-system test
 

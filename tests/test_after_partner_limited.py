@@ -52,6 +52,19 @@ def context(calls: tuple[Call, ...], hcp_range: tuple[int, int] | None = (12, 15
     )
 
 
+def one_nt_continuations() -> set[tuple[Call, ...]]:
+    sequences = (
+        ("2C", "2D", "2NT"), ("2C", "2H", "2NT"), ("2C", "2S", "2NT"),
+        ("2D", "2H", "2NT"), ("2D", "2S", "2NT"), ("2H", "2S", "2NT"),
+        ("2C", "2H", "3H"), ("2C", "2S", "3S"),
+        ("2D", "2H", "3H"), ("2H", "2S", "3S"),
+    )
+    return {
+        tuple(call for text in sequence for call in (bid(text), PassCall.PASS))
+        for sequence in sequences
+    }
+
+
 class AfterPartnerLimitedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -122,9 +135,9 @@ class AfterPartnerLimitedTests(unittest.TestCase):
         evaluate = lambda calls, _hcp: calls[0]
         for bounds, strength, game, applies in (
             ((12, 15), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, True),
-            ((12, 16), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, False),
+            ((12, 16), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, True),
             ((7, 7), AuctionStrength.GAME_NO_LONGER_POSSIBLE, False, True),
-            (None, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, False),
+            (None, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, False, True),
             ((12, 15), AuctionStrength.GAME_FORCING, False, False),
             ((12, 15), AuctionStrength.SLAM_INTEREST, False, False),
             ((12, 15), AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE, True, False),
@@ -145,6 +158,19 @@ class AfterPartnerLimitedTests(unittest.TestCase):
         self.assertIsNone(self.module.choose(game))
         with self.assertRaisesRegex(ValueError, "partner_hcp_range"):
             replace(initial, partner_hcp_range=(16, 12))
+
+    def test_unknown_partner_range_uses_full_range(self) -> None:
+        seen: list[tuple[int, int]] = []
+
+        def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+            seen.append(hcp)
+            return PassCall.PASS
+
+        self.module.choose(replace(
+            context((bid("1NT"), PassCall.PASS), None),
+            opposite_hcp_simulation_evaluator=evaluate,
+        ))
+        self.assertEqual(seen, [(0, 37)])
 
     def test_actual_auction_infers_opening_and_rebid_ranges(self) -> None:
         openings = load_module(ROOT / "systems/modules/standard-openings.toml")
@@ -170,7 +196,7 @@ class AfterPartnerLimitedTests(unittest.TestCase):
                 self.assertIsNotNone(decision)
                 self.assertEqual(seen, [expected])
 
-    def test_ambiguous_ranges_and_fallbacks_do_not_claim_a_limit(self) -> None:
+    def test_ambiguous_ranges_and_fallbacks_remain_conservative(self) -> None:
         text = '''\
 schema_version = 1
 kind = "module"
@@ -193,7 +219,16 @@ when = { no_contract_bid = true, min_hcp = 18, max_hcp = 19 }
             initial = context((bid("1C"), PassCall.PASS), None)
             state = _context_with_public_signals(initial, (source, self.module), PassCall.PASS)
             self.assertEqual(state.partner_hcp_range, (10, 19))
-            self.assertIsNone(self.module.choose(state))
+            seen: list[tuple[int, int]] = []
+
+            def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                seen.append(hcp)
+                return PassCall.PASS
+
+            self.assertIsNotNone(self.module.choose(replace(
+                state, opposite_hcp_simulation_evaluator=evaluate,
+            )))
+            self.assertEqual(seen, [(10, 19)])
             fallback_state = _context_with_public_signals(initial, (source, self.module), bid("1C"))
             self.assertEqual(fallback_state.partner_hcp_range, (0, 37))
             out_of_book = _context_with_public_signals(
@@ -313,6 +348,156 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             ), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "only valid for after-partner-limited-the-hand"):
                 load_system(path)
+
+    def test_requested_system_auctions_invoke_simulation(self) -> None:
+        def auction(*bids: str) -> tuple[Call, ...]:
+            return tuple(call for text in bids for call in (bid(text), PassCall.PASS))
+
+        xynt = {
+            auction(opening, response, "1NT", "2C", "2D", continuation)
+            for opening, response in (
+                ("1C", "1H"), ("1C", "1S"), ("1D", "1H"),
+                ("1D", "1S"), ("1H", "1S"),
+            )
+            for continuation in ("2H", "2S", "2NT", "3C", "3D")
+        }
+        dutch = (
+            {auction("1C", call) for call in ("2D", "2H", "2S")}
+            | {auction("1C", "1D", "3C")}
+            | {auction("1C", "1D", "1H", call) for call in ("1NT", "2C", "2D")}
+            | {auction("1C", "1D", "1S", call) for call in ("1NT", "2C", "2D", "2S", "2NT", "3S")}
+            | {auction("1C", "1D", "1H", "1S", call) for call in ("2C", "2D")}
+        )
+        adapted_notrump = {
+            prefix + auction("1NT") + continuation
+            for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
+            for continuation in one_nt_continuations()
+        }
+        for system_file, expected in (
+            ("standard-2-1-gf.toml", xynt),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump),
+        ):
+            system = load_system(ROOT / "systems" / system_file)
+            self.assertEqual(set(system.modules[-1].enabled_auctions or ()), expected)
+            for calls in expected - adapted_notrump:
+                seen: list[tuple[int, int]] = []
+
+                def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                    seen.append(hcp)
+                    return bid("3NT")
+
+                with self.subTest(system=system_file, calls=calls):
+                    decision = system.choose_call(replace(
+                        context(calls, None), opposite_hcp_simulation_evaluator=evaluate,
+                    ))
+                    self.assertEqual(decision, bid("3NT"))
+                    self.assertEqual(len(seen), 1)
+
+            unlisted = context(auction("1C", "1S", "1NT", "2C", "2D"), None)
+            self.assertEqual(system.choose_call(unlisted), PassCall.PASS)
+
+    def test_notrump_continuation_scopes_and_simulation_priority(self) -> None:
+        standard = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
+        opening = (bid("1NT"), PassCall.PASS)
+        expected = {opening + calls for calls in one_nt_continuations()}
+        limited_module = next(
+            module for module in standard.modules
+            if module.module_id == "after-partner-limited-the-hand"
+        )
+        self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
+
+        calls = opening + (bid("2C"), PassCall.PASS, bid("2D"), PassCall.PASS,
+                           bid("2NT"), PassCall.PASS)
+        prior_calls: list[tuple[str, ...]] = []
+        limited_calls: list[tuple[int, int]] = []
+        limited_candidates: list[tuple[str, ...]] = []
+
+        def prior(candidates: Sequence[Call]) -> Call:
+            prior_calls.append(tuple(map(str, candidates)))
+            return bid("3NT")
+
+        def limited(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+            limited_calls.append(hcp)
+            limited_candidates.append(tuple(map(str, candidates)))
+            return PassCall.PASS
+
+        self.assertEqual(standard.choose_call(replace(
+            context(calls, None), simulation_evaluator=prior,
+            opposite_hcp_simulation_evaluator=limited,
+        )), PassCall.PASS)
+        self.assertEqual(prior_calls, [])
+        self.assertEqual(limited_calls, [(8, 8)])
+
+        dutch = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for prefix, expected_hcp in (
+            ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS), (6, 6)),
+            ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
+              bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS), (11, 11)),
+        ):
+            with self.subTest(prefix=prefix):
+                limited_calls.clear()
+                self.assertEqual(dutch.choose_call(replace(
+                    context(prefix + calls, None), simulation_evaluator=prior,
+                    opposite_hcp_simulation_evaluator=limited,
+                )), PassCall.PASS)
+                self.assertEqual(limited_calls, [expected_hcp])
+
+        spade_raise = (bid("2C"), PassCall.PASS, bid("2S"), PassCall.PASS,
+                       bid("3S"), PassCall.PASS)
+        for system, prefix in (
+            (standard, ()),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
+                     bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
+        ):
+            with self.subTest(system=system.system_id):
+                limited_calls.clear()
+                limited_candidates.clear()
+                state = _context_with_public_signals(
+                    context(prefix + opening + spade_raise, None), system.modules,
+                    system.fallback,
+                )
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                self.assertTrue(state.invitation)
+                self.assertEqual(system.choose_call(replace(
+                    state,
+                    simulation_evaluator=prior,
+                    opposite_hcp_simulation_evaluator=limited,
+                )), PassCall.PASS)
+                self.assertEqual(len(limited_calls), 1)
+                self.assertEqual(limited_candidates, [("PASS", "3NT", "4S")])
+
+        for system, prefix in (
+            (standard, ()),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
+                     bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
+        ):
+            for continuation in one_nt_continuations():
+                with self.subTest(system=system.system_id, prefix=prefix, continuation=continuation):
+                    limited_calls.clear()
+                    self.assertEqual(system.choose_call(replace(
+                        context(prefix + opening + continuation, None),
+                        simulation_evaluator=prior,
+                        opposite_hcp_simulation_evaluator=limited,
+                    )), PassCall.PASS)
+                    self.assertEqual(len(limited_calls), 1)
+                    self.assertEqual(prior_calls, [])
+
+    def test_wide_dutch_response_range_is_used_in_simulation(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
+
+        def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+            seen.append((tuple(str(call) for call in candidates), hcp))
+            return bid("4H")
+
+        calls = (bid("1C"), PassCall.PASS, bid("2H"), PassCall.PASS)
+        decision = system.choose_call(replace(
+            context(calls, None), opposite_hcp_simulation_evaluator=evaluate,
+        ))
+        self.assertEqual(decision, bid("4H"))
+        self.assertEqual(seen, [(("PASS", "3NT", "4H"), (4, 8))])
 
     def test_real_auction_passes_inferred_range_to_simulation(self) -> None:
         system = CompositeBiddingSystem(

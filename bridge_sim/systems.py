@@ -586,8 +586,8 @@ class BiddingRule:
                 raise RuntimeError(
                     f"Rule {self.rule_id!r} requires an opposite-HCP-range simulation evaluator."
                 )
-            assert context.partner_hcp_range is not None
-            call = evaluator(candidates, context.partner_hcp_range)
+            hcp_range = context.partner_hcp_range or (0, 37)
+            call = evaluator(candidates, hcp_range)
             if call not in candidates:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned unconfigured call {call!s}."
@@ -3406,15 +3406,12 @@ def _infer_public_hcp_range(
 
 
 def _partner_limited_applies(context: DecisionContext) -> bool:
-    bounds = context.partner_hcp_range
     standing = next(
         (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
         None,
     )
     return (
-        bounds is not None
-        and bounds[1] - bounds[0] <= 3
-        and not context.game_reached
+        not context.game_reached
         and (standing is None or not _is_game_bid(standing))
         and context.auction_strength not in (
             AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,

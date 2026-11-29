@@ -7,4 +7,4 @@ name = "After partner limited the hand"
 [[rules]]
 id = "simulate-after-partner-limited"
 after_partner_limited = true
-when = { min_hcp = 0 }
+when = { no_contract_bid = false }

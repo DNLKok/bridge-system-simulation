@@ -20,7 +20,7 @@ from bridge_sim.model import (
     PassCall,
     Seat,
 )
-from bridge_sim.auction import run_auction
+from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.model_assistant import CallRating
 from bridge_sim.systems import (
     AuctionStateGenerator,
@@ -83,6 +83,8 @@ def _auction_context(
     seat: Seat,
     *,
     simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None,
+    opposite_hcp_simulation_evaluator: Callable[[Sequence[Call], tuple[int, int]], Call] | None = None,
+    legal_calls: frozenset[Call] = LEGAL_CALLS,
 ) -> DecisionContext:
     current_seat = Seat.NORTH
     auction: list[AuctionEntry] = []
@@ -92,11 +94,12 @@ def _auction_context(
     return DecisionContext(
         hand=hand,
         auction=tuple(auction),
-        legal_calls=LEGAL_CALLS,
+        legal_calls=legal_calls,
         seat=seat,
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
         simulation_evaluator=simulation_evaluator,
+        opposite_hcp_simulation_evaluator=opposite_hcp_simulation_evaluator,
     )
 
 
@@ -369,6 +372,11 @@ class StaymanJacobyTests(unittest.TestCase):
                 if Bid(4, Denomination.SPADES) in candidates
                 else candidates[0]
             ),
+            opposite_hcp_simulation_evaluator=lambda candidates, _hcp: (
+                Bid(4, Denomination.SPADES)
+                if Bid(4, Denomination.SPADES) in candidates
+                else candidates[0]
+            ),
         )
         self.assertEqual(
             system.choose_call(invitation_context),
@@ -389,6 +397,11 @@ class StaymanJacobyTests(unittest.TestCase):
             ),
             Seat.NORTH,
             simulation_evaluator=lambda candidates: (
+                Bid(3, Denomination.NOTRUMP)
+                if Bid(3, Denomination.NOTRUMP) in candidates
+                else candidates[0]
+            ),
+            opposite_hcp_simulation_evaluator=lambda candidates, _hcp: (
                 Bid(3, Denomination.NOTRUMP)
                 if Bid(3, Denomination.NOTRUMP) in candidates
                 else candidates[0]
@@ -976,21 +989,6 @@ passout_seat = true
                 (
                     Bid(1, Denomination.NOTRUMP),
                     PassCall.PASS,
-                    Bid(2, Denomination.DIAMONDS),
-                    PassCall.PASS,
-                    Bid(2, Denomination.HEARTS),
-                    PassCall.PASS,
-                    Bid(2, Denomination.NOTRUMP),
-                    PassCall.PASS,
-                ),
-                HandProfile(16, (4, 3, 3, 3)),
-                [PassCall.PASS, Bid(4, Denomination.HEARTS)],
-                Bid(4, Denomination.HEARTS),
-            ),
-            (
-                (
-                    Bid(1, Denomination.NOTRUMP),
-                    PassCall.PASS,
                     Bid(3, Denomination.DIAMONDS),
                     PassCall.PASS,
                 ),
@@ -1203,7 +1201,8 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.HEARTS),
-                [PassCall.PASS, Bid(4, Denomination.HEARTS)],
+                [PassCall.PASS, Bid(3, Denomination.NOTRUMP),
+                 Bid(4, Denomination.HEARTS), Bid(3, Denomination.HEARTS)],
             ),
             (
                 (
@@ -1231,7 +1230,8 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.SPADES),
-                [PassCall.PASS, Bid(4, Denomination.SPADES)],
+                [PassCall.PASS, Bid(3, Denomination.NOTRUMP),
+                 Bid(4, Denomination.SPADES), Bid(3, Denomination.SPADES)],
             ),
             (
                 (
@@ -1256,12 +1256,16 @@ passout_seat = true
                     seen_candidates.extend(candidates)
                     return selected_call
 
+                standing = auction[-2]
+                assert isinstance(standing, Bid)
                 decision = system.choose_call(
                     _auction_context(
                         HandProfile(16, (4, 3, 3, 3)),
                         auction,
                         Seat.NORTH,
                         simulation_evaluator=evaluate,
+                        opposite_hcp_simulation_evaluator=lambda candidates, _hcp: evaluate(candidates),
+                        legal_calls=_legal_calls(standing, Seat.SOUTH, 1, Seat.NORTH),
                     )
                 )
                 self.assertEqual(decision, selected_call)
