@@ -105,7 +105,8 @@ NT responses reject 5-card majors; a 4-card major
 is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
 the per-suit HCP needed to test this doubleton condition. When both qualify,
-3S takes priority over 3NT. With 0-2 HCP and a 5+ card major, responder
+3S takes priority over 3NT except with 5-4-2-2 shape, which prefers 3NT
+(or 4NT with slam interest). With 0-2 HCP and a 5+ card major, responder
 simulates passing 2NT against game in each qualifying major, with opener as
 declarer. If a major game wins, responder bids its three-level transfer (3D
 for hearts, 3H for spades); otherwise responder passes. Passing wins ties

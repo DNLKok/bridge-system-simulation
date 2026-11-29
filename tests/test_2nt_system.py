@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import product
 from pathlib import Path
+import tempfile
 from typing import Callable, Sequence
 import unittest
 from unittest.mock import Mock, patch
@@ -22,8 +23,9 @@ from bridge_sim import (
 )
 from bridge_sim.auction import run_auction
 from bridge_sim.auction_assistant import generate_dealer_script
-from bridge_sim.deals import CardHand, PBNBoard
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard
 from bridge_sim.model_assistant import CallRating, _highest_rated_call, _score_call_ns
+from bridge_sim.standard_test import _conditional_dealer_conditions, _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
     CompositeBiddingSystem,
@@ -247,6 +249,58 @@ class TwoNTSystemTests(unittest.TestCase):
         for hand, expected in cases:
             with self.subTest(hand=hand):
                 self.assertEqual(self.choose(hand), expected)
+
+    def test_5422_minor_hands_prefer_notrump_to_three_spades(self) -> None:
+        for shape in ((2, 2, 5, 4), (2, 2, 4, 5)):
+            for hcp, expected in (
+                (2, PassCall.PASS),
+                (3, Bid(3, Denomination.NOTRUMP)),
+                (9, Bid(3, Denomination.NOTRUMP)),
+                (10, Bid(4, Denomination.NOTRUMP)),
+            ):
+                with self.subTest(shape=shape, hcp=hcp):
+                    self.assertEqual(self.choose(HandProfile(hcp, shape)), expected)
+
+        self.assertEqual(
+            self.choose(HandProfile(5, (3, 1, 5, 4))),
+            Bid(3, Denomination.SPADES),
+        )
+        self.assertEqual(
+            self.choose(HandProfile(5, (4, 2, 2, 5))),
+            Bid(3, Denomination.CLUBS),
+        )
+
+    def test_5422_conditional_dealer_constraints(self) -> None:
+        system = CompositeBiddingSystem(
+            "2nt-integration", "1.0.0", "2NT integration",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"),
+             *self.system.modules),
+            PassCall.PASS,
+        )
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        for denomination in (Denomination.NOTRUMP, Denomination.SPADES):
+            with self.subTest(denomination=denomination), tempfile.TemporaryDirectory() as temp:
+                prefix = (
+                    *AUCTION, AuctionEntry(Seat.SOUTH, Bid(3, denomination)),
+                )
+                conditions = _conditional_dealer_conditions(
+                    prefix, Seat.NORTH, Vulnerability.NONE, system, opponents,
+                )
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, conditions,
+                ).replace(
+                    "generate 100000000", "generate 100000",
+                ).replace(
+                    "vulnerable none",
+                    "vulnerable none\npredeal south ST8, H32, DQJ987, CQT32",
+                )
+                path = Path(temp) / "condition.dealer"
+                path.write_text(script, encoding="utf-8")
+                if denomination is Denomination.NOTRUMP:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_response_bids_establish_game_force_and_transfer_fits(self) -> None:
         fits = {
