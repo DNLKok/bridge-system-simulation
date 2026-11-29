@@ -146,7 +146,8 @@ def _deduplicate_dealer_shapes(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     pattern = re.compile(r"shape\([^()]*\)")
     matches = [match.group() for condition in conditions for match in pattern.finditer(condition)]
-    if len(matches) <= 32:
+    # Dealer rejects the 32nd shape expression despite reporting a limit of 32.
+    if len(matches) < 32:
         return (), tuple(conditions)
     names = {
         expression: f"conditionalshape{index}"

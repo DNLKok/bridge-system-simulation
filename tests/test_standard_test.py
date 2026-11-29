@@ -580,7 +580,7 @@ class StandardTestReportTests(unittest.TestCase):
     def test_conditional_script_deduplicates_shape_expressions(self) -> None:
         script = _conditional_dealer_script(
             Seat.NORTH, Vulnerability.NONE, (" && ".join(
-                ["shape(north, any 4432)"] * 40
+                ["shape(north, any 4432)"] * 32
             ),),
         )
         self.assertEqual(script.count("shape(north, any 4432)"), 1)

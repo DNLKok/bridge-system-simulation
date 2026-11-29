@@ -417,7 +417,8 @@ uses the generic invitation simulation. Unpassed-hand 2/1 responses remain
 game-forcing.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
-passed or unpassed hand in uncontested auctions. Its continuations simulate
+passed or unpassed hand in uncontested auctions, except that splinters take
+priority with four-card support and a side-suit shortage. Its continuations simulate
 3M/3NT/4M opposite 10 HCP, then compare 6M against 4M opposite 13 HCP on the
 game/slam branches, or rerun the game comparison opposite 11 HCP after 3M.
 Opposite-hand HCP constraints are inclusive ranges; these Maas simulations use
