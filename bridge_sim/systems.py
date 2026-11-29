@@ -836,14 +836,15 @@ def _maas_1m_2nt_continuation(
         )
 
     if result_at_10 in (four_major, three_notrump):
-        six_major = Bid(6, major)
-        slam_result = evaluator((four_major, six_major), (13, 13))
-        if slam_result not in (four_major, six_major):
-            raise RuntimeError(
-                f"Simulation for rule {rule_id!r} returned an unconfigured call."
-            )
-        if slam_result == six_major:
-            return _maas_shortage_call(context, major)
+        if _is_unpassed_responder(context):
+            six_major = Bid(6, major)
+            slam_result = evaluator((four_major, six_major), (13, 13))
+            if slam_result not in (four_major, six_major):
+                raise RuntimeError(
+                    f"Simulation for rule {rule_id!r} returned an unconfigured call."
+                )
+            if slam_result == six_major:
+                return _maas_shortage_call(context, major)
         if result_at_10 == four_major:
             other_major = (
                 Denomination.SPADES

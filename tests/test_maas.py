@@ -227,6 +227,28 @@ class MaasTests(unittest.TestCase):
         )
         self.assertEqual(self.system.choose_call(context), _bid("3NT"))
 
+    def test_passed_responder_skips_slam_test_and_slam_interest_calls(self) -> None:
+        cases = (("4H", "4H"), ("3NT", "3NT"))
+        for simulated_call, expected_call in cases:
+            with self.subTest(simulated_call=simulated_call):
+                context = _context(
+                    (
+                        PassCall.PASS,
+                        PassCall.PASS,
+                        PassCall.PASS,
+                        _bid("1H"),
+                        PassCall.PASS,
+                        _bid("2NT"),
+                        PassCall.PASS,
+                    ),
+                    HandProfile(12, (3, 4, 3, 3)),
+                    opposite_hcp_results={10: simulated_call},
+                )
+                self.assertEqual(
+                    self.system.choose_call(context),
+                    _bid(expected_call),
+                )
+
     def test_3m_game_choice_runs_11_hcp_simulation(self) -> None:
         cases = (
             ({10: "3H", 11: "4H"}, "3D"),

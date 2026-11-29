@@ -1,0 +1,21 @@
+schema_version = 1
+
+[simulation]
+deal_count = 32
+seed = 20261129
+decision_simulation_n = 64
+advanced_out_of_book = false
+output_directory = "../reports"
+
+[systems]
+north_south = "../systems/standard-2-1-gf.toml"
+north_south_abbreviation = "21GF"
+east_west = "../systems/always-pass.toml"
+east_west_abbreviation = "PASS"
+
+[condition]
+label = "NS-1S-2NT"
+auction_any = [
+  ["N:1S", "E:PASS", "S:2NT"],
+  ["S:1S", "W:PASS", "N:2NT"],
+]
