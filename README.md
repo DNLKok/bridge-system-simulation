@@ -157,8 +157,12 @@ With 8-11 HCP and exactly 4=4 majors, responder bids 1D. Other hands with
 responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies,
 or 2C by a passed hand. A passed hand never responds 1NT.
 Remaining 0-7 HCP hands, hands with four diamonds, and balanced hands with
-8+ HCP bid 1D. The module defines no later continuations and is not included
-in an existing system manifest.
+8+ HCP bid 1D. After an unpassed 1C-1NT response, opener with at most 13 HCP
+simulates passing 1NT against rebidding 2C; neither choice establishes a game
+force. With 14+ HCP, opener establishes a game force: bid 2NT when balanced,
+otherwise the cheapest unbid four-card suit, or 3C if none is available.
+Later game-forcing continuations use generic logic. Dutch Doubleton is not
+included in an existing system manifest.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
 responder, opener passes with at most 12 HCP; any other rebid establishes a

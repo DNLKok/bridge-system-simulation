@@ -2,10 +2,13 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import Sequence
+from unittest.mock import patch
 
 from bridge_sim.auction import _legal_calls, run_auction
-from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model_assistant import CallRating
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
@@ -37,10 +40,157 @@ def context(hand: HandProfile) -> DecisionContext:
     )
 
 
+def one_notrump_rebid_context(hand: HandProfile) -> DecisionContext:
+    return replace(
+        context(hand),
+        auction=(
+            AuctionEntry(Seat.NORTH, bid("1C")), AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, bid("1NT")), AuctionEntry(Seat.WEST, PassCall.PASS),
+        ),
+        legal_calls=_legal_calls(bid("1NT"), Seat.SOUTH, 1, Seat.NORTH),
+        seat=Seat.NORTH,
+    )
+
+
 class DutchDoubletonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.module = load_module(MODULE_PATH)
+
+    def test_unpassed_one_notrump_rebids(self) -> None:
+        for hcp in (7, 12, 13):
+            for selected in (PassCall.PASS, bid("2C")):
+                seen = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return selected
+
+                with self.subTest(hcp=hcp, selected=selected):
+                    decision = self.module.choose(replace(
+                        one_notrump_rebid_context(HandProfile(hcp, (2, 2, 4, 5))),
+                        simulation_evaluator=evaluate,
+                    ))
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(decision.call, selected)
+                    self.assertEqual(seen, [(PassCall.PASS, bid("2C"))])
+
+        for hcp, shape, expected in (
+            (14, (2, 3, 3, 5), "2NT"),
+            (14, (2, 2, 4, 5), "2D"),
+            (14, (4, 4, 1, 4), "2H"),
+            (14, (4, 2, 1, 6), "2S"),
+            (14, (2, 2, 2, 7), "3C"),
+            (18, (2, 2, 4, 5), "2D"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape):
+                decision = self.module.choose(one_notrump_rebid_context(HandProfile(hcp, shape)))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+        base = one_notrump_rebid_context(HandProfile(13, (2, 2, 4, 5)))
+        with self.assertRaisesRegex(RuntimeError, "requires a simulation evaluator"):
+            self.module.choose(base)
+        passed_auction = (
+            AuctionEntry(Seat.NORTH, PassCall.PASS), AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, bid("1C")), AuctionEntry(Seat.WEST, PassCall.PASS),
+            AuctionEntry(Seat.NORTH, bid("1NT")), AuctionEntry(Seat.EAST, PassCall.PASS),
+        )
+        self.assertIsNone(self.module.choose(replace(base, auction=passed_auction, seat=Seat.SOUTH)))
+        contested = list(base.auction)
+        contested[1] = AuctionEntry(Seat.EAST, DoubleCall.DOUBLE)
+        self.assertIsNone(self.module.choose(replace(base, auction=tuple(contested))))
+
+    def test_unpassed_one_notrump_game_force_and_dealer_constraints(self) -> None:
+        opener = one_notrump_rebid_context(HandProfile(0, (3, 3, 3, 4)))
+        for call, game_force in (
+            (PassCall.PASS, False), (bid("2C"), False),
+            (bid("2D"), True), (bid("2H"), True), (bid("2S"), True),
+            (bid("2NT"), True), (bid("3C"), True),
+        ):
+            after = replace(
+                opener, auction=(*opener.auction, AuctionEntry(Seat.NORTH, call),
+                                 AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+            )
+            state = _context_with_public_signals(after, (self.module,))
+            with self.subTest(call=call):
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, game_force)
+
+        for call, cards, expected in (
+            (PassCall.PASS, "SAK2, HKQ3, DJ98, C9876", True),
+            (bid("2C"), "SAK2, HKQ3, DJ98, C9876", True),
+            (PassCall.PASS, "SAK2, HKQ3, DQ98, C9876", False),
+            (bid("2C"), "SAK2, HKQ3, DQ98, C9876", False),
+            (bid("2NT"), "SAK2, HKQ3, DJ98, C9876", False),
+            (bid("2NT"), "SAK2, HKQ3, DQ98, C9876", True),
+        ):
+            condition = self.module.dealer_call_condition(opener, call)
+            self.assertTrue(condition.selects_call)
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "one-notrump.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_unpassed_one_notrump_game_force_auction(self) -> None:
+        system = CompositeBiddingSystem(
+            "one-notrump-test", "1.0.0", "One notrump test",
+            (
+                load_module(ROOT / "systems/modules/standard-openings.toml"),
+                self.module,
+                load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml"),
+            ),
+            PassCall.PASS,
+        )
+        deal = Deal({
+            Seat.NORTH: HandProfile(14, (2, 3, 3, 5)),
+            Seat.EAST: HandProfile(8, (4, 3, 4, 2)),
+            Seat.SOUTH: HandProfile(10, (3, 3, 2, 5)),
+            Seat.WEST: HandProfile(8, (4, 4, 4, 1)),
+        })
+        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1C", "PASS", "1NT", "PASS", "2NT", "PASS", "3NT",
+             "PASS", "PASS", "PASS"),
+        )
+
+    def test_unpassed_one_notrump_simulation_auction(self) -> None:
+        system = CompositeBiddingSystem(
+            "one-notrump-test", "1.0.0", "One notrump test",
+            (load_module(ROOT / "systems/modules/standard-openings.toml"), self.module),
+            PassCall.PASS,
+        )
+        board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, {
+            Seat.NORTH: CardHand(("AK2", "KQ3", "J98", "9876")),
+            Seat.EAST: CardHand(("QT98", "JT97", "AKQ5", "A")),
+            Seat.SOUTH: CardHand(("J43", "A82", "76", "KQJ32")),
+            Seat.WEST: CardHand(("765", "654", "T432", "T54")),
+        })
+        with patch(
+            "bridge_sim.model_assistant.rate_candidate_calls",
+            return_value=(CallRating(PassCall.PASS, 0.0), CallRating(bid("2C"), 1.0)),
+        ) as rate_calls:
+            result = run_auction(
+                board, system, load_system(ROOT / "systems/always-pass.toml"),
+                simulation_n=1, simulation_seed=3,
+            )
+        self.assertEqual(rate_calls.call_args.kwargs["candidates"], (PassCall.PASS, bid("2C")))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1C", "PASS", "1NT", "PASS", "2C", "PASS", "PASS", "PASS"),
+        )
 
     def test_response_priorities_and_boundaries(self) -> None:
         cases = (
