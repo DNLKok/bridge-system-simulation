@@ -389,6 +389,9 @@ bid, responder bids 3NT. Other game-forcing continuations use generic logic;
 generic slam exploration is not yet implemented. The standard 2/1 GF system
 includes XYNT before the generic game-force continuation; the module also
 recognizes 1H-1S; 1NT if that auction occurs.
+After a passed hand's uncontested 2/1 response to 1H or 1S, opener temporarily
+uses the generic invitation simulation. Unpassed-hand 2/1 responses remain
+game-forcing.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate

@@ -1716,6 +1716,66 @@ class TwoOverOneGFTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_passed_hand_major_two_over_one_uses_invitation_simulation(self) -> None:
+        cases = (
+            ("1H", "2C", (2, 2, 4, 5), (2, 5, 3, 3), ("5C", "3NT")),
+            ("1H", "2D", (2, 2, 5, 4), (2, 5, 3, 3), ("5D", "3NT")),
+            ("1S", "2C", (2, 3, 3, 5), (5, 2, 3, 3), ("5C", "3NT")),
+            ("1S", "2D", (2, 3, 5, 3), (5, 2, 3, 3), ("5D", "3NT")),
+            ("1S", "2H", (2, 5, 3, 3), (5, 3, 2, 3), ("4H",)),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for opening, response, responder_shape, opener_shape, games in cases:
+                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                for prefix in (
+                    (PassCall.PASS, PassCall.PASS),
+                    (PassCall.PASS, PassCall.PASS, PassCall.PASS),
+                ):
+                    responder = _context(
+                        prefix + (_bid(opening), PassCall.PASS),
+                        HandProfile(10, responder_shape),
+                    )
+                    self.assertEqual(system.choose_call(responder), _bid(response))
+                    for selected in expected:
+                        with self.subTest(system=system_name, opening=opening, response=response,
+                                          prefix=prefix, selected=selected):
+                            opener = _context(
+                                prefix + (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                                HandProfile(14, opener_shape),
+                            )
+                            legal_calls, _ = _auction_state(opener.auction, opener.dealer, opener.seat)
+                            seen: list[tuple[Call, ...]] = []
+
+                            def evaluate(candidates: Sequence[Call]) -> Call:
+                                seen.append(tuple(candidates))
+                                return selected
+
+                            opener = replace(opener, legal_calls=legal_calls, simulation_evaluator=evaluate)
+                            state = _context_with_public_signals(opener, system.modules, system.fallback)
+                            self.assertTrue(state.invitation)
+                            self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                            self.assertEqual(state.partner_hcp_range, (10, 11))
+                            self.assertEqual(system.choose_call(opener), selected)
+                            self.assertEqual(seen, [expected])
+
+                for prefix in ((), (PassCall.PASS,)):
+                    with self.subTest(system=system_name, opening=opening, response=response, prefix=prefix):
+                        opener = _context(
+                            prefix + (_bid(opening), PassCall.PASS, _bid(response), PassCall.PASS),
+                            HandProfile(14, opener_shape),
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertFalse(state.invitation)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+            for calls in (
+                (PassCall.PASS, PassCall.PASS, _bid("1D"), PassCall.PASS, _bid("2C"), PassCall.PASS),
+                (PassCall.PASS, PassCall.PASS, _bid("1H"), DoubleCall.DOUBLE, _bid("2C"), PassCall.PASS),
+            ):
+                state = _context_with_public_signals(_context(calls), system.modules, system.fallback)
+                self.assertFalse(state.invitation)
+
     def test_passed_hand_three_level_jump_exceptions(self) -> None:
         cases = (
             ("1H", 0, (3, 4, 3, 3), "3H"),

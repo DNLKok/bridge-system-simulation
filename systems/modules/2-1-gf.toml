@@ -220,6 +220,41 @@ unpassed_responder = true
 [[public_signals]]
 after_opening_calls = ["PASS"]
 opening_call = "1H"
+call = "2C"
+establishes_invitation = true
+unpassed_responder = false
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2D"
+establishes_invitation = true
+unpassed_responder = false
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2C"
+establishes_invitation = true
+unpassed_responder = false
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2D"
+establishes_invitation = true
+unpassed_responder = false
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1S"
+call = "2H"
+establishes_invitation = true
+unpassed_responder = false
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
 call = "4C"
 establishes_fit = "hearts"
 establishes_game_force = true
