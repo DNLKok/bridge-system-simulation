@@ -213,3 +213,13 @@ when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "PASS", "2D",
 id = "one-diamond-spades-artificial-hearts"
 call = "2H"
 when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"], min_hcp = 12 }
+
+[[rules]]
+id = "one-club-pass-weak"
+call = "PASS"
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "PASS", "2C", "PASS"], ["PASS", "1H", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "2C", "PASS"]], max_hcp = 8 }
+
+[[rules]]
+id = "one-diamond-pass-weak"
+call = "PASS"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "2D", "PASS"]], max_hcp = 8 }

@@ -14,6 +14,7 @@ from bridge_sim.systems import (
     DecisionContext,
     _context_with_public_signals,
     load_module,
+    load_system,
 )
 
 
@@ -55,8 +56,8 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         cases = (
             ("1C", "1S", "2C", 8, (5, 4, 2, 2), "2H"),
             ("1C", "1S", "2C", 11, (6, 4, 1, 2), "2H"),
-            ("1C", "1S", "2C", 7, (5, 4, 2, 2), None),
-            ("1C", "1S", "2C", 8, (5, 3, 3, 2), None),
+            ("1C", "1S", "2C", 7, (5, 4, 2, 2), "PASS"),
+            ("1C", "1S", "2C", 8, (5, 3, 3, 2), "PASS"),
             ("1C", "1S", "2C", 12, (5, 4, 2, 2), "2D"),
             ("1C", "1H", "2C", 12, (4, 5, 2, 2), "2S"),
             ("1C", "1H", "2C", 12, (4, 4, 3, 2), "2D"),
@@ -81,13 +82,14 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                 (9, raise_shape, "3" + opening[1:]),
                 (11, no_support, "2NT"),
                 (12, raise_shape, third),
-                (8, raise_shape, None),
+                (0, raise_shape, "PASS"),
+                (8, raise_shape, "PASS"),
             ):
                 with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
                     initial = context(opening, response, rebid, HandProfile(hcp, shape))
                     decision = self.module.choose(initial)
                     self.assertEqual(None if decision is None else str(decision.call), expected)
-                    if expected is not None:
+                    if expected != "PASS":
                         opener = replace(
                             initial, seat=Seat.NORTH,
                             auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid(expected)),
@@ -122,12 +124,14 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
     def test_dealer_respects_invitation_priority(self) -> None:
         initial = context("1C", "1S", "2C", HandProfile(11, (6, 4, 2, 1)))
         for call, cards, expected in (
-            ("2H", "SAKQJT9, HJ987, D32, C2", True),
-            ("2S", "SAKQJT9, HJ987, D32, C2", False),
-            ("2S", "SAKQJT9, HJ98, D32, C32", True),
+            (bid("2H"), "SAKQJT9, HJ987, D32, C2", True),
+            (bid("2S"), "SAKQJT9, HJ987, D32, C2", False),
+            (bid("2S"), "SAKQJT9, HJ98, D32, C32", True),
+            (PassCall.PASS, "SAKJT9, H9876, D32, C32", False),
+            (PassCall.PASS, "SAKJT98, H987, D32, C32", True),
         ):
             with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
-                condition = self.module.dealer_call_condition(initial, bid(call))
+                condition = self.module.dealer_call_condition(initial, call)
                 self.assertTrue(condition.selects_call)
                 script = _conditional_dealer_script(
                     Seat.NORTH, Vulnerability.NONE, condition.expressions,
@@ -207,6 +211,92 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                 )
                 state = _context_with_public_signals(opener, self.system.modules, self.system.fallback)
                 self.assertEqual(state.fit_states[bid(call).denomination].partner_length.minimum, 0)
+
+    def test_enabled_systems_route_all_invitations_and_game_forces(self) -> None:
+        cases = (
+            ("1C", "1D", "2C", 10, (2, 2, 6, 3), "2D", True),
+            ("1C", "1D", "2C", 10, (4, 4, 3, 2), "3C", True),
+            ("1C", "1D", "2C", 10, (4, 4, 4, 1), "2NT", True),
+            ("1C", "1H", "2C", 10, (2, 6, 3, 2), "2H", True),
+            ("1C", "1H", "2C", 10, (3, 4, 4, 2), "3C", True),
+            ("1C", "1H", "2C", 10, (3, 5, 4, 1), "2NT", True),
+            ("1C", "1S", "2C", 8, (5, 4, 2, 2), "2H", True),
+            ("1C", "1S", "2C", 10, (6, 2, 3, 2), "2S", True),
+            ("1C", "1S", "2C", 10, (4, 3, 4, 2), "3C", True),
+            ("1C", "1S", "2C", 10, (5, 3, 4, 1), "2NT", True),
+            ("1D", "1H", "2D", 10, (2, 6, 3, 2), "2H", True),
+            ("1D", "1H", "2D", 10, (3, 4, 2, 4), "3D", True),
+            ("1D", "1H", "2D", 10, (3, 5, 1, 4), "2NT", True),
+            ("1D", "1S", "2D", 10, (6, 2, 3, 2), "2S", True),
+            ("1D", "1S", "2D", 10, (5, 3, 2, 3), "3D", True),
+            ("1D", "1S", "2D", 10, (5, 3, 1, 4), "2NT", True),
+            ("1C", "1D", "2C", 12, (2, 3, 4, 4), "2H", False),
+            ("1C", "1H", "2C", 12, (3, 4, 4, 2), "2D", False),
+            ("1C", "1H", "2C", 12, (4, 5, 2, 2), "2S", False),
+            ("1C", "1S", "2C", 12, (5, 4, 2, 2), "2D", False),
+            ("1D", "1H", "2D", 12, (3, 4, 2, 4), "2S", False),
+            ("1D", "1S", "2D", 12, (4, 3, 2, 4), "2H", False),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for opening, response, rebid, hcp, shape, call, is_invitation in cases:
+                with self.subTest(system=system_name, opening=opening, response=response, call=call):
+                    initial = context(opening, response, rebid, HandProfile(hcp, shape))
+                    self.assertEqual(system.choose_call(initial), bid(call))
+                    seen: list[tuple[Call, ...]] = []
+
+                    def evaluate(candidates: Sequence[Call]) -> Call:
+                        seen.append(tuple(candidates))
+                        return candidates[-1]
+
+                    opener = replace(
+                        initial, hand=HandProfile(14, (2, 2, 3, 6)), seat=Seat.NORTH,
+                        auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid(call)),
+                                 AuctionEntry(Seat.WEST, PassCall.PASS)),
+                        legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
+                        simulation_evaluator=evaluate,
+                    )
+                    state = _context_with_public_signals(opener, system.modules, system.fallback)
+                    self.assertEqual(state.invitation, is_invitation)
+                    handler = next(
+                        module for module in system.modules
+                        if module.module_id == (
+                            "respond-to-invitational-only" if is_invitation else "jump-to-game-in-GF"
+                        )
+                    )
+                    decision = handler.choose(state)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    seen.clear()
+                    self.assertEqual(system.choose_call(opener), decision.call)
+                    if is_invitation:
+                        self.assertEqual(len(seen), 1)
+
+    def test_dutch_weaker_hands_have_defined_pass(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for response, hand in (
+            ("1D", HandProfile(7, (2, 3, 4, 4))),
+            ("1H", HandProfile(8, (2, 4, 4, 3))),
+            ("1S", HandProfile(8, (4, 3, 3, 3))),
+        ):
+            with self.subTest(response=response):
+                initial = context("1C", response, "2C", hand)
+                response_context = replace(
+                    initial, auction=initial.auction[:2],
+                    legal_calls=_legal_calls(bid("1C"), Seat.NORTH, 1, Seat.SOUTH),
+                )
+                self.assertEqual(system.choose_call(response_context), bid(response))
+                rebid_context = replace(
+                    initial, auction=initial.auction[:4], seat=Seat.NORTH,
+                    hand=HandProfile(13, (2, 2, 3, 6)),
+                    legal_calls=_legal_calls(bid(response), Seat.SOUTH, 1, Seat.NORTH),
+                )
+                self.assertEqual(system.choose_call(rebid_context), bid("2C"))
+                decision = self.module.choose(initial)
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, PassCall.PASS)
+                self.assertEqual(system.choose_call(initial), PassCall.PASS)
 
 
 if __name__ == "__main__":

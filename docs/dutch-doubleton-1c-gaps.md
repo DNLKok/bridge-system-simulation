@@ -15,20 +15,20 @@ calls**. Slash-separated calls are alternatives.
 
 | Auction | Missing action |
 |---|---|
-| 1C-1H; 1S/2C | Responder |
-| 1C-1S; 2C | Responder |
+| 1C-1H; 1S | Responder |
 
 ## After 1C-1D
 
 | Auction | Missing action |
 |---|---|
-| 1C-1D; 2C/2D | Responder |
+| 1C-1D; 2D | Responder |
 | 1C-1D; 1H-1S; 2H/2S | Responder |
 
 ## Solved from the original audit
 
 | Auction | Defined action |
 |---|---|
+| 1C-1D/1H/1S; 2C | Responder uses third-suit game forcing, including an explicit pass with at most 8 HCP when no higher-priority bid applies. |
 | 1C-1D; 2NT | Responder simulates pass, 3C, 3NT and 5C. |
 | 1C-1D; 1H-2H | Opener uses the generic invitation simulation. |
 | 1C-1H; 2H and 1C-1S; 2S | Responder uses the generic invitation simulation without assuming a major fit. |
