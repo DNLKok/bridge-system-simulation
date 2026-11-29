@@ -63,6 +63,46 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(str(decision.call), expected)
 
+    def test_generic_invitation_matches_one_notrump_opening(self) -> None:
+        standard = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
+        dutch = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for suffix, shape in (
+            (("2NT",), (4, 4, 3, 2)),
+            (("3D",), (2, 4, 4, 3)),
+            (("2C", "2H", "2S"), (4, 4, 3, 2)),
+            (("2C", "2H", "2S"), (2, 4, 4, 3)),
+        ):
+            expected: list[tuple[str, ...]] = []
+
+            def evaluate(candidates: Sequence[Call]) -> Call:
+                expected.append(tuple(str(call) for call in candidates))
+                return candidates[-1]
+
+            standard_calls: tuple[Call, ...] = (bid("1NT"), PassCall.PASS)
+            for call in suffix:
+                standard_calls += (bid(call), PassCall.PASS)
+            standard_result = standard.choose_call(replace(
+                context(standard_calls, HandProfile(16, shape)),
+                simulation_evaluator=evaluate,
+            ))
+            self.assertEqual(len(expected), 1)
+
+            for prefix, hcp in ((("1NT",), 18), (("1H", "1S", "1NT"), 13)):
+                for passed in (False, True):
+                    with self.subTest(suffix=suffix, shape=shape, prefix=prefix, passed=passed):
+                        actual: list[tuple[str, ...]] = []
+
+                        def evaluate_dutch(candidates: Sequence[Call]) -> Call:
+                            actual.append(tuple(str(call) for call in candidates))
+                            return candidates[-1]
+
+                        result = dutch.choose_call(replace(
+                            context(sequence(*prefix, *suffix, passed=passed), HandProfile(hcp, shape)),
+                            simulation_evaluator=evaluate_dutch,
+                        ))
+                        self.assertEqual(result, standard_result)
+                        self.assertEqual(actual, expected)
+
     def test_opener_rebids_and_priority(self) -> None:
         cases = (
             (12, (4, 3, 3, 3), "1H"), (14, (2, 3, 3, 5), "1H"),

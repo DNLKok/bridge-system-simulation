@@ -206,8 +206,10 @@ After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 minimum with 18 HCP and maximum with 19 for its invitation and super-accept
 rules. After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
 invitational, 12-17 game-forcing and 18+ slam interest; opener is minimum
-with 12 HCP and maximum with 13-14. Later game-forcing continuations use
-generic logic. The [Dutch Doubleton system](systems/dutch-doubleton.toml)
+with 12 HCP and maximum with 13-14. Both adaptations use the same generic
+invitation handling as a 1NT opening, subject to the same higher-priority
+limited-hand simulations. Later game-forcing continuations use generic logic.
+The [Dutch Doubleton system](systems/dutch-doubleton.toml)
 combines these responses with the standard 2/1 GF system's other modules.
 The [game-forcing inverted minor module](systems/modules/gf-inverted-minor.toml)
 handles opener's rebid after uncontested 1C-2C or 1D-2D. Opposite a passed
