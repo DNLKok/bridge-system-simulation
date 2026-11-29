@@ -23,7 +23,9 @@ from bridge_sim.auction import run_auction
 from bridge_sim.deals import CardHand, PBNBoard
 from bridge_sim.model_assistant import CallRating, _highest_rated_call, _score_call_ns
 from bridge_sim.systems import (
+    AuctionStrength,
     CompositeBiddingSystem,
+    PublicFitState,
     _context_with_public_signals,
     _parse_condition,
     load_module,
@@ -211,7 +213,7 @@ class TwoNTSystemTests(unittest.TestCase):
             (HandProfile(0, (3, 3, 7, 0)), Bid(4, Denomination.SPADES)),
             (HandProfile(0, (3, 3, 0, 7)), Bid(4, Denomination.HEARTS)),
             (HandProfile(3, (3, 3, 7, 0)), Bid(4, Denomination.SPADES)),
-            (HandProfile(10, (2, 2, 7, 2)), Bid(4, Denomination.NOTRUMP)),
+            (HandProfile(10, (2, 2, 7, 2)), Bid(4, Denomination.SPADES)),
             (HandProfile(5, (3, 1, 5, 4)), Bid(3, Denomination.SPADES)),
             (HandProfile(3, (6, 3, 2, 2)), Bid(4, Denomination.DIAMONDS)),
             (HandProfile(3, (3, 6, 2, 2)), Bid(4, Denomination.CLUBS)),
@@ -220,6 +222,79 @@ class TwoNTSystemTests(unittest.TestCase):
         for hand, expected in expectations:
             with self.subTest(hand=hand):
                 self.assertEqual(self.choose(hand), expected)
+
+    def test_slam_minor_threshold_and_priority(self) -> None:
+        cases = (
+            (HandProfile(0, (3, 2, 6, 2)), PassCall.PASS),
+            (HandProfile(9, (3, 2, 6, 2)), Bid(3, Denomination.NOTRUMP)),
+            (HandProfile(10, (3, 2, 6, 2)), Bid(4, Denomination.SPADES)),
+            (HandProfile(9, (3, 2, 7, 1)), Bid(4, Denomination.SPADES)),
+            (HandProfile(9, (3, 2, 2, 6)), Bid(3, Denomination.NOTRUMP)),
+            (HandProfile(10, (3, 2, 2, 6)), Bid(4, Denomination.HEARTS)),
+            (HandProfile(9, (3, 2, 1, 7)), Bid(4, Denomination.HEARTS)),
+            (HandProfile(10, (4, 1, 6, 2)), Bid(3, Denomination.CLUBS)),
+            (HandProfile(10, (1, 0, 6, 6)), Bid(4, Denomination.SPADES)),
+        )
+        for hand, expected in cases:
+            with self.subTest(hand=hand):
+                self.assertEqual(self.choose(hand), expected)
+
+    def test_response_bids_establish_game_force_and_transfer_fits(self) -> None:
+        fits = {
+            Bid(4, Denomination.CLUBS): Denomination.HEARTS,
+            Bid(4, Denomination.DIAMONDS): Denomination.SPADES,
+            Bid(4, Denomination.HEARTS): Denomination.CLUBS,
+            Bid(4, Denomination.SPADES): Denomination.DIAMONDS,
+        }
+        calls: tuple[Call, ...] = (
+            PassCall.PASS,
+            *(Bid(3, denomination) for denomination in Denomination),
+            *(Bid(4, denomination) for denomination in Denomination),
+        )
+        for call in calls:
+            with self.subTest(call=call):
+                context = replace(
+                    _context(HandProfile(20, (3, 4, 4, 2))),
+                    auction=(*AUCTION, AuctionEntry(Seat.SOUTH, call),
+                             AuctionEntry(Seat.WEST, PassCall.PASS)),
+                    seat=Seat.NORTH,
+                )
+                state = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(
+                    state.auction_strength,
+                    AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+                    if call is PassCall.PASS else AuctionStrength.GAME_FORCING,
+                )
+                if isinstance(call, Bid) and call in fits:
+                    self.assertEqual(
+                        state.fit_states[fits[call]].public,
+                        PublicFitState.FIT_ESTABLISHED,
+                    )
+
+    def test_default_game_force_continues_four_level_transfers(self) -> None:
+        cases = (
+            (Bid(4, Denomination.CLUBS), Bid(4, Denomination.HEARTS)),
+            (Bid(4, Denomination.DIAMONDS), Bid(4, Denomination.SPADES)),
+            (Bid(4, Denomination.HEARTS), Bid(5, Denomination.CLUBS)),
+            (Bid(4, Denomination.SPADES), Bid(5, Denomination.DIAMONDS)),
+        )
+        for transfer, expected in cases:
+            with self.subTest(transfer=transfer):
+                context = replace(
+                    _context(HandProfile(20, (3, 4, 4, 2))),
+                    auction=(*AUCTION, AuctionEntry(Seat.SOUTH, transfer),
+                             AuctionEntry(Seat.WEST, PassCall.PASS)),
+                    seat=Seat.NORTH,
+                    legal_calls=frozenset(
+                        {PassCall.PASS, *(
+                            Bid(level, denomination)
+                            for level in range(3, 8)
+                            for denomination in Denomination
+                            if Bid(level, denomination).order > transfer.order
+                        )}
+                    ),
+                )
+                self.assertEqual(self.system.choose_call(context), expected)
 
     def test_balanced_four_card_major_notrump_and_empty_doubleton(self) -> None:
         expectations = (

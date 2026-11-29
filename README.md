@@ -94,7 +94,12 @@ loader interprets the shared rule vocabulary. Existing single-system TOML
 The [2NT system](systems/2nt-system.toml) composes the
 [2NT response module](systems/modules/2nt-system.toml), which handles weak
 0-2 HCP, game-forcing 3-9 HCP, and slam-interest 10+ HCP continuations after
-an uncontested 2NT opening. NT responses reject 5-card majors; a 4-card major
+an uncontested 2NT opening. Every response bid establishes a game force, and
+the system includes the generic game-force continuation. The four-level
+transfers establish a fit in the announced suit: 4C hearts, 4D spades,
+4H clubs, and 4S diamonds. With no four-card major, 4H/4S show a 7+ card
+minor with 0-9 HCP or a 6+ card minor with 10+ HCP; the slam-interest minor
+responses take priority over 4NT. NT responses reject 5-card majors; a 4-card major
 is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
 the per-suit HCP needed to test this doubleton condition. When both qualify,
@@ -102,8 +107,9 @@ the per-suit HCP needed to test this doubleton condition. When both qualify,
 simulates passing 2NT against game in each qualifying major, with opener as
 declarer. If a major game wins, responder bids its three-level transfer (3D
 for hearts, 3H for spades); otherwise responder passes. Passing wins ties
-against game, and spades wins ties between major games. The existing public
-declarations of 3D and 3H remain unchanged; later continuations are not defined.
+against game, and spades wins ties between major games. No specialized
+continuation to these transfers is defined yet; the generic game-force module
+applies instead.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
