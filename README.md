@@ -159,6 +159,22 @@ with 11-14, at the three level with 15-17, or as game-forcing 3NT with 18-19
 HCP. A very strong balanced hand bids game-forcing 2NT when no earlier suit
 rule applies. The module does not define other responses or continuations and
 is not included in an existing system manifest.
+The [XYNT module](systems/modules/XYNT.toml) handles uncontested
+1X-1H/1S; 1NT auctions. Responder is weak with 0-9 HCP unbalanced or 0-10
+balanced, invitational with 10-11 unbalanced or 11 balanced, game-forcing
+with 12-17, and slam-interested with 18+. Balanced means 4333, 4432, or 5332.
+Weak responder bids 2H with 5+ spades and 4+ hearts after a 1S response;
+opener compares passing 2H with correcting to 2S by simulation. Otherwise,
+responder bids a five-card major, uses 2C to sign off in diamonds with five
+diamonds or three-card support for a 1D opening, uses 2NT to sign off in
+six-card clubs, or passes. Opener completes the minor relays and passes a
+direct major signoff. This assumes a 1S response denies four spades with five
+hearts; after 1H, a responder with five spades has longer hearts.
+Invitational responder uses 2C followed by 2D, then shows the majors, bids a
+six-card minor or three-card diamond support after 1D, or invites with 2NT.
+Those second calls publicly establish an invitation; opener's invitational
+continuations and game-forcing/slam-interest sequences are not defined here.
+XYNT is not included in an existing system manifest.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate

@@ -1,0 +1,206 @@
+schema_version = 1
+kind = "module"
+id = "XYNT"
+version = "1.0.0"
+name = "XYNT"
+
+partner_opening_calls = ["1C", "1D", "1H"]
+uncontested_partner_opening = true
+
+[strength_ranges]
+weak = { min_hcp = 0, max_hcp = 9 }
+weak_balanced_extra = { min_hcp = 10, max_hcp = 10 }
+invitational = { min_hcp = 11, max_hcp = 11 }
+invitational_unbalanced_extra = { min_hcp = 10, max_hcp = 10 }
+game_forcing = { min_hcp = 12, max_hcp = 17 }
+slam_interest = { min_hcp = 18 }
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]
+call_above = "2D"
+establishes_invitation = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]
+call_above = "2D"
+establishes_invitation = true
+
+[[rules]]
+id = "weak-five-spades-four-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS"], strengths = ["weak"], suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
+
+[[rules]]
+id = "weak-five-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1H", "PASS", "1NT", "PASS"], strengths = ["weak"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "weak-balanced-five-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1H", "PASS", "1NT", "PASS"], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "weak-five-spades"
+call = "2S"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "weak-balanced-five-spades"
+call = "2S"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "weak-five-diamonds"
+call = "2C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak"], suit_lengths = { diamonds = { min = 5 } } }
+
+[[rules]]
+id = "weak-balanced-five-diamonds"
+call = "2C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"], suit_lengths = { diamonds = { min = 5 } } }
+
+[[rules]]
+id = "weak-support-diamond-opening"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak"], suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "weak-balanced-support-diamond-opening"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"], suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "weak-six-clubs"
+call = "2NT"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak"], suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "weak-pass"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak"] }
+
+[[rules]]
+id = "weak-balanced-pass"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "invitational-relay"
+call = "2C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["invitational"] }
+
+[[rules]]
+id = "invitational-unbalanced-relay"
+call = "2C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "opener-relays-diamonds"
+call = "2D"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS"]] }
+
+[[rules]]
+id = "opener-relays-clubs"
+call = "3C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2NT", "PASS"]] }
+
+[[rules]]
+id = "opener-simulates-major-partscore"
+evaluate_calls = ["PASS", "2S"]
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS"] }
+
+[[rules]]
+id = "opener-passes-weak-major"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1H", "PASS", "1NT", "PASS", "2S", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2S", "PASS"]] }
+
+[[rules]]
+id = "weak-passes-major-correction"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS"] }
+
+[[rules]]
+id = "weak-passes-diamond-relay"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["weak"] }
+
+[[rules]]
+id = "weak-balanced-passes-diamond-relay"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "weak-passes-club-relay"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2NT", "PASS", "3C", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2NT", "PASS", "3C", "PASS"]] }
+
+[[rules]]
+id = "invite-five-spades-four-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], strengths = ["invitational"], suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
+
+[[rules]]
+id = "invite-unbalanced-five-spades-four-hearts"
+call = "2H"
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
+
+[[rules]]
+id = "invite-five-hearts"
+call = "2H"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "invite-unbalanced-five-hearts"
+call = "2H"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "invite-five-spades"
+call = "2S"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "invite-unbalanced-five-spades"
+call = "2S"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "invite-six-clubs"
+call = "3C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"], suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "invite-unbalanced-six-clubs"
+call = "3C"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "invite-six-diamonds"
+call = "3D"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"], suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "invite-unbalanced-six-diamonds"
+call = "3D"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "invite-support-diamond-opening"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"], suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "invite-unbalanced-support-diamond-opening"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "invite-notrump"
+call = "2NT"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational"] }
+
+[[rules]]
+id = "invite-unbalanced-notrump"
+call = "2NT"
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["invitational_unbalanced_extra"], exclude_shapes = ["4333", "4432", "5332"] }
