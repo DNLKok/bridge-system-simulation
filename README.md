@@ -168,6 +168,24 @@ balanced; otherwise opener bids the cheapest unbid four-card suit, or raises
 the minor if no such suit is available. Later game-forcing continuations use
 the generic game-force module. The standard 2/1 GF system includes the
 inverted-minor module before that generic continuation.
+The [1m-1M module](systems/modules/1m-1M.toml) handles opener's rebids after
+an uncontested minor opening and major response. Four-card support is raised
+to 2M with up to 14 HCP or 3M with 15-17; with 18+ and an unbalanced hand,
+opener shows a six-card minor containing at least 8 suit HCP at the four level,
+otherwise makes the cheapest qualifying splinter, or bids 4M. A splinter is in
+an unbid suit between 3M and 4M, with at most one card and at most 2 suit HCP.
+Other balanced hands bid 1NT with 12-14 or game-forcing 2NT with 18-19.
+Unbalanced hands with three-card support and up to 14 HCP raise to 2M; otherwise,
+opener shows four spades over 1H, or reverses into 2H after 1D-1S with 16+ HCP,
+four hearts and five diamonds. With 15 HCP, 3=4=5=1 and 3=4=6=0 also reverse
+into 2H. This reverse is not game-forcing. Otherwise four clubs after 1D are
+shown by 2C, or game-forcing 3C with 18+. After 1C, a reverse with 16+, four
+cards in the new suit and at least five clubs is game-forcing. On 1C-1S, 15 HCP with
+3=4=1=5 or 3=4=0=6 also reverses into 2H and establishes a game force.
+Remaining five-card opening minors are rebid
+at the two level; six-card minors are rebid at the two level with up to 14 HCP,
+the three level with 15-17, or as 3NT with 18+. The standard 2/1 GF system
+includes this module before the generic game-force continuation.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
@@ -422,8 +440,8 @@ and [systems/always-pass.toml](systems/always-pass.toml). Replace them with
 other system files as needed.
 
 The [standard 2/1 GF system](systems/standard-2-1-gf.toml) composes standard
-openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor, and
-the generic game-force continuation.
+openings, Maas, the 2/1 GF response module, Schuler Shift, inverted minor,
+1m-1M rebids, and the generic game-force continuation.
 The three 32-board reports conditioned on North or South opening 1D, 1H, or 1S
 are configured in [simulation/2-1-gf-1d-report.toml](simulation/2-1-gf-1d-report.toml),
 [simulation/2-1-gf-1h-report.toml](simulation/2-1-gf-1h-report.toml), and

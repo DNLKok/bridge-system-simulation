@@ -1,0 +1,284 @@
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+from bridge_sim.auction import _legal_calls, run_auction
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.standard_test import _conditional_dealer_script
+from bridge_sim.systems import (
+    AuctionStrength,
+    CompositeBiddingSystem,
+    DecisionContext,
+    PublicFitState,
+    _context_with_public_signals,
+    load_module,
+    load_system,
+)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULE_PATH = ROOT / "systems/modules/1m-1M.toml"
+
+
+def bid(text: str) -> Bid:
+    return Bid(int(text[0]), Denomination(text[1:]))
+
+
+def context(opening: str, response: str, hand: HandProfile) -> DecisionContext:
+    return DecisionContext(
+        hand=hand,
+        auction=(
+            AuctionEntry(Seat.NORTH, bid(opening)), AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, bid(response)), AuctionEntry(Seat.WEST, PassCall.PASS),
+        ),
+        legal_calls=_legal_calls(bid(response), Seat.SOUTH, 1, Seat.NORTH),
+        seat=Seat.NORTH,
+        dealer=Seat.NORTH,
+        vulnerability=Vulnerability.NONE,
+    )
+
+
+class OneMinorOneMajorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module(MODULE_PATH)
+
+    def test_support_priorities_and_splinters(self) -> None:
+        cases = (
+            ("1C", "1H", 14, (2, 4, 3, 4), None, "2H"),
+            ("1D", "1S", 15, (4, 2, 4, 3), None, "3S"),
+            ("1D", "1H", 17, (1, 4, 4, 4), None, "3H"),
+            ("1C", "1H", 18, (2, 4, 3, 4), None, "2NT"),
+            ("1C", "1H", 18, (1, 4, 1, 7), (0, 8, 1, 9), "4C"),
+            ("1D", "1S", 18, (4, 2, 1, 6), (6, 2, 1, 9), "4C"),
+            ("1C", "1H", 18, (1, 4, 1, 7), (1, 10, 0, 7), "3S"),
+            ("1D", "1S", 18, (4, 1, 7, 1), (10, 0, 7, 1), "4C"),
+            ("1C", "1S", 18, (4, 2, 1, 6), (7, 2, 2, 7), "4D"),
+            ("1D", "1S", 18, (4, 1, 4, 4), (7, 2, 5, 4), "4H"),
+            ("1C", "1H", 19, (1, 4, 2, 6), (4, 7, 3, 5), "4H"),
+        )
+        for opening, response, hcp, shape, suit_hcp, expected in cases:
+            with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
+                decision = self.module.choose(context(opening, response, HandProfile(hcp, shape, suit_hcp)))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_notrump_and_unbalanced_rebids(self) -> None:
+        cases = (
+            ("1C", "1H", 12, (3, 2, 3, 5), "1NT"),
+            ("1D", "1S", 14, (2, 3, 5, 3), "1NT"),
+            ("1D", "1H", 19, (2, 3, 5, 3), "2NT"),
+            ("1C", "1H", 14, (2, 3, 2, 6), "2H"),
+            ("1D", "1S", 14, (3, 1, 7, 2), "2S"),
+            ("1C", "1H", 16, (4, 1, 4, 4), "1S"),
+            ("1D", "1S", 17, (1, 4, 4, 4), "2C"),
+            ("1D", "1S", 18, (1, 4, 4, 4), "3C"),
+            ("1C", "1S", 16, (0, 4, 4, 5), "2H"),
+            ("1C", "1H", 16, (2, 2, 4, 5), "2D"),
+            ("1C", "1S", 16, (2, 2, 4, 5), "2D"),
+            ("1C", "1S", 15, (2, 4, 2, 5), "2C"),
+            ("1D", "1S", 18, (2, 4, 5, 2), "2H"),
+            ("1D", "1S", 18, (2, 2, 5, 4), "3C"),
+            ("1D", "1S", 17, (2, 2, 6, 3), "3D"),
+            ("1C", "1H", 18, (2, 2, 2, 7), "3NT"),
+            ("1C", "1S", 10, (2, 1, 4, 6), "2C"),
+            ("1C", "1H", 7, (0, 0, 6, 7), "2C"),
+            ("1D", "1S", 10, (2, 3, 7, 1), "2D"),
+            ("1D", "1H", 7, (0, 0, 7, 6), "2C"),
+            ("1D", "1H", 7, (0, 0, 10, 3), "2D"),
+            ("1C", "1S", 14, (2, 2, 2, 7), "2C"),
+            ("1C", "1S", 15, (2, 2, 2, 7), "3C"),
+        )
+        for opening, response, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
+                decision = self.module.choose(context(opening, response, HandProfile(hcp, shape)))
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+
+    def test_public_signals_and_advertised_lengths(self) -> None:
+        for opening, response, call, force, fit in (
+            ("1C", "1H", "2H", False, None),
+            ("1D", "1S", "3S", False, Denomination.SPADES),
+            ("1C", "1H", "3S", False, Denomination.HEARTS),
+            ("1C", "1S", "4D", False, Denomination.SPADES),
+            ("1D", "1H", "2NT", True, None),
+            ("1D", "1S", "3C", True, None),
+            ("1C", "1H", "2D", True, None),
+            ("1C", "1S", "2H", True, None),
+            ("1D", "1S", "2H", False, None),
+        ):
+            base = context(opening, response, HandProfile(10, (3, 3, 3, 4)))
+            after = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(call)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+            )
+            state = _context_with_public_signals(after, (self.module,))
+            with self.subTest(opening=opening, response=response, call=call):
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, force)
+                if fit is not None:
+                    self.assertEqual(state.fit_states[fit].public, PublicFitState.FIT_ESTABLISHED)
+                if opening == "1C" and call in ("2D", "2H") and force:
+                    self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 5)
+                if opening == "1D" and call == "2H":
+                    self.assertGreaterEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 5)
+
+        base = context("1C", "1H", HandProfile(10, (3, 4, 3, 3)))
+        after = replace(
+            base,
+            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("1NT")),
+                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH,
+        )
+        state = _context_with_public_signals(after, (self.module,))
+        self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.maximum, 3)
+
+    def test_diamond_heart_reverse_does_not_establish_or_cancel_game_force(self) -> None:
+        base = context("1D", "1S", HandProfile(10, (3, 3, 3, 4)))
+        after = replace(
+            base,
+            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid("2H")),
+                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+            seat=Seat.SOUTH,
+        )
+        standard = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        for strength in (
+            AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+            AuctionStrength.GAME_FORCING,
+        ):
+            with self.subTest(strength=strength):
+                state = _context_with_public_signals(
+                    replace(after, auction_strength=strength), standard.modules,
+                )
+                self.assertEqual(state.auction_strength, strength)
+
+    def test_reverse_boundaries_and_priorities(self) -> None:
+        cases = (
+            ("1C", 14, (3, 4, 1, 5), "2S"),
+            ("1C", 15, (3, 4, 1, 5), "2H"),
+            ("1C", 15, (3, 4, 0, 6), "2H"),
+            ("1C", 16, (3, 4, 1, 5), "2H"),
+            ("1C", 15, (2, 4, 2, 5), "2C"),
+            ("1D", 14, (3, 4, 5, 1), "2S"),
+            ("1D", 14, (3, 4, 6, 0), "2S"),
+            ("1D", 15, (3, 4, 5, 1), "2H"),
+            ("1D", 15, (3, 4, 6, 0), "2H"),
+            ("1D", 15, (2, 4, 5, 2), "2D"),
+            ("1D", 15, (2, 4, 6, 1), "3D"),
+            ("1D", 16, (3, 4, 5, 1), "2H"),
+            ("1D", 16, (3, 4, 6, 0), "2H"),
+            ("1D", 18, (3, 4, 5, 1), "2H"),
+            ("1D", 16, (0, 4, 5, 4), "2H"),
+            ("1D", 16, (1, 4, 4, 4), "2C"),
+            ("1D", 16, (3, 3, 6, 1), "3D"),
+            ("1D", 16, (4, 4, 5, 0), "3S"),
+        )
+        for opening, hcp, shape, expected in cases:
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                decision = self.module.choose(context(opening, "1S", HandProfile(hcp, shape)))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_dealer_selects_reverse_boundaries(self) -> None:
+        for opening, cards, expected in (
+            ("1C", "SKQ9, HAK97, D2, CQJ987", True),
+            ("1C", "SKQ9, HAK97, CQJ9876", True),
+            ("1C", "SKQ9, HAK97, D2, CQ9876", False),
+            ("1D", "SKQ9, HAK97, DQJ987, CJ", True),
+            ("1D", "SKQ9, HAK97, DQJ987, C2", True),
+            ("1D", "SKQ9, HAK97, DQJ9876", True),
+            ("1D", "SKQ9, HAK97, DQ9876, C2", False),
+        ):
+            initial = context(opening, "1S", HandProfile(0, (3, 3, 3, 4)))
+            condition = self.module.dealer_call_condition(initial, bid("2H"))
+            self.assertTrue(condition.selects_call)
+            with self.subTest(opening=opening, cards=cards), tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "reverse.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_dealer_respects_good_minor_before_splinter(self) -> None:
+        initial = context("1C", "1S", HandProfile(0, (3, 3, 3, 4)))
+        for call, cards, expected in (
+            ("4C", "SAKQ9, H98, D2, CAKQ987", True),
+            ("4D", "SAKQ9, H98, D2, CAKQ987", False),
+            ("4D", "SAKQ9, HAK, D2, CQJ9876", True),
+        ):
+            condition = self.module.dealer_call_condition(initial, bid(call))
+            self.assertTrue(condition.selects_call)
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                ).replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "minor-rebid.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_contested_and_other_openings_do_not_activate(self) -> None:
+        base = context("1C", "1H", HandProfile(13, (2, 2, 4, 5)))
+        contested = list(base.auction)
+        contested[1] = AuctionEntry(Seat.EAST, DoubleCall.DOUBLE)
+        self.assertIsNone(self.module.choose(replace(base, auction=tuple(contested))))
+        self.assertIsNone(self.module.choose(context("1H", "1S", base.hand)))
+        self.assertIsNone(self.module.choose(context("1C", "1D", base.hand)))
+
+    def test_standard_system_uses_module_and_dutch_auction_reaches_xynt(self) -> None:
+        standard = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        self.assertEqual(str(standard.choose_call(context("1D", "1S", HandProfile(13, (2, 3, 5, 3))))), "1NT")
+        for opening, hcp, shape, expected in (
+            ("1C", 15, (3, 4, 1, 5), "2H"),
+            ("1C", 15, (3, 4, 0, 6), "2H"),
+            ("1D", 15, (3, 4, 5, 1), "2H"),
+            ("1D", 15, (3, 4, 6, 0), "2H"),
+            ("1D", 16, (3, 4, 5, 1), "2H"),
+        ):
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                self.assertEqual(
+                    str(standard.choose_call(context(opening, "1S", HandProfile(hcp, shape)))),
+                    expected,
+                )
+        system = CompositeBiddingSystem(
+            "minor-xynt", "1.0.0", "Minor and XYNT",
+            (
+                load_module(ROOT / "systems/modules/standard-openings.toml"),
+                load_module(ROOT / "systems/modules/dutch-doubleton.toml"),
+                self.module,
+                load_module(ROOT / "systems/modules/XYNT.toml"),
+            ),
+            PassCall.PASS,
+        )
+        deal = Deal({
+            Seat.NORTH: HandProfile(12, (2, 3, 3, 5)),
+            Seat.EAST: HandProfile(10, (4, 3, 3, 3)),
+            Seat.SOUTH: HandProfile(8, (5, 2, 4, 2)),
+            Seat.WEST: HandProfile(10, (2, 5, 3, 3)),
+        })
+        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        self.assertEqual(
+            tuple(str(entry.call) for entry in result.entries),
+            ("1C", "PASS", "1S", "PASS", "1NT", "PASS", "2S",
+             "PASS", "PASS", "PASS"),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

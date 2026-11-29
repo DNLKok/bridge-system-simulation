@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "system"
 id = "standard-2-1-gf"
-version = "1.2.0"
+version = "1.3.0"
 name = "Standard openings + 2/1 GF"
 on_no_match = "PASS"
 
@@ -29,6 +29,11 @@ path = "modules/schuler-shift.toml"
 id = "gf-inverted-minor"
 version = "1.0.0"
 path = "modules/gf-inverted-minor.toml"
+
+[[modules]]
+id = "1m-1M"
+version = "1.0.0"
+path = "modules/1m-1M.toml"
 
 [[modules]]
 id = "jump-to-game-in-GF"
