@@ -194,92 +194,92 @@ id = "fit-four-spades"
 call = "4S"
 when = { after_opening_calls_any = [["PASS", "2D", "PASS", "3S", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"]], suit_lengths = { spades = { min = 4 } } }
 
-# Show the longest suit, using the cheapest next bid to break ties.
+# Only suits that can be shown below 3NT compete for priority.
 
 [[rules]]
 id = "show-spades-after-2h"
 call = "2S"
-when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "clubs" }, { suit = "spades", comparison = ">=", other_suit = "diamonds" }, { suit = "spades", comparison = ">=", other_suit = "hearts" }] }
+when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-clubs-after-2h"
 call = "3C"
-when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { clubs = { min = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "spades" }, { suit = "clubs", comparison = ">=", other_suit = "diamonds" }, { suit = "clubs", comparison = ">=", other_suit = "hearts" }] }
+when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { clubs = { min = 5 }, spades = { max = 4 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }, { suit = "clubs", comparison = ">", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-diamonds-after-2h"
 call = "3D"
-when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "spades" }, { suit = "diamonds", comparison = ">", other_suit = "clubs" }, { suit = "diamonds", comparison = ">=", other_suit = "hearts" }] }
+when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { diamonds = { min = 5 }, spades = { max = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }, { suit = "diamonds", comparison = ">", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-hearts-after-2h"
 call = "3H"
-when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }, { suit = "hearts", comparison = ">", other_suit = "clubs" }, { suit = "hearts", comparison = ">", other_suit = "diamonds" }] }
+when = { after_opening_calls_any = [["PASS", "2H", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }, { suit = "hearts", comparison = ">=", other_suit = "clubs" }, { suit = "hearts", comparison = ">=", other_suit = "diamonds" }] }
 
 [[rules]]
 id = "show-clubs-after-2s"
 call = "3C"
-when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { clubs = { min = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }, { suit = "clubs", comparison = ">=", other_suit = "hearts" }, { suit = "clubs", comparison = ">=", other_suit = "spades" }] }
+when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { clubs = { min = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }, { suit = "clubs", comparison = ">", other_suit = "hearts" }, { suit = "clubs", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-diamonds-after-2s"
 call = "3D"
-when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }, { suit = "diamonds", comparison = ">=", other_suit = "hearts" }, { suit = "diamonds", comparison = ">=", other_suit = "spades" }] }
+when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }, { suit = "diamonds", comparison = ">", other_suit = "hearts" }, { suit = "diamonds", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-hearts-after-2s"
 call = "3H"
-when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "clubs" }, { suit = "hearts", comparison = ">", other_suit = "diamonds" }, { suit = "hearts", comparison = ">=", other_suit = "spades" }] }
+when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "clubs" }, { suit = "hearts", comparison = ">=", other_suit = "diamonds" }, { suit = "hearts", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-spades-after-2s"
 call = "3S"
-when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "clubs" }, { suit = "spades", comparison = ">", other_suit = "diamonds" }, { suit = "spades", comparison = ">", other_suit = "hearts" }] }
+when = { after_opening_calls_any = [["PASS", "2S", "PASS"], ["PASS", "2D", "PASS", "2S", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "clubs" }, { suit = "spades", comparison = ">=", other_suit = "diamonds" }, { suit = "spades", comparison = ">=", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-diamonds-after-3c"
 call = "3D"
-when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "hearts" }, { suit = "diamonds", comparison = ">=", other_suit = "spades" }, { suit = "diamonds", comparison = ">=", other_suit = "clubs" }] }
+when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "hearts" }, { suit = "diamonds", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-hearts-after-3c"
 call = "3H"
-when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "diamonds" }, { suit = "hearts", comparison = ">=", other_suit = "spades" }, { suit = "hearts", comparison = ">=", other_suit = "clubs" }] }
+when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "diamonds" }, { suit = "hearts", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-spades-after-3c"
 call = "3S"
-when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "diamonds" }, { suit = "spades", comparison = ">", other_suit = "hearts" }, { suit = "spades", comparison = ">=", other_suit = "clubs" }] }
+when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "diamonds" }, { suit = "spades", comparison = ">=", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-clubs-after-3c"
 call = "3NT"
-when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { clubs = { min = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }, { suit = "clubs", comparison = ">", other_suit = "hearts" }, { suit = "clubs", comparison = ">", other_suit = "spades" }] }
+when = { after_opening_calls_any = [["PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "3C", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"]], suit_lengths = { clubs = { min = 5 } } }
 
 [[rules]]
 id = "show-hearts-after-3d"
 call = "3H"
-when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "spades" }, { suit = "hearts", comparison = ">=", other_suit = "clubs" }, { suit = "hearts", comparison = ">=", other_suit = "diamonds" }] }
+when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] }
 
 [[rules]]
 id = "show-spades-after-3d"
 call = "3S"
-when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }, { suit = "spades", comparison = ">=", other_suit = "clubs" }, { suit = "spades", comparison = ">=", other_suit = "diamonds" }] }
+when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] }
 
 [[rules]]
 id = "show-clubs-after-3d"
 call = "3NT"
-when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { clubs = { min = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "hearts" }, { suit = "clubs", comparison = ">", other_suit = "spades" }, { suit = "clubs", comparison = ">=", other_suit = "diamonds" }] }
+when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { clubs = { min = 5 } } }
 
 [[rules]]
 id = "show-diamonds-after-3d"
 call = "3NT"
-when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "hearts" }, { suit = "diamonds", comparison = ">", other_suit = "spades" }, { suit = "diamonds", comparison = ">", other_suit = "clubs" }] }
+when = { after_opening_calls_any = [["PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "3D", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { diamonds = { min = 5 } } }
 
 [[rules]]
 id = "show-spades-after-3h"
 call = "3S"
-when = { after_opening_calls_any = [["PASS", "2D", "PASS", "3H", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"]], suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "clubs" }, { suit = "spades", comparison = ">=", other_suit = "diamonds" }, { suit = "spades", comparison = ">=", other_suit = "hearts" }] }
+when = { after_opening_calls_any = [["PASS", "2D", "PASS", "3H", "PASS"], ["PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS", "3H", "PASS"]], suit_lengths = { spades = { min = 5 } } }
 
 [[rules]]
 id = "show-clubs-after-3h"

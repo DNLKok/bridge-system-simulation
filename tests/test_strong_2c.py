@@ -1,5 +1,6 @@
 from itertools import product
 from pathlib import Path
+import tempfile
 import unittest
 
 from bridge_sim import (
@@ -7,6 +8,8 @@ from bridge_sim import (
     Seat, Vulnerability, load_system,
 )
 from bridge_sim.auction import _legal_calls, run_auction
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import AuctionStrength, _context_with_public_signals
 
 
@@ -147,17 +150,35 @@ class StrongTwoClubsTests(unittest.TestCase):
                 if fits:
                     expected = str(min(fits, key=lambda call: call.order))
                 else:
-                    candidates = [
-                        (lengths[suit], min(
+                    candidates = {
+                        suit: min(
                             (bid(f"{level}{suit}") for level in range(2, 8)
                              if bid(f"{level}{suit}").order > previous.order),
                             key=lambda call: call.order,
-                        ))
+                        )
                         for suit in SUITS if lengths[suit] >= 5
-                    ]
-                    if candidates:
-                        _, selected = min(candidates, key=lambda item: (-item[0], item[1].order))
-                        expected = str(selected if selected.order <= bid("3NT").order else bid("3NT"))
+                    }
+                    eligible = {
+                        suit: call for suit, call in candidates.items()
+                        if call.order < bid("3NT").order
+                    }
+                    majors = [s for s in ("S", "H") if s in eligible]
+                    minors = [s for s in ("D", "C") if s in eligible]
+                    major = max(majors, key=lambda s: lengths[s], default=None)
+                    minor = max(minors, key=lambda s: lengths[s], default=None)
+                    if major and minor:
+                        selected = (
+                            minor if lengths[minor] > lengths[major]
+                            and eligible[minor].order < eligible[major].order
+                            else major
+                        )
+                        expected = str(eligible[selected])
+                    elif major:
+                        expected = str(eligible[major])
+                    elif minor:
+                        expected = str(eligible[minor])
+                    elif candidates:
+                        expected = "3NT"
                     else:
                         expected = None
                 with self.subTest(sequence=sequence, shape=shape):
@@ -206,6 +227,33 @@ class StrongTwoClubsTests(unittest.TestCase):
         self.assertIn("spades(south) >= hearts(south)", expression)
         rebid = context(("2C", "PASS", "2D", "PASS"), HandProfile(22, (2, 3, 4, 4)))
         self.assertTrue(self.module.dealer_call_condition(rebid, bid("2NT")).selects_call)
+
+    def test_two_step_dealer_conditions_respect_suit_priority(self) -> None:
+        cases = (
+            (("2C", "PASS", "2H", "PASS"), "SAKQJT, H2, D3, CAKQJT9", "2S", "3C"),
+            (("2C", "PASS", "2H", "PASS"), "S32, H2, DAKQJT, CAKQJT", "3D", "3C"),
+            (("2C", "PASS", "3C", "PASS"), "SAKQJT, H2, DAKQJT9, C3", "3D", "3S"),
+            (("2C", "PASS", "3C", "PASS"), "SAKQJT, H2, DAKQJT, C32", "3S", "3D"),
+            (("2C", "PASS", "3C", "PASS"), "SAKQJT, H2, D3, CAKQJT9", "3S", "3NT"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "two-step.dealer"
+            for calls, cards, selected, rejected in cases:
+                decision_context = context(calls, HandProfile(10, (3, 3, 3, 4)))
+                for call, accepted in ((selected, True), (rejected, False)):
+                    with self.subTest(calls=calls, cards=cards, call=call):
+                        condition = self.module.dealer_call_condition(decision_context, bid(call))
+                        script = _conditional_dealer_script(
+                            Seat.NORTH, Vulnerability.NONE, condition.expressions,
+                        ).replace("generate 100000000", "generate 1000").replace(
+                            "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                        )
+                        path.write_text(script, encoding="utf-8")
+                        if accepted:
+                            self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                        else:
+                            with self.assertRaises(NoDealsGeneratedError):
+                                tuple(DealerProvider().generate(path, seed=3))
 
     def test_complete_uncontested_auctions(self) -> None:
         opponents = load_system(ROOT / "systems/always-pass.toml")
