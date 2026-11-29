@@ -256,7 +256,7 @@ path = "{ROOT / "systems/modules/standard-openings.toml"}"
 id = "after-partner-limited-the-hand"
 version = "1.0.0"
 path = "{MODULE}"
-enabled_auctions = [["1NT", "PASS"]]
+after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
 '''
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "system.toml"
@@ -292,8 +292,27 @@ enabled_auctions = [["1NT", "PASS"]]
             ):
                 with self.subTest(invalid=invalid):
                     path.write_text(manifest.replace('[["1NT", "PASS"]]', invalid), encoding="utf-8")
-                    with self.assertRaisesRegex(ValueError, "enabled_auctions"):
+                    with self.assertRaisesRegex(ValueError, "after_partner_limited_the_hand_auctions"):
                         load_system(path)
+
+            path.write_text(manifest.replace(
+                'after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]',
+                'enabled_auctions = [["1NT", "PASS"]]',
+            ), encoding="utf-8")
+            self.assertEqual(
+                load_system(path).modules[-1].enabled_auctions,
+                ((bid("1NT"), PassCall.PASS),),
+            )
+            path.write_text(manifest + 'enabled_auctions = [["1NT", "PASS"]]\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "cannot specify both"):
+                load_system(path)
+            path.write_text(manifest.replace(
+                'path = "' + str(ROOT / "systems/modules/standard-openings.toml") + '"',
+                'path = "' + str(ROOT / "systems/modules/standard-openings.toml") + '"\n'
+                'after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]',
+            ), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "only valid for after-partner-limited-the-hand"):
+                load_system(path)
 
     def test_real_auction_passes_inferred_range_to_simulation(self) -> None:
         system = CompositeBiddingSystem(

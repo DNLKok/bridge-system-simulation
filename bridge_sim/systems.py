@@ -1359,6 +1359,8 @@ def _load_module_reference(
         reference_keys.add("game_force_activation_strengths")
     if allow_game_force_activation and "enabled_auctions" in reference:
         reference_keys.add("enabled_auctions")
+    if allow_game_force_activation and "after_partner_limited_the_hand_auctions" in reference:
+        reference_keys.add("after_partner_limited_the_hand_auctions")
     _require_keys(reference, reference_keys, label)
     module_id = reference["id"]
     module_version = reference["version"]
@@ -1470,17 +1472,24 @@ def _load_module_reference(
                 reference["game_force_activation_strengths"], label,
             ),
         )
-    if "enabled_auctions" in reference:
-        raw_auctions = reference["enabled_auctions"]
+    limited_auctions_key = "after_partner_limited_the_hand_auctions"
+    if limited_auctions_key in reference:
+        if module_id != "after-partner-limited-the-hand":
+            raise ValueError(f"{label} {limited_auctions_key} is only valid for after-partner-limited-the-hand.")
+        if "enabled_auctions" in reference:
+            raise ValueError(f"{label} cannot specify both enabled_auctions and {limited_auctions_key}.")
+    auctions_key = limited_auctions_key if limited_auctions_key in reference else "enabled_auctions"
+    if auctions_key in reference:
+        raw_auctions = reference[auctions_key]
         if not isinstance(raw_auctions, list) or any(
             not isinstance(auction, list) or not auction for auction in raw_auctions
         ):
-            raise ValueError(f"{label} enabled_auctions must be an array of non-empty call arrays.")
+            raise ValueError(f"{label} {auctions_key} must be an array of non-empty call arrays.")
         auctions = tuple(tuple(_parse_call(call) for call in auction) for auction in raw_auctions)
         if any(not isinstance(auction[0], Bid) for auction in auctions):
-            raise ValueError(f"{label} enabled_auctions must start with an opening bid.")
+            raise ValueError(f"{label} {auctions_key} must start with an opening bid.")
         if len(set(auctions)) != len(auctions):
-            raise ValueError(f"{label} enabled_auctions cannot contain duplicates.")
+            raise ValueError(f"{label} {auctions_key} cannot contain duplicates.")
         module = replace(module, enabled_auctions=auctions)
     return module
 

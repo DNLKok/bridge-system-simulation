@@ -460,14 +460,16 @@ or 1C-1H-1NT, add the following module reference to a system manifest:
 id = "after-partner-limited-the-hand"
 version = "1.0.0"
 path = "modules/after-partner-limited-the-hand.toml"
-enabled_auctions = [
+after_partner_limited_the_hand_auctions = [
   ["1NT", "PASS"],
   ["1C", "PASS", "1H", "PASS", "1NT", "PASS"],
 ]
 ```
 
-Later continuations must be listed separately. Earlier modules retain priority
-over this fallback module.
+This module-specific setting has the same exact-history semantics as
+`enabled_auctions`, and cannot be used alongside it in the same module
+reference. Later continuations must be listed separately. Earlier modules
+retain priority over this fallback module.
 
 HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
