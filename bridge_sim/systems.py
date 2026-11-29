@@ -116,6 +116,11 @@ class PublicAuctionSignal:
     establishes_invitation: bool
     opening_call: Bid | None = None
     unpassed_responder: bool | None = None
+    min_hcp: int | None = None
+    max_hcp: int | None = None
+    suit_lengths: tuple[
+        tuple[Denomination, int | None, int | None], ...
+    ] = ()
 
 
 @dataclass(frozen=True)
@@ -576,11 +581,9 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
-        if (
-            self.evaluate_calls
-            or self.respond_to_invitation
-            or self.maas_1m_2nt_continuation
-        ):
+        if self.evaluate_calls or self.respond_to_invitation:
+            return DealerCallCondition()
+        if self.maas_1m_2nt_continuation:
             return DealerCallCondition()
         if self.show_extra_suit_length:
             return _extra_length_dealer_condition(
@@ -925,6 +928,13 @@ class BiddingModule:
     ) -> DealerCallCondition:
         if not _matches_module_opening(context, self):
             return DealerCallCondition()
+        public_condition = _public_signal_dealer_condition(
+            self.public_signals,
+            context,
+            observed_call,
+        )
+        if public_condition is not None:
+            return public_condition
         expressions: list[str] = []
         matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
@@ -1455,6 +1465,9 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
         "after_opening_calls",
         "opening_call",
         "unpassed_responder",
+        "min_hcp",
+        "max_hcp",
+        "suit_lengths",
         "call",
         "call_above",
         "establishes_fit",
@@ -1561,15 +1574,23 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
             raise ValueError(
                 f"Public signal {index} establishes_invitation must be a boolean."
             )
+        min_hcp, max_hcp = _parse_hcp_range(
+            signal.get("min_hcp"),
+            signal.get("max_hcp"),
+        )
+        suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
         if (
             establishes_fit is None
             and rejects_fit is None
             and sets_auction_strength is None
             and not establishes_invitation
+            and min_hcp is None
+            and max_hcp is None
+            and not suit_lengths
         ):
             raise ValueError(
                 f"Public signal {index} must update a fit, auction strength, "
-                "or invitation."
+                "invitation, or public hand constraint."
             )
         if (
             (establishes_fit is not None or rejects_fit is not None)
@@ -1589,6 +1610,9 @@ def _parse_public_signals(value: object) -> tuple[PublicAuctionSignal, ...]:
                 establishes_invitation,
                 opening_call,
                 unpassed_responder,
+                min_hcp,
+                max_hcp,
+                suit_lengths,
             )
         )
     return tuple(signals)
@@ -2608,6 +2632,52 @@ def _public_signal_matches(
     ):
         return False
     return True
+
+
+def _public_signal_dealer_condition(
+    signals: Sequence[PublicAuctionSignal],
+    context: DecisionContext,
+    observed_call: Call,
+) -> DealerCallCondition | None:
+    matching_signals = [
+        signal
+        for signal in signals
+        if (
+            signal.min_hcp is not None
+            or signal.max_hcp is not None
+            or signal.suit_lengths
+        )
+        and _public_signal_matches(context, observed_call, signal)
+    ]
+    if not matching_signals:
+        return None
+
+    seat_name = _SEAT_NAMES[context.seat]
+    branches: list[tuple[str, ...]] = []
+    for signal in matching_signals:
+        expressions = []
+        if signal.min_hcp is not None:
+            expressions.append(f"(hcp({seat_name}) >= {signal.min_hcp})")
+        if signal.max_hcp is not None:
+            expressions.append(f"(hcp({seat_name}) <= {signal.max_hcp})")
+        for suit, minimum, maximum in signal.suit_lengths:
+            suit_name = _SUIT_NAMES[suit]
+            if minimum is not None:
+                expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
+            if maximum is not None:
+                expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
+        branches.append(tuple(expressions))
+
+    if len(branches) == 1:
+        return DealerCallCondition(branches[0], selects_call=True)
+    alternatives = [
+        "(" + " && ".join(branch) + ")"
+        for branch in branches
+    ]
+    return DealerCallCondition(
+        ("(" + " || ".join(alternatives) + ")",),
+        selects_call=True,
+    )
 
 
 def _extra_length_candidates(

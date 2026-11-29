@@ -63,6 +63,23 @@ opening_call = "1S"
 after_opening_calls = ["PASS", "2NT", "PASS"]
 call = "3H"
 establishes_game_force = true
+min_hcp = 14
+suit_lengths = { hearts = { min = 4 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3D"
+establishes_game_force = true
+min_hcp = 13
+max_hcp = 13
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2NT", "PASS"]
+call = "3S"
+min_hcp = 12
+max_hcp = 12
 
 [[public_signals]]
 opening_call = "1S"
