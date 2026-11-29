@@ -1,13 +1,13 @@
 schema_version = 1
 kind = "system"
 id = "standard-2-1-gf"
-version = "1.0.0"
+version = "1.1.0"
 name = "Standard openings + 2/1 GF"
 on_no_match = "PASS"
 
 [[modules]]
 id = "standard-openings"
-version = "1.0.0"
+version = "1.1.0"
 path = "modules/standard-openings.toml"
 
 [[modules]]

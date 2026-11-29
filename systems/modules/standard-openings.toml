@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "standard-openings"
-version = "1.0.0"
+version = "1.1.0"
 name = "Standard openings"
 
 [[rules]]
@@ -45,6 +45,7 @@ min_rule_of_20 = 20
 min_hcp = 12
 max_hcp = 14
 shapes = ["4333", "4432", "5332"]
+suit_lengths = { spades = { max = 4 }, hearts = { max = 4 }, diamonds = { max = 4 } }
 
 [[rules]]
 id = "open-1c-balanced-18-to-19-without-five-card-suit"

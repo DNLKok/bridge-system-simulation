@@ -301,11 +301,18 @@ when = { min_hcp = 5 }
         cases = (
             (HandProfile(12, (4, 3, 3, 3)), PassCall.PASS),
             (HandProfile(12, (4, 4, 3, 2)), Bid(1, Denomination.CLUBS)),
-            (HandProfile(12, (5, 3, 3, 2)), Bid(1, Denomination.CLUBS)),
+            (HandProfile(12, (5, 3, 3, 2)), Bid(1, Denomination.SPADES)),
+            (HandProfile(14, (3, 5, 2, 3)), Bid(1, Denomination.HEARTS)),
+            (HandProfile(12, (3, 3, 5, 2)), Bid(1, Denomination.DIAMONDS)),
+            (HandProfile(14, (3, 3, 2, 5)), Bid(1, Denomination.CLUBS)),
             (HandProfile(15, (4, 3, 3, 3)), Bid(1, Denomination.NOTRUMP)),
             (HandProfile(17, (5, 3, 3, 2)), Bid(1, Denomination.NOTRUMP)),
+            (HandProfile(16, (3, 3, 5, 2)), Bid(1, Denomination.NOTRUMP)),
             (HandProfile(18, (4, 4, 3, 2)), Bid(1, Denomination.CLUBS)),
             (HandProfile(18, (5, 3, 3, 2)), Bid(1, Denomination.SPADES)),
+            (HandProfile(19, (3, 5, 2, 3)), Bid(1, Denomination.HEARTS)),
+            (HandProfile(18, (3, 3, 5, 2)), Bid(1, Denomination.DIAMONDS)),
+            (HandProfile(19, (3, 3, 2, 5)), Bid(1, Denomination.CLUBS)),
             (HandProfile(20, (4, 4, 3, 2)), Bid(2, Denomination.NOTRUMP)),
             (HandProfile(22, (4, 3, 3, 3)), Bid(2, Denomination.CLUBS)),
             (HandProfile(9, (5, 6, 1, 1)), Bid(1, Denomination.HEARTS)),
@@ -341,6 +348,30 @@ when = { min_hcp = 5 }
             ),
             PassCall.PASS,
         )
+
+    def test_balanced_five_card_suits_follow_notrump_strength_ranges(self) -> None:
+        system = load_system(STANDARD_OPENINGS_SYSTEM)
+        shapes = (
+            ((5, 3, 3, 2), Denomination.SPADES),
+            ((3, 5, 2, 3), Denomination.HEARTS),
+            ((2, 3, 5, 3), Denomination.DIAMONDS),
+            ((3, 2, 3, 5), Denomination.CLUBS),
+        )
+        for shape, suit in shapes:
+            for hcp in (12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
+                expected = (
+                    Bid(1, Denomination.NOTRUMP) if 15 <= hcp <= 17
+                    else Bid(2, Denomination.NOTRUMP) if hcp >= 20
+                    else Bid(1, suit)
+                )
+                with self.subTest(shape=shape, hcp=hcp):
+                    self.assertEqual(
+                        system.choose_call(context(
+                            HandProfile(hcp, shape), (),
+                            _standard_opening_legal_calls(), Seat.NORTH,
+                        )),
+                        expected,
+                    )
 
     def test_composed_system_uses_ordered_modules_then_explicit_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

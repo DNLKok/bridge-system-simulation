@@ -144,6 +144,21 @@ Over 4D, opener confirms a four-card major fit; with both majors opener bids
 the one with more suit HCP, favoring hearts on a tie. Over opener's 3H or 3S,
 responder raises with three-card support; without support, responder bids 4C
 or 4D with slam interest and a five-card minor, otherwise 3NT.
+The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
+uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
+very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
+5332. A weak notrump rebids 1NT after 1H-1S and passes 1M-1NT. After 1H-1NT,
+4=5=x=y passes with at most 15 HCP. Otherwise, opener bids the cheapest
+unbid four-card suit, jumping in a lower-ranking suit with 18+ HCP; these jumps
+are game-forcing. With 16-17 HCP and four or more spades over 1H-1NT,
+opener bids 2S after any cheaper qualifying suit. The same applies with
+18+ HCP, exactly four spades and at least five hearts. With six hearts and
+four spades but no cheaper qualifying suit, 11-15 HCP rebids hearts instead.
+With no cheaper unbid suit, a six-card opening major is rebid at the two level
+with 11-14, at the three level with 15-17, or as game-forcing 3NT with 18-19
+HCP. A very strong balanced hand bids game-forcing 2NT when no earlier suit
+rule applies. The module does not define other responses or continuations and
+is not included in an existing system manifest.
 The [Maas module](systems/modules/maas.toml), included ahead of the 2/1 GF
 module, gives 1M-2NT priority for 10-14 HCP and 3+ card support by either a
 passed or unpassed hand in uncontested auctions. Its continuations simulate
@@ -184,7 +199,10 @@ include the suit-honor details needed to evaluate stopper rules.
 The [standard openings module](systems/modules/standard-openings.toml) opens
 when HCP plus the lengths of the two longest suits total at least 20, then
 handles balanced notrump and strong openings before choosing a longest-suit
-1-level opening. Its standalone system is
+1-level opening. Balanced 12-14 or 18-19 HCP hands with a five-card suit
+open that suit at the one level; without a five-card suit they open 1C.
+Balanced 15-17 HCP hands open 1NT, including with a five-card suit.
+Its standalone system is
 [systems/standard-openings.toml](systems/standard-openings.toml).
 The [1NT module](systems/modules/1nt-system.toml) applies after partner opens
 1NT while the opponents pass. It imports [Stayman](systems/modules/stayman.toml),
