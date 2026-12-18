@@ -100,6 +100,21 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                 with self.subTest(passed=passed, rebid=opener_rebid, hcp=hcp, diamonds=diamonds):
                     self.assert_call(calls, HandProfile(hcp, shape), expected)
 
+    def test_weak_long_clubs_over_two_diamonds(self) -> None:
+        calls = (*prefix(), bid("2D"), PassCall.PASS)
+        for hcp, shape, expected in (
+            (9, (3, 2, 1, 7), "3C"),
+            (9, (2, 2, 2, 7), "3C"),
+            (9, (3, 3, 1, 6), "3C"),
+            (9, (2, 3, 2, 6), "PASS"),
+            (10, (3, 2, 1, 7), "2NT"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape):
+                self.assert_call(calls, HandProfile(hcp, shape), expected)
+                system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+                expected_call = bid(expected) if expected != "PASS" else PassCall.PASS
+                self.assertEqual(system.choose_call(context(calls, HandProfile(hcp, shape))), expected_call)
+
     def test_game_force_signal(self) -> None:
         for call, game_force in (("2NT", True), ("2C", False), ("3C", False), ("3NT", False)):
             calls = (*prefix(), bid(call), PassCall.PASS)

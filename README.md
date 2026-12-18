@@ -292,16 +292,17 @@ shows at least three-card support; a major fit is confirmed only when the
 known suit lengths total at least eight.
 
 The [reverses module](systems/modules/reverses.toml) handles 1D-1S; 2H,
-1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S. With a known major fit, responder
+1D-1NT; 2H/2S, 1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S. With a known major fit, responder
 simulates 3M versus 4M: game selects a game-forcing 3M, announcing 10 HCP
-after the diamond opening or 9 HCP after the club opening; otherwise 2NT
-relays to 3M. Over 1C-1D; 2D an eight-card major bids game directly if game
+after 1D-1S or 9 HCP after 1D-1NT or a club opening; otherwise 2NT relays
+to 3M. Over 1C-1D; 2D an eight-card major bids game directly if game
 wins, as does a spade fit over the final 2S. With two fits, both majors are
 compared; after a 2NT relay they are compared again. Over 2NT, opener bids
 3NT with at least three HCP above the promised minimum, otherwise three of
 the opened minor; responder with an invitational major fit corrects 3NT to 4M.
 After 1D-1S; 2H-2NT; 3D, responder without a known major fit uses the
-limited-hand simulation, with opener's 15-17 HCP range.
+limited-hand simulation, with opener's 15-17 HCP range. The same applies
+after 1D-1NT; 2H/2S-2NT; 3D, with opener's 16-18 HCP range.
 
 Without a major fit, responder bids an available five-card major at the
 two level, choosing the longer major and hearts with equal length. Otherwise,
@@ -397,11 +398,15 @@ a major. After 2C, responder with 6-9 passes when clubs are at least two
 cards longer than diamonds; otherwise responder bids a weak 2D. Opener uses
 the limited-hand simulation after 2D. With 10-11, the responder rebid module
 above applies.
-After 2D, responder passes with 6-9, bids 3D with 10-11 and two diamonds, or
-2NT with 10-11 and fewer diamonds. After 3D, responder bids 3NT with 9+ or
-passes with at most 8. After 2D-3D or 2H/2S-3D, opener simulates pass,
-3NT and 5D. After
-2D/2H/2S-2NT, opener simulates pass and 3NT. After 3C-3D, opener passes.
+After 2D, responder with at most 9 HCP bids 3C with seven clubs, or six
+clubs and at most one diamond; otherwise responder passes with 6-9. With
+10-11, responder bids 3D with two diamonds or 2NT with fewer diamonds.
+After 3D, responder bids 3NT with 9+ or
+passes with at most 8. In Dutch Doubleton, the reverse module replaces the
+responses after 2H/2S and their continuations. After 2D-3D or 2H/2S-3D,
+opener simulates pass,
+3NT and 5D. After 2D/2H/2S-2NT, opener simulates pass and 3NT. After
+3C-3D, opener passes.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and
 very strong (18-19 HCP) notrump ranges; balanced shapes are 4333, 4432, and
@@ -426,8 +431,11 @@ four spades but no cheaper qualifying suit, up to 15 HCP rebids hearts instead.
 With no cheaper unbid suit, a six-card opening major is rebid at the two level
 with up to 14, at the three level with 15-17, or as game-forcing 3NT with 18+
 HCP. A very strong balanced hand bids game-forcing 2NT when no earlier suit
-rule applies. The standard 2/1 GF system includes this module; it does not
-define other responses or continuations.
+rule applies. After 1M-1NT; 2M, responder with at most 9 HCP bids a lower
+suit at the three level with seven or more cards, or six cards and at most
+one card in opener's major. If several suits qualify, hearts take priority
+over a minor; otherwise the longer minor takes priority, with diamonds preferred
+when equal. The standard 2/1 GF system includes this module.
 The [XYNT module](systems/modules/XYNT.toml) handles uncontested
 1X-1H/1S; 1NT auctions. Responder is weak with 0-9 HCP unbalanced or 0-10
 balanced, invitational with 10-11 unbalanced or 11 balanced, game-forcing

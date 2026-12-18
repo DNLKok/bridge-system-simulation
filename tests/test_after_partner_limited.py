@@ -378,7 +378,10 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
             for continuation in one_nt_continuations()
         }
-        reverse_relay = {auction("1D", "1S", "2H", "2NT", "3D")}
+        reverse_relay = {
+            auction("1D", "1S", "2H", "2NT", "3D"),
+            *(auction("1D", "1NT", rebid, "2NT", "3D") for rebid in ("2H", "2S")),
+        }
         lower_suit_rebids = {
             auction(opening, response, rebid, call)
             for opening, response, rebid, continuations in (

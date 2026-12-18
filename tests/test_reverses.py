@@ -201,6 +201,88 @@ class ReverseTests(unittest.TestCase):
         self.assertEqual(self.system.choose_call(major_fit), bid("3H"))
         self.assertEqual(len(seen), 1)
 
+    def test_one_diamond_one_notrump_reverse_continuations(self) -> None:
+        for rebid in ("2H", "2S"):
+            auction = ("1D", "1NT", rebid)
+            for hcp, shape, expected in (
+                (6, (2, 3, 3, 5), "2NT"),
+                (8, (2, 3, 3, 5), "2NT"),
+                (9, (2, 3, 3, 5), "3D"),
+                (11, (3, 3, 2, 5), "3NT"),
+            ):
+                with self.subTest(rebid=rebid, hcp=hcp, shape=shape):
+                    decision = context(auction, HandProfile(hcp, shape))
+                    self.assertEqual(self.system.choose_call(decision), bid(expected))
+                    if expected == "3D":
+                        state = _context_with_public_signals(
+                            context((*auction, "3D"), HandProfile(16, (4, 3, 5, 1))),
+                            self.system.modules, self.system.fallback,
+                        )
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+            for hcp, expected in ((18, "3D"), (19, "3NT")):
+                with self.subTest(rebid=rebid, opener_hcp=hcp):
+                    opener = context((*auction, "2NT"), HandProfile(hcp, (4, 3, 5, 1)))
+                    self.assertEqual(self.system.choose_call(opener), bid(expected))
+
+            seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
+
+            def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                seen.append((tuple(candidates), hcp))
+                return PassCall.PASS
+
+            responder = replace(
+                context((*auction, "2NT", "3D"), HandProfile(7, (2, 3, 3, 5))),
+                opposite_hcp_simulation_evaluator=evaluate,
+            )
+            self.assertEqual(self.system.choose_call(responder), PassCall.PASS)
+            self.assertEqual(seen, [((PassCall.PASS, bid("3NT")), (16, 18))])
+
+    def test_notrump_reverse_major_fit_priority_and_relay(self) -> None:
+        for rebid, suit, shape in (
+            ("2H", "H", (3, 4, 3, 3)),
+            ("2S", "S", (4, 3, 3, 3)),
+        ):
+            auction = ("1D", "1NT", rebid)
+            for winner, expected in ((f"3{suit}", "2NT"), (f"4{suit}", f"3{suit}")):
+                responder = replace(
+                    context(auction, HandProfile(8, shape)),
+                    simulation_evaluator=lambda _calls, winner=winner: bid(winner),
+                )
+                with self.subTest(rebid=rebid, winner=winner):
+                    self.assertEqual(self.system.choose_call(responder), bid(expected))
+                    if winner.startswith("4"):
+                        state = _context_with_public_signals(
+                            context((*auction, expected), HandProfile(16, (4, 4, 4, 1))),
+                            self.system.modules, self.system.fallback,
+                        )
+                        self.assertEqual(state.partner_hcp_range, (9, 9))
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                        self.assertEqual(state.fit_states[Denomination(suit)].public, PublicFitState.FIT_ESTABLISHED)
+
+            relay = context((*auction, "2NT", "3D"), HandProfile(8, shape))
+            self.assertEqual(self.system.choose_call(relay), bid(f"3{suit}"))
+            correction = context((*auction, "2NT", "3NT"), HandProfile(8, shape))
+            self.assertEqual(self.system.choose_call(correction), bid(f"4{suit}"))
+
+        for rebid, shape in (("2H", (8, 4, 1, 0)), ("2S", (4, 8, 1, 0))):
+            auction = ("1D", "1NT", rebid)
+            seen: list[tuple[Call, ...]] = []
+
+            def evaluate(candidates: Sequence[Call]) -> Call:
+                seen.append(tuple(candidates))
+                return bid("3S")
+
+            responder = replace(context(auction, HandProfile(8, shape)), simulation_evaluator=evaluate)
+            self.assertEqual(self.system.choose_call(responder), bid("2NT"))
+            self.assertEqual(seen.pop(), tuple(map(bid, ("3H", "4H", "3S", "4S"))))
+            relay = replace(context((*auction, "2NT", "3D"), HandProfile(8, shape)), simulation_evaluator=evaluate)
+            self.assertEqual(self.system.choose_call(relay), bid("3S"))
+            self.assertEqual(seen.pop(), (bid("3H"), bid("3S")))
+
+        five_spades = context(("1D", "1NT", "2H"), HandProfile(7, (5, 3, 3, 2)))
+        self.assertEqual(self.system.choose_call(five_spades), bid("2S"))
+
     def test_both_fits_are_compared_and_recompared_after_relay(self) -> None:
         auction = ("1C", "1D", "1H", "1S", "2S")
         hand = HandProfile(7, (4, 4, 3, 2))

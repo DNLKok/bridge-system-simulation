@@ -46,6 +46,50 @@ class OneMajorOneResponseTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(MODULE_PATH)
 
+    def test_weak_lower_suits_over_major_rebid(self) -> None:
+        system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        for opening, hcp, shape, expected in (
+            ("1H", 9, (2, 2, 2, 7), "3C"),
+            ("1H", 9, (3, 1, 3, 6), "3C"),
+            ("1H", 9, (2, 2, 3, 6), None),
+            ("1H", 9, (2, 1, 6, 4), "3D"),
+            ("1H", 9, (1, 0, 6, 6), "3D"),
+            ("1H", 9, (0, 0, 6, 7), "3C"),
+            ("1S", 9, (0, 6, 0, 7), "3H"),
+            ("1S", 9, (1, 6, 6, 0), "3H"),
+            ("1S", 9, (2, 7, 2, 2), "3H"),
+            ("1S", 9, (2, 6, 2, 3), None),
+            ("1S", 9, (2, 3, 7, 1), "3D"),
+            ("1S", 9, (1, 0, 6, 6), "3D"),
+            ("1S", 10, (1, 0, 5, 7), None),
+        ):
+            rebid = "2" + opening[1:]
+            base = context(opening, "1NT", HandProfile(hcp, shape))
+            responder = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(rebid)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+                legal_calls=_legal_calls(bid(rebid), Seat.NORTH, 1, Seat.SOUTH),
+            )
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                decision = self.module.choose(responder)
+                self.assertEqual(None if decision is None else str(decision.call), expected)
+                if expected is not None:
+                    self.assertEqual(system.choose_call(responder), bid(expected))
+
+        for opening, rebid in (("1H", "2S"), ("1S", "2H")):
+            base = context(opening, "1NT", HandProfile(8, (2, 2, 2, 7)))
+            responder = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(rebid)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+                legal_calls=_legal_calls(bid(rebid), Seat.NORTH, 1, Seat.SOUTH),
+            )
+            with self.subTest(opening=opening, rebid=rebid):
+                self.assertIsNone(self.module.choose(responder))
+
     def test_standard_system_uses_module_for_major_opening_rebids(self) -> None:
         system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
         for opening, response, hand, expected in (

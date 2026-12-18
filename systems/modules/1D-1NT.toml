@@ -86,6 +86,16 @@ call = "PASS"
 when = { after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"], min_hcp = 6, max_hcp = 9 }
 
 [[rules]]
+id = "two-diamonds-weak-long-clubs"
+call = "3C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], max_hcp = 9, suit_lengths = { clubs = { min = 7 } } }
+
+[[rules]]
+id = "two-diamonds-weak-six-clubs-short-diamonds"
+call = "3C"
+when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], max_hcp = 9, suit_lengths = { clubs = { min = 6 }, diamonds = { max = 1 } } }
+
+[[rules]]
 id = "two-diamonds-minimum-pass"
 call = "PASS"
 when = { after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"], min_hcp = 6, max_hcp = 9 }
