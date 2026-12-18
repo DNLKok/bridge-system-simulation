@@ -63,6 +63,53 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(str(decision.call), expected)
 
+    def test_weak_diamond_club_response_and_major_rebids(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for passed in (False, True):
+            before = (PassCall.PASS, PassCall.PASS) if passed else ()
+            opening = (*before, bid("1C"), PassCall.PASS)
+            for hcp, shape, expected in (
+                (4, (2, 2, 5, 4), "1D"),
+                (0, (1, 2, 5, 5), "1D"),
+                (5, (1, 2, 6, 4), "1D"),
+                (7, (1, 2, 6, 4), "1D"),
+                (5, (1, 1, 5, 6), "2NT"),
+                (8, (1, 2, 6, 4), "2D"),
+            ):
+                with self.subTest(passed=passed, hcp=hcp, shape=shape):
+                    self.assertEqual(system.choose_call(context(opening, HandProfile(hcp, shape))), bid(expected))
+
+            for rebid in ("1H", "1S"):
+                for hcp, shape in ((0, (2, 2, 5, 4)), (7, (4, 0, 5, 4))):
+                    with self.subTest(passed=passed, rebid=rebid, hcp=hcp, shape=shape):
+                        self.assertEqual(
+                            system.choose_call(context(sequence(rebid, passed=passed), HandProfile(hcp, shape))),
+                            bid("2C"),
+                        )
+
+    def test_weak_diamond_club_after_one_notrump(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cases = [
+            (hcp, shape, "PASS")
+            for hcp in range(8)
+            for shape in ((2, 2, 5, 4), (3, 1, 5, 4), (1, 2, 5, 5))
+        ]
+        cases.extend((
+            (5, (1, 2, 6, 4), "3C"),
+            (6, (1, 2, 6, 4), "3D"),
+            (7, (1, 2, 6, 4), "3C"),
+        ))
+        for hcp, shape, expected in cases:
+            for passed in (False, True):
+                with self.subTest(hcp=hcp, shape=shape, passed=passed):
+                    decision = system.choose_call(context(sequence("1NT", passed=passed), HandProfile(hcp, shape)))
+                    self.assertEqual(str(decision), expected)
+
+        for hcp, expected in ((5, "PASS"), (7, "3S")):
+            with self.subTest(hcp=hcp, continuation=True):
+                decision = system.choose_call(context(sequence("1NT", "3C", "3D"), HandProfile(hcp, (1, 2, 6, 4))))
+                self.assertEqual(str(decision), expected)
+
     def test_generic_invitation_matches_one_notrump_opening(self) -> None:
         standard = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
         dutch = load_system(ROOT / "systems/dutch-doubleton.toml")
@@ -397,8 +444,11 @@ path = "{module_path}"
 
     def test_dealer_constraints_on_priority_and_imported_ranges(self) -> None:
         cases = (
+            ((bid("1C"), PassCall.PASS), "1D", "SQ98, HA, DT9876, CJ987", True),
             (sequence("1S"), "2D", "SK9, H98, DA98765, CQ98", True),
             (sequence("1S"), "2C", "SK9, H98, DA98765, CQ98", False),
+            (sequence("1NT"), "PASS", "SQ98, HA, DT9876, CJ987", True),
+            (sequence("1NT"), "3H", "SQ98, HA, DT9876, CJ987", False),
             (sequence("1NT"), "2NT", "SQ98, HKJ9, D9876, C987", True),
             (sequence("1NT"), "3NT", "SQ98, HKJ9, D9876, C987", False),
             (sequence("1NT", "2NT"), "PASS", "SAKQ9, HAKQ, D98, C9876", True),

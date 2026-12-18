@@ -184,7 +184,9 @@ the one with more suit HCP, favoring hearts on a tie. Over opener's 3H or 3S,
 responder raises with three-card support; without support, responder bids 4C
 or 4D with slam interest and a five-card minor, otherwise 3NT.
 The [Dutch Doubleton module](systems/modules/dutch-doubleton.toml) defines
-responses to an uncontested 1C opening. In priority order, 4-8 HCP with six
+responses to an uncontested 1C opening. With 0-7 HCP, five or more diamonds
+and four or more clubs, responder bids 1D if diamonds are at least as long
+as clubs. Otherwise, in priority order, 4-8 HCP with six
 spades, hearts, or diamonds bids 2S, 2H, or 2D; with 7-8 HCP the 2D response
 denies a four-card major. A five-card club suit with 12+ HCP bids 2C without
 establishing a fit; it is game-forcing by an unpassed hand. With 0-5 HCP, six clubs or five
@@ -223,7 +225,8 @@ a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
 16+ and at least 4D-5C, or with six clubs bids 2C with at most 14, 3C with
 15-17, and 2NT with 18+. These rules apply in that order.
 
-After 1C-1D-1S, responder raises spades to 2S with 6-9 or 3S with 10-11 and
+After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
+even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and
 four-card support, or passes with 0-5 and support. Without an earlier spade
 raise or pass, responder bids 2D with 9-11 and six diamonds, 2C with at most
 9 and three clubs, passes other hands with at most 5, bids 1NT with other
@@ -242,7 +245,10 @@ After 1C-1D-2NT, responder simulates pass, 3C, 3NT and 5C.
 After 1C-1D-1NT, the 1NT-opening structure is reused with responder ranges
 0-5 weak, 6 invitational, 7-11 game-forcing and 12+ slam interest. Opener is
 minimum with 18 HCP and maximum with 19 for its invitation and super-accept
-rules. After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
+rules. As an exception, the 0-7 HCP diamond-club hand passes with exactly
+five diamonds; with six or more, it uses the existing 3C diamond transfer
+with 0-5 or 7 HCP, or the invitational 3D with 6 HCP.
+After 1C-1D-1H-1S-1NT, the same structure uses 0-10 weak, 11
 invitational, 12-17 game-forcing and 18+ slam interest; opener is minimum
 with 12 HCP and maximum with 13-14. Both adaptations use the same generic
 invitation handling as a 1NT opening, subject to the same higher-priority
