@@ -182,6 +182,25 @@ class ReverseTests(unittest.TestCase):
         )
         self.assertEqual(self.system.choose_call(spade_relay), bid("3S"))
 
+    def test_diamond_relay_uses_limited_hand_simulation_without_major_fit(self) -> None:
+        auction = ("1D", "1S", "2H", "2NT", "3D")
+        seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
+
+        def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+            seen.append((tuple(candidates), hcp))
+            return bid("5D")
+
+        responder = replace(
+            context(auction, HandProfile(7, (4, 3, 3, 3))),
+            opposite_hcp_simulation_evaluator=evaluate,
+        )
+        self.assertEqual(self.system.choose_call(responder), bid("5D"))
+        self.assertEqual(seen, [((PassCall.PASS, bid("3NT"), bid("5D")), (15, 17))])
+
+        major_fit = replace(responder, hand=HandProfile(7, (4, 4, 3, 2)))
+        self.assertEqual(self.system.choose_call(major_fit), bid("3H"))
+        self.assertEqual(len(seen), 1)
+
     def test_both_fits_are_compared_and_recompared_after_relay(self) -> None:
         auction = ("1C", "1D", "1H", "1S", "2S")
         hand = HandProfile(7, (4, 4, 3, 2))

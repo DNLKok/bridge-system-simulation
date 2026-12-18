@@ -32,6 +32,13 @@ establishes_game_force = true
 
 [[public_signals]]
 opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2H", "PASS", "2NT", "PASS"]
+call = "3D"
+min_hcp = 15
+max_hcp = 17
+
+[[public_signals]]
+opening_call = "1D"
 after_opening_calls = ["PASS", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"]
 call = "3H"
 establishes_fit = "hearts"

@@ -300,6 +300,8 @@ wins, as does a spade fit over the final 2S. With two fits, both majors are
 compared; after a 2NT relay they are compared again. Over 2NT, opener bids
 3NT with at least three HCP above the promised minimum, otherwise three of
 the opened minor; responder with an invitational major fit corrects 3NT to 4M.
+After 1D-1S; 2H-2NT; 3D, responder without a known major fit uses the
+limited-hand simulation, with opener's 15-17 HCP range.
 
 Without a major fit, responder bids an available five-card major at the
 two level, choosing the longer major and hearts with equal length. Otherwise,
