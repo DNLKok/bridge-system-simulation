@@ -378,9 +378,25 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
             for continuation in one_nt_continuations()
         }
+        lower_suit_rebids = {
+            auction(opening, response, rebid, call)
+            for opening, response, rebid, continuations in (
+                ("1D", "1H", "2C", ("2D", "2H", "3C", "3D", "2NT")),
+                ("1D", "1S", "2C", ("2D", "2S", "3C", "3D", "2NT")),
+                ("1D", "1NT", "2C", ("2D", "3C", "3D", "2NT")),
+                ("1H", "1S", "2C", ("2H", "2S", "3C", "3H", "2NT")),
+                ("1H", "1S", "2D", ("2H", "2S", "3D", "3H", "2NT")),
+                ("1H", "1NT", "2C", ("2D", "2H", "3C", "3H", "2NT")),
+                ("1H", "1NT", "2D", ("2H", "3C", "3D", "3H", "2NT")),
+                ("1S", "1NT", "2C", ("2D", "2H", "2S", "3C", "3S", "2NT")),
+                ("1S", "1NT", "2D", ("2H", "2S", "3C", "3D", "3S", "2NT")),
+                ("1S", "1NT", "2H", ("2S", "3C", "3D", "3H", "3S", "2NT")),
+            )
+            for call in continuations
+        }
         for system_file, expected in (
-            ("standard-2-1-gf.toml", xynt | minor_rebids),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids),
+            ("standard-2-1-gf.toml", xynt | minor_rebids | lower_suit_rebids),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids | lower_suit_rebids),
         ):
             system = load_system(ROOT / "systems" / system_file)
             self.assertEqual(set(system.modules[-1].enabled_auctions or ()), expected)

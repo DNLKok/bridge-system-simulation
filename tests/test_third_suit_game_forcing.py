@@ -154,12 +154,10 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
 
     def test_one_diamond_clubs_invitations_use_simulation(self) -> None:
         cases = (
-            ("H", 9, (1, 6, 3, 3), "2H", (2, 2, 5, 4), ("PASS", "4H")),
-            ("S", 9, (6, 1, 3, 3), "2S", (2, 2, 5, 4), ("PASS", "4S")),
-            ("H", 8, (2, 5, 3, 3), "2D", (2, 2, 5, 4), ("PASS", "3NT")),
-            ("S", 8, (5, 2, 3, 3), "2D", (2, 2, 5, 4), ("PASS", "3NT")),
-            ("H", 10, (1, 5, 3, 4), "3D", (2, 2, 5, 4), ("PASS", "5D", "3NT")),
-            ("S", 11, (5, 2, 2, 4), "3C", (2, 2, 5, 4), ("PASS", "5C", "3NT")),
+            ("H", 9, (1, 6, 3, 3), "2H", (2, 2, 5, 4), ("PASS", "3NT", "4H")),
+            ("S", 9, (6, 1, 3, 3), "2S", (2, 2, 5, 4), ("PASS", "3NT", "4S")),
+            ("H", 10, (1, 5, 3, 4), "3D", (2, 2, 5, 4), ("PASS", "3NT", "5D")),
+            ("S", 11, (5, 2, 2, 4), "3C", (2, 2, 5, 4), ("PASS", "3NT", "5C")),
             ("H", 10, (3, 5, 2, 3), "2NT", (2, 2, 5, 4), ("PASS", "3NT")),
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
@@ -177,7 +175,7 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                         self.assertEqual(system.choose_call(initial), bid(call))
                         seen: list[tuple[str, ...]] = []
 
-                        def evaluate(candidates: Sequence[Call]) -> Call:
+                        def evaluate(candidates: Sequence[Call], _hcp: tuple[int, int]) -> Call:
                             seen.append(tuple(str(candidate) for candidate in candidates))
                             return candidates[-1]
 
@@ -186,13 +184,48 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                             auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid(call)),
                                      AuctionEntry(Seat.WEST, PassCall.PASS)),
                             legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
-                            simulation_evaluator=evaluate,
+                            opposite_hcp_simulation_evaluator=evaluate,
                         )
                         state = _context_with_public_signals(opener, system.modules, system.fallback)
                         self.assertTrue(state.invitation)
                         self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
                         self.assertEqual(str(system.choose_call(opener)), expected[-1])
                         self.assertEqual(seen, [expected])
+
+    def test_weak_diamond_preference_uses_limited_hand_simulation(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for major, shape in (("H", (2, 5, 3, 3)), ("S", (5, 2, 3, 3))):
+                initial = context("1D", "1" + major, "2C", HandProfile(8, shape))
+                self.assertEqual(system.choose_call(initial), bid("2D"))
+                for passed in (False, True):
+                    if passed:
+                        initial = replace(
+                            initial,
+                            auction=(AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS), *initial.auction),
+                            dealer=Seat.SOUTH,
+                        )
+                    seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
+
+                    def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                        seen.append((tuple(candidates), hcp))
+                        return PassCall.PASS
+
+                    opener = replace(
+                        initial, hand=HandProfile(14, (2, 2, 5, 4)), seat=Seat.NORTH,
+                        auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid("2D")),
+                                 AuctionEntry(Seat.WEST, PassCall.PASS)),
+                        legal_calls=_legal_calls(bid("2D"), Seat.SOUTH, 1, Seat.NORTH),
+                        opposite_hcp_simulation_evaluator=evaluate,
+                    )
+                    with self.subTest(system=system_name, major=major, passed=passed):
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertFalse(state.invitation)
+                        self.assertEqual(system.choose_call(opener), PassCall.PASS)
+                        self.assertEqual(len(seen), 1)
+                        self.assertEqual(seen[0][1], (6, 9))
+                        self.assertIn(bid("3NT"), seen[0][0])
 
     def test_one_diamond_clubs_game_force_rebids_and_handoff(self) -> None:
         cases = (

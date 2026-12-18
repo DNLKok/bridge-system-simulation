@@ -322,9 +322,11 @@ After 1D-1M; 2C, responder rebids a six-card major with 9-11 HCP; otherwise,
 with 6-9, bids 2D if clubs are at most one card longer than diamonds and
 passes 2C otherwise. There is no minimum diamond length for 2D. With 10-11,
 responder bids 3D with three diamonds, 3C with four clubs, or 2NT, in that
-order. These non-pass calls are invitations and opener uses the generic
-invitation simulation. With 12+, responder bids the other major at the two
-level to establish a game force. Over 1D-1H; 2C-2S, opener bids 3C with five
+order. The 9-11 six-card major rebid and the 10-11 bids are invitations.
+Opener uses the limited-hand simulation after these bids and the weak 2D
+preference.
+With 12+, responder bids the other major at the two level to establish a game
+force. Over 1D-1H; 2C-2S, opener bids 3C with five
 clubs, 3H with three hearts, 3D with six diamonds, or 2NT, in that order.
 Over 1D-1S; 2C-2H, opener bids 3C with five clubs, 3S with three spades,
 2S with two spades, 3D with six diamonds, or 2NT, in that order. The generic
@@ -336,6 +338,31 @@ references use `enabled_auctions`, enable them on the corresponding
 continuations; the third-suit module must also be enabled when its signaling
 bid is made.
 
+The [responder rebid module](systems/modules/responder-rebids-on-2-lower-ranking-suit.toml)
+applies after uncontested 1X-1Y; 2Z, where Z is a suit no higher-ranking
+than X and different from X. With a suit response Y, 9-11 HCP and six or
+more cards in Y, responder rebids 2Y. Otherwise, with 10-11 HCP, responder
+bids 3X with three or more cards in X, 3Z with four or more cards in Z,
+or 2NT, in that order. These calls are invitational. With 12+ HCP and three
+distinct suits bid, responder instead bids the fourth suit to establish a game force, without
+showing or denying a holding in that suit. The fourth-suit rule does not
+apply after a 1NT response. Auctions where opener rebids X remain covered
+by their existing modules.
+
+With at most 9 HCP after 1S-1NT; 2C/2D/2H, responder first bids 2H with
+five hearts over a minor, or simulates pass and 4H over 2H. After 1S-1NT
+and 1H-1NT/1S, with six or more cards in opener's rebid minor, responder
+simulates pass, 3NT and five of that minor instead of raising it. Otherwise,
+responder bids a seven-card minor, or a six-card minor with at most one card
+in the opening major, at the cheapest level. With both minors, the longer
+takes priority, or the cheaper with equal lengths. After 1H-1S, responder
+does not bid a minor if that would be fourth-suit game-forcing. With no
+earlier bid, responder prefers the opening major with at least two cards,
+then passes. The exception is 1S-1NT; 2C, where 1=4=5=3 bids 2D.
+The earlier 9-11 six-card response rebid remains invitational.
+After any of these non-game-forcing rebids, opener uses the generic
+limited-hand simulation, including after an invitational rebid.
+
 The [1D-1NT module](systems/modules/1D-1NT.toml), included in the standard
 2/1 GF system, handles the uncontested 1D-1NT auction in priority order.
 Opener bids 3C with 15-17 HCP and four clubs; 2C with at most 15 and three
@@ -345,12 +372,14 @@ major at the two level, preferring hearts with equal lengths. Other hands
 with at most 15 pass, 18-19 balanced bid game-forcing 2NT, and other 18+
 hands bid 3NT. After 3C or a major, responder bids 3NT with 9+; with at most
 8, responder bids 3D with three diamonds, otherwise passes 3C or bids 2NT over
-a major. After 2C, responder bids 3D with 6-11 and three diamonds, 3C with
-10-11 and at most two diamonds, or passes with 6-9 and at most two diamonds.
+a major. After 2C, responder with 6-9 passes when clubs are at least two
+cards longer than diamonds; otherwise responder bids a weak 2D. Opener uses
+the limited-hand simulation after 2D. With 10-11, the responder rebid module
+above applies.
 After 2D, responder passes with 6-9, bids 3D with 10-11 and two diamonds, or
 2NT with 10-11 and fewer diamonds. After 3D, responder bids 3NT with 9+ or
-passes with at most 8. After 2C-3C, opener simulates pass, 3NT and 5C; after
-2C-3D, 2D-3D or 2H/2S-3D, opener simulates pass, 3NT and 5D. After
+passes with at most 8. After 2D-3D or 2H/2S-3D, opener simulates pass,
+3NT and 5D. After
 2D/2H/2S-2NT, opener simulates pass and 3NT. After 3C-3D, opener passes.
 The [1M-1X module](systems/modules/1M-1X.toml) handles opener's rebids after
 uncontested 1H-1S and 1M-1NT. It defines configurable weak (12-14 HCP) and

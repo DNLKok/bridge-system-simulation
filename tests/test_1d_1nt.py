@@ -84,8 +84,8 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
     def test_responder_rebids(self) -> None:
         cases = (
             ("3C", 8, 3, "3D"), ("3C", 8, 2, "PASS"), ("3C", 9, 3, "3NT"),
-            ("2C", 6, 3, "3D"), ("2C", 9, 3, "3D"), ("2C", 10, 3, "3D"),
-            ("2C", 11, 3, "3D"), ("2C", 9, 2, "PASS"), ("2C", 10, 2, "3C"),
+            ("2C", 6, 3, "2D"), ("2C", 9, 3, "2D"), ("2C", 10, 3, None),
+            ("2C", 11, 3, None), ("2C", 9, 2, "PASS"), ("2C", 10, 2, None),
             ("2C", 5, 3, None), ("2C", 12, 2, None),
             ("2D", 9, 3, "PASS"), ("2D", 10, 2, "3D"), ("2D", 11, 1, "2NT"),
             ("2D", 5, 2, None), ("2D", 12, 2, None),
@@ -106,6 +106,36 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
             state = _context_with_public_signals(context(calls, HandProfile(8, (3, 3, 3, 4))), (self.module,))
             with self.subTest(call=call):
                 self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, game_force)
+
+    def test_weak_club_rebid_prefers_the_longer_minor(self) -> None:
+        calls = (*prefix(), bid("2C"), PassCall.PASS)
+        for shape, expected in (
+            ((3, 3, 3, 4), "2D"),
+            ((3, 3, 2, 5), "PASS"),
+            ((3, 2, 4, 4), "2D"),
+            ((2, 3, 5, 3), "2D"),
+        ):
+            with self.subTest(shape=shape):
+                self.assert_call(calls, HandProfile(8, shape), expected)
+
+    def test_weak_diamond_preference_uses_limited_hand_simulation(self) -> None:
+        calls = (*prefix(), bid("2C"), PassCall.PASS, bid("2D"), PassCall.PASS)
+        opener = context(calls, HandProfile(14, (2, 3, 5, 3)))
+        for name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / name)
+            seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
+
+            def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                seen.append((tuple(candidates), hcp))
+                return PassCall.PASS
+
+            with self.subTest(system=name):
+                state = _context_with_public_signals(opener, system.modules, system.fallback)
+                self.assertFalse(state.invitation)
+                self.assertEqual(system.choose_call(replace(opener, opposite_hcp_simulation_evaluator=evaluate)), PassCall.PASS)
+                self.assertEqual(len(seen), 1)
+                self.assertEqual(seen[0][1], (6, 9))
+                self.assertIn(bid("3NT"), seen[0][0])
 
     def test_all_standard_diamond_openers_have_a_rebid(self) -> None:
         opening = load_module(ROOT / "systems/modules/standard-openings.toml")
@@ -128,8 +158,9 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
 
         opener = HandProfile(14, (2, 3, 5, 3))
         for first, second, candidates in (
-            ("2C", "3C", (PassCall.PASS, bid("3NT"), bid("5C"))),
+            ("2C", "3C", (PassCall.PASS, bid("3NT"))),
             ("2C", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
+            ("2C", "2NT", (PassCall.PASS, bid("3NT"))),
             ("2D", "2NT", (PassCall.PASS, bid("3NT"))),
             ("2D", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
             ("2H", "2NT", (PassCall.PASS, bid("3NT"))),
@@ -147,11 +178,17 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                         seen.append(tuple(choices))
                         return selected
 
+                    def evaluate_limited(choices: Sequence[Call], _hcp: tuple[int, int]) -> Call:
+                        return evaluate(choices)
+
                     with self.subTest(first=first, second=second, passed=passed, selected=selected):
-                        self.assertEqual(system.choose_call(replace(base, simulation_evaluator=evaluate)), selected)
+                        self.assertEqual(system.choose_call(replace(
+                            base, simulation_evaluator=evaluate,
+                            opposite_hcp_simulation_evaluator=evaluate_limited,
+                        )), selected)
                         self.assertEqual(seen, [candidates])
                 with self.subTest(first=first, second=second, passed=passed):
-                    with self.assertRaisesRegex(RuntimeError, "requires a simulation evaluator"):
+                    with self.assertRaisesRegex(RuntimeError, "requires .*simulation evaluator"):
                         system.choose_call(base)
 
         calls = (*prefix(), bid("3C"), PassCall.PASS, bid("3D"), PassCall.PASS)
@@ -215,10 +252,10 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                 board, system, load_system(ROOT / "systems/always-pass.toml"),
                 simulation_n=1, simulation_seed=3,
             )
-        self.assertEqual(rate_calls.call_args.kwargs["candidates"], (PassCall.PASS, bid("3NT"), bid("5D")))
+        self.assertEqual(rate_calls.call_count, 1)
         self.assertEqual(
             tuple(str(entry.call) for entry in result.entries),
-            ("1D", "PASS", "1NT", "PASS", "2C", "PASS", "3D",
+            ("1D", "PASS", "1NT", "PASS", "2C", "PASS", "2D",
              "PASS", "PASS", "PASS"),
         )
 
