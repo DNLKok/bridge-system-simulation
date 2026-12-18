@@ -18,6 +18,7 @@ from bridge_sim import (
 )
 from bridge_sim.systems import (
     _infer_public_suit_lengths,
+    _matches_module_opening,
     _parse_condition,
     _parse_public_signals,
     _parse_strength_ranges,
@@ -167,6 +168,44 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_explicit_empty_module_and_reverse_scopes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "empty.toml"
+            path.write_text(
+                'schema_version = 1\nkind = "module"\nid = "empty"\n'
+                'version = "1.0.0"\nname = "Empty"\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "at least one rule or public signal"):
+                load_module(path)
+            path.write_text(path.read_text(encoding="utf-8") + "rules = []\n", encoding="utf-8")
+            self.assertEqual(load_module(path).rules, ())
+
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        scoped = next(item for item in system.modules if item.module_id == "reverses")
+
+        def auction(*bids: str) -> tuple[AuctionEntry, ...]:
+            seat = Seat.NORTH
+            entries = []
+            for text in bids:
+                entries.append(AuctionEntry(seat, Bid(int(text[0]), Denomination(text[1:]))))
+                seat = seat.next
+                entries.append(AuctionEntry(seat, PassCall.PASS))
+                seat = seat.next
+            return tuple(entries)
+
+        for calls, matches in (
+            (auction("1D", "1S", "2H"), True),
+            (auction("1C", "1D", "2D"), True),
+            (auction("1C", "1D", "1H", "1S", "2H"), True),
+            (auction("1C", "1D", "1H", "1S", "2S"), True),
+            (auction("1D", "1S", "2C"), False),
+            (auction("1C", "1D", "1H", "1S", "2D"), False),
+        ):
+            decision = context(HandProfile(7, (4, 3, 3, 3)), calls, frozenset({PassCall.PASS}), Seat.SOUTH)
+            with self.subTest(calls=calls):
+                self.assertEqual(_matches_module_opening(decision, scoped), matches)
+
     def test_disabled_strength_ranges_and_public_signals(self) -> None:
         ranges = _parse_strength_ranges({
             "weak": {"disabled": True},

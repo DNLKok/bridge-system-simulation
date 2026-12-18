@@ -1,0 +1,214 @@
+import unittest
+import tempfile
+from dataclasses import replace
+from pathlib import Path
+from typing import Sequence
+
+from bridge_sim.auction import _legal_calls
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, HandProfile, PassCall, Seat
+from bridge_sim.systems import (
+    AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals,
+    load_system,
+)
+from bridge_sim.standard_test import _conditional_dealer_script
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def bid(text: str) -> Bid:
+    return Bid(int(text[0]), Denomination(text[1:]))
+
+
+def context(bids: tuple[str, ...], hand: HandProfile) -> DecisionContext:
+    entries = []
+    seat = Seat.NORTH
+    for text in bids:
+        entries.append(AuctionEntry(seat, bid(text)))
+        seat = seat.next
+        entries.append(AuctionEntry(seat, PassCall.PASS))
+        seat = seat.next
+    return DecisionContext(
+        hand=hand, auction=tuple(entries), seat=seat, dealer=Seat.NORTH,
+        vulnerability=Vulnerability.NONE,
+        legal_calls=_legal_calls(bid(bids[-1]), seat.next.next, 1, seat),
+    )
+
+
+class ReverseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+
+    def test_major_fit_simulation_and_public_claims(self) -> None:
+        cases = (
+            (("1D", "1S", "2H"), (4, 4, 3, 2), "H", 10),
+            (("1C", "1D", "1H", "1S", "2H"), (3, 4, 3, 3), "H", 9),
+            (("1C", "1D", "1H", "1S", "2S"), (3, 4, 3, 3), "H", 9),
+        )
+        for auction, shape, suit, claim in cases:
+            for winning, expected in ((f"3{suit}", "2NT"), (f"4{suit}", f"3{suit}")):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return bid(winning)
+
+                decision = replace(context(auction, HandProfile(8, shape)), simulation_evaluator=evaluate)
+                with self.subTest(auction=auction, winning=winning):
+                    self.assertEqual(self.system.choose_call(decision), bid(expected))
+                    self.assertEqual(seen, [(bid(f"3{suit}"), bid(f"4{suit}"))])
+                    if winning.startswith("4"):
+                        after = context((*auction, expected), HandProfile(16, (2, 4, 5, 2)))
+                        state = _context_with_public_signals(after, self.system.modules, self.system.fallback)
+                        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                        self.assertEqual(state.partner_hcp_range, (claim, claim))
+                        self.assertEqual(state.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_long_major_over_club_diamond_bids_game_directly(self) -> None:
+        auction = ("1C", "1D", "2D")
+        for suit, shape in (("H", (2, 8, 2, 1)), ("S", (8, 2, 2, 1))):
+            for winning, expected in ((f"3{suit}", "2NT"), (f"4{suit}", f"4{suit}")):
+                decision = replace(
+                    context(auction, HandProfile(3, shape)),
+                    simulation_evaluator=lambda _calls, winner=winning: bid(winner),
+                )
+                with self.subTest(suit=suit, winning=winning):
+                    self.assertEqual(self.system.choose_call(decision), bid(expected))
+                    if winning.startswith("4"):
+                        state = _context_with_public_signals(
+                            context((*auction, expected), HandProfile(16, (2, 2, 4, 5))),
+                            self.system.modules, self.system.fallback,
+                        )
+                        self.assertEqual(state.fit_states[Denomination(suit)].public, PublicFitState.FIT_ESTABLISHED)
+                        self.assertNotEqual(state.partner_hcp_range, (9, 9))
+
+    def test_dealer_constraints_preserve_mapped_simulation_priorities(self) -> None:
+        initial = context(("1C", "1D", "2D"), HandProfile(3, (2, 8, 1, 2)))
+        module = next(module for module in self.system.modules if module.module_id == "reverses")
+        mapped = next(rule for rule in module.rules if rule.rule_id == "club-diamond-heart-fit")
+        pass_condition = mapped.dealer_call_condition(initial, PassCall.PASS)
+        self.assertFalse(pass_condition.selects_call)
+        self.assertTrue(pass_condition.expressions[0].startswith("!("))
+        for call, cards, accepted in (
+            ("2NT", "S98, HQJ987654, D9, C98", True),
+            ("4H", "S98, HQJ987654, D9, C98", True),
+            ("2S", "S98, HQJ987654, D9, C98", False),
+            ("2S", "SQJ987, H987, D98, C987", True),
+        ):
+            condition = module.dealer_call_condition(initial, bid(call))
+            script = _conditional_dealer_script(
+                Seat.NORTH, Vulnerability.NONE, condition.expressions,
+            ).replace("generate 100000000", "generate 1000").replace(
+                "vulnerable none", f"vulnerable none\npredeal south {cards}",
+            )
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "reverse.dealer"
+                path.write_text(script, encoding="utf-8")
+                if accepted:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_special_spade_fit_bids_game_not_three_spades(self) -> None:
+        auction = ("1C", "1D", "1H", "1S", "2S")
+        for winning, expected in (("3S", "2NT"), ("4S", "4S")):
+            decision = replace(
+                context(auction, HandProfile(6, (4, 2, 4, 3))),
+                simulation_evaluator=lambda _calls: bid(winning),
+            )
+            with self.subTest(winning=winning):
+                self.assertEqual(self.system.choose_call(decision), bid(expected))
+
+    def test_no_fit_bids_and_combined_hcp_thresholds(self) -> None:
+        cases = (
+            (("1D", "1S", "2H"), 7, (5, 2, 3, 3), "2S"),
+            (("1C", "1D", "2D"), 7, (3, 5, 3, 2), "2H"),
+            (("1C", "1D", "2D"), 7, (5, 3, 3, 2), "2S"),
+            (("1C", "1D", "2D"), 7, (5, 5, 2, 1), "2H"),
+            (("1C", "1D", "2D"), 7, (6, 5, 1, 1), "2S"),
+            (("1C", "1D", "2D"), 7, (5, 6, 1, 1), "2H"),
+            (("1C", "1D", "1H", "1S", "2H"), 7, (5, 2, 3, 3), "2S"),
+            (("1D", "1S", "2H"), 9, (4, 3, 3, 3), "2NT"),
+            (("1D", "1S", "2H"), 10, (4, 3, 3, 3), "3D"),
+            (("1D", "1S", "2H"), 10, (4, 3, 2, 4), "3NT"),
+            (("1C", "1D", "2D"), 8, (4, 3, 3, 3), "2NT"),
+            (("1C", "1D", "2D"), 9, (4, 3, 3, 3), "3C"),
+            (("1C", "1D", "2D"), 9, (4, 3, 4, 2), "3D"),
+            (("1C", "1D", "2D"), 9, (4, 4, 3, 2), "3NT"),
+            (("1C", "1D", "1H", "1S", "2S"), 9, (3, 3, 4, 3), "3C"),
+        )
+        for auction, hcp, shape, expected in cases:
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, HandProfile(hcp, shape))), bid(expected))
+                if expected in ("3C", "3D"):
+                    state = _context_with_public_signals(
+                        context((*auction, expected), HandProfile(16, (3, 4, 5, 1))),
+                        self.system.modules, self.system.fallback,
+                    )
+                    self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_relay_threshold_and_fit_continuation(self) -> None:
+        for auction, threshold, minor in (
+            (("1D", "1S", "2H"), 18, "3D"),
+            (("1C", "1D", "2D"), 19, "3C"),
+            (("1C", "1D", "1H", "1S", "2H"), 19, "3C"),
+            (("1C", "1D", "1H", "1S", "2S"), 19, "3C"),
+        ):
+            for hcp, expected in ((threshold - 1, minor), (threshold, "3NT")):
+                with self.subTest(auction=auction, hcp=hcp):
+                    decision = context((*auction, "2NT"), HandProfile(hcp, (2, 4, 5, 2)))
+                    self.assertEqual(self.system.choose_call(decision), bid(expected))
+            if auction[0] == "1D" or auction[-1] in ("2H", "2S"):
+                shape = (3, 4, 3, 3) if auction[-1] == "2S" else (4, 4, 3, 2)
+                responder = context((*auction, "2NT", minor), HandProfile(7, shape))
+                if auction[1] == "1D" and auction[-1] == "2D":
+                    continue
+                self.assertEqual(self.system.choose_call(responder), bid("3H"))
+                state = _context_with_public_signals(
+                    context((*auction, "2NT", minor, "3H"), HandProfile(16, (2, 4, 5, 2))),
+                    self.system.modules, self.system.fallback,
+                )
+                self.assertEqual(state.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_ESTABLISHED)
+                self.assertNotEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                correction = context((*auction, "2NT", "3NT"), HandProfile(7, shape))
+                self.assertEqual(self.system.choose_call(correction), bid("4H"))
+
+        spade_relay = context(
+            ("1C", "1D", "1H", "1S", "2S", "2NT", "3C"),
+            HandProfile(6, (4, 2, 4, 3)),
+        )
+        self.assertEqual(self.system.choose_call(spade_relay), bid("3S"))
+
+    def test_both_fits_are_compared_and_recompared_after_relay(self) -> None:
+        auction = ("1C", "1D", "1H", "1S", "2S")
+        hand = HandProfile(7, (4, 4, 3, 2))
+        seen: list[tuple[Call, ...]] = []
+
+        def evaluate(candidates: Sequence[Call]) -> Call:
+            seen.append(tuple(candidates))
+            return bid("3S")
+
+        self.assertEqual(self.system.choose_call(replace(context(auction, hand), simulation_evaluator=evaluate)), bid("2NT"))
+        self.assertEqual(seen.pop(), tuple(map(bid, ("3H", "4H", "3S", "4S"))))
+        self.assertEqual(
+            self.system.choose_call(replace(context((*auction, "2NT", "3C"), hand), simulation_evaluator=evaluate)),
+            bid("3S"),
+        )
+        self.assertEqual(seen.pop(), (bid("3H"), bid("3S")))
+
+        def game_evaluate(candidates: Sequence[Call]) -> Call:
+            seen.append(tuple(candidates))
+            return bid("4S")
+
+        self.assertEqual(
+            self.system.choose_call(replace(context((*auction, "2NT", "3NT"), hand), simulation_evaluator=game_evaluate)),
+            bid("4S"),
+        )
+        self.assertEqual(seen.pop(), (bid("4H"), bid("4S")))
+
+
+if __name__ == "__main__":
+    unittest.main()
