@@ -678,7 +678,7 @@ class BiddingRule:
                 selects_call=observed_call in candidates,
                 impossible=observed_call not in candidates,
             )
-        if self.simulated_call_map:
+        if self.simulated_call_map and not self.dealer_constraint_from_when:
             return DealerCallCondition()
         if self.evaluate_calls:
             candidates = tuple(
@@ -686,6 +686,9 @@ class BiddingRule:
                 for call in self.preferred_calls
                 if call in context.legal_calls
             )
+            if self.simulated_call_map:
+                mapping = dict(self.simulated_call_map)
+                candidates = tuple(mapping.get(call, call) for call in candidates)
             if not self.dealer_constraint_from_when:
                 if observed_call in candidates:
                     return DealerCallCondition(selects_call=True)
@@ -694,7 +697,9 @@ class BiddingRule:
                 return DealerCallCondition()
             expression = self.condition.dealer_expression(context.seat)
             if observed_call in candidates or (
-                observed_call is PassCall.PASS and observed_call in context.legal_calls
+                not self.simulated_call_map
+                and observed_call is PassCall.PASS
+                and observed_call in context.legal_calls
             ):
                 return DealerCallCondition(
                     (expression,) if expression is not None else (),
@@ -1337,7 +1342,7 @@ def _load_module(
         rules.extend(imported.rules)
         public_signals.extend(imported.public_signals)
         imported_ids.add(import_key)
-    if not rules and not public_signals:
+    if not rules and not public_signals and config.get("rules") != []:
         raise ValueError("A module must define at least one rule or public signal.")
     rule_ids = [rule.rule_id for rule in rules]
     if len(set(rule_ids)) != len(rule_ids):
@@ -1738,12 +1743,9 @@ def _parse_rule(
     dealer_constraint_from_when = value.get("dealer_constraint_from_when", False)
     if not isinstance(dealer_constraint_from_when, bool):
         raise ValueError(f"Module rule {index} dealer_constraint_from_when must be a boolean.")
-    if dealer_constraint_from_when and (
-        not evaluate_calls or "simulated_call_map" in value
-    ):
+    if dealer_constraint_from_when and not evaluate_calls:
         raise ValueError(
-            f"Module rule {index} dealer_constraint_from_when requires "
-            "evaluate_calls without simulated_call_map."
+            f"Module rule {index} dealer_constraint_from_when requires evaluate_calls."
         )
     opposite_hcp_range = (
         _parse_opposite_hcp_range(value["opposite_hcp_range"], index)

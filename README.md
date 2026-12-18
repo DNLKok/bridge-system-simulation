@@ -91,6 +91,8 @@ Modules can similarly import version-pinned modules using `[[imports]]` with
 paths relative to the importing file. Imported rules and public signals share
 the importing module's opening activation, which must match the imported
 modules' activation. Rules default to local order followed by import order.
+An explicit `rules = []` defines an inactive module while its rules are being
+developed; it neither bids nor adds public signals.
 If `rule_order` is present, it must list every local and imported rule ID
 exactly once, in priority order. Duplicate rule IDs and cyclic imports are
 rejected.
@@ -288,6 +290,25 @@ includes this module before the generic game-force continuation.
 After 1X-1M; 2M, responder uses the generic invitation simulation. The raise
 shows at least three-card support; a major fit is confirmed only when the
 known suit lengths total at least eight.
+
+The [reverses module](systems/modules/reverses.toml) handles 1D-1S; 2H,
+1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S. With a known major fit, responder
+simulates 3M versus 4M: game selects a game-forcing 3M, announcing 10 HCP
+after the diamond opening or 9 HCP after the club opening; otherwise 2NT
+relays to 3M. Over 1C-1D; 2D an eight-card major bids game directly if game
+wins, as does a spade fit over the final 2S. With two fits, both majors are
+compared; after a 2NT relay they are compared again. Over 2NT, opener bids
+3NT with at least three HCP above the promised minimum, otherwise three of
+the opened minor; responder with an invitational major fit corrects 3NT to 4M.
+After 1D-1S; 2H-2NT; 3D, responder without a known major fit uses the
+limited-hand simulation, with opener's 15-17 HCP range.
+
+Without a major fit, responder bids an available five-card major at the
+two level, choosing the longer major and hearts with equal length. Otherwise,
+with at least 25 HCP including opener's minimum, responder bids three of
+opener's first suit with three-card support, then three of opener's second
+suit with four-card support, or 3NT; with less, responder bids 2NT.
+
 After 1D-1H; 1S, responder with four spades raises to 2S with 6-9 HCP or
 3S with 10-11, both invitational and establishing a spade fit. With 12+ and
 four spades, 4C is a game-forcing spade-fit splinter with at most one club
