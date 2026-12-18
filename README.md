@@ -339,7 +339,9 @@ The [third-suit-game-forcing module](systems/modules/third-suit-game-forcing.tom
 enabled in the standard 2/1 GF and Dutch Doubleton systems,
 handles responder's rebid after uncontested 1m-1X; 2m, where X is a suit.
 After 1C-1S; 2C, 2H shows 8-11 HCP, five spades and four hearts and is
-invitational. After 1C-1H; 2C, 2S shows 12+ HCP, five hearts and four spades
+invitational. Opener's invitation simulation also considers 2S and 3C,
+alongside passing and the usual applicable game contracts.
+After 1C-1H; 2C, 2S shows 12+ HCP, five hearts and four spades
 and is game forcing. Otherwise, with 9-11 HCP, responder rebids a six-card X,
 raises the minor with at least two cards, or bids 2NT, in that order; each is
 invitational. With 12+ HCP, responder instead bids the cheapest available

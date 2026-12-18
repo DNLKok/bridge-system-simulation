@@ -618,6 +618,12 @@ class BiddingRule:
                     if call in context.legal_calls
                 )
             )
+            if self.respond_to_invitation and self.preferred_calls:
+                extra_calls = tuple(
+                    call for call in self.preferred_calls
+                    if call in context.legal_calls and call not in candidates
+                )
+                candidates = (*candidates[:1], *extra_calls, *candidates[1:])
             if not candidates:
                 return None
             if self.simulate_partner_declarer:
@@ -1684,6 +1690,7 @@ def _parse_rule(
         "evaluate_calls",
         "jump_to_game_in_gf",
         "respond_to_invitation",
+        "additional_invitation_calls",
         "show_extra_suit_length",
         "maas_1m_2nt_continuation",
         "after_partner_limited",
@@ -1784,6 +1791,10 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} respond_to_invitation requires invitation = true."
         )
+    if "additional_invitation_calls" in value and not respond_to_invitation:
+        raise ValueError(
+            f"Module rule {index} additional_invitation_calls requires respond_to_invitation."
+        )
     if maas_1m_2nt_continuation and (
         condition.opening_call not in (
             Bid(1, Denomination.HEARTS),
@@ -1796,7 +1807,16 @@ def _parse_rule(
             f"Module rule {index} maas_1m_2nt_continuation requires an "
             "uncontested 1M-PASS-2NT-PASS auction."
         )
-    if (
+    if respond_to_invitation and "additional_invitation_calls" in value:
+        raw_calls = value["additional_invitation_calls"]
+        if not isinstance(raw_calls, list) or not raw_calls:
+            raise ValueError(
+                f"Module rule {index} additional_invitation_calls must be a non-empty array."
+            )
+        preferred_calls = tuple(_parse_call(call) for call in raw_calls)
+        if len(set(preferred_calls)) != len(preferred_calls):
+            raise ValueError(f"Module rule {index} has duplicate additional_invitation_calls.")
+    elif (
         jump_to_game_in_gf
         or respond_to_invitation
         or show_extra_suit_length

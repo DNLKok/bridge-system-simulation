@@ -479,6 +479,33 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                     if is_invitation:
                         self.assertEqual(len(seen), 1)
 
+    def test_one_club_spade_heart_invitation_includes_partscore_choices(self) -> None:
+        initial = context("1C", "1S", "2C", HandProfile(9, (5, 5, 1, 2)))
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for shape, expected in (
+                ((2, 2, 4, 5), ("PASS", "2S", "3C", "3NT")),
+                ((3, 2, 3, 5), ("PASS", "2S", "3C", "4S")),
+                ((2, 4, 2, 5), ("PASS", "2S", "3C", "4H")),
+            ):
+                for selected in expected:
+                    with self.subTest(system=system_name, shape=shape, selected=selected):
+                        seen: list[tuple[str, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.append(tuple(map(str, candidates)))
+                            return PassCall.PASS if selected == "PASS" else bid(selected)
+
+                        opener = replace(
+                            initial, hand=HandProfile(12, shape), seat=Seat.NORTH,
+                            auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid("2H")),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS)),
+                            legal_calls=_legal_calls(bid("2H"), Seat.SOUTH, 1, Seat.NORTH),
+                            simulation_evaluator=evaluate,
+                        )
+                        self.assertEqual(str(system.choose_call(opener)), selected)
+                        self.assertEqual(seen, [expected])
+
     def test_dutch_weaker_hands_have_defined_pass(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         for response, hand in (
