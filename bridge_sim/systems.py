@@ -1600,6 +1600,7 @@ def _load_module_reference(
             key for key in (
                 "strength_ranges", "after_opening_prefix",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
+                "exclude_rule_ids", "rule_call_overrides",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -1663,22 +1664,46 @@ def _load_module_reference(
             )) if rule.rule_id in rule_ranges else rule
             for rule in module.rules
         ))
+    if "exclude_rule_ids" in reference:
+        excluded = reference["exclude_rule_ids"]
+        if not isinstance(excluded, list) or any(not isinstance(item, str) for item in excluded):
+            raise ValueError(f"{label} exclude_rule_ids must be an array of rule IDs.")
+        if set(excluded) - {rule.rule_id for rule in module.rules}:
+            raise ValueError(f"{label} excludes unknown rules.")
+        module = replace(module, rules=tuple(rule for rule in module.rules if rule.rule_id not in excluded))
+    if "rule_call_overrides" in reference:
+        overrides = reference["rule_call_overrides"]
+        if not isinstance(overrides, dict) or set(overrides) - {rule.rule_id for rule in module.rules}:
+            raise ValueError(f"{label} rule_call_overrides contains unknown rules.")
+        if any(
+            rule.rule_id in overrides
+            and (len(rule.preferred_calls) != 1 or rule.evaluate_calls or rule.simulated_call_map)
+            for rule in module.rules
+        ):
+            raise ValueError(f"{label} can only override a single direct rule call.")
+        parsed_overrides = {key: _parse_call(value) for key, value in overrides.items()}
+        module = replace(module, rules=tuple(
+            replace(rule, preferred_calls=(parsed_overrides[rule.rule_id],))
+            if rule.rule_id in parsed_overrides else rule
+            for rule in module.rules
+        ))
     if "auction_remap" in reference:
         remap = reference["auction_remap"]
         required_fields = {"opening_call", "from", "to", "partner_opening_calls"}
         if (
             not isinstance(remap, dict)
             or not required_fields <= set(remap)
-            or set(remap) - required_fields - {"include_descendants"}
+            or set(remap) - required_fields - {"include_descendants", "exclude_signal_calls", "include_unscoped"}
             or not isinstance(remap.get("include_descendants", False), bool)
+            or not isinstance(remap.get("include_unscoped", False), bool)
         ):
             raise ValueError(f"{label} auction_remap has invalid fields.")
         opening = _parse_call(remap["opening_call"])
         if not isinstance(opening, Bid):
             raise ValueError(f"{label} auction_remap opening_call must be a bid.")
         source, target = remap["from"], remap["to"]
-        if not isinstance(source, list) or not isinstance(target, list) or not source or len(source) != len(target):
-            raise ValueError(f"{label} auction_remap requires equal nonempty call arrays.")
+        if not isinstance(source, list) or not isinstance(target, list) or not source or not target or (len(source) - len(target)) % 4:
+            raise ValueError(f"{label} auction_remap requires nonempty call arrays with matching seats.")
         source_calls = tuple(_parse_call(call) for call in source)
         target_calls = tuple(_parse_call(call) for call in target)
         if (
@@ -1690,6 +1715,7 @@ def _load_module_reference(
         ):
             raise ValueError(f"{label} cannot remap this module's auction.")
         include_descendants = remap.get("include_descendants", False)
+        include_unscoped = remap.get("include_unscoped", False)
 
         def matches_source(calls: tuple[Call, ...] | None) -> bool:
             return calls is not None and (
@@ -1699,12 +1725,22 @@ def _load_module_reference(
 
         selected_rules = tuple(
             rule for rule in module.rules
-            if rule.condition.opening_call == opening
-            and matches_source(rule.condition.after_opening_calls)
+            if (rule.condition.opening_call == opening
+                or (include_unscoped and rule.condition.opening_call is None))
+            and (matches_source(rule.condition.after_opening_calls)
+                 or (include_unscoped and any(
+                     matches_source(calls) for calls in rule.condition.after_opening_calls_any or ()
+                 )))
         )
+        excluded_signals = remap.get("exclude_signal_calls", [])
+        if not isinstance(excluded_signals, list):
+            raise ValueError(f"{label} exclude_signal_calls must be an array.")
+        excluded_calls = {_parse_call(call) for call in excluded_signals}
         selected_signals = tuple(
             signal for signal in module.public_signals
-            if signal.opening_call == opening and matches_source(signal.after_opening_calls)
+            if (signal.opening_call == opening or (include_unscoped and signal.opening_call is None))
+            and matches_source(signal.after_opening_calls)
+            and signal.call not in excluded_calls
         )
         if not selected_rules:
             raise ValueError(f"{label} auction_remap matches no rules.")
@@ -1715,14 +1751,19 @@ def _load_module_reference(
             rules=tuple(
                 replace(rule, condition=replace(
                     rule.condition,
+                    opening_call=opening,
                     after_opening_calls=target_calls + (
-                        rule.condition.after_opening_calls or ()
+                        rule.condition.after_opening_calls or next(
+                            calls for calls in rule.condition.after_opening_calls_any or ()
+                            if matches_source(calls)
+                        )
                     )[len(source_calls):],
+                    after_opening_calls_any=None,
                 ))
                 for rule in selected_rules
             ),
             public_signals=tuple(
-                replace(signal, after_opening_calls=(
+                replace(signal, opening_call=opening, after_opening_calls=(
                     target_calls + signal.after_opening_calls[len(source_calls):]
                 )) for signal in selected_signals
             ),
@@ -2345,11 +2386,22 @@ def _parse_public_signals(
         if not isinstance(uncontested_continuation, bool) or not isinstance(continuation_responder_passed, bool):
             raise ValueError(f"Public signal {index} continuation flags must be booleans.")
         if uncontested_continuation and (
-            opening_call is None or after_opening_calls != (DoubleCall.DOUBLE,)
+            opening_call is None
+            or not (
+                after_opening_calls == (DoubleCall.DOUBLE,)
+                or (
+                    len(after_opening_calls) == 3
+                    and after_opening_calls[0] is DoubleCall.DOUBLE
+                    and isinstance(after_opening_calls[1], Bid)
+                    and after_opening_calls[2] is PassCall.PASS
+                )
+            )
             or not isinstance(call, Bid)
         ):
             raise ValueError(f"Public signal {index} continuation requires an opening, double, and bid.")
-        if continuation_responder_passed and not uncontested_continuation:
+        if continuation_responder_passed and (
+            not uncontested_continuation or after_opening_calls != (DoubleCall.DOUBLE,)
+        ):
             raise ValueError(f"Public signal {index} passed continuation requires an uncontested continuation.")
         min_hcp, max_hcp = _parse_hcp_range(
             signal.get("min_hcp"),
@@ -3233,21 +3285,25 @@ def _uncontested_continuation_context(
     )
     if opening_index is None or len(context.auction) < opening_index + 3:
         return context
-    opening, interference, response = context.auction[opening_index:opening_index + 3]
+    opening, interference = context.auction[opening_index:opening_index + 2]
     if (
         interference.call is not DoubleCall.DOUBLE
         or not _same_partnership(context.seat, opening.seat)
     ):
         return context
-    before_response = replace(
-        context, seat=response.seat, auction=context.auction[:opening_index + 2],
-    )
     for module in modules:
-        if not _matches_module_opening(before_response, module):
-            continue
         for signal in module.public_signals:
-            if signal.uncontested_continuation and _public_signal_matches(
-                before_response, response.call, signal,
+            if not signal.uncontested_continuation:
+                continue
+            call_index = opening_index + 1 + len(signal.after_opening_calls)
+            if call_index >= len(context.auction):
+                continue
+            entry = context.auction[call_index]
+            before_signal = replace(
+                context, seat=entry.seat, auction=context.auction[:call_index],
+            )
+            if _matches_module_opening(before_signal, module) and _public_signal_matches(
+                before_signal, entry.call, signal,
             ):
                 # Only the bidding context is remapped; the real auction stays intact.
                 entries = list(context.auction)

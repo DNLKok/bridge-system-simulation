@@ -572,9 +572,23 @@ passes. The 1M and 1NT continuations reuse the composing system's uncontested
 logic. The 2C response is a one-round force and uses passed-hand 1D-2C
 continuations: a minimum opener rebids 2D instead of passing. In the original
 minimum six-diamond comparison, replacing pass by 2D leaves just one distinct
-candidate. An opponent's intervention cancels the force. The 1C submodule
-remains inactive. The parent module is not yet included in the standard or
-Dutch Doubleton systems.
+candidate. An opponent's intervention cancels the force.
+After 1C is doubled, 11+ HCP with 4442 minus one card redoubles first.
+Otherwise a four-card or longer major with 6+ HCP takes priority, followed by
+club raises: 2NT with 0-5 HCP and five clubs, 2C with 6-9, or 3C with 10-11.
+Next, 1D shows 6+ HCP and four diamonds; otherwise 12+ redoubles, 8-11 bids
+1NT, and 0-7 passes. The Dutch weak-jump and four-four-major exceptions do not
+apply. Over 1D, opener bids 1NT with a weak notrump, an unbalanced four-card
+major (hearts first), 2C/3C with six clubs and 11-14/15-17 HCP, 2D/3D with
+unbalanced four-card diamonds and 11-14/15-17, 2NT with a stronger balanced
+hand, or 3NT with other 18+ hands, in that order. The 1D response is a
+one-round force.
+After 1M, uncontested continuations apply except that 2D and, over 1S, 2H
+are natural 16+ reverses, forcing for one round but not to game, using the
+reverse module. Opener bids 3NT with 18+ and six clubs when no earlier rebid
+applies. An opponent's intervention cancels a one-round force. The parent
+module is not yet included in the standard or Dutch Doubleton systems; when
+composing it, place it before generic continuation modules.
 The [standard openings module](systems/modules/standard-openings.toml) opens
 with at least 12 HCP or when HCP plus the lengths of the two longest suits
 total at least 20. The `min_rule_of_20` condition applies this same 12-HCP
