@@ -705,9 +705,10 @@ roles are `self`, `partner`, `left_opponent`, and `right_opponent`. Code can
 check any seat using `DecisionContext.has_tag(seat, tag)`.
 Signals for an opening use `on_opening = true` and `after_opening_calls = []`.
 The standard openings module tags its 1NT and 2NT openings, and 1m-1M and
-1M-1X tag their limited major raises, with `limited_hand`. Stayman, Jacoby, and
-XYNT also tag their explicitly limited invitational continuations. The tag is not
-inferred from an HCP bound or an invitation alone. Replay adds a tag only
+1M-1X tag their limited major raises, with `limited_hand`. Stayman, Jacoby,
+XYNT, and the lower-ranking two-level suit continuations also tag their
+explicitly limited invitations. The tag is not inferred from an HCP bound or
+an invitation alone. Replay adds a tag only
 when no other possible call-producing module or fallback lacks that meaning;
 it never selects a private rule to determine a public tag.
 The
@@ -764,6 +765,33 @@ remains available as an explicitly configured fallback when no specific rule
 matches. Where both generic modules apply, the listed legacy auctions use the
 limited-hand simulation; other tagged invitations use the invitation-response
 simulation. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+The remaining scoped histories comprise:
+
+- 52 continuations after opener's lower-ranking two-level suit rebid,
+  four after a jump to 3m, and 25 XYNT invitation continuations, shared by
+  the standard 2/1 and Dutch systems.
+- In the Dutch system, 15 additional Dutch Doubleton continuations, three
+  reverse-relay continuations, and 20 Stayman/Jacoby continuations after
+  Dutch 1NT rebids.
+- Ten Stayman/Jacoby continuations after a standard 1NT opening.
+
+Some already carry `limited_hand`; their scopes still choose the configured
+simulation or fallback. Others lack an explicit, unambiguous limited-hand
+meaning and cannot be replaced by a tag solely from their HCP ranges.
+The untagged histories, with intervening passes omitted, are:
+
+- In both standard 2/1 and Dutch: `1H-1S; 2C/2D-2H`;
+  `1H-1NT; 2C-2D/2H` or `2D-2H/3C`;
+  `1S-1NT; 2C-2D/2H/2S`, `2D-2H/2S/3C`, or `2H-2S/3C/3D`;
+  `1D-1NT/1H/1S; 2C-2D`; and `1m-1M; 3m`.
+- Additionally in Dutch: `1D-1NT; 2H/2S-2NT; 3D` and
+  `1D-1S; 2H-2NT; 3D`; `1C-2D/2H/2S`; `1C-1D; 3C`;
+  `1C-1D; 1H-1NT/2C/2D`; `1C-1D; 1S-1NT/2C/2D/2S/2NT/3S`;
+  and `1C-1D; 1H-1S; 2C/2D`.
+- After standard 1NT, `1NT-2C; 2H-2NT` and `1NT-2D; 2S-2NT`.
+  The Dutch system also scopes these two continuations after each of its
+  two adapted 1NT rebids.
+
 Before game and outside a game force or slam-interest auction, it simulates pass,
 3NT, every known major and minor game,
 and the cheapest available contract in each known fit. A standing contract in

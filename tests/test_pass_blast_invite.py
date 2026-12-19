@@ -415,6 +415,27 @@ class PassBlastInviteTests(unittest.TestCase):
                 state = _context_with_public_signals(context(calls), system.modules, P)
                 self.assertEqual(state.has_tag(Seat.SOUTH, "limited_hand"), limited)
 
+    def test_lower_suit_invitations_explicitly_limit_responder(self) -> None:
+        cases = (
+            (("1D", "1H", "2C", "2H"), True),
+            (("1D", "1S", "2C", "3D"), True),
+            (("1H", "1S", "2C", "2NT"), True),
+            (("1S", "1NT", "2D", "3D"), True),
+            (("1D", "1H", "2C", "2D"), False),
+            (("1D", "1H", "2C", "2S"), False),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for sequence, limited in cases:
+                calls = tuple(call for text in sequence for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, sequence=sequence, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.has_tag(state.seat.next.next, "limited_hand"), limited)
+
     def test_conflicting_call_meanings_do_not_leak_a_tag(self) -> None:
         other_opening = BiddingModule("other", "1", "other", (
             BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1NT"),)),

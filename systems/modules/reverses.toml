@@ -4,6 +4,9 @@ id = "reverses"
 version = "1.0.0"
 name = "Reverses"
 
+partner_opening_calls = ["1C", "1D"]
+uncontested_partner_opening = true
+
 [[public_signals]]
 opening_call = "1D"
 after_opening_calls = ["PASS", "1NT", "PASS", "2H", "PASS"]
