@@ -266,7 +266,9 @@ with 12 HCP and maximum with 13-14. Both adaptations use the same generic
 invitation handling as a 1NT opening, subject to the same higher-priority
 limited-hand simulations. Later game-forcing continuations use generic logic.
 The [Dutch Doubleton system](systems/dutch-doubleton.toml)
-combines these responses with the standard 2/1 GF system's other modules.
+combines these responses with the standard 2/1 GF system's other modules,
+traditional preempts, overcalls and takeout doubles, strong 2C, and the
+1NT and 2NT response systems.
 After a passed responder's 1D-2C, opener with at most 13 HCP passes with at
 most five diamonds; with six or more, opener simulates pass versus 2D. Over
 2D, responder simulates pass versus 3C using opener's maximum 13 HCP and six
@@ -778,9 +780,9 @@ The remaining scoped histories comprise:
   four after a jump to 3m, and 25 XYNT invitation continuations, shared by
   the standard 2/1 and Dutch systems.
 - In the Dutch system, 15 additional Dutch Doubleton continuations, six
-  reverse-relay continuations, and 20 Stayman/Jacoby continuations after
+  reverse-relay continuations, and 16 Stayman/Jacoby continuations after
   Dutch 1NT rebids.
-- Ten Stayman/Jacoby continuations after a standard 1NT opening.
+- Eight Stayman/Jacoby continuations after a standard 1NT opening.
 
 Some already carry `limited_hand`; their scopes still choose the configured
 simulation or fallback. Others lack an explicit, unambiguous limited-hand

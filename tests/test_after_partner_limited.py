@@ -378,6 +378,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
             for continuation in one_nt_continuations()
         }
+        direct_notrump = {auction("1NT") + continuation for continuation in one_nt_continuations()}
         reverse_relay = {
             auction("1D", "1S", "2H", "2NT", "3D"),
             *(auction("1D", "1NT", rebid, "2NT", "3D") for rebid in ("2H", "2S")),
@@ -402,7 +403,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         }
         for system_file, expected in (
             ("standard-2-1-gf.toml", xynt | minor_rebids | lower_suit_rebids),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
         ):
             system = load_system(ROOT / "systems" / system_file)
             system = replace(system, modules=tuple(
@@ -413,7 +414,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                 if module.module_id == "after-partner-limited-the-hand"
             )
             self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
-            for calls in expected - adapted_notrump - reverse_relay:
+            for calls in expected - adapted_notrump - direct_notrump - reverse_relay:
                 seen: list[tuple[int, int]] = []
 
                 def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
@@ -471,6 +472,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             module for module in dutch.modules if module.module_id != "pass-blast-invite"
         ))
         for prefix, expected_hcp in (
+            ((), (8, 8)),
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS), (6, 6)),
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
               bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS), (11, 11)),
@@ -487,6 +489,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                        bid("3S"), PassCall.PASS)
         for system, prefix in (
             (standard, ()),
+            (dutch, ()),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
                      bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
@@ -510,6 +513,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
 
         for system, prefix in (
             (standard, ()),
+            (dutch, ()),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
                      bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
@@ -527,6 +531,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
 
         for system, prefix in (
             (standard, ()),
+            (dutch, ()),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
                      bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
