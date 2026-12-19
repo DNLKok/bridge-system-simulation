@@ -696,6 +696,28 @@ not attempt to prove that earlier rule priorities or hand shapes eliminate an
 alternative. These bounds constrain simulated hands but do not determine
 whether the module applies.
 
+The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) is last
+in the Dutch Doubleton and standard 2/1 GF systems. It applies only when no
+earlier rule covers the current auction, partner holds an undoubled contract
+of 2S or lower, and the partnership is not game-forcing. Its currently defined
+branch requires a privately known major fit and an available 2M contract;
+partner's standing 2M is represented by pass. With two known major fits, it
+chooses the longest guaranteed fit, preferring hearts on a tie.
+
+The module compares 2M against 4M opposite each endpoint of partner's public
+HCP range. It bids 4M if game wins opposite the minimum, otherwise 2M (or
+passes a standing 2M) if partscore wins opposite the maximum, and otherwise
+invites with 3M. These suit bids confirm the fit; 3M is invitational, and no
+numeric HCP range is promised. A pass does not itself confirm a fit, since
+the system fallback can also pass without one. No behavior is defined here
+for hands without a privately known major fit.
+
+If partner's HCP range is unknown, or an exact endpoint produces no compatible
+deals, compatible sampled deals are ranked by double-dummy tricks for the
+major's declarer. The weakest and strongest halves stand in for the respective
+endpoints. Ties retain sampling order; for an odd number of deals the middle
+deal belongs to both halves. An unavailable endpoint emits a warning.
+
 ## Standard bidding-system test
 
 [systems/standard-test.toml](systems/standard-test.toml) composes standard

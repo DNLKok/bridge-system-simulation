@@ -90,6 +90,10 @@ class DecisionContext:
     ) = None
     partner_declarer_simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None
     partner_hcp_range: tuple[int, int] | None = None
+    pass_blast_invite_evaluator: (
+        Callable[[Sequence[Call], Denomination, tuple[int, int] | None], tuple[Call, Call]]
+        | None
+    ) = None
 
     def __post_init__(self) -> None:
         bounds = self.partner_hcp_range
@@ -581,11 +585,34 @@ class BiddingRule:
     simulate_partner_declarer: bool = False
     after_partner_limited: bool = False
     dealer_constraint_from_when: bool = False
+    pass_blast_invite: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
             return None
-        if self.after_partner_limited:
+        if self.pass_blast_invite:
+            major = _pass_blast_major(context)
+            if major is None:
+                return None
+            partscore = Bid(2, major)
+            if partscore not in context.legal_calls:
+                partscore = PassCall.PASS
+            game = Bid(4, major)
+            candidates = (partscore, game)
+            evaluator = context.pass_blast_invite_evaluator
+            if evaluator is None:
+                raise RuntimeError(
+                    f"Rule {self.rule_id!r} requires a pass-blast-invite simulation evaluator."
+                )
+            minimum, maximum = evaluator(candidates, major, context.partner_hcp_range)
+            if minimum not in candidates or maximum not in candidates:
+                raise RuntimeError(
+                    f"Simulation for rule {self.rule_id!r} returned an unconfigured call."
+                )
+            call = game if minimum == game else (
+                partscore if maximum == partscore else Bid(3, major)
+            )
+        elif self.after_partner_limited:
             if not _partner_limited_applies(context):
                 return None
             candidates = _limited_hand_response_calls(context)
@@ -676,6 +703,23 @@ class BiddingRule:
     ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
+        if self.pass_blast_invite:
+            if not _pass_blast_applies(context):
+                return DealerCallCondition()
+            if observed_call is PassCall.PASS:
+                return DealerCallCondition()
+            if not _pass_blast_public_call(context, observed_call):
+                return DealerCallCondition()
+            assert isinstance(observed_call, Bid)
+            assessment = context.fit_states[observed_call.denomination]
+            if assessment.public is PublicFitState.FIT_ESTABLISHED:
+                return DealerCallCondition(selects_call=True)
+            minimum = max(0, 8 - assessment.partner_length.minimum)
+            expression = (
+                f"({_SUIT_NAMES[observed_call.denomination]}"
+                f"({_SEAT_NAMES[context.seat]}) >= {minimum})"
+            )
+            return DealerCallCondition((expression,), selects_call=True)
         if self.after_partner_limited:
             if not _partner_limited_applies(context):
                 return DealerCallCondition()
@@ -1178,7 +1222,11 @@ class CompositeBiddingSystem:
         self,
         context: DecisionContext,
     ) -> Call | OutOfBookDecision:
-        for module in self.modules:
+        for index, module in enumerate(self.modules):
+            if any(rule.pass_blast_invite for rule in module.rules) and (
+                _earlier_auction_logic(context, self.modules[:index])
+            ):
+                continue
             decision = module.choose(context)
             if decision is None:
                 continue
@@ -1694,6 +1742,7 @@ def _parse_rule(
         "show_extra_suit_length",
         "maas_1m_2nt_continuation",
         "after_partner_limited",
+        "pass_blast_invite",
         "opposite_hcp_range",
         "simulated_call_map",
         "simulate_partner_declarer",
@@ -1732,6 +1781,9 @@ def _parse_rule(
     after_partner_limited = value.get("after_partner_limited", False)
     if not isinstance(after_partner_limited, bool):
         raise ValueError(f"Module rule {index} after_partner_limited must be a boolean.")
+    pass_blast_invite = value.get("pass_blast_invite", False)
+    if not isinstance(pass_blast_invite, bool):
+        raise ValueError(f"Module rule {index} pass_blast_invite must be a boolean.")
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
@@ -1739,12 +1791,14 @@ def _parse_rule(
         + int(show_extra_suit_length)
         + int(maas_1m_2nt_continuation)
         + int(after_partner_limited)
+        + int(pass_blast_invite)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
-            "show_extra_suit_length, maas_1m_2nt_continuation, or after_partner_limited."
+            "show_extra_suit_length, maas_1m_2nt_continuation, after_partner_limited, "
+            "or pass_blast_invite."
         )
     evaluate_calls = "evaluate_calls" in value
     dealer_constraint_from_when = value.get("dealer_constraint_from_when", False)
@@ -1822,6 +1876,7 @@ def _parse_rule(
         or show_extra_suit_length
         or maas_1m_2nt_continuation
         or after_partner_limited
+        or pass_blast_invite
     ):
         preferred_calls = ()
     elif "call" in value:
@@ -1897,6 +1952,7 @@ def _parse_rule(
         simulate_partner_declarer,
         after_partner_limited,
         dealer_constraint_from_when,
+        pass_blast_invite,
     )
 
 
@@ -2914,7 +2970,8 @@ class AuctionStateGenerator:
         self.modules = tuple(modules)
         self._fallback = fallback
         self._track_hcp = any(
-            rule.after_partner_limited for module in modules for rule in module.rules
+            rule.after_partner_limited or rule.pass_blast_invite
+            for module in modules for rule in module.rules
         )
         self._advertised_hcp = {seat: (0, 37) for seat in Seat}
         self._strengths = {
@@ -3026,6 +3083,14 @@ class AuctionStateGenerator:
 
         partnership = _partnership_key(entry.seat)
         fit_transfer = False
+        if _pass_blast_public_signal(before_call, self.modules, entry.call):
+            assert isinstance(entry.call, Bid)
+            self._public_fit_updates[partnership][
+                entry.call.denomination
+            ] = PublicFitState.FIT_ESTABLISHED
+            if entry.call.level == 3:
+                self._invitation_signal_seat = entry.seat
+                self._invitation_active = True
         for module in self.modules:
             if (
                 not module.public_signals
@@ -3439,6 +3504,14 @@ def _infer_public_suit_lengths(
                         f"public {suit.value} length constraints."
                     )
                 inferred[suit] = SuitLengthRange(minimum, maximum)
+    if _pass_blast_public_signal(context, modules, observed_call):
+        assessment = context.fit_states[observed_call.denomination]
+        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
+            current = inferred.get(observed_call.denomination, SuitLengthRange())
+            inferred[observed_call.denomination] = SuitLengthRange(
+                max(current.minimum, 8 - assessment.partner_length.minimum),
+                current.maximum,
+            )
     return inferred
 
 
@@ -3451,14 +3524,26 @@ def _infer_public_hcp_range(
     alternatives: list[tuple[int, int]] = []
     if fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
         alternatives.append((0, 37))
-    for module in modules:
+    for index, module in enumerate(modules):
+        if any(rule.pass_blast_invite for rule in module.rules) and (
+            _earlier_auction_logic(context, modules[:index])
+        ):
+            continue
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
             continue
         for rule in module.rules:
             if not rule.condition.matches_public_context(module_context):
                 continue
-            if rule.after_partner_limited:
+            if rule.pass_blast_invite:
+                possible = (
+                    _pass_blast_applies(module_context)
+                    and (
+                        observed_call is PassCall.PASS
+                        or _pass_blast_public_call(module_context, observed_call)
+                    )
+                )
+            elif rule.after_partner_limited:
                 possible = (
                     _partner_limited_applies(module_context)
                     and _limited_hand_may_select(module_context, observed_call)
@@ -3524,6 +3609,114 @@ def _partner_limited_applies(context: DecisionContext) -> bool:
             AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
         )
     )
+
+
+def _pass_blast_applies(context: DecisionContext) -> bool:
+    if not _partner_limited_applies(context):
+        return False
+    standing_index = next(
+        (index for index in range(len(context.auction) - 1, -1, -1)
+         if isinstance(context.auction[index].call, Bid)),
+        None,
+    )
+    if standing_index is None:
+        return False
+    entry = context.auction[standing_index]
+    assert isinstance(entry.call, Bid)
+    return (
+        entry.seat is context.seat.next.next
+        and entry.call.order <= Bid(2, Denomination.SPADES).order
+        and all(item.call is PassCall.PASS for item in context.auction[standing_index + 1:])
+    )
+
+
+def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
+    if not isinstance(call, Bid) or call.denomination not in (
+        Denomination.HEARTS, Denomination.SPADES,
+    ) or call.level not in (2, 3, 4):
+        return False
+    partscore = Bid(2, call.denomination)
+    standing = next(
+        (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+        None,
+    )
+    return (
+        _pass_blast_applies(context)
+        and standing is not None
+        and (partscore.order > standing.order or standing == partscore)
+        and context.fit_states[call.denomination].public is not PublicFitState.FIT_REJECTED
+    )
+
+
+def _pass_blast_major(context: DecisionContext) -> Denomination | None:
+    if not _pass_blast_applies(context):
+        return None
+    fits = [
+        suit for suit in (Denomination.HEARTS, Denomination.SPADES)
+        if context.fit_states[suit].private is PrivateFitState.FIT
+    ]
+    if not fits:
+        return None
+    major = max(
+        fits,
+        key=lambda suit: (
+            max(
+                8,
+                context.hand.shape[_SUIT_ORDER.index(suit)]
+                + context.fit_states[suit].partner_length.minimum,
+            )
+        ),
+    )
+    standing = next(
+        entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)
+    )
+    if Bid(2, major) not in context.legal_calls and standing != Bid(2, major):
+        return None
+    return major
+
+
+def _earlier_auction_logic(
+    context: DecisionContext, modules: Sequence[BiddingModule],
+) -> bool:
+    for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        if any(
+            _public_signal_matches(
+                module_context, signal.call or Bid(7, Denomination.NOTRUMP), signal,
+            )
+            for signal in module.public_signals
+        ):
+            return True
+        for rule in module.rules:
+            if not rule.condition.matches_public_context(module_context):
+                continue
+            if rule.after_partner_limited and not _partner_limited_applies(module_context):
+                continue
+            if rule.show_extra_suit_length and not _extra_length_candidates(
+                module_context, require_legal=False,
+            ):
+                continue
+            return True
+    return False
+
+
+def _pass_blast_public_signal(
+    context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
+) -> bool:
+    for index, module in enumerate(modules):
+        if any(rule.pass_blast_invite for rule in module.rules):
+            return (
+                _matches_module_opening(context, module)
+                and any(
+                    rule.pass_blast_invite and rule.condition.matches_public_context(context)
+                    for rule in module.rules
+                )
+                and not _earlier_auction_logic(context, modules[:index])
+                and _pass_blast_public_call(context, call)
+            )
+    return False
 
 
 def _limited_hand_response_calls(
@@ -4070,7 +4263,11 @@ def _dealer_call_condition(
         )
         if constraint is not None:
             expressions.extend(constraint.expressions)
-    for module in modules:
+    for index, module in enumerate(modules):
+        if any(rule.pass_blast_invite for rule in module.rules) and (
+            _earlier_auction_logic(context, modules[:index])
+        ):
+            continue
         condition = module.dealer_call_condition(context, observed_call)
         expressions.extend(
             expression for expression in condition.expressions

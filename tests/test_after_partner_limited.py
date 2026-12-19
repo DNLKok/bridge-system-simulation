@@ -403,7 +403,11 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
         ):
             system = load_system(ROOT / "systems" / system_file)
-            self.assertEqual(set(system.modules[-1].enabled_auctions or ()), expected)
+            limited_module = next(
+                module for module in system.modules
+                if module.module_id == "after-partner-limited-the-hand"
+            )
+            self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
             for calls in expected - adapted_notrump - reverse_relay:
                 seen: list[tuple[int, int]] = []
 
