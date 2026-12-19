@@ -107,6 +107,10 @@ class DecisionContext:
     ) = None
     one_round_forcing: bool = False
     responder_unpassed_override: bool | None = None
+    public_tags: Mapping[Seat, frozenset[str]] = field(default_factory=dict)
+
+    def has_tag(self, seat: Seat, tag: str) -> bool:
+        return tag in self.public_tags.get(seat, frozenset())
 
     def __post_init__(self) -> None:
         for name, bounds in (
@@ -157,6 +161,9 @@ class PublicAuctionSignal:
     establishes_one_round_force: bool = False
     uncontested_continuation: bool = False
     continuation_responder_passed: bool = False
+    add_tags: frozenset[str] = frozenset()
+    remove_tags: frozenset[str] = frozenset()
+    on_opening: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,6 +209,7 @@ class RuleCondition:
     unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
     invitation: bool | None = None
+    required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
 
     def matches(self, context: DecisionContext) -> bool:
         if not self.matches_public_context(context):
@@ -374,6 +382,17 @@ class RuleCondition:
         ):
             return False
         if self.invitation is not None and context.invitation is not self.invitation:
+            return False
+        seats = {
+            "self": context.seat,
+            "left_opponent": context.seat.next,
+            "partner": context.seat.next.next,
+            "right_opponent": context.seat.next.next.next,
+        }
+        if any(
+            not tags <= context.public_tags.get(seats[role], frozenset())
+            for role, tags in self.required_tags
+        ):
             return False
         if (
             self.after_opening_calls is not None
@@ -2293,6 +2312,16 @@ def _parse_rule(
     )
 
 
+def _parse_tags(value: object, label: str) -> frozenset[str]:
+    if not isinstance(value, list) or not value or any(
+        not isinstance(tag, str) or not tag or tag != tag.strip() for tag in value
+    ):
+        raise ValueError(f"{label} must be a non-empty array of non-empty tag strings.")
+    if len(set(value)) != len(value):
+        raise ValueError(f"{label} cannot repeat a tag.")
+    return frozenset(value)
+
+
 def _parse_public_signals(
     value: object,
     strength_ranges: Mapping[str, tuple[int | None, int | None] | None],
@@ -2322,6 +2351,9 @@ def _parse_public_signals(
         "establishes_one_round_force",
         "uncontested_continuation",
         "continuation_responder_passed",
+        "add_tags",
+        "remove_tags",
+        "on_opening",
     }
     for index, signal in enumerate(value):
         if not isinstance(signal, dict):
@@ -2374,6 +2406,14 @@ def _parse_public_signals(
                     f"Public signal {index} call_above must be a contract bid."
                 )
             call_above = parsed_call
+        on_opening = signal.get("on_opening", False)
+        if not isinstance(on_opening, bool):
+            raise ValueError(f"Public signal {index} on_opening must be a boolean.")
+        if on_opening and (
+            after_opening_calls or opening_call is not None
+            or unpassed_responder is not None or not isinstance(call, Bid)
+        ):
+            raise ValueError(f"Public signal {index} on_opening requires a bid and empty after_opening_calls.")
         establishes_fit: Denomination | None = None
         if "establishes_fit" in signal:
             raw_fit = signal["establishes_fit"]
@@ -2424,6 +2464,10 @@ def _parse_public_signals(
         establishes_one_round_force = signal.get("establishes_one_round_force", False)
         if not isinstance(establishes_one_round_force, bool):
             raise ValueError(f"Public signal {index} establishes_one_round_force must be a boolean.")
+        add_tags = _parse_tags(signal["add_tags"], f"Public signal {index} add_tags") if "add_tags" in signal else frozenset()
+        remove_tags = _parse_tags(signal["remove_tags"], f"Public signal {index} remove_tags") if "remove_tags" in signal else frozenset()
+        if add_tags & remove_tags:
+            raise ValueError(f"Public signal {index} cannot add and remove the same tag.")
         uncontested_continuation = signal.get("uncontested_continuation", False)
         continuation_responder_passed = signal.get("continuation_responder_passed", False)
         if not isinstance(uncontested_continuation, bool) or not isinstance(continuation_responder_passed, bool):
@@ -2485,6 +2529,8 @@ def _parse_public_signals(
             and sets_auction_strength is None
             and not establishes_invitation
             and not establishes_one_round_force
+            and not add_tags
+            and not remove_tags
             and not uncontested_continuation
             and min_hcp is None
             and max_hcp is None
@@ -2519,6 +2565,9 @@ def _parse_public_signals(
                 establishes_one_round_force,
                 uncontested_continuation,
                 continuation_responder_passed,
+                add_tags,
+                remove_tags,
+                on_opening,
             )
         )
     return tuple(signals)
@@ -2565,6 +2614,7 @@ def _parse_condition(
         "auction_strength",
         "game_force",
         "invitation",
+        "tags",
     }
     unknown = set(value) - allowed
     if unknown:
@@ -2766,6 +2816,16 @@ def _parse_condition(
     invitation = value.get("invitation")
     if invitation is not None and not isinstance(invitation, bool):
         raise ValueError(f"Module rule {index} invitation must be a boolean.")
+    required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
+    if "tags" in value:
+        raw_tags = value["tags"]
+        roles = {"self", "partner", "left_opponent", "right_opponent"}
+        if not isinstance(raw_tags, dict) or not raw_tags or set(raw_tags) - roles:
+            raise ValueError(f"Module rule {index} tags must map seat roles to tag arrays.")
+        required_tags = tuple(
+            (role, _parse_tags(tags, f"Module rule {index} tags.{role}"))
+            for role, tags in raw_tags.items()
+        )
     if suit_overcall_tiers and not nonjump_new_suit_overcall:
         raise ValueError(
             f"Module rule {index} suit_overcall_tiers require "
@@ -2844,6 +2904,7 @@ def _parse_condition(
         unpassed_responder=unpassed_responder,
         auction_strength=auction_strength,
         invitation=invitation,
+        required_tags=required_tags,
         **suit_length_values,
     )
 
@@ -3419,6 +3480,7 @@ class AuctionStateGenerator:
         self._invitation_active = False
         self._pass_blast_invitation_seat: Seat | None = None
         self._one_round_force_targets: set[Seat] = set()
+        self._public_tags: dict[Seat, set[str]] = {seat: set() for seat in Seat}
         self._processed_calls = 0
 
         if initial_context is None:
@@ -3489,6 +3551,7 @@ class AuctionStateGenerator:
                 before_call.invitation
                 and self._pass_blast_invitation_seat is before_call.seat.next.next
             ),
+            public_tags={seat: frozenset(tags) for seat, tags in self._public_tags.items()},
         )
         continuation = _uncontested_continuation_context(before_call, self.modules)
         if not _is_forced_passed_continuation(before_call, continuation):
@@ -3579,6 +3642,8 @@ class AuctionStateGenerator:
             self._public_fit_updates[partnership][entry.call.denomination] = (
                 PublicFitState.FIT_ESTABLISHED
             )
+        added_tags: set[str] = set()
+        removed_tags: set[str] = set()
         for module in self.modules:
             if (
                 not module.public_signals
@@ -3608,6 +3673,13 @@ class AuctionStateGenerator:
                     self._invitation_active = True
                 if signal.establishes_one_round_force:
                     self._one_round_force_targets.add(entry.seat.next.next)
+                added_tags.update(signal.add_tags)
+                removed_tags.update(signal.remove_tags)
+
+        if added_tags & removed_tags:
+            raise RuntimeError(f"Auction call {entry.call!s} both adds and removes a public tag.")
+        self._public_tags[entry.seat].difference_update(removed_tags)
+        self._public_tags[entry.seat].update(added_tags)
 
         if (
             isinstance(entry.call, Bid)
@@ -3647,6 +3719,7 @@ class AuctionStateGenerator:
                 and self._pass_blast_invitation_seat is result.seat.next.next
             ),
             one_round_forcing=context.one_round_forcing or context.seat in self._one_round_force_targets,
+            public_tags={seat: frozenset(tags) for seat, tags in self._public_tags.items()},
         )
 
 
@@ -3739,6 +3812,12 @@ def _public_signal_matches(
         None,
     )
     if opening_index is None:
+        return (
+            signal.on_opening
+            and observed_call == signal.call
+            and isinstance(observed_call, Bid)
+        )
+    if signal.on_opening:
         return False
     if (
         signal.unpassed_responder is not None
@@ -4379,7 +4458,7 @@ def _earlier_auction_logic(
         if not _matches_module_opening(module_context, module):
             continue
         if any(
-            _public_signal_matches(
+            _signal_defines_auction_logic(signal) and _public_signal_matches(
                 module_context, signal.call or Bid(7, Denomination.NOTRUMP), signal,
             )
             for signal in module.public_signals
@@ -4396,6 +4475,20 @@ def _earlier_auction_logic(
                 continue
             return True
     return False
+
+
+def _signal_defines_auction_logic(signal: PublicAuctionSignal) -> bool:
+    return bool(
+        signal.establishes_fit is not None
+        or signal.rejects_fit is not None
+        or signal.sets_auction_strength is not None
+        or signal.establishes_invitation
+        or signal.min_hcp is not None
+        or signal.max_hcp is not None
+        or signal.suit_lengths
+        or signal.establishes_one_round_force
+        or signal.uncontested_continuation
+    )
 
 
 def _pass_blast_priority_modules(
@@ -4447,7 +4540,11 @@ def _earlier_call_possible(
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
             continue
-        if any(_public_signal_matches(module_context, call, signal) for signal in module.public_signals):
+        if any(
+            _signal_defines_auction_logic(signal)
+            and _public_signal_matches(module_context, call, signal)
+            for signal in module.public_signals
+        ):
             return True
         for rule in module.rules:
             if not rule.condition.matches_public_context(module_context):

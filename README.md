@@ -698,6 +698,17 @@ responder bids and continuations this way. Signals with suit-length
 constraints also advertise those lengths. A signal
 can set `dealer_constraint_only = true` when its hand constraints supplement
 another module's call selection rather than selecting the call itself. The
+Public signals may use `add_tags` and `remove_tags` arrays to update the
+caller's public tags. Tags remain until explicitly removed. Rules can require
+tags with `when = { tags = { partner = ["limited_hand"] } }`; supported seat
+roles are `self`, `partner`, `left_opponent`, and `right_opponent`. Code can
+check any seat using `DecisionContext.has_tag(seat, tag)`.
+Signals for an opening use `on_opening = true` and `after_opening_calls = []`.
+The standard openings module tags its 1NT and 2NT openings, and 1m-1M and
+1M-1X tag their limited major raises, with `limited_hand`; it is not inferred
+automatically from an HCP bound. Existing generic
+continuation scopes have not yet been migrated to this tag.
+The
 reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a

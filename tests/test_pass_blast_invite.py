@@ -22,6 +22,8 @@ from bridge_sim.systems import (
     SuitFitAssessment,
     SuitLengthRange,
     _context_with_public_signals,
+    _parse_condition,
+    _parse_public_signals,
     load_module,
     load_system,
 )
@@ -308,11 +310,13 @@ class PassBlastInviteTests(unittest.TestCase):
         initial = context(calls, (2, 4, 4, 3))
         state = _context_with_public_signals(initial, system.modules, P)
         self.assertEqual(state.partner_hcp_range, (7, 14))
+        self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
         self.assertEqual(state.fit_states[S].partner_length.maximum, 4)
         self.assertIs(state.fit_states[S].private, PrivateFitState.NO_FIT)
         opening = _context_with_public_signals(
             context((bid("1C"), P), (3, 3, 4, 3)), system.modules, P,
         )
+        self.assertFalse(opening.has_tag(opening.seat.next.next, "limited_hand"))
         self.assertGreaterEqual(opening.fit_states[S].partner_length.maximum, 5)
         minimum_opener = HandProfile(7, (0, 3, 0, 10))
         self.assertEqual(system.choose_call(replace(
@@ -324,6 +328,70 @@ class PassBlastInviteTests(unittest.TestCase):
         self.assertEqual(system.choose_call(replace(
             initial, pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
         )), bid("2NT"))
+
+    def test_limited_tag_is_public_seat_specific_and_not_inferred_from_hcp(self) -> None:
+        module = load_module(ROOT / "systems/modules/1m-1M.toml")
+        calls = (bid("1D"), P, bid("1H"), P, bid("2H"), P)
+        initial = context(calls)
+        tagged = _context_with_public_signals(initial, (module,), P)
+        self.assertTrue(tagged.has_tag(tagged.seat.next.next, "limited_hand"))
+        self.assertEqual(tagged.partner_hcp_range, (0, 37))
+        condition = RuleCondition(required_tags=(("partner", frozenset({"limited_hand"})),))
+        self.assertTrue(condition.matches_public_context(tagged))
+
+        other_side = _context_with_public_signals(context(calls + (P,)), (module,), P)
+        self.assertFalse(other_side.has_tag(other_side.seat.next.next, "limited_hand"))
+        self.assertTrue(other_side.has_tag(Seat.NORTH, "limited_hand"))
+        without_tag = _context_with_public_signals(initial, (), P)
+        self.assertFalse(without_tag.has_tag(without_tag.seat.next.next, "limited_hand"))
+        self.assertFalse(condition.matches_public_context(
+            replace(without_tag, partner_hcp_range=(12, 14)),
+        ))
+
+    def test_multiple_public_tags_are_replayed_and_removed_per_seat(self) -> None:
+        signals = _parse_public_signals([
+            {"after_opening_calls": ["PASS"], "call": "1D", "add_tags": ["alpha", "beta"]},
+            {"after_opening_calls": ["PASS", "1D", "PASS"], "call": "1H", "add_tags": ["gamma"]},
+            {"after_opening_calls": ["PASS", "1D", "PASS", "1H", "PASS"],
+             "call": "2H", "remove_tags": ["alpha"]},
+        ], {})
+        module = BiddingModule("tags", "1", "tags", (), public_signals=signals)
+        calls = (bid("1C"), P, bid("1D"), P, bid("1H"), P, bid("2H"), P)
+        state = _context_with_public_signals(context(calls), (module,), P)
+        self.assertEqual(state.public_tags[Seat.SOUTH], frozenset({"beta"}))
+        self.assertEqual(state.public_tags[Seat.NORTH], frozenset({"gamma"}))
+        condition = _parse_condition(
+            {"tags": {"self": ["gamma"], "partner": ["beta"]}}, 0, {},
+        )
+        self.assertTrue(condition.matches_public_context(state))
+        self.assertFalse(_parse_condition(
+            {"tags": {"partner": ["alpha"]}}, 0, {},
+        ).matches_public_context(state))
+        with self.assertRaises(ValueError):
+            _parse_condition({"tags": {"partner": ["beta", "beta"]}}, 0, {})
+        with self.assertRaises(ValueError):
+            _parse_public_signals([
+                {"after_opening_calls": ["PASS"], "call": "1D",
+                 "add_tags": ["alpha"], "remove_tags": ["alpha"]},
+            ], {})
+
+    def test_opening_tag_is_available_after_passed_hand(self) -> None:
+        for calls in ((bid("1NT"), P), (P, bid("1NT"), P)):
+            with self.subTest(calls=calls):
+                state = _context_with_public_signals(context(calls), (self.openings,), P)
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_tag_only_signal_does_not_claim_auction(self) -> None:
+        signals = _parse_public_signals([
+            {"after_opening_calls": ["PASS"], "call": "2D", "add_tags": ["example"]},
+        ], {})
+        metadata = BiddingModule("metadata", "1", "metadata", (), public_signals=signals)
+        system = CompositeBiddingSystem("test", "1", "test", (metadata, self.module), P)
+        decision = system.choose_call(replace(
+            context((bid("1D"), P)),
+            pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
+        ))
+        self.assertEqual(decision, bid("2NT"))
 
     def test_two_notrump_invitation_after_limited_raise(self) -> None:
         for system_name, expected in (
