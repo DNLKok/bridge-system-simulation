@@ -117,6 +117,10 @@ suffix as well.
 Public signals may use `establishes_one_round_force = true`: partner must act
 once unless an opponent intervenes first. If no continuation is configured,
 the system reports an error instead of passing.
+An opening-double-response signal may set `uncontested_continuation = true`
+to reuse the composing system's uncontested continuations after that response.
+`continuation_responder_passed = true` additionally uses the passed-responder
+continuations without changing the actual auction.
 For example, a module activated by 2C can reuse 2NT responses after
 2C-2D-2NT with:
 
@@ -559,9 +563,18 @@ shows 10+ HCP rather than the uncontested Maas range of 10-14 HCP and may
 include a shortage with four-card support. Maas's existing opener public
 meanings and simulation thresholds are unchanged. In particular, its public
 12-HCP 3M and 13-HCP 3D descriptions can differ from opener's actual HCP,
-because opener chooses them by simulation. The 1C and 1D submodules remain
-inactive. The parent module is not yet included in the standard or Dutch
-Doubleton systems.
+because opener chooses them by simulation.
+After 1D is doubled, 11+ HCP with 4424 minus one card redoubles first. Otherwise
+1M takes priority, followed by diamond raises: 2NT with 0-5 and four diamonds,
+2D with 5-9 and three diamonds, and 3D with 10-11 and three diamonds. Next,
+2C shows 10+ and five clubs; otherwise 6-11 bids 1NT, 12+ redoubles, and 0-5
+passes. The 1M and 1NT continuations reuse the composing system's uncontested
+logic. The 2C response is a one-round force and uses passed-hand 1D-2C
+continuations: a minimum opener rebids 2D instead of passing. In the original
+minimum six-diamond comparison, replacing pass by 2D leaves just one distinct
+candidate. An opponent's intervention cancels the force. The 1C submodule
+remains inactive. The parent module is not yet included in the standard or
+Dutch Doubleton systems.
 The [standard openings module](systems/modules/standard-openings.toml) opens
 with at least 12 HCP or when HCP plus the lengths of the two longest suits
 total at least 20. The `min_rule_of_20` condition applies this same 12-HCP

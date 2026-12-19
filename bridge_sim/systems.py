@@ -106,6 +106,7 @@ class DecisionContext:
         | None
     ) = None
     one_round_forcing: bool = False
+    responder_unpassed_override: bool | None = None
 
     def __post_init__(self) -> None:
         for name, bounds in (
@@ -154,6 +155,8 @@ class PublicAuctionSignal:
     ] = ()
     dealer_constraint_only: bool = False
     establishes_one_round_force: bool = False
+    uncontested_continuation: bool = False
+    continuation_responder_passed: bool = False
 
 
 @dataclass(frozen=True)
@@ -1359,6 +1362,17 @@ class CompositeBiddingSystem:
     ) -> Call | OutOfBookDecision:
         if context.one_round_forcing:
             context = replace(context, legal_calls=context.legal_calls - {PassCall.PASS})
+        continuation = _uncontested_continuation_context(context, self.modules)
+        if _is_forced_passed_continuation(context, continuation):
+            for module in self.modules:
+                if not any(signal.continuation_responder_passed for signal in module.public_signals):
+                    continue
+                decision = module.choose(context)
+                if decision is not None:
+                    if decision.call not in context.legal_calls:
+                        raise RuntimeError(f"Module {module.module_id!r} selected illegal call {decision.call!s}.")
+                    return decision.call
+        context = continuation
         modules = _pass_blast_priority_modules(context, self.modules)
         for index, module in enumerate(modules):
             if any(rule.pass_blast_invite for rule in module.rules) and (
@@ -2222,6 +2236,8 @@ def _parse_public_signals(
         "establishes_game_force",
         "establishes_invitation",
         "establishes_one_round_force",
+        "uncontested_continuation",
+        "continuation_responder_passed",
     }
     for index, signal in enumerate(value):
         if not isinstance(signal, dict):
@@ -2324,6 +2340,17 @@ def _parse_public_signals(
         establishes_one_round_force = signal.get("establishes_one_round_force", False)
         if not isinstance(establishes_one_round_force, bool):
             raise ValueError(f"Public signal {index} establishes_one_round_force must be a boolean.")
+        uncontested_continuation = signal.get("uncontested_continuation", False)
+        continuation_responder_passed = signal.get("continuation_responder_passed", False)
+        if not isinstance(uncontested_continuation, bool) or not isinstance(continuation_responder_passed, bool):
+            raise ValueError(f"Public signal {index} continuation flags must be booleans.")
+        if uncontested_continuation and (
+            opening_call is None or after_opening_calls != (DoubleCall.DOUBLE,)
+            or not isinstance(call, Bid)
+        ):
+            raise ValueError(f"Public signal {index} continuation requires an opening, double, and bid.")
+        if continuation_responder_passed and not uncontested_continuation:
+            raise ValueError(f"Public signal {index} passed continuation requires an uncontested continuation.")
         min_hcp, max_hcp = _parse_hcp_range(
             signal.get("min_hcp"),
             signal.get("max_hcp"),
@@ -2363,6 +2390,7 @@ def _parse_public_signals(
             and sets_auction_strength is None
             and not establishes_invitation
             and not establishes_one_round_force
+            and not uncontested_continuation
             and min_hcp is None
             and max_hcp is None
             and not suit_lengths
@@ -2394,6 +2422,8 @@ def _parse_public_signals(
                 suit_lengths,
                 dealer_constraint_only,
                 establishes_one_round_force,
+                uncontested_continuation,
+                continuation_responder_passed,
             )
         )
     return tuple(signals)
@@ -3194,6 +3224,59 @@ def _matches_module_opening(
     )
 
 
+def _uncontested_continuation_context(
+    context: DecisionContext, modules: Sequence[BiddingModule],
+) -> DecisionContext:
+    opening_index = next(
+        (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+        None,
+    )
+    if opening_index is None or len(context.auction) < opening_index + 3:
+        return context
+    opening, interference, response = context.auction[opening_index:opening_index + 3]
+    if (
+        interference.call is not DoubleCall.DOUBLE
+        or not _same_partnership(context.seat, opening.seat)
+    ):
+        return context
+    before_response = replace(
+        context, seat=response.seat, auction=context.auction[:opening_index + 2],
+    )
+    for module in modules:
+        if not _matches_module_opening(before_response, module):
+            continue
+        for signal in module.public_signals:
+            if signal.uncontested_continuation and _public_signal_matches(
+                before_response, response.call, signal,
+            ):
+                # Only the bidding context is remapped; the real auction stays intact.
+                entries = list(context.auction)
+                entries[opening_index + 1] = replace(interference, call=PassCall.PASS)
+                return replace(
+                    context, auction=tuple(entries),
+                    responder_unpassed_override=(
+                        False if signal.continuation_responder_passed
+                        else context.responder_unpassed_override
+                    ),
+                )
+    return context
+
+
+def _is_forced_passed_continuation(
+    context: DecisionContext, continuation: DecisionContext,
+) -> bool:
+    opening_index = next(
+        (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+        None,
+    )
+    return (
+        opening_index is not None
+        and len(context.auction) == opening_index + 4
+        and context.auction[-1].call is PassCall.PASS
+        and continuation.responder_unpassed_override is False
+    )
+
+
 def _context_with_public_signals(
     context: DecisionContext,
     modules: Sequence[BiddingModule],
@@ -3308,6 +3391,9 @@ class AuctionStateGenerator:
                 and self._pass_blast_invitation_seat is before_call.seat.next.next
             ),
         )
+        continuation = _uncontested_continuation_context(before_call, self.modules)
+        if not _is_forced_passed_continuation(before_call, continuation):
+            before_call = continuation
         if self._track_hcp:
             inferred_hcp = _infer_public_hcp_range(
                 before_call, self.modules, entry.call, self._fallback,
@@ -4761,6 +4847,8 @@ def _is_unpassed_responder(
     context: DecisionContext,
     opening_index: int | None = None,
 ) -> bool:
+    if context.responder_unpassed_override is not None:
+        return context.responder_unpassed_override
     if opening_index is None:
         opening_index = next(
             (
@@ -4894,8 +4982,30 @@ def _dealer_call_condition(
 ) -> DealerCallCondition:
     if context.one_round_forcing and observed_call is PassCall.PASS:
         raise ValueError("A pass contradicts the one-round forcing bid.")
-    modules = _pass_blast_priority_modules(context, modules)
     expressions: list[str] = []
+    continuation = _uncontested_continuation_context(context, modules)
+    if _is_forced_passed_continuation(context, continuation):
+        for module in modules:
+            module_context = module._context_for_activation(context)
+            if not _matches_module_opening(module_context, module):
+                continue
+            constraint = _public_signal_dealer_condition(
+                tuple(signal for signal in module.public_signals if signal.dealer_constraint_only),
+                module_context, observed_call,
+            )
+            if constraint is not None:
+                expressions.extend(constraint.expressions)
+        for module in modules:
+            if not any(signal.continuation_responder_passed for signal in module.public_signals):
+                continue
+            condition = module.dealer_call_condition(context, observed_call)
+            expressions.extend(condition.expressions)
+            if condition.impossible:
+                raise ValueError(f"Call {observed_call!s} is inconsistent with the {system_name!r} system.")
+            if condition.selects_call:
+                return DealerCallCondition(tuple(expressions), selects_call=True)
+    context = continuation
+    modules = _pass_blast_priority_modules(context, modules)
     for module in modules:
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):

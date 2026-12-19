@@ -1,10 +1,12 @@
 import unittest
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction import _legal_calls
-from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat
+from bridge_sim.auction_assistant import generate_dealer_script
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
@@ -14,6 +16,7 @@ from bridge_sim.systems import (
     PublicFitState,
     _context_with_public_signals,
     load_module,
+    load_system,
 )
 
 
@@ -324,7 +327,7 @@ class RespondingAfterDoubleTests(unittest.TestCase):
                     self.assertGreaterEqual(state.fit_states[suit].partner_length.minimum, minimum)
 
     def test_other_auctions_do_not_select_a_response(self) -> None:
-        for opening in ("1C", "1D"):
+        for opening in ("1C",):
             self.assertIsNone(self.module.choose(response_context(opening, 13, (4, 3, 3, 3))))
         initial = response_context("1H", 13, (4, 3, 3, 3))
         for call in (PassCall.PASS, bid("1S")):
@@ -351,6 +354,239 @@ class RespondingAfterDoubleTests(unittest.TestCase):
         self.assertIsNotNone(decision)
         assert decision is not None
         self.assertEqual(decision.call, bid("3H"))
+
+
+class RespondingAfterDiamondDoubleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        base = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.system = replace(base, modules=(*base.modules, cls.module))
+        cls.base = base
+
+    def test_initial_responses_and_priorities(self) -> None:
+        cases = (
+            (11, (3, 4, 2, 4), RedoubleCall.REDOUBLE),
+            (11, (4, 3, 2, 4), RedoubleCall.REDOUBLE),
+            (11, (4, 4, 1, 4), RedoubleCall.REDOUBLE),
+            (11, (4, 4, 2, 3), RedoubleCall.REDOUBLE),
+            (10, (4, 4, 2, 3), bid("1H")),
+            (6, (6, 2, 2, 3), bid("1S")),
+            (8, (2, 6, 3, 2), bid("1H")),
+            (12, (5, 5, 2, 1), bid("1S")),
+            (5, (2, 2, 4, 5), bid("2NT")),
+            (5, (3, 3, 3, 4), bid("2D")),
+            (9, (3, 2, 3, 5), bid("2D")),
+            (10, (3, 2, 3, 5), bid("3D")),
+            (11, (3, 3, 4, 3), bid("3D")),
+            (10, (3, 3, 2, 5), bid("2C")),
+            (8, (3, 3, 2, 5), bid("1NT")),
+            (12, (3, 3, 4, 3), RedoubleCall.REDOUBLE),
+            (4, (3, 3, 3, 4), PassCall.PASS),
+        )
+        for hcp, shape, expected in cases:
+            with self.subTest(hcp=hcp, shape=shape):
+                result = self.module.choose(response_context("1D", hcp, shape))
+                self.assertIsNotNone(result)
+                assert result is not None
+                self.assertEqual(result.call, expected)
+
+    def test_every_shape_and_strength_has_a_response(self) -> None:
+        for hcp in range(38):
+            for spades in range(14):
+                for hearts in range(14 - spades):
+                    for diamonds in range(14 - spades - hearts):
+                        shape = (spades, hearts, diamonds, 13 - spades - hearts - diamonds)
+                        context = response_context("1D", hcp, shape)
+                        decision = self.module.choose(context)
+                        self.assertIsNotNone(decision, (hcp, shape))
+                        assert decision is not None
+                        self.assertIn(decision.call, context.legal_calls)
+
+    @staticmethod
+    def auction_context(calls: tuple[Call, ...], hand: HandProfile) -> DecisionContext:
+        auction = tuple(AuctionEntry(tuple(Seat)[index % 4], call)
+                        for index, call in enumerate(calls))
+        seat = tuple(Seat)[len(calls) % 4]
+        standing = next(entry for entry in reversed(auction) if isinstance(entry.call, Bid))
+        assert isinstance(standing.call, Bid)
+        return DecisionContext(
+            hand=hand, auction=auction,
+            legal_calls=_legal_calls(standing.call, standing.seat, 1, seat),
+            seat=seat, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+            simulation_evaluator=lambda candidates: candidates[0],
+            opposite_hcp_simulation_evaluator=lambda candidates, _bounds: candidates[0],
+            xynt_major_evaluator=lambda _partscore, _game, _bounds: (False, False),
+        )
+
+    def test_uncontested_continuations_are_reused(self) -> None:
+        cases = (
+            ((bid("1H"), PassCall.PASS), HandProfile(13, (2, 3, 5, 3))),
+            ((bid("1S"), PassCall.PASS), HandProfile(17, (1, 4, 4, 4))),
+            ((bid("1NT"), PassCall.PASS), HandProfile(13, (2, 3, 5, 3))),
+            ((bid("1NT"), PassCall.PASS, bid("2C"), PassCall.PASS), HandProfile(8, (3, 3, 4, 3))),
+            ((bid("1H"), PassCall.PASS, bid("1NT"), PassCall.PASS), HandProfile(7, (2, 5, 3, 3))),
+        )
+        for suffix, hand in cases:
+            quiet = self.auction_context((bid("1D"), PassCall.PASS, *suffix), hand)
+            doubled = self.auction_context((bid("1D"), DoubleCall.DOUBLE, *suffix), hand)
+            with self.subTest(suffix=suffix, hand=hand):
+                self.assertEqual(self.system.choose_call(doubled), self.base.choose_call(quiet))
+                actual = _context_with_public_signals(doubled, self.system.modules)
+                expected = _context_with_public_signals(quiet, self.base.modules)
+                self.assertEqual(actual.auction_strength, expected.auction_strength)
+                self.assertEqual(actual.fit_states, expected.fit_states)
+                selected = self.base.choose_call(quiet)
+                if isinstance(selected, (Bid, PassCall, DoubleCall, RedoubleCall)):
+                    self.assertEqual(
+                        self.system.dealer_call_condition(doubled, selected),
+                        self.base.dealer_call_condition(quiet, selected),
+                    )
+
+    def test_forcing_clubs_uses_passed_hand_continuations(self) -> None:
+        calls = (bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS)
+        for hand, expected in (
+            (HandProfile(12, (3, 3, 4, 3)), "2D"),
+            (HandProfile(13, (2, 2, 6, 3)), "2D"),
+            (HandProfile(14, (2, 4, 4, 3)), "2H"),
+            (HandProfile(14, (4, 2, 4, 3)), "2S"),
+            (HandProfile(14, (3, 3, 4, 3)), "2NT"),
+        ):
+            context = self.auction_context(calls, hand)
+            with self.subTest(hand=hand):
+                self.assertEqual(self.system.choose_call(context), bid(expected))
+                with self.assertRaisesRegex(ValueError, "pass contradicts"):
+                    self.system.dealer_call_condition(context, PassCall.PASS)
+        context = self.auction_context(
+            (*calls, bid("2D"), PassCall.PASS),
+            HandProfile(12, (3, 3, 2, 5)),
+        )
+        self.assertIs(self.system.choose_call(context), PassCall.PASS)
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+        self.assertFalse(state.one_round_forcing)
+
+    def test_strong_club_continuation_signals_and_interference(self) -> None:
+        for rebid, suit in (("2H", Denomination.HEARTS), ("2S", Denomination.SPADES)):
+            context = self.auction_context(
+                (bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS,
+                 bid(rebid), PassCall.PASS),
+                HandProfile(12, (3, 3, 2, 5)),
+            )
+            state = _context_with_public_signals(context, self.system.modules)
+            with self.subTest(rebid=rebid):
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertGreaterEqual(state.fit_states[suit].partner_length.minimum, 4)
+                assert state.partner_hcp_range is not None
+                self.assertGreaterEqual(state.partner_hcp_range[0], 14)
+        for interference in (DoubleCall.DOUBLE, bid("2H")):
+            context = self.auction_context(
+                (bid("1D"), DoubleCall.DOUBLE, bid("2C"), interference),
+                HandProfile(12, (3, 3, 4, 3)),
+            )
+            with self.subTest(interference=interference):
+                self.assertFalse(_context_with_public_signals(
+                    context, self.system.modules,
+                ).one_round_forcing)
+
+    def test_strong_club_continuations_match_passed_responder(self) -> None:
+        for rebid in ("2H", "2S", "2NT", "3C"):
+            doubled = self.auction_context(
+                (bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS,
+                 bid(rebid), PassCall.PASS),
+                HandProfile(11, (3, 3, 2, 5)),
+            )
+            quiet = self.auction_context(
+                (PassCall.PASS, PassCall.PASS, bid("1D"), PassCall.PASS,
+                 bid("2C"), PassCall.PASS, bid(rebid), PassCall.PASS),
+                doubled.hand,
+            )
+            with self.subTest(rebid=rebid):
+                self.assertEqual(self.system.choose_call(doubled), self.base.choose_call(quiet))
+                actual = _context_with_public_signals(doubled, self.system.modules)
+                expected = _context_with_public_signals(quiet, self.base.modules)
+                self.assertEqual(actual.auction_strength, expected.auction_strength)
+
+    def test_forced_diamond_rebid_dealer_does_not_require_six_diamonds(self) -> None:
+        auction = tuple(
+            AuctionEntry(tuple(Seat)[index % 4], call)
+            for index, call in enumerate((
+                bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS,
+                bid("2D"), PassCall.PASS,
+            ))
+        )
+        script = generate_dealer_script(
+            perspective=Seat.SOUTH,
+            hand=CardHand(("A2", "KQ", "32", "AKQT987")),
+            auction=auction, partner_system=self.system,
+            opponent_system=load_system(ROOT / "systems/always-pass.toml"),
+            dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+            unconstrained_entries=(1,), generate=1000,
+        ).replace(
+            "vulnerable none",
+            "vulnerable none\npredeal north SKQ, HA54, DQJT98, C432",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "diamond-rebid.dealer"
+            path.write_text(script, encoding="utf-8")
+            self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+
+    def test_strong_club_rebid_dealer_respects_hearts_priority(self) -> None:
+        context = self.auction_context(
+            (bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS),
+            HandProfile(17, (4, 2, 5, 2)),
+        )
+        condition = self.system.dealer_call_condition(context, bid("2S"))
+        for cards, expected in (
+            ("SKQJ9, HA5, DAKT98, C32", True),
+            ("SAKQJ, HAKQJ, D9876, C2", False),
+        ):
+            script = _conditional_dealer_script(
+                Seat.NORTH, Vulnerability.NONE, condition.expressions,
+            ).replace("generate 100000000", "generate 1000").replace(
+                "vulnerable none", f"vulnerable none\npredeal north {cards}",
+            )
+            with self.subTest(cards=cards), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "strong-rebid.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_incremental_replay_preserves_continuation_state(self) -> None:
+        for response, rebid in (("1H", "1NT"), ("1NT", "2C"), ("2C", "2D")):
+            calls = (bid("1D"), DoubleCall.DOUBLE, bid(response), PassCall.PASS,
+                     bid(rebid), PassCall.PASS)
+            generator = AuctionStateGenerator(self.system.modules, fallback=self.system.fallback)
+            for index, call in enumerate(calls):
+                if index == 0:
+                    before = DecisionContext(
+                        hand=HandProfile(12, (3, 3, 4, 3)), auction=(),
+                        legal_calls=frozenset({bid("1D")}), seat=Seat.NORTH,
+                        dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                    )
+                else:
+                    before = self.auction_context(calls[:index], HandProfile(12, (3, 3, 4, 3)))
+                generator.advance(AuctionEntry(before.seat, call), before)
+            current = self.auction_context(calls, HandProfile(12, (3, 3, 4, 3)))
+            incremental = generator.context_for(current)
+            replayed = _context_with_public_signals(
+                current, self.system.modules, self.system.fallback,
+            )
+            with self.subTest(response=response):
+                self.assertEqual(incremental.fit_states, replayed.fit_states)
+                self.assertEqual(incremental.auction_strength, replayed.auction_strength)
+                self.assertEqual(incremental.partner_hcp_range, replayed.partner_hcp_range)
+                self.assertEqual(incremental.one_round_forcing, replayed.one_round_forcing)
+
+    def test_actual_double_is_not_ignored_for_opponents(self) -> None:
+        context = self.auction_context(
+            (bid("1D"), DoubleCall.DOUBLE, bid("1H")), HandProfile(8, (4, 2, 3, 4)),
+        )
+        state = _context_with_public_signals(context, self.system.modules)
+        self.assertFalse(state.one_round_forcing)
 
 
 if __name__ == "__main__":
