@@ -4,6 +4,18 @@ id = "pass-blast-invite"
 version = "1.0.0"
 name = "Pass, blast or invite"
 
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H", "PASS", "1S", "PASS"]
+call = "2H"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS", "2H", "PASS"]
+call = "2S"
+add_tags = ["limited_hand"]
+
 [[rules]]
 id = "pass-blast-or-invite"
 pass_blast_invite = true

@@ -148,7 +148,6 @@ class OneMinorOneMajorTests(unittest.TestCase):
             (9, (2, 6, 3, 2), "2H", (4, 2, 5, 2), ("PASS", "4H")),
             (10, (2, 5, 3, 3), "3D", (4, 2, 5, 2), ("PASS", "5D", "3NT")),
             (10, (3, 5, 2, 3), "2NT", (4, 2, 5, 2), ("PASS", "3NT")),
-            (8, (2, 5, 3, 3), "2D", (4, 2, 5, 2), ("PASS", "5D", "3NT")),
             (8, (3, 5, 2, 3), "1NT", (4, 2, 5, 2), ("PASS", "3NT")),
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):

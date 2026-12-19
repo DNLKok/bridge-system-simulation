@@ -266,7 +266,9 @@ with 12 HCP and maximum with 13-14. Both adaptations use the same generic
 invitation handling as a 1NT opening, subject to the same higher-priority
 limited-hand simulations. Later game-forcing continuations use generic logic.
 The [Dutch Doubleton system](systems/dutch-doubleton.toml)
-combines these responses with the standard 2/1 GF system's other modules.
+combines these responses with the standard 2/1 GF system's other modules,
+traditional preempts, overcalls and takeout doubles, strong 2C, and the
+1NT and 2NT response systems.
 After a passed responder's 1D-2C, opener with at most 13 HCP passes with at
 most five diamonds; with six or more, opener simulates pass versus 2D. Over
 2D, responder simulates pass versus 3C using opener's maximum 13 HCP and six
@@ -697,7 +699,25 @@ game-no-longer-possible state. The 1NT module marks its specified
 responder bids and continuations this way. Signals with suit-length
 constraints also advertise those lengths. A signal
 can set `dealer_constraint_only = true` when its hand constraints supplement
-another module's call selection rather than selecting the call itself. The
+another module's call selection rather than selecting the call itself.
+Public signals may use `add_tags` and `remove_tags` arrays to update the
+caller's public tags. Tags remain until explicitly removed. Rules can require
+tags with `when = { tags = { partner = ["limited_hand"] } }`; supported seat
+roles are `self`, `partner`, `left_opponent`, and `right_opponent`. Code can
+check any seat using `DecisionContext.has_tag(seat, tag)`.
+Signals for an opening use `on_opening = true` and `after_opening_calls = []`.
+The standard openings module tags its 1NT and 2NT openings, and 1m-1M and
+1M-1X tag their limited major raises, with `limited_hand`. Stayman, Jacoby,
+XYNT, and the lower-ranking two-level suit continuations also tag their
+explicitly limited invitations. The tag is not inferred from an HCP bound or
+an invitation alone, except that a non-opening bid with an unambiguous
+two-value HCP range also adds `limited_hand`. This automatic rule excludes
+game-forcing auctions and opener's 2NT rebid after a 2C opening; existing
+explicit opening tags remain in effect. Replay considers all possible
+call-producing modules, including private simulations, and does not add the
+automatic tag when a fallback or competing meaning permits a wider range.
+Explicit tags likewise require unambiguous public meanings.
+The
 reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a
@@ -722,26 +742,81 @@ no higher-priority response applies.
 The reusable
 [respond-to-invitational-only module](systems/modules/respond-to-invitational-only.toml)
 simulates pass and the game options when partner shows exactly invitational
-values. It uses the current hand's private fit assessment: only the game in a
+values. In the standard 2/1 GF and Dutch Doubleton systems, it is enabled by
+the public invitation rather than an auction list, including competitive
+auctions. Specific continuations retain priority, and the pass/blast 2NT
+invitation retains its own response. The generic response uses the current
+hand's private fit assessment: only the game in a
 known major fit; for a known minor fit it also considers 3NT; and without a fit
 it considers pass or 3NT. A public fit is established when the partnership's
 announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
+The same generic response handles 1NT–2NT and 1NT–3D invitations, including
+after a 1NT overcall; the former no longer uses fixed opener HCP thresholds.
 In the standard 2/1 GF system, it also handles opener's rebid after
-1D-2H/2S/3C/3D, 1H-2H/2S/3C/3D/3H and
+1D-3C/3D, 1H-2H/3C/3D/3H and
 1S-2S/3C/3D/3H/3S. This simulation does not change the responses'
 meanings; some are weak rather than invitational in strength.
+The weak jump shifts 1D-2H/2S and 1H-2S instead use pass/blast/invite.
+In Dutch Doubleton, 1C-2D/2H/2S does likewise. All six responses carry
+`limited_hand`.
 After the 0-5 HCP 1D-2NT response with four or more diamonds, opener bids
 3D and responder passes.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
-is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
+is enabled by partner's `limited_hand` tag and on the legacy auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
 [Stayman-Jacoby](systems/standard-stayman-jacoby.toml), and
 [Dutch Doubleton](systems/dutch-doubleton.toml) system manifests. The
 1NT continuations are also enabled after the two Dutch Doubleton 1NT rebids.
-On the listed 1NT continuations it takes priority over older invitational
-responses. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+Specific convention rules take priority; a listed limited-hand simulation
+remains available as an explicitly configured fallback when no specific rule
+matches. Where both generic modules apply, the listed legacy auctions use the
+limited-hand simulation; other tagged invitations use the invitation-response
+simulation. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+The remaining scoped histories comprise:
+
+- 52 continuations after opener's lower-ranking two-level suit rebid,
+  four after a jump to 3m, and 25 XYNT invitation continuations, shared by
+  the standard 2/1 and Dutch systems.
+- In the Dutch system, 15 additional Dutch Doubleton continuations, six
+  reverse-relay continuations, and 16 Stayman/Jacoby continuations after
+  Dutch 1NT rebids.
+- Eight Stayman/Jacoby continuations after a standard 1NT opening.
+
+Some already carry `limited_hand`; their scopes still choose the configured
+simulation or fallback. Others lack an explicit, unambiguous limited-hand
+meaning and cannot be replaced by a tag solely from a wider HCP range.
+Responder's two-level preference for opener's first suit after a one-level
+response and opener's one- or two-level new-suit rebid is tagged
+`limited_hand`, including the Dutch 1C-1D; 1H/1S-2C continuations. XYNT
+responses after a 1NT rebid retain their convention-specific meanings instead.
+After a 1NT response to 1D, 1H, or 1S, weak new-minor rebids showing at
+least six cards are tagged, including 1S-1NT; 2C-2D, which can also show
+five diamonds.
+The weak 2H rebid after 1S-1NT; 2C/2D also carries `limited_hand`.
+The 1D-1H; 1S-2D preference is limited, not invitational.
+Opener's 1m-1M; 3m jump rebid is limited; the existing limited-hand
+simulation applies after specific continuations, without pass/blast/invite
+at this level. The same tag applies to the Dutch 1C-1D; 3C jump rebid.
+In Dutch 1C-1D; 1H/1S-2D, responder's diamond rebid is also limited.
+The Dutch 1C-1D; 1S-2S raise is limited with 6-9 HCP, including
+four-four-major hands with 8-9.
+Responder's 10-11 HCP 2NT and 3S rebids in the same auction are limited.
+Responder's 1NT after 1X-1Y; 1Z is limited in the configured sequences,
+except for the Dutch 1C-1D; 1H-1NT four-four-major response.
+In configured non-game-forcing continuations, responder's two-level rebid
+of their own suit after a one-level response and a suit rebid by opener is
+limited, except for the reverse response 1D-1S; 2H-2S. This suit-rebid rule
+does not apply to a 1NT response followed by 2NT, though another rule may tag it.
+In Dutch Doubleton, opener's three-of-the-opening-minor response to a 2NT
+reverse relay is also tagged `limited_hand`; specific continuations retain
+priority and the limited-hand simulation is available as a fallback.
+The untagged histories, with intervening passes omitted, are:
+
+- In Dutch: `1C-1D; 1H-1NT` and `1C-1D; 1H-1S; 2C/2D`.
+  These continuations were reviewed and remain untagged.
+
 Before game and outside a game force or slam-interest auction, it simulates pass,
 3NT, every known major and minor game,
 and the cheapest available contract in each known fit. A standing contract in
@@ -768,8 +843,13 @@ after_partner_limited_the_hand_auctions = [
 
 This module-specific setting has the same exact-history semantics as
 `enabled_auctions`, and cannot be used alongside it in the same module
-reference. Later continuations must be listed separately. Module priority
-follows their order in the system manifest.
+reference. A system reference can also set
+`enabled_by_tags = { partner = ["limited_hand"] }`: the module is enabled
+when either the listed auction or all required tags match. Tag-based
+continuations can apply in competition, but are suppressed when a specific
+convention defines the auction. Explicitly listed auctions retain their
+configured fallback and preserve the specified priority between the two
+generic simulations.
 
 HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
@@ -781,8 +861,9 @@ calls constrain suit lengths. These bounds constrain simulated hands but do not 
 whether the module applies.
 
 The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) is a
-fallback after all other configured auction logic, regardless of module order.
-It does not apply when another module defines logic for the auction, even if
+fallback after convention-specific auction logic, regardless of module order,
+but takes priority over generic limited-hand simulation when both apply.
+It does not apply when specific logic defines the auction, even if
 that logic has no matching rule for the current hand. It applies
 when partner holds an undoubled contract of 2S or lower and the partnership is
 not game-forcing. With a privately known major fit it requires an available

@@ -11,7 +11,7 @@ path = "1nt-system.toml"
 rule_id_prefix = "1nt-overcall-"
 after_opponent_opening_overcall = "1NT"
 strength_ranges = { Weak = { min_hcp = 0, max_hcp = 7 }, Invitational = { min_hcp = 8, max_hcp = 8 }, GF = { min_hcp = 9, max_hcp = 13 }, "Slam interest" = { min_hcp = 14 } }
-rule_hcp_ranges = { opener-bids-two-notrump-over-two-hearts-16-17-hcp-with-four-plus-spades = { min_hcp = 16, max_hcp = 18 }, opener-bids-two-notrump-over-two-diamonds-16-17-hcp-with-four-plus-hearts = { min_hcp = 16, max_hcp = 18 }, opener-raises-sixteen-seventeen-over-two-notrump = { min_hcp = 16, max_hcp = 18 } }
+rule_hcp_ranges = { opener-bids-two-notrump-over-two-hearts-16-17-hcp-with-four-plus-spades = { min_hcp = 16, max_hcp = 18 }, opener-bids-two-notrump-over-two-diamonds-16-17-hcp-with-four-plus-hearts = { min_hcp = 16, max_hcp = 18 } }
 
 [[rules]]
 id = "balanced-1nt-over-minor"

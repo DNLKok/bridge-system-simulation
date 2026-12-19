@@ -1,6 +1,8 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Sequence
 
 from bridge_sim.auction import _legal_calls
 from bridge_sim import (
@@ -22,7 +24,6 @@ from bridge_sim.systems import (
     AuctionStrength,
     _context_with_public_signals,
     _infer_public_suit_lengths,
-    _matches_module_opening,
     _parse_condition,
     _parse_public_signals,
     _parse_strength_ranges,
@@ -186,7 +187,7 @@ class BiddingModuleTests(unittest.TestCase):
             with self.subTest(opening=suit):
                 self.assertIsNone(module.choose(decision))
 
-    def test_explicit_empty_module_and_reverse_scopes(self) -> None:
+    def test_explicit_empty_module_and_reverse_auction_rules(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "empty.toml"
             path.write_text(
@@ -200,7 +201,7 @@ class BiddingModuleTests(unittest.TestCase):
             self.assertEqual(load_module(path).rules, ())
 
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
-        scoped = next(item for item in system.modules if item.module_id == "reverses")
+        reverse = next(item for item in system.modules if item.module_id == "reverses")
 
         def auction(*bids: str) -> tuple[AuctionEntry, ...]:
             seat = Seat.NORTH
@@ -222,7 +223,10 @@ class BiddingModuleTests(unittest.TestCase):
         ):
             decision = context(HandProfile(7, (4, 3, 3, 3)), calls, frozenset({PassCall.PASS}), Seat.SOUTH)
             with self.subTest(calls=calls):
-                self.assertEqual(_matches_module_opening(decision, scoped), matches)
+                self.assertEqual(
+                    any(rule.condition.matches_public_context(decision) for rule in reverse.rules),
+                    matches,
+                )
 
     def test_disabled_strength_ranges_and_public_signals(self) -> None:
         ranges = _parse_strength_ranges({
@@ -1062,9 +1066,17 @@ path = "module.toml"
                          Bid(2, Denomination.NOTRUMP))
 
         invite = prefix + (Bid(2, Denomination.NOTRUMP), p)
-        for hcp, expected in ((15, p), (16, Bid(3, Denomination.NOTRUMP)),
-                              (17, Bid(3, Denomination.NOTRUMP)), (18, Bid(3, Denomination.NOTRUMP))):
-            self.assertEqual(system.choose_call(response(invite, hcp, (3, 3, 3, 4))), expected)
+        for hcp in (15, 16, 17, 18):
+            for expected in (p, Bid(3, Denomination.NOTRUMP)):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return expected
+
+                ctx = replace(response(invite, hcp, (3, 3, 3, 4)), simulation_evaluator=evaluate)
+                self.assertEqual(system.choose_call(ctx), expected)
+                self.assertEqual(seen, [(p, Bid(3, Denomination.NOTRUMP))])
 
         with_fallback = system.modules + (load_module(ROOT / "systems/modules/pass-blast-invite.toml"),)
         initial = response(prefix, 9, (3, 3, 3, 4))

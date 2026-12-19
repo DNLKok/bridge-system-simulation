@@ -54,8 +54,8 @@ def context(calls: tuple[Call, ...], hcp_range: tuple[int, int] | None = (12, 15
 
 def one_nt_continuations() -> set[tuple[Call, ...]]:
     sequences = (
-        ("2C", "2D", "2NT"), ("2C", "2H", "2NT"), ("2C", "2S", "2NT"),
-        ("2D", "2H", "2NT"), ("2D", "2S", "2NT"), ("2H", "2S", "2NT"),
+        ("2C", "2D", "2NT"), ("2C", "2S", "2NT"),
+        ("2D", "2H", "2NT"), ("2H", "2S", "2NT"),
         ("2C", "2H", "3H"), ("2C", "2S", "3S"),
         ("2D", "2H", "3H"), ("2H", "2S", "3S"),
     )
@@ -264,7 +264,7 @@ when = { after_opening_calls = ["PASS", "1H", "PASS"] }
             state = _context_with_public_signals(context(calls, None), (source, self.module), PassCall.PASS)
             self.assertEqual(state.partner_hcp_range, (12, 14))
 
-    def test_replay_does_not_infer_a_convention_from_the_generic_bid(self) -> None:
+    def test_replay_prefers_the_convention_to_the_generic_bid(self) -> None:
         modules = (
             load_module(ROOT / "systems/modules/standard-openings.toml"),
             self.module,
@@ -273,7 +273,7 @@ when = { after_opening_calls = ["PASS", "1H", "PASS"] }
         calls = (bid("1NT"), PassCall.PASS, bid("2H"), PassCall.PASS,
                  bid("2S"), PassCall.PASS)
         state = _context_with_public_signals(context(calls, None), modules, PassCall.PASS)
-        self.assertEqual(state.own_suit_lengths[Denomination.SPADES].minimum, 0)
+        self.assertEqual(state.own_suit_lengths[Denomination.SPADES].minimum, 5)
 
     def test_system_manifest_enables_only_specified_exact_auctions(self) -> None:
         manifest = f'''\
@@ -378,9 +378,12 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             for prefix in (auction("1C", "1D"), auction("1C", "1D", "1H", "1S"))
             for continuation in one_nt_continuations()
         }
+        direct_notrump = {auction("1NT") + continuation for continuation in one_nt_continuations()}
         reverse_relay = {
             auction("1D", "1S", "2H", "2NT", "3D"),
             *(auction("1D", "1NT", rebid, "2NT", "3D") for rebid in ("2H", "2S")),
+            auction("1C", "1D", "2D", "2NT", "3C"),
+            *(auction("1C", "1D", "1H", "1S", rebid, "2NT", "3C") for rebid in ("2H", "2S")),
         }
         lower_suit_rebids = {
             auction(opening, response, rebid, call)
@@ -400,7 +403,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         }
         for system_file, expected in (
             ("standard-2-1-gf.toml", xynt | minor_rebids | lower_suit_rebids),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
         ):
             system = load_system(ROOT / "systems" / system_file)
             system = replace(system, modules=tuple(
@@ -411,7 +414,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                 if module.module_id == "after-partner-limited-the-hand"
             )
             self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
-            for calls in expected - adapted_notrump - reverse_relay:
+            for calls in expected - adapted_notrump - direct_notrump - reverse_relay:
                 seen: list[tuple[int, int]] = []
 
                 def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
@@ -431,6 +434,10 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
     def test_notrump_continuation_scopes_and_simulation_priority(self) -> None:
         standard = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
         opening = (bid("1NT"), PassCall.PASS)
+        undefined = {
+            tuple(call for text in sequence for call in (bid(text), PassCall.PASS))
+            for sequence in (("2C", "2H", "2NT"), ("2D", "2S", "2NT"))
+        }
         expected = {opening + calls for calls in one_nt_continuations()}
         limited_module = next(
             module for module in standard.modules
@@ -465,6 +472,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             module for module in dutch.modules if module.module_id != "pass-blast-invite"
         ))
         for prefix, expected_hcp in (
+            ((), (8, 8)),
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS), (6, 6)),
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
               bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS), (11, 11)),
@@ -481,6 +489,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                        bid("3S"), PassCall.PASS)
         for system, prefix in (
             (standard, ()),
+            (dutch, ()),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
                      bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
@@ -504,6 +513,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
 
         for system, prefix in (
             (standard, ()),
+            (dutch, ()),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
             (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
                      bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
@@ -518,6 +528,22 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                     )), PassCall.PASS)
                     self.assertEqual(len(limited_calls), 1)
                     self.assertEqual(prior_calls, [])
+
+        for system, prefix in (
+            (standard, ()),
+            (dutch, ()),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS)),
+            (dutch, (bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
+                     bid("1H"), PassCall.PASS, bid("1S"), PassCall.PASS)),
+        ):
+            for continuation in undefined:
+                with self.subTest(system=system.system_id, prefix=prefix, undefined=continuation):
+                    limited_calls.clear()
+                    self.assertEqual(system.choose_call(replace(
+                        context(prefix + opening + continuation, None),
+                        opposite_hcp_simulation_evaluator=limited,
+                    )), PassCall.PASS)
+                    self.assertEqual(limited_calls, [])
 
     def test_wide_dutch_response_range_is_used_in_simulation(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")

@@ -56,13 +56,6 @@ min_suit_length = 6
 max_outside_major_length = 3
 
 [[rules]]
-id = "simulate-three-notrump-versus-three-diamonds"
-evaluate_calls = ["PASS", "3NT"]
-
-[rules.when]
-after_opening_calls = ["PASS", "3D", "PASS"]
-
-[[rules]]
 id = "opener-relays-three-clubs-to-three-diamonds"
 call = "3D"
 

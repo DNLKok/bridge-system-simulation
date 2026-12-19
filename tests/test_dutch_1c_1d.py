@@ -281,8 +281,6 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
         for hcp, expected in ((5, "PASS"), (7, "3NT"), (11, "3NT"), (12, "4D")):
             with self.subTest(hcp=hcp):
                 self.assert_decision(sequence("1NT", "3C", "3D"), hcp, diamonds, expected)
-        for hcp, expected in ((18, "PASS"), (19, "3NT")):
-            self.assert_decision(sequence("1NT", "2NT"), hcp, (4, 3, 2, 4), expected)
         for hcp, expected in ((18, "3S"), (19, "2NT")):
             self.assert_decision(sequence("1NT", "2H"), hcp, (4, 3, 2, 4), expected)
         for hcp, expected in ((18, "3H"), (19, "2NT")):
@@ -297,15 +295,12 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
             assert decision is not None
             self.assertEqual(str(decision.call), expected)
             self.assertIsNone(self.module.choose(ctx))
-        for hcp, expected in ((15, "PASS"), (16, "3NT")):
+        for hcp in (15, 16):
             ctx = context(
                 (bid("1NT"), PassCall.PASS, bid("2NT"), PassCall.PASS),
                 HandProfile(hcp, (4, 3, 2, 4)),
             )
-            decision = original.choose(ctx)
-            self.assertIsNotNone(decision)
-            assert decision is not None
-            self.assertEqual(str(decision.call), expected)
+            self.assertIsNone(original.choose(ctx))
 
     def test_invalid_import_adaptations_are_rejected(self) -> None:
         module_path = ROOT / "systems/modules/1nt-system.toml"
@@ -410,14 +405,11 @@ path = "{module_path}"
                     for major in ("2H", "2S"):
                         check(("2C", "2D", major), minimum, (3, 3, 4, 3), "PASS")
                         check(("2C", "2D", major), maximum, (3, 3, 4, 3), "PASS")
-                    check(("2NT",), minimum, (3, 3, 4, 3), "PASS")
-                    check(("2NT",), maximum, (3, 3, 4, 3), "3NT")
                     check(("2H",), minimum, (4, 3, 2, 4), "3S")
                     check(("2H",), maximum, (4, 3, 2, 4), "2NT")
                     check(("2D",), minimum, (3, 4, 2, 4), "3H")
                     check(("2D",), maximum, (3, 4, 2, 4), "2NT")
                     if maximum == 13:
-                        check(("2NT",), 14, (3, 3, 4, 3), "3NT")
                         check(("2D",), 14, (3, 4, 2, 4), "2NT")
                         check(("2H",), 14, (4, 3, 2, 4), "2NT")
                     opener_calls = ("2NT",) + tuple(
@@ -478,8 +470,6 @@ path = "{module_path}"
             (sequence("1NT"), "3H", "SQ98, HA, DT9876, CJ987", False),
             (sequence("1NT"), "2NT", "SQ98, HKJ9, D9876, C987", True),
             (sequence("1NT"), "3NT", "SQ98, HKJ9, D9876, C987", False),
-            (sequence("1NT", "2NT"), "PASS", "SAKQ9, HAKQ, D98, C9876", True),
-            (sequence("1NT", "2NT"), "3NT", "SAKQ9, HAKQ, D98, C9876", False),
             (sequence("1H", "1S", "1NT"), "PASS", "SQ98, HKJ9, D9876, C987", True),
             (sequence("1H", "1S", "1NT"), "2NT", "SQ98, HKJ9, D9876, C987", False),
         )

@@ -4,6 +4,18 @@ id = "standard-openings"
 version = "1.1.0"
 name = "Standard openings"
 
+[[public_signals]]
+on_opening = true
+after_opening_calls = []
+call = "1NT"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+on_opening = true
+after_opening_calls = []
+call = "2NT"
+add_tags = ["limited_hand"]
+
 [[rules]]
 id = "open-1nt"
 call = "1NT"

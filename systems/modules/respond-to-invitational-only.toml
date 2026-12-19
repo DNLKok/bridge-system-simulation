@@ -5,12 +5,6 @@ version = "1.0.0"
 name = "Respond to exactly invitational calls"
 
 [[public_signals]]
-opening_call = "1D"
-after_opening_calls = ["PASS"]
-call = "2H"
-establishes_invitation = true
-
-[[public_signals]]
 opening_call = "1C"
 after_opening_calls = ["PASS", "1D", "PASS", "1H", "PASS"]
 call = "2H"
@@ -50,6 +44,7 @@ call = "2S"
 opening_call = "1H"
 suit_lengths = { spades = { min = 3 } }
 dealer_constraint_only = true
+add_tags = ["limited_hand"]
 
 [[rules]]
 id = "one-club-spades-hearts-invitation-with-partscore-choices"
@@ -64,3 +59,4 @@ respond_to_invitation = true
 [rules.when]
 invitation = true
 auction_strength = "game_might_still_be_possible"
+pass_blast_invitation = false

@@ -252,7 +252,8 @@ class StandardTestReportTests(unittest.TestCase):
         system = load_system(ROOT / "systems/standard-test.toml")
         self.assertEqual(
             tuple(module.module_id for module in system.modules),
-            ("standard-openings", "traditional-preempts", "simple-overcalls", "jump-to-game-in-GF"),
+            ("standard-openings", "traditional-preempts", "simple-overcalls",
+             "respond-to-invitational-only", "jump-to-game-in-GF"),
         )
 
     def test_unix_seed_changes_each_second_and_explicit_seed_is_supported(self) -> None:

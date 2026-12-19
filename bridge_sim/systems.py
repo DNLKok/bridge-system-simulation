@@ -107,6 +107,10 @@ class DecisionContext:
     ) = None
     one_round_forcing: bool = False
     responder_unpassed_override: bool | None = None
+    public_tags: Mapping[Seat, frozenset[str]] = field(default_factory=dict)
+
+    def has_tag(self, seat: Seat, tag: str) -> bool:
+        return tag in self.public_tags.get(seat, frozenset())
 
     def __post_init__(self) -> None:
         for name, bounds in (
@@ -157,6 +161,9 @@ class PublicAuctionSignal:
     establishes_one_round_force: bool = False
     uncontested_continuation: bool = False
     continuation_responder_passed: bool = False
+    add_tags: frozenset[str] = frozenset()
+    remove_tags: frozenset[str] = frozenset()
+    on_opening: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,6 +209,8 @@ class RuleCondition:
     unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
     invitation: bool | None = None
+    pass_blast_invitation: bool | None = None
+    required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
 
     def matches(self, context: DecisionContext) -> bool:
         if not self.matches_public_context(context):
@@ -374,6 +383,13 @@ class RuleCondition:
         ):
             return False
         if self.invitation is not None and context.invitation is not self.invitation:
+            return False
+        if (
+            self.pass_blast_invitation is not None
+            and context.pass_blast_invitation is not self.pass_blast_invitation
+        ):
+            return False
+        if not _matches_required_tags(context, self.required_tags):
             return False
         if (
             self.after_opening_calls is not None
@@ -895,7 +911,9 @@ class BiddingRule:
                         f" >= {8 - assessment.partner_length.minimum})"
                     )
                 return DealerCallCondition(tuple(fit_expressions), selects_call=True)
-            return DealerCallCondition()
+            return _invitation_response_dealer_condition(
+                context, observed_call, self.preferred_calls,
+            )
         if self.maas_1m_2nt_continuation:
             return DealerCallCondition()
         if self.show_extra_suit_length:
@@ -1228,6 +1246,7 @@ class BiddingModule:
     allow_opening: bool = False
     enabled_auctions: tuple[tuple[Call, ...], ...] | None = None
     game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
+    enabled_by_tags: tuple[tuple[str, frozenset[str]], ...] = ()
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -1609,6 +1628,8 @@ def _load_module_reference(
         reference_keys.add("game_force_activation_after_game_openings")
     if allow_game_force_activation and "enabled_auctions" in reference:
         reference_keys.add("enabled_auctions")
+    if allow_game_force_activation and "enabled_by_tags" in reference:
+        reference_keys.add("enabled_by_tags")
     if allow_game_force_activation and "after_partner_limited_the_hand_auctions" in reference:
         reference_keys.add("after_partner_limited_the_hand_auctions")
     _require_keys(reference, reference_keys, label)
@@ -1898,6 +1919,11 @@ def _load_module_reference(
         if len(set(auctions)) != len(auctions):
             raise ValueError(f"{label} {auctions_key} cannot contain duplicates.")
         module = replace(module, enabled_auctions=auctions)
+    if "enabled_by_tags" in reference:
+        module = replace(
+            module,
+            enabled_by_tags=_parse_tag_requirements(reference["enabled_by_tags"], f"{label} enabled_by_tags"),
+        )
     return module
 
 
@@ -2293,6 +2319,27 @@ def _parse_rule(
     )
 
 
+def _parse_tags(value: object, label: str) -> frozenset[str]:
+    if not isinstance(value, list) or not value or any(
+        not isinstance(tag, str) or not tag or tag != tag.strip() for tag in value
+    ):
+        raise ValueError(f"{label} must be a non-empty array of non-empty tag strings.")
+    if len(set(value)) != len(value):
+        raise ValueError(f"{label} cannot repeat a tag.")
+    return frozenset(value)
+
+
+def _parse_tag_requirements(
+    value: object, label: str,
+) -> tuple[tuple[str, frozenset[str]], ...]:
+    roles = {"self", "partner", "left_opponent", "right_opponent"}
+    if not isinstance(value, dict) or not value or set(value) - roles:
+        raise ValueError(f"{label} must map seat roles to tag arrays.")
+    return tuple(
+        (role, _parse_tags(tags, f"{label}.{role}")) for role, tags in value.items()
+    )
+
+
 def _parse_public_signals(
     value: object,
     strength_ranges: Mapping[str, tuple[int | None, int | None] | None],
@@ -2322,6 +2369,9 @@ def _parse_public_signals(
         "establishes_one_round_force",
         "uncontested_continuation",
         "continuation_responder_passed",
+        "add_tags",
+        "remove_tags",
+        "on_opening",
     }
     for index, signal in enumerate(value):
         if not isinstance(signal, dict):
@@ -2374,6 +2424,14 @@ def _parse_public_signals(
                     f"Public signal {index} call_above must be a contract bid."
                 )
             call_above = parsed_call
+        on_opening = signal.get("on_opening", False)
+        if not isinstance(on_opening, bool):
+            raise ValueError(f"Public signal {index} on_opening must be a boolean.")
+        if on_opening and (
+            after_opening_calls or opening_call is not None
+            or unpassed_responder is not None or not isinstance(call, Bid)
+        ):
+            raise ValueError(f"Public signal {index} on_opening requires a bid and empty after_opening_calls.")
         establishes_fit: Denomination | None = None
         if "establishes_fit" in signal:
             raw_fit = signal["establishes_fit"]
@@ -2424,6 +2482,10 @@ def _parse_public_signals(
         establishes_one_round_force = signal.get("establishes_one_round_force", False)
         if not isinstance(establishes_one_round_force, bool):
             raise ValueError(f"Public signal {index} establishes_one_round_force must be a boolean.")
+        add_tags = _parse_tags(signal["add_tags"], f"Public signal {index} add_tags") if "add_tags" in signal else frozenset()
+        remove_tags = _parse_tags(signal["remove_tags"], f"Public signal {index} remove_tags") if "remove_tags" in signal else frozenset()
+        if add_tags & remove_tags:
+            raise ValueError(f"Public signal {index} cannot add and remove the same tag.")
         uncontested_continuation = signal.get("uncontested_continuation", False)
         continuation_responder_passed = signal.get("continuation_responder_passed", False)
         if not isinstance(uncontested_continuation, bool) or not isinstance(continuation_responder_passed, bool):
@@ -2485,6 +2547,8 @@ def _parse_public_signals(
             and sets_auction_strength is None
             and not establishes_invitation
             and not establishes_one_round_force
+            and not add_tags
+            and not remove_tags
             and not uncontested_continuation
             and min_hcp is None
             and max_hcp is None
@@ -2519,6 +2583,9 @@ def _parse_public_signals(
                 establishes_one_round_force,
                 uncontested_continuation,
                 continuation_responder_passed,
+                add_tags,
+                remove_tags,
+                on_opening,
             )
         )
     return tuple(signals)
@@ -2565,6 +2632,8 @@ def _parse_condition(
         "auction_strength",
         "game_force",
         "invitation",
+        "pass_blast_invitation",
+        "tags",
     }
     unknown = set(value) - allowed
     if unknown:
@@ -2766,6 +2835,12 @@ def _parse_condition(
     invitation = value.get("invitation")
     if invitation is not None and not isinstance(invitation, bool):
         raise ValueError(f"Module rule {index} invitation must be a boolean.")
+    pass_blast_invitation = value.get("pass_blast_invitation")
+    if pass_blast_invitation is not None and not isinstance(pass_blast_invitation, bool):
+        raise ValueError(f"Module rule {index} pass_blast_invitation must be a boolean.")
+    required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
+    if "tags" in value:
+        required_tags = _parse_tag_requirements(value["tags"], f"Module rule {index} tags")
     if suit_overcall_tiers and not nonjump_new_suit_overcall:
         raise ValueError(
             f"Module rule {index} suit_overcall_tiers require "
@@ -2844,6 +2919,8 @@ def _parse_condition(
         unpassed_responder=unpassed_responder,
         auction_strength=auction_strength,
         invitation=invitation,
+        pass_blast_invitation=pass_blast_invitation,
+        required_tags=required_tags,
         **suit_length_values,
     )
 
@@ -3287,18 +3364,41 @@ def _parse_partner_opening_calls(value: object) -> frozenset[Bid]:
     return frozenset(opening_calls)
 
 
+def _matches_required_tags(
+    context: DecisionContext, requirements: Sequence[tuple[str, frozenset[str]]],
+) -> bool:
+    seats = {
+        "self": context.seat,
+        "left_opponent": context.seat.next,
+        "partner": context.seat.next.next,
+        "right_opponent": context.seat.next.next.next,
+    }
+    return all(
+        tags <= context.public_tags.get(seats[role], frozenset())
+        for role, tags in requirements
+    )
+
+
+def _matches_enabled_auction(context: DecisionContext, module: BiddingModule) -> bool:
+    first_call = next(
+        (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+        None,
+    )
+    return (
+        module.enabled_auctions is not None
+        and first_call is not None
+        and tuple(entry.call for entry in context.auction[first_call:]) in module.enabled_auctions
+    )
+
+
 def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
-    if module.enabled_auctions is not None:
-        first_call = next(
-            (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
-            None,
-        )
-        if first_call is None or tuple(
-            entry.call for entry in context.auction[first_call:]
-        ) not in module.enabled_auctions:
+    if module.enabled_auctions is not None or module.enabled_by_tags:
+        if not _matches_enabled_auction(context, module) and not (
+            module.enabled_by_tags and _matches_required_tags(context, module.enabled_by_tags)
+        ):
             return False
     if module.stop_after_major_fit and any(
         context.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED
@@ -3419,6 +3519,7 @@ class AuctionStateGenerator:
         self._invitation_active = False
         self._pass_blast_invitation_seat: Seat | None = None
         self._one_round_force_targets: set[Seat] = set()
+        self._public_tags: dict[Seat, set[str]] = {seat: set() for seat in Seat}
         self._processed_calls = 0
 
         if initial_context is None:
@@ -3466,6 +3567,7 @@ class AuctionStateGenerator:
         if context.seat is not entry.seat:
             raise ValueError("The context seat must match the new auction entry.")
 
+        was_forced = entry.seat in self._one_round_force_targets
         self._one_round_force_targets.discard(entry.seat)
         if entry.call is not PassCall.PASS:
             self._one_round_force_targets = {
@@ -3489,6 +3591,8 @@ class AuctionStateGenerator:
                 before_call.invitation
                 and self._pass_blast_invitation_seat is before_call.seat.next.next
             ),
+            public_tags={seat: frozenset(tags) for seat, tags in self._public_tags.items()},
+            one_round_forcing=context.one_round_forcing or was_forced,
         )
         continuation = _uncontested_continuation_context(before_call, self.modules)
         if not _is_forced_passed_continuation(before_call, continuation):
@@ -3579,6 +3683,8 @@ class AuctionStateGenerator:
             self._public_fit_updates[partnership][entry.call.denomination] = (
                 PublicFitState.FIT_ESTABLISHED
             )
+        added_tags: set[str] = set()
+        removed_tags: set[str] = set()
         for module in self.modules:
             if (
                 not module.public_signals
@@ -3608,6 +3714,24 @@ class AuctionStateGenerator:
                     self._invitation_active = True
                 if signal.establishes_one_round_force:
                     self._one_round_force_targets.add(entry.seat.next.next)
+                added_tags.update(signal.add_tags)
+                removed_tags.update(signal.remove_tags)
+
+        if added_tags & removed_tags:
+            raise RuntimeError(f"Auction call {entry.call!s} both adds and removes a public tag.")
+        self._public_tags[entry.seat].difference_update(removed_tags)
+        self._public_tags[entry.seat].update(
+            _unambiguous_public_tags(
+                before_call, self.modules, entry.call, self._fallback, added_tags,
+            )
+        )
+        if (
+            self._strengths[partnership] not in (
+                AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
+            )
+            and _two_hcp_call_is_limited(before_call, self.modules, entry.call, self._fallback)
+        ):
+            self._public_tags[entry.seat].add("limited_hand")
 
         if (
             isinstance(entry.call, Bid)
@@ -3647,6 +3771,7 @@ class AuctionStateGenerator:
                 and self._pass_blast_invitation_seat is result.seat.next.next
             ),
             one_round_forcing=context.one_round_forcing or context.seat in self._one_round_force_targets,
+            public_tags={seat: frozenset(tags) for seat, tags in self._public_tags.items()},
         )
 
 
@@ -3739,6 +3864,12 @@ def _public_signal_matches(
         None,
     )
     if opening_index is None:
+        return (
+            signal.on_opening
+            and observed_call == signal.call
+            and isinstance(observed_call, Bid)
+        )
+    if signal.on_opening:
         return False
     if (
         signal.unpassed_responder is not None
@@ -3911,6 +4042,7 @@ def _infer_public_suit_lengths(
     modules: Sequence[BiddingModule],
     observed_call: Bid,
 ) -> dict[Denomination, SuitLengthRange]:
+    modules = _pass_blast_priority_modules(context, modules)
     alternatives: list[dict[Denomination, SuitLengthRange]] = []
     for module in modules:
         if not _matches_module_opening(context, module):
@@ -4109,6 +4241,8 @@ def _infer_public_hcp_range(
     modules: Sequence[BiddingModule],
     observed_call: Call,
     fallback: Call | OutOfBookDecision | None,
+    *,
+    include_private_rules: bool = False,
 ) -> tuple[int, int]:
     modules = _pass_blast_priority_modules(context, modules)
     alternatives: list[tuple[int, int]] = []
@@ -4123,7 +4257,7 @@ def _infer_public_hcp_range(
         if not _matches_module_opening(module_context, module):
             continue
         for rule in module.rules:
-            if rule.private_only:
+            if rule.private_only and not include_private_rules:
                 continue
             if not rule.condition.matches_public_context(module_context):
                 continue
@@ -4151,6 +4285,7 @@ def _infer_public_hcp_range(
                 or rule.respond_to_invitation
                 or rule.show_extra_suit_length
                 or rule.maas_1m_2nt_continuation
+                or (include_private_rules and rule.xynt_major_simulation)
             ):
                 possible = True
             else:
@@ -4213,6 +4348,119 @@ def _infer_public_hcp_range(
     return bounds
 
 
+def _two_hcp_call_is_limited(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Call,
+    fallback: Call | OutOfBookDecision | None,
+) -> bool:
+    if (
+        not isinstance(observed_call, Bid)
+        or fallback is None
+        or fallback is OutOfBookDecision.OUT_OF_BOOK
+        or fallback == observed_call
+        or context.auction_strength in (
+            AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
+        )
+    ):
+        return False
+    opening = next((entry for entry in context.auction if isinstance(entry.call, Bid)), None)
+    if opening is None:
+        return False
+    if (
+        opening.call == Bid(2, Denomination.CLUBS)
+        and opening.seat is context.seat
+        and observed_call == Bid(2, Denomination.NOTRUMP)
+    ):
+        return False
+    bounds = []
+    ordered = _pass_blast_priority_modules(context, modules)
+    for index, module in enumerate(ordered):
+        if any(rule.pass_blast_invite for rule in module.rules) and _earlier_auction_logic(
+            context, ordered[:index],
+        ):
+            continue
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        if not any(
+            _rule_may_select_public_call(rule, module_context, observed_call)
+            for rule in module.rules
+        ):
+            continue
+        bounds.append(_infer_public_hcp_range(
+            context, (module,), observed_call, fallback, include_private_rules=True,
+        ))
+    if not bounds:
+        return False
+    minimum = min(low for low, _ in bounds)
+    maximum = max(high for _, high in bounds)
+    return maximum == minimum + 1
+
+
+def _unambiguous_public_tags(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Call,
+    fallback: Call | OutOfBookDecision | None,
+    tags: set[str],
+) -> set[str]:
+    if not tags or fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
+        return set()
+    result = set(tags)
+    ordered = _pass_blast_priority_modules(context, modules)
+    for index, module in enumerate(ordered):
+        if any(rule.pass_blast_invite for rule in module.rules) and _earlier_auction_logic(context, ordered[:index]):
+            continue
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        if not any(_rule_may_select_public_call(rule, module_context, observed_call) for rule in module.rules):
+            continue
+        source = next(item for item in modules if item.module_id == module.module_id)
+        declared = {
+            tag
+            for signal in source.public_signals
+            if _public_signal_matches(module_context, observed_call, signal)
+            for tag in signal.add_tags
+        }
+        result.intersection_update(declared)
+        if not result:
+            break
+    return result
+
+
+def _rule_may_select_public_call(
+    rule: BiddingRule, context: DecisionContext, observed_call: Call,
+) -> bool:
+    if not rule.condition.matches_public_context(context):
+        return False
+    if rule.pass_blast_invite:
+        return context.pass_blast_invitation or (
+            _pass_blast_applies(context)
+            and (
+                observed_call is PassCall.PASS
+                or _pass_blast_public_call(context, observed_call)
+                or observed_call in (Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP))
+            )
+        )
+    if rule.after_partner_limited:
+        return _partner_limited_applies(context) and _limited_hand_may_select(context, observed_call)
+    if (
+        rule.jump_to_game_in_gf or rule.respond_to_invitation
+        or rule.show_extra_suit_length or rule.maas_1m_2nt_continuation
+        or rule.xynt_major_simulation
+    ):
+        return True
+    mapped_calls = {
+        dict(rule.simulated_call_map).get(call, call)
+        for call in rule.preferred_calls
+    }
+    return observed_call in mapped_calls or (
+        rule.evaluate_calls and observed_call is PassCall.PASS
+    )
+
+
 def _partner_limited_applies(context: DecisionContext) -> bool:
     standing = next(
         (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
@@ -4228,7 +4476,7 @@ def _partner_limited_applies(context: DecisionContext) -> bool:
 
 
 def _pass_blast_applies(context: DecisionContext) -> bool:
-    if context.one_round_forcing or not _partner_limited_applies(context):
+    if context.one_round_forcing or context.invitation or not _partner_limited_applies(context):
         return False
     standing_index = next(
         (index for index in range(len(context.auction) - 1, -1, -1)
@@ -4371,15 +4619,54 @@ def _pass_blast_response_dealer_condition(
     return DealerCallCondition(tuple(expressions), selects_call=True)
 
 
+def _invitation_response_dealer_condition(
+    context: DecisionContext, observed_call: Call, extra_calls: Sequence[Call],
+) -> DealerCallCondition:
+    if observed_call not in context.legal_calls:
+        return DealerCallCondition()
+    if observed_call is PassCall.PASS or observed_call in extra_calls:
+        return DealerCallCondition(selects_call=True)
+    if not isinstance(observed_call, Bid) or observed_call not in (
+        Bid(3, Denomination.NOTRUMP), Bid(4, Denomination.HEARTS),
+        Bid(4, Denomination.SPADES), Bid(5, Denomination.CLUBS),
+        Bid(5, Denomination.DIAMONDS),
+    ):
+        return DealerCallCondition()
+    expressions: list[str] = []
+    seat = _SEAT_NAMES[context.seat]
+    major_suits = (Denomination.HEARTS, Denomination.SPADES)
+    if observed_call.denomination not in major_suits:
+        for suit in major_suits:
+            assessment = context.fit_states[suit]
+            if assessment.public is PublicFitState.FIT_ESTABLISHED:
+                return DealerCallCondition()
+            if assessment.public is not PublicFitState.FIT_REJECTED:
+                expressions.append(
+                    f"({_SUIT_NAMES[suit]}({seat}) < {8 - assessment.partner_length.minimum})"
+                )
+    if observed_call.denomination is not Denomination.NOTRUMP:
+        suit = observed_call.denomination
+        assessment = context.fit_states[suit]
+        if assessment.public is PublicFitState.FIT_REJECTED:
+            return DealerCallCondition()
+        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
+            expressions.append(
+                f"({_SUIT_NAMES[suit]}({seat}) >= {8 - assessment.partner_length.minimum})"
+            )
+    return DealerCallCondition(tuple(expressions), selects_call=True)
+
+
 def _earlier_auction_logic(
-    context: DecisionContext, modules: Sequence[BiddingModule],
+    context: DecisionContext, modules: Sequence[BiddingModule], *,
+    include_metadata_only: bool = True,
 ) -> bool:
     for module in modules:
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
             continue
         if any(
-            _public_signal_matches(
+            _signal_defines_auction_logic(signal, include_metadata_only=include_metadata_only)
+            and _public_signal_matches(
                 module_context, signal.call or Bid(7, Denomination.NOTRUMP), signal,
             )
             for signal in module.public_signals
@@ -4398,22 +4685,77 @@ def _earlier_auction_logic(
     return False
 
 
+def _signal_defines_auction_logic(
+    signal: PublicAuctionSignal, *, include_metadata_only: bool = True,
+) -> bool:
+    if not include_metadata_only and signal.dealer_constraint_only:
+        return False
+    return bool(
+        (include_metadata_only and signal.establishes_fit is not None)
+        or signal.rejects_fit is not None
+        or signal.sets_auction_strength is not None
+        or signal.establishes_invitation
+        or signal.min_hcp is not None
+        or signal.max_hcp is not None
+        or signal.suit_lengths
+        or signal.establishes_one_round_force
+        or signal.uncontested_continuation
+    )
+
+
 def _pass_blast_priority_modules(
-    _context: DecisionContext, modules: Sequence[BiddingModule],
+    context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> Sequence[BiddingModule]:
     ordinary: list[BiddingModule] = []
-    fallback: list[BiddingModule] = []
+    invitations: list[BiddingModule] = []
+    pass_blast: list[BiddingModule] = []
+    scoped_limited: list[BiddingModule] = []
+    tagged_limited: list[BiddingModule] = []
     for module in modules:
-        ordinary_rules = tuple(rule for rule in module.rules if not rule.pass_blast_invite)
-        fallback_rules = tuple(rule for rule in module.rules if rule.pass_blast_invite)
-        if ordinary_rules and fallback_rules:
-            ordinary.append(replace(module, rules=ordinary_rules))
-            fallback.append(replace(module, rules=fallback_rules, public_signals=()))
-        elif fallback_rules:
-            fallback.append(module)
-        else:
+        invitation_rules = tuple(
+            rule for rule in module.rules
+            if rule.respond_to_invitation
+            and rule.condition.opening_call is None
+            and rule.condition.after_opening_calls is None
+            and rule.condition.after_opening_calls_any is None
+            and not rule.preferred_calls
+            and not rule.invitation_rebid_opening_major
+        )
+        ordinary_rules = tuple(
+            rule for rule in module.rules
+            if not rule.pass_blast_invite and rule not in invitation_rules
+        )
+        limited_rules = tuple(
+            rule for rule in ordinary_rules if rule.after_partner_limited
+        )
+        if limited_rules:
+            ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)
+        pass_blast_rules = tuple(rule for rule in module.rules if rule.pass_blast_invite)
+        if not pass_blast_rules and not invitation_rules and not limited_rules:
             ordinary.append(module)
-    return tuple(ordinary + fallback)
+            continue
+        if ordinary_rules or module.public_signals:
+            ordinary.append(replace(module, rules=ordinary_rules))
+        if invitation_rules:
+            invitations.append(replace(module, rules=invitation_rules, public_signals=()))
+        if pass_blast_rules:
+            pass_blast.append(replace(module, rules=pass_blast_rules, public_signals=()))
+        if limited_rules:
+            target = scoped_limited if _matches_enabled_auction(context, module) else tagged_limited
+            target.append(replace(module, rules=limited_rules, public_signals=()))
+
+    has_specific_logic = _earlier_auction_logic(context, ordinary, include_metadata_only=False)
+    ordinary.extend(scoped_limited)
+    if not has_specific_logic:
+        ordinary.extend(invitations + tagged_limited)
+    if (context.pass_blast_invitation or _pass_blast_applies(context)) and not has_specific_logic:
+        index = next(
+            (index for index, module in enumerate(ordinary)
+             if any(rule.after_partner_limited for rule in module.rules)),
+            len(ordinary),
+        )
+        return tuple(ordinary[:index] + pass_blast + ordinary[index:])
+    return tuple(ordinary + pass_blast)
 
 
 def _limited_hand_notrump_game_signal(
@@ -4436,6 +4778,14 @@ def _limited_hand_notrump_game_signal(
                 prior = tuple(modules[:index]) + (
                     replace(module, rules=module.rules[:rule_index], public_signals=()),
                 )
+                if _pass_blast_notrump_ambiguous(context, modules, call):
+                    prior = tuple(
+                        replace(
+                            earlier,
+                            rules=tuple(rule for rule in earlier.rules if not rule.pass_blast_invite),
+                        )
+                        for earlier in prior
+                    )
                 return not _earlier_call_possible(context, prior, call)
     return False
 
@@ -4447,7 +4797,11 @@ def _earlier_call_possible(
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
             continue
-        if any(_public_signal_matches(module_context, call, signal) for signal in module.public_signals):
+        if any(
+            _signal_defines_auction_logic(signal)
+            and _public_signal_matches(module_context, call, signal)
+            for signal in module.public_signals
+        ):
             return True
         for rule in module.rules:
             if not rule.condition.matches_public_context(module_context):

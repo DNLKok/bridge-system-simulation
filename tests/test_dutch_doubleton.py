@@ -57,6 +57,42 @@ class DutchDoubletonTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(MODULE_PATH)
 
+    def test_composed_system_uses_opening_responses_and_competitive_calls(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for opening, hand, expected in (
+            ("1NT", HandProfile(8, (2, 5, 3, 3)), "2D"),
+            ("2NT", HandProfile(4, (2, 5, 3, 3)), "3D"),
+            ("2C", HandProfile(4, (3, 3, 3, 4)), "2D"),
+        ):
+            with self.subTest(opening=opening):
+                initial = replace(
+                    context(hand),
+                    auction=(AuctionEntry(Seat.NORTH, bid(opening)),
+                             AuctionEntry(Seat.EAST, PassCall.PASS)),
+                    legal_calls=_legal_calls(bid(opening), Seat.NORTH, 1, Seat.SOUTH),
+                )
+                self.assertEqual(system.choose_call(initial), bid(expected))
+
+        for hand, expected in (
+            (HandProfile(10, (2, 5, 3, 3)), bid("1H")),
+            (HandProfile(13, (4, 3, 3, 3)), DoubleCall.DOUBLE),
+        ):
+            with self.subTest(hand=hand):
+                initial = replace(
+                    context(hand),
+                    auction=(AuctionEntry(Seat.NORTH, bid("1C")),),
+                    legal_calls=_legal_calls(bid("1C"), Seat.NORTH, 1, Seat.EAST),
+                    seat=Seat.EAST,
+                )
+                self.assertEqual(system.choose_call(initial), expected)
+
+        preempt = CardHand(("32", "AKJ987", "532", "42")).profile
+        initial = replace(
+            context(preempt), auction=(),
+            legal_calls=_legal_calls(None, None, 1, Seat.NORTH), seat=Seat.NORTH,
+        )
+        self.assertEqual(system.choose_call(initial), bid("2H"))
+
     def test_unpassed_one_notrump_rebids(self) -> None:
         for hcp in (7, 12, 13):
             for selected in (PassCall.PASS, bid("2C")):
