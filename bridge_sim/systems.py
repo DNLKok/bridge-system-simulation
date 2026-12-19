@@ -101,6 +101,10 @@ class DecisionContext:
     own_hcp_range: tuple[int, int] | None = None
     pass_blast_invitation: bool = False
     pass_blast_response_evaluator: Callable[[Sequence[Call]], Call] | None = None
+    xynt_major_evaluator: (
+        Callable[[Sequence[Call], Sequence[Call], tuple[int, int] | None], tuple[bool, bool]]
+        | None
+    ) = None
 
     def __post_init__(self) -> None:
         for name, bounds in (
@@ -596,11 +600,48 @@ class BiddingRule:
     after_partner_limited: bool = False
     dealer_constraint_from_when: bool = False
     pass_blast_invite: bool = False
+    xynt_major_simulation: bool = False
+    private_only: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         if not self.condition.matches(context):
             return None
-        if self.pass_blast_invite:
+        if self.xynt_major_simulation:
+            response = context.auction[-4].call
+            spades, hearts = context.hand.shape[:2]
+            both_majors = response == Bid(1, Denomination.SPADES) and spades >= 5 and hearts >= 5
+            if both_majors:
+                partscores = (
+                    (Bid(2, Denomination.HEARTS),)
+                    if context.auction[-6].call == Bid(1, Denomination.HEARTS)
+                    else (Bid(2, Denomination.HEARTS), Bid(2, Denomination.SPADES))
+                )
+                games = (Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES))
+                signoff, game_call = Bid(2, Denomination.HEARTS), Bid(2, Denomination.NOTRUMP)
+            else:
+                major = (
+                    Denomination.HEARTS
+                    if (response == Bid(1, Denomination.HEARTS) and hearts >= 5)
+                    or (response == Bid(1, Denomination.SPADES) and spades < 5 and hearts >= 5)
+                    else Denomination.SPADES
+                )
+                length = hearts if major is Denomination.HEARTS else spades
+                if length < 5:
+                    return None
+                signoff = Bid(2, major)
+                partscores = (signoff,)
+                games = (Bid(4, major),) if length >= 6 else (
+                    Bid(4, major), Bid(3, Denomination.NOTRUMP),
+                )
+                game_call = Bid(4, major) if length >= 6 else Bid(2, Denomination.DIAMONDS)
+            evaluator = context.xynt_major_evaluator
+            if evaluator is None:
+                raise RuntimeError(f"Rule {self.rule_id!r} requires an XYNT simulation evaluator.")
+            game, partscore = evaluator(partscores, games, context.partner_hcp_range)
+            call = game_call if game else signoff if partscore else Bid(2, Denomination.CLUBS)
+            if call not in context.legal_calls:
+                raise RuntimeError(f"Rule {self.rule_id!r} selected illegal call {call!s}.")
+        elif self.pass_blast_invite:
             if context.pass_blast_invitation:
                 call = _pass_blast_invitation_response(context, self.rule_id)
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
@@ -1193,6 +1234,8 @@ class BiddingModule:
         )
         matching_branches: list[tuple[str, ...]] = []
         for rule in self.rules:
+            if rule.private_only:
+                continue
             condition = rule.dealer_call_condition(context, observed_call)
             if condition.impossible:
                 if matching_branches:
@@ -1797,6 +1840,8 @@ def _parse_rule(
         "maas_1m_2nt_continuation",
         "after_partner_limited",
         "pass_blast_invite",
+        "xynt_major_simulation",
+        "private_only",
         "opposite_hcp_range",
         "simulated_call_map",
         "simulate_partner_declarer",
@@ -1838,6 +1883,12 @@ def _parse_rule(
     pass_blast_invite = value.get("pass_blast_invite", False)
     if not isinstance(pass_blast_invite, bool):
         raise ValueError(f"Module rule {index} pass_blast_invite must be a boolean.")
+    xynt_major_simulation = value.get("xynt_major_simulation", False)
+    private_only = value.get("private_only", False)
+    if not isinstance(xynt_major_simulation, bool) or not isinstance(private_only, bool):
+        raise ValueError(f"Module rule {index} private simulation flags must be booleans.")
+    if xynt_major_simulation and not private_only:
+        raise ValueError(f"Module rule {index} XYNT simulation must be private_only.")
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
@@ -1846,13 +1897,14 @@ def _parse_rule(
         + int(maas_1m_2nt_continuation)
         + int(after_partner_limited)
         + int(pass_blast_invite)
+        + int(xynt_major_simulation)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
             "show_extra_suit_length, maas_1m_2nt_continuation, after_partner_limited, "
-            "or pass_blast_invite."
+            "pass_blast_invite, or xynt_major_simulation."
         )
     evaluate_calls = "evaluate_calls" in value
     dealer_constraint_from_when = value.get("dealer_constraint_from_when", False)
@@ -1887,6 +1939,18 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} id must be a non-empty string.")
     raw_condition = value["when"]
     condition = _parse_condition(raw_condition, index, strength_ranges)
+    if xynt_major_simulation:
+        expected = {
+            (PassCall.PASS, Bid(1, major), PassCall.PASS,
+             Bid(1, Denomination.NOTRUMP), PassCall.PASS)
+            for major in (Denomination.HEARTS, Denomination.SPADES)
+        }
+        configured = (
+            (condition.after_opening_calls,) if condition.after_opening_calls is not None
+            else condition.after_opening_calls_any or ()
+        )
+        if not configured or not set(configured) <= expected:
+            raise ValueError(f"Module rule {index} XYNT simulation requires a 1M-1NT auction.")
     if (
         jump_to_game_in_gf
         and condition.auction_strength is not AuctionStrength.GAME_FORCING
@@ -1931,6 +1995,7 @@ def _parse_rule(
         or maas_1m_2nt_continuation
         or after_partner_limited
         or pass_blast_invite
+        or xynt_major_simulation
     ):
         preferred_calls = ()
     elif "call" in value:
@@ -2007,6 +2072,8 @@ def _parse_rule(
         after_partner_limited,
         dealer_constraint_from_when,
         pass_blast_invite,
+        xynt_major_simulation,
+        private_only,
     )
 
 
@@ -3024,7 +3091,7 @@ class AuctionStateGenerator:
         self.modules = tuple(modules)
         self._fallback = fallback
         self._track_hcp = any(
-            rule.after_partner_limited or rule.pass_blast_invite
+            rule.after_partner_limited or rule.pass_blast_invite or rule.xynt_major_simulation
             for module in modules for rule in module.rules
         )
         self._advertised_hcp = {seat: (0, 37) for seat in Seat}
@@ -3526,6 +3593,8 @@ def _infer_public_suit_lengths(
         if not _matches_module_opening(context, module):
             continue
         for rule in module.rules:
+            if rule.private_only:
+                continue
             if (
                 rule.after_partner_limited
                 and rule.condition.matches_public_context(context)
@@ -3655,6 +3724,8 @@ def _opening_call_shapes(
         if not _matches_module_opening(module_context, module):
             continue
         for rule in module.rules:
+            if rule.private_only:
+                continue
             if not rule.condition.matches_public_context(module_context):
                 continue
             if rule.jump_to_game_in_gf or rule.respond_to_invitation or rule.simulated_call_map:
@@ -3729,6 +3800,8 @@ def _infer_public_hcp_range(
         if not _matches_module_opening(module_context, module):
             continue
         for rule in module.rules:
+            if rule.private_only:
+                continue
             if not rule.condition.matches_public_context(module_context):
                 continue
             if rule.pass_blast_invite:

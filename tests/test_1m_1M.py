@@ -3,9 +3,10 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from typing import Sequence
+from unittest.mock import patch
 
 from bridge_sim.auction import _legal_calls, run_auction
-from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
@@ -809,13 +810,15 @@ class OneMinorOneMajorTests(unittest.TestCase):
             ),
             PassCall.PASS,
         )
-        deal = Deal({
-            Seat.NORTH: HandProfile(12, (2, 3, 3, 5)),
-            Seat.EAST: HandProfile(10, (4, 3, 3, 3)),
-            Seat.SOUTH: HandProfile(8, (5, 2, 4, 2)),
-            Seat.WEST: HandProfile(10, (2, 5, 3, 3)),
+        deal = PBNBoard(7, Seat.SOUTH, Vulnerability.ALL, {
+            Seat.NORTH: CardHand(("AQT32", "K3", "9432", "83")),
+            Seat.EAST: CardHand(("86", "Q8", "QT75", "AQ764")),
+            Seat.SOUTH: CardHand(("974", "J52", "AKJ6", "KT5")),
+            Seat.WEST: CardHand(("KJ5", "AT9764", "8", "J92")),
         })
-        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
+        with patch("bridge_sim.model_assistant.rate_xynt_majors", return_value=(False, True)):
+            result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"),
+                                 dealer=deal.dealer, vulnerability=deal.vulnerability)
         self.assertEqual(
             tuple(str(entry.call) for entry in result.entries),
             ("1C", "PASS", "1S", "PASS", "1NT", "PASS", "2S",

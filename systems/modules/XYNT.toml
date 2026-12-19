@@ -262,6 +262,12 @@ call = "4S"
 establishes_fit = "spades"
 
 [[rules]]
+id = "simulate-long-major"
+xynt_major_simulation = true
+private_only = true
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS"]], max_hcp = 17 }
+
+[[rules]]
 id = "weak-five-spades-four-hearts"
 call = "2H"
 when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS"], strengths = ["weak"], suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
@@ -270,6 +276,11 @@ when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "PASS", "1NT"
 id = "weak-five-spades-four-hearts-after-one-diamond"
 call = "2H"
 when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS"], strengths = ["weak"], suit_lengths = { spades = { min = 5 }, hearts = { min = 4 } } }
+
+[[rules]]
+id = "weak-hearts-after-one-heart-opening"
+call = "2H"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS"], strengths = ["weak"], suit_lengths = { hearts = { min = 5 } } }
 
 [[rules]]
 id = "weak-five-hearts"
@@ -357,6 +368,11 @@ evaluate_calls = ["PASS", "2S"]
 when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS"] }
 
 [[rules]]
+id = "opener-passes-hearts-after-one-heart-opening"
+call = "PASS"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS"] }
+
+[[rules]]
 id = "opener-passes-weak-major"
 call = "PASS"
 when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2H", "PASS"], ["PASS", "1H", "PASS", "1NT", "PASS", "2S", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2S", "PASS"]] }
@@ -367,6 +383,30 @@ call = "PASS"
 when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2H", "PASS", "2S", "PASS"] }
 
 [[rules]]
+id = "simulated-invite-both-majors"
+call = "2H"
+private_only = true
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } } }
+
+[[rules]]
+id = "simulated-invite-hearts"
+call = "2H"
+private_only = true
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], max_hcp = 17, suit_lengths = { hearts = { min = 5 }, spades = { max = 4 } } }
+
+[[rules]]
+id = "simulated-invite-long-hearts"
+call = "2H"
+private_only = true
+when = { after_opening_calls = ["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], max_hcp = 17, suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "simulated-invite-spades"
+call = "2S"
+private_only = true
+when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], max_hcp = 17, suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
 id = "weak-passes-diamond-relay"
 call = "PASS"
 when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["weak"] }
@@ -375,6 +415,12 @@ when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", 
 id = "weak-balanced-passes-diamond-relay"
 call = "PASS"
 when = { after_opening_calls_any = [["PASS", "1H", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"], ["PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS"]], strengths = ["weak_balanced_extra"], shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "simulated-two-suiter-show-hearts"
+call = "3H"
+private_only = true
+when = { after_opening_calls = ["PASS", "1S", "PASS", "1NT", "PASS", "2NT", "PASS", "3C", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } } }
 
 [[rules]]
 id = "weak-passes-club-relay"

@@ -445,6 +445,56 @@ class PassBlastSimulationTests(unittest.TestCase):
         self.assertEqual([call.kwargs["opposite_hcp_range"] for call in sample.call_args_list],
                          [(12, 12), (15, 15)])
 
+    def test_xynt_group_scores_and_endpoint_sampling(self) -> None:
+        from types import SimpleNamespace
+        from bridge_sim.model_assistant import rate_xynt_majors
+
+        boards = (self.board, self.board)
+        minimum = ({"2H": 7, "4H": 12, "3NT": 0},
+                   {"2H": 7, "4H": 0, "3NT": 12})
+        maximum = ({"2H": 12, "4H": 7, "3NT": 7},
+                   {"2H": 12, "4H": 7, "3NT": 7})
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   side_effect=((boards, minimum), (boards, maximum))) as sample, \
+             patch("bridge_sim.model_assistant._score_call_ns",
+                   side_effect=lambda call, table, *_args: table[str(call)]), \
+             patch("bridge_sim.model_assistant.calculate_par_result",
+                   return_value=SimpleNamespace(score_ns=0)), \
+             patch("bridge_sim.model_assistant.calculate_imps", side_effect=lambda value: value):
+            result = rate_xynt_majors(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=self.auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, partscores=(bid("2H"),),
+                games=(bid("4H"), bid("3NT")), partner_hcp_range=(12, 15),
+                n=2, seed=7,
+            )
+        self.assertEqual(result, (True, True))
+        self.assertEqual([call.kwargs["opposite_hcp_range"] for call in sample.call_args_list],
+                         [(12, 12), (15, 15)])
+
+    def test_xynt_wide_range_uses_sampled_halves(self) -> None:
+        from types import SimpleNamespace
+        from bridge_sim.model_assistant import rate_xynt_majors
+
+        boards = (self.board,) * 4
+        tables = tuple({"2H": score, "4H": 25} for score in (40, 10, 30, 20))
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   return_value=(boards, tables)) as sample, \
+             patch("bridge_sim.model_assistant._score_call_ns",
+                   side_effect=lambda call, table, *_args: table[str(call)]), \
+             patch("bridge_sim.model_assistant.calculate_par_result",
+                   return_value=SimpleNamespace(score_ns=0)), \
+             patch("bridge_sim.model_assistant.calculate_imps", side_effect=lambda value: value):
+            result = rate_xynt_majors(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=self.auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, partscores=(bid("2H"),),
+                games=(bid("4H"),), partner_hcp_range=(7, 14), n=4, seed=7,
+            )
+        self.assertEqual(result, (True, True))
+        self.assertEqual(sample.call_count, 1)
+        self.assertIsNone(sample.call_args.kwargs["opposite_hcp_range"])
+
     def test_wide_hcp_ranges_skip_exact_endpoints(self) -> None:
         boards = (self.board,) * 5
         tables = tuple({H: {Seat.NORTH: tricks, Seat.SOUTH: 13 - tricks}, "1NT": tricks}
