@@ -731,13 +731,15 @@ midpoint, with an odd middle value in the minimum half. If the range is
 unknown, partner simulates the appropriate partscore against game using its
 own hand and the other hands' public auction information.
 
-If partner's HCP range is unknown, or an exact endpoint produces fewer than the
-requested number of compatible deals, compatible sampled deals are divided
-into weakest and strongest halves; a warning identifies an undersampled endpoint.
+If partner's HCP range is unknown or contains more than four possible HCP
+values, compatible sampled deals are divided into weakest and strongest halves
+without sampling exact endpoints. For a range of at most four values, an
+endpoint producing fewer than the requested number of compatible deals uses
+the corresponding half instead and emits a warning.
 With a known major fit they are ranked by double-dummy tricks in that major;
 without one, by the better double-dummy score of hypothetical 1NT or 2M in
 each possible major. Ties retain sampling order; for an odd number of deals
-the middle deal belongs to both halves. An unavailable endpoint emits a warning.
+the middle deal belongs to both halves.
 
 ## Standard bidding-system test
 

@@ -204,8 +204,7 @@ def rate_pass_blast_invite(
     provider = dealer_provider if dealer_provider is not None else DealerProvider()
     solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
     results: list[Call | None] = [None, None]
-    if partner_hcp_range not in (None, (0, 37)):
-        assert partner_hcp_range is not None
+    if partner_hcp_range is not None and partner_hcp_range[1] - partner_hcp_range[0] < 4:
         for index, endpoint in enumerate(partner_hcp_range):
             if index == 1 and endpoint == partner_hcp_range[0]:
                 results[index] = results[0]
@@ -340,8 +339,7 @@ def rate_pass_blast_notrump(
         return game_wins if minimum else not game_wins
 
     results: list[bool | None] = [None, None]
-    if partner_hcp_range not in (None, (0, 37)):
-        assert partner_hcp_range is not None
+    if partner_hcp_range is not None and partner_hcp_range[1] - partner_hcp_range[0] < 4:
         endpoint_boards: tuple[tuple[PBNBoard, ...], tuple[TrickTable, ...]] | None = None
         for index, endpoint in enumerate(partner_hcp_range):
             if index == 1 and endpoint == partner_hcp_range[0]:

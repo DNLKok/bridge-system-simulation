@@ -406,10 +406,10 @@ class PassBlastSimulationTests(unittest.TestCase):
     def test_exact_hcp_endpoints(self) -> None:
         ratings = (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 2))
         with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
-            self.assertEqual(self.rate((12, 15)),
+            self.assertEqual(self.rate((11, 14)),
                              (self.candidates[1], self.candidates[1]))
         self.assertEqual([call.kwargs["opposite_hcp_range"] for call in rate.call_args_list],
-                         [(12, 12), (15, 15)])
+                         [(11, 11), (14, 14)])
         with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
             self.assertEqual(self.rate((12, 12)), (self.candidates[1], self.candidates[1]))
             self.assertEqual(rate.call_count, 1)
@@ -444,6 +444,50 @@ class PassBlastSimulationTests(unittest.TestCase):
         self.assertEqual(result, (True, True))
         self.assertEqual([call.kwargs["opposite_hcp_range"] for call in sample.call_args_list],
                          [(12, 12), (15, 15)])
+
+    def test_wide_hcp_ranges_skip_exact_endpoints(self) -> None:
+        boards = (self.board,) * 5
+        tables = tuple({H: {Seat.NORTH: tricks, Seat.SOUTH: 13 - tricks}, "1NT": tricks}
+                       for tricks in (10, 7, 9, 8, 11))
+        groups = []
+
+        def rate_major(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+            groups.append(tuple(table[H][Seat.NORTH] for table in sampled_tables))
+            return (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 0))
+
+        def rate_notrump(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+            groups.append(tuple(table["1NT"] for table in sampled_tables))
+            return (CallRating(P, 1), CallRating(bid("2NT"), 0), CallRating(bid("3NT"), 0))
+
+        for hcp_range in ((11, 15), (7, 14)):
+            with self.subTest(hcp_range=hcp_range):
+                groups.clear()
+                with patch("bridge_sim.model_assistant.rate_candidate_calls") as endpoints, \
+                     patch("bridge_sim.model_assistant._sample_auction_boards",
+                           return_value=(boards, tables)) as sample, \
+                     patch("bridge_sim.model_assistant._rate_calls", side_effect=rate_major):
+                    self.assertEqual(self.rate(hcp_range),
+                                     (self.candidates[0], self.candidates[0]))
+                endpoints.assert_not_called()
+                self.assertEqual(sample.call_count, 1)
+                self.assertEqual(groups, [(7, 8, 9), (9, 10, 11)])
+
+                groups.clear()
+                with patch("bridge_sim.model_assistant._sample_auction_boards",
+                           return_value=(boards, tables)) as sample, \
+                     patch("bridge_sim.model_assistant._score_call_ns",
+                           side_effect=lambda _call, table, *_args: table["1NT"]), \
+                     patch("bridge_sim.model_assistant._rate_calls", side_effect=rate_notrump):
+                    result = rate_pass_blast_notrump(
+                        perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH],
+                        auction=self.auction, partner_system="unused", opponent_system="unused",
+                        dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, majors=(),
+                        partner_hcp_range=hcp_range, n=5, seed=7,
+                    )
+                self.assertEqual(result, (False, True))
+                self.assertEqual(sample.call_count, 1)
+                self.assertIsNone(sample.call_args.kwargs["opposite_hcp_range"])
+                self.assertEqual(groups, [(7, 8, 9), (9, 10, 11)])
 
     def test_notrump_missing_endpoint_uses_score_ranked_half(self) -> None:
         boards = (self.board,) * 5
