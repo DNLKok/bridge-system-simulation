@@ -113,7 +113,9 @@ class MaasTests(unittest.TestCase):
         competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
         for system_path in (SYSTEM_PATH, ROOT / "systems/dutch-doubleton.toml"):
             base = load_system(system_path)
-            system = replace(base, modules=(*base.modules, competitive))
+            system = base if any(module.module_id == competitive.module_id for module in base.modules) else replace(
+                base, modules=(*base.modules, competitive),
+            )
             for opening, shape in (("1H", (3, 5, 3, 2)), ("1S", (5, 3, 3, 2))):
                 major = opening[1:]
                 cases = (
@@ -161,9 +163,7 @@ class MaasTests(unittest.TestCase):
                     )
 
     def test_doubled_raise_dealer_preserves_unbounded_strength(self) -> None:
-        competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
-        base = load_system(ROOT / "systems/dutch-doubleton.toml")
-        system = replace(base, modules=(*base.modules, competitive))
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
         script = generate_dealer_script(
             perspective=Seat.NORTH,
             hand=CardHand(("AKQJ", "AKQ", "AKQ", "AKQ")),
@@ -655,7 +655,10 @@ class MaasTests(unittest.TestCase):
         for system_path in (SYSTEM_PATH, ROOT / "systems/dutch-doubleton.toml"):
             base = load_system(system_path)
             for doubled in (False, True):
-                system = replace(base, modules=(*base.modules, competitive)) if doubled else base
+                system = (
+                    base if any(module.module_id == competitive.module_id for module in base.modules)
+                    else replace(base, modules=(*base.modules, competitive))
+                ) if doubled else base
                 interference = DoubleCall.DOUBLE if doubled else PassCall.PASS
                 for opening in ("1H", "1S"):
                     major = f"3{opening[1:]}"

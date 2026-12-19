@@ -11,6 +11,11 @@ version = "1.1.0"
 path = "modules/standard-openings.toml"
 
 [[modules]]
+id = "responding-after-double"
+version = "1.0.0"
+path = "modules/responding-after-double.toml"
+
+[[modules]]
 id = "third-suit-game-forcing"
 version = "1.0.0"
 path = "modules/third-suit-game-forcing.toml"

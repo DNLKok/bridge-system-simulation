@@ -321,22 +321,11 @@ class PassBlastInviteTests(unittest.TestCase):
         self.assertEqual(system.choose_call(replace(
             context((bid("1C"), P, bid("1H"), P)), hand=minimum_opener,
         )), bid("2H"))
-        seen = []
-
-        def evaluate(majors, hcp):
-            seen.append((majors, hcp))
-            return False, False
-
         self.assertEqual(system.choose_call(replace(
-            initial, pass_blast_notrump_evaluator=evaluate,
-        )), bid("2NT"))
-        self.assertEqual(seen, [((H,), (7, 14))])
-        dealer = system.dealer_call_condition(initial, bid("2NT"))
-        self.assertTrue(dealer.selects_call)
-        replay = _context_with_public_signals(
-            context(calls + (bid("2NT"), P)), system.modules, P,
-        )
-        self.assertTrue(replay.pass_blast_invitation)
+            initial, simulation_evaluator=lambda _calls: P,
+        )), P)
+        dealer = system.dealer_call_condition(initial, P)
+        self.assertFalse(dealer.selects_call)
 
         prior = BiddingModule("other-convention", "1", "other", (
             BiddingRule("strong", RuleCondition(invitation=True, min_hcp=30), (bid("3C"),)),
@@ -346,7 +335,7 @@ class PassBlastInviteTests(unittest.TestCase):
             initial, simulation_evaluator=lambda calls: P,
         )), P)
 
-    def test_priority_over_limited_hand_response(self) -> None:
+    def test_limited_hand_response_has_priority(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (
             BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1D"),)),
         ))
@@ -354,10 +343,53 @@ class PassBlastInviteTests(unittest.TestCase):
         system = CompositeBiddingSystem(
             "test", "1", "test", (opening, limited, self.module), P,
         )
-        self.assertEqual(system.choose_call(replace(
+        seen = []
+
+        def evaluate(calls, bounds):
+            seen.append((calls, bounds))
+            return calls[-1]
+
+        selected = system.choose_call(replace(
             context((bid("1D"), P)),
-            pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
-        )), bid("2NT"))
+            opposite_hcp_simulation_evaluator=evaluate,
+        ))
+        self.assertEqual(selected, seen[0][0][-1])
+
+    def test_later_one_notrump_system_takes_priority(self) -> None:
+        notrump = load_module(ROOT / "systems/modules/1nt-system.toml")
+        game_force = load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml")
+        system = CompositeBiddingSystem(
+            "test", "1", "test", (self.openings, self.module, notrump, game_force), P,
+        )
+        responder = context((bid("1NT"), P), (5, 4, 1, 3))
+        self.assertEqual(system.choose_call(replace(
+            responder, pass_blast_notrump_evaluator=lambda _majors, _hcp: (True, False),
+        )), bid("2C"))
+        self.assertTrue(system.dealer_call_condition(responder, bid("2C")).selects_call)
+        opener_hand = HandProfile(15, (2, 3, 4, 4))
+        after_stayman = (bid("1NT"), P, bid("2C"), P)
+        self.assertEqual(system.choose_call(replace(
+            context(after_stayman), hand=opener_hand,
+        )), bid("2D"))
+        after_two_diamonds = after_stayman + (bid("2D"), P)
+        self.assertEqual(system.choose_call(
+            context(after_two_diamonds, (5, 4, 1, 3)),
+        ), bid("3H"))
+        self.assertEqual(system.choose_call(replace(
+            context(after_two_diamonds + (bid("3H"), P)), hand=opener_hand,
+        )), bid("3NT"))
+        state = _context_with_public_signals(
+            context((bid("1NT"), P, bid("3NT"), P)), system.modules, P,
+        )
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(state.fit_states[S].partner_length.maximum, 4)
+
+        mixed = replace(notrump, rules=(self.module.rules[0],) + notrump.rules)
+        system = replace(system, modules=(self.openings, mixed))
+        self.assertEqual(system.choose_call(replace(
+            responder, pass_blast_notrump_evaluator=lambda _majors, _hcp: (True, False),
+        )), bid("2C"))
+        self.assertTrue(system.dealer_call_condition(responder, bid("2C")).selects_call)
 
     def test_notrump_replay_preserves_limited_response_ambiguity(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (

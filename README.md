@@ -438,7 +438,8 @@ Clubs take priority if both shortages qualify. With exactly three spades,
 an unbalanced opener raises to 2S with up to 14 HCP; that raise does not
 guarantee an eight-card fit. Other weak notrump hands rebid 1NT; very strong
 balanced hands bid game-forcing 2NT. Remaining hands bid the cheapest four-card
-minor, if available. Without one, six or more hearts are rebid at 2H with up
+minor at the two level with up to 17 HCP, or jump to the three level with 18+
+HCP, establishing a game force. Without one, six or more hearts are rebid at 2H with up
 to 14 HCP, 3H with 15-17, or game-forcing 3NT with 18+.
 Singleton-shortage decisions require per-suit HCP. A weak notrump passes 1M-1NT.
 After 1H-1NT,
@@ -587,8 +588,8 @@ After 1M, uncontested continuations apply except that 2D and, over 1S, 2H
 are natural 16+ reverses, forcing for one round but not to game, using the
 reverse module. Opener bids 3NT with 18+ and six clubs when no earlier rebid
 applies. An opponent's intervention cancels a one-round force. The parent
-module is not yet included in the standard or Dutch Doubleton systems; when
-composing it, place it before generic continuation modules.
+module is included in Dutch Doubleton, before generic continuation modules,
+but not in the standard system.
 The [standard openings module](systems/modules/standard-openings.toml) opens
 with at least 12 HCP or when HCP plus the lengths of the two longest suits
 total at least 20. The `min_rule_of_20` condition applies this same 12-HCP
@@ -768,10 +769,10 @@ shape alternatives and suit-selection priorities are retained when later
 calls constrain suit lengths. These bounds constrain simulated hands but do not determine
 whether the module applies.
 
-The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) takes
-priority over `respond-to-invitational-only` and
-`after-partner-limited-the-hand` in the Dutch Doubleton and standard 2/1 GF
-systems, but not over other earlier auction logic. It applies
+The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) is a
+fallback after all other configured auction logic, regardless of module order.
+It does not apply when another module defines logic for the auction, even if
+that logic has no matching rule for the current hand. It applies
 when partner holds an undoubled contract of 2S or lower and the partnership is
 not game-forcing. With a privately known major fit it requires an available
 2M contract; partner's standing 2M is represented by pass. With two known major fits, it

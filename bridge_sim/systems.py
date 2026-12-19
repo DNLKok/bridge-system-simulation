@@ -4354,34 +4354,21 @@ def _earlier_auction_logic(
 
 
 def _pass_blast_priority_modules(
-    context: DecisionContext, modules: Sequence[BiddingModule],
+    _context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> Sequence[BiddingModule]:
-    pass_index = next(
-        (index for index, module in enumerate(modules)
-         if any(rule.pass_blast_invite for rule in module.rules)),
-        None,
-    )
-    response_modules = {
-        "respond-to-invitational-only",
-        "after-partner-limited-the-hand",
-    }
-    response_indices = [
-        index for index, module in enumerate(modules)
-        if module.module_id in response_modules
-    ]
-    if (
-        pass_index is None or not response_indices or pass_index < min(response_indices)
-        or not (context.pass_blast_invitation or _pass_blast_applies(context))
-        or _earlier_auction_logic(
-            context,
-            tuple(module for module in modules[:pass_index]
-                  if module.module_id not in response_modules),
-        )
-    ):
-        return modules
-    reordered = list(modules)
-    reordered.insert(min(response_indices), reordered.pop(pass_index))
-    return reordered
+    ordinary: list[BiddingModule] = []
+    fallback: list[BiddingModule] = []
+    for module in modules:
+        ordinary_rules = tuple(rule for rule in module.rules if not rule.pass_blast_invite)
+        fallback_rules = tuple(rule for rule in module.rules if rule.pass_blast_invite)
+        if ordinary_rules and fallback_rules:
+            ordinary.append(replace(module, rules=ordinary_rules))
+            fallback.append(replace(module, rules=fallback_rules, public_signals=()))
+        elif fallback_rules:
+            fallback.append(module)
+        else:
+            ordinary.append(module)
+    return tuple(ordinary + fallback)
 
 
 def _pass_blast_public_signal(

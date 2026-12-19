@@ -44,6 +44,18 @@ class RespondingAfterDoubleTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(ROOT / "systems/modules/responding-after-double.toml")
 
+    def test_dutch_system_includes_competitive_responses_before_generic_modules(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        module_ids = [module.module_id for module in system.modules]
+        self.assertLess(module_ids.index("responding-after-double"), module_ids.index("reverses"))
+        for opening, hand, expected in (
+            ("1C", (2, 2, 4, 5), "2C"),
+            ("1D", (2, 2, 4, 5), "2D"),
+            ("1H", (3, 4, 3, 3), "2H"),
+        ):
+            with self.subTest(opening=opening):
+                self.assertEqual(system.choose_call(response_context(opening, 8, hand)), bid(expected))
+
     def test_raise_ranges_and_priority(self) -> None:
         for opening, suit_index in (("1H", 1), ("1S", 0)):
             for hcp, support, level in (
@@ -284,6 +296,7 @@ class RespondingAfterDoubleTests(unittest.TestCase):
         for hcp, shape in (
             (12, (4, 5, 2, 2)), (16, (4, 5, 2, 2)), (18, (4, 5, 0, 4)),
             (13, (2, 5, 3, 3)), (16, (2, 5, 4, 2)), (13, (2, 6, 3, 2)),
+            (18, (0, 5, 4, 4)), (20, (1, 5, 5, 2)),
         ):
             initial = response_context("1H", 6, (5, 2, 3, 3))
             auction = (*initial.auction, AuctionEntry(Seat.SOUTH, bid("1S")),
@@ -305,6 +318,19 @@ class RespondingAfterDoubleTests(unittest.TestCase):
                 self.assertIsNotNone(actual)
                 assert expected is not None and actual is not None
                 self.assertEqual(actual.call, expected.call)
+
+    def test_strong_minor_rebids_after_double_are_game_forcing(self) -> None:
+        for rebid in ("3C", "3D"):
+            initial = response_context("1H", 6, (5, 2, 3, 3))
+            auction = (
+                *initial.auction, AuctionEntry(Seat.SOUTH, bid("1S")),
+                AuctionEntry(Seat.WEST, PassCall.PASS), AuctionEntry(Seat.NORTH, bid(rebid)),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+            )
+            responder = replace(initial, auction=auction)
+            with self.subTest(rebid=rebid):
+                state = _context_with_public_signals(responder, (self.module,))
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
 
     def test_fit_is_public_for_all_raises_and_two_notrump(self) -> None:
         for opening, suit, calls in (
@@ -358,9 +384,10 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.module = load_module(ROOT / "systems/modules/responding-after-double.toml")
-        base = load_system(ROOT / "systems/dutch-doubleton.toml")
-        cls.system = replace(base, modules=(*base.modules, cls.module))
-        cls.base = base
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.base = replace(cls.system, modules=tuple(
+            module for module in cls.system.modules if module.module_id != cls.module.module_id
+        ))
 
     def test_initial_responses_and_priorities(self) -> None:
         cases = (
@@ -591,8 +618,10 @@ class RespondingAfterClubDoubleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.module = load_module(ROOT / "systems/modules/responding-after-double.toml")
-        cls.base = load_system(ROOT / "systems/dutch-doubleton.toml")
-        cls.system = replace(cls.base, modules=(cls.base.modules[0], cls.module, *cls.base.modules[1:]))
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.base = replace(cls.system, modules=tuple(
+            module for module in cls.system.modules if module.module_id != cls.module.module_id
+        ))
 
     def test_responses_and_priorities(self) -> None:
         cases = (

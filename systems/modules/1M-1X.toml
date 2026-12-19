@@ -48,6 +48,18 @@ establishes_game_force = true
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["PASS", "1S", "PASS"]
+call = "3C"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
+call = "3D"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S", "PASS"]
 call = "3NT"
 establishes_game_force = true
 
@@ -128,14 +140,24 @@ call = "2NT"
 when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], strengths = ["very_strong_notrump"], shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { max = 3 } } }
 
 [[rules]]
+id = "one-spade-strong-clubs"
+call = "3C"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } } }
+
+[[rules]]
+id = "one-spade-strong-diamonds"
+call = "3D"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 4 } } }
+
+[[rules]]
 id = "one-spade-new-clubs"
 call = "2C"
-when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], suit_lengths = { clubs = { min = 4 } } }
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } } }
 
 [[rules]]
 id = "one-spade-new-diamonds"
 call = "2D"
-when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], suit_lengths = { diamonds = { min = 4 } } }
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], max_hcp = 17, suit_lengths = { diamonds = { min = 4 } } }
 
 [[rules]]
 id = "one-spade-minimum-six-hearts"

@@ -169,6 +169,11 @@ class OneMajorOneResponseTests(unittest.TestCase):
             (12, (2, 5, 4, 2), None, "2D"),
             (15, (0, 5, 4, 4), None, "2C"),
             (15, (3, 5, 1, 4), None, "2C"),
+            (17, (0, 5, 4, 4), None, "2C"),
+            (18, (0, 5, 4, 4), None, "3C"),
+            (17, (1, 5, 5, 2), None, "2D"),
+            (18, (1, 5, 5, 2), None, "3D"),
+            (20, (1, 5, 5, 2), None, "3D"),
             (20, (4, 5, 4, 0), None, "4C"),
             (21, (4, 5, 0, 4), None, "4D"),
             (21, (4, 5, 3, 1), (7, 9, 2, 3), "4S"),
@@ -183,7 +188,7 @@ class OneMajorOneResponseTests(unittest.TestCase):
             (18, (2, 6, 3, 2), None, "3NT"),
             (21, (2, 6, 3, 2), None, "3NT"),
             (16, (1, 6, 4, 2), None, "2D"),
-            (20, (1, 6, 4, 2), None, "2D"),
+            (20, (1, 6, 4, 2), None, "3D"),
         )
         for hcp, shape, suit_hcp, expected in cases:
             with self.subTest(hcp=hcp, shape=shape, suit_hcp=suit_hcp):
@@ -232,7 +237,8 @@ class OneMajorOneResponseTests(unittest.TestCase):
         base = context("1H", "1S", HandProfile(8, (4, 2, 3, 4)))
         generic = load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml")
         for call, game_force in (
-            ("2NT", True), ("3NT", True), ("3H", False),
+            ("2C", False), ("2D", False), ("2NT", True),
+            ("3C", True), ("3D", True), ("3NT", True), ("3H", False),
             ("3S", True), ("4C", True), ("4D", True), ("4S", True),
         ):
             after = replace(
@@ -286,6 +292,12 @@ class OneMajorOneResponseTests(unittest.TestCase):
         cases = (
             ("1H", "1S", "2C", "HAK987, DQJ98, CKQJ9", True),
             ("1H", "1S", "2D", "HAK987, DQJ98, CKQJ9", False),
+            ("1H", "1S", "3C", "HAK987, DAKJ9, CKQJ9", True),
+            ("1H", "1S", "3D", "HAK987, DAKJ9, CKQJ9", False),
+            ("1H", "1S", "2D", "SA, HAK732, DKJ873, CQ5", True),
+            ("1H", "1S", "3D", "SA, HAK732, DKJ873, CQ5", False),
+            ("1H", "1S", "2D", "SA, HAK732, DAJ873, CA5", False),
+            ("1H", "1S", "3D", "SA, HAK732, DAJ873, CA5", True),
             ("1H", "1S", "2D", "S2, HAK987, DQJ98, CKQ3", True),
             ("1H", "1S", "2D", "SKQ98, HAK987, DQJ98", False),
             ("1H", "1S", "2H", "SK9, HAKQ987, D987, C32", True),
