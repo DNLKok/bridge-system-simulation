@@ -708,9 +708,13 @@ The standard openings module tags its 1NT and 2NT openings, and 1m-1M and
 1M-1X tag their limited major raises, with `limited_hand`. Stayman, Jacoby,
 XYNT, and the lower-ranking two-level suit continuations also tag their
 explicitly limited invitations. The tag is not inferred from an HCP bound or
-an invitation alone. Replay adds a tag only
-when no other possible call-producing module or fallback lacks that meaning;
-it never selects a private rule to determine a public tag.
+an invitation alone, except that a non-opening bid with an unambiguous
+two-value HCP range also adds `limited_hand`. This automatic rule excludes
+game-forcing auctions and opener's 2NT rebid after a 2C opening; existing
+explicit opening tags remain in effect. Replay considers all possible
+call-producing modules, including private simulations, and does not add the
+automatic tag when a fallback or competing meaning permits a wider range.
+Explicit tags likewise require unambiguous public meanings.
 The
 reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
@@ -749,9 +753,12 @@ their maximum lengths cannot reach eight. The special
 The same generic response handles 1NT–2NT and 1NT–3D invitations, including
 after a 1NT overcall; the former no longer uses fixed opener HCP thresholds.
 In the standard 2/1 GF system, it also handles opener's rebid after
-1D-2H/2S/3C/3D, 1H-2H/2S/3C/3D/3H and
+1D-3C/3D, 1H-2H/3C/3D/3H and
 1S-2S/3C/3D/3H/3S. This simulation does not change the responses'
 meanings; some are weak rather than invitational in strength.
+The weak jump shifts 1D-2H/2S and 1H-2S instead use pass/blast/invite.
+In Dutch Doubleton, 1C-2D/2H/2S does likewise. All six responses carry
+`limited_hand`.
 After the 0-5 HCP 1D-2NT response with four or more diamonds, opener bids
 3D and responder passes.
 
@@ -770,27 +777,43 @@ The remaining scoped histories comprise:
 - 52 continuations after opener's lower-ranking two-level suit rebid,
   four after a jump to 3m, and 25 XYNT invitation continuations, shared by
   the standard 2/1 and Dutch systems.
-- In the Dutch system, 15 additional Dutch Doubleton continuations, three
+- In the Dutch system, 15 additional Dutch Doubleton continuations, six
   reverse-relay continuations, and 20 Stayman/Jacoby continuations after
   Dutch 1NT rebids.
 - Ten Stayman/Jacoby continuations after a standard 1NT opening.
 
 Some already carry `limited_hand`; their scopes still choose the configured
 simulation or fallback. Others lack an explicit, unambiguous limited-hand
-meaning and cannot be replaced by a tag solely from their HCP ranges.
+meaning and cannot be replaced by a tag solely from a wider HCP range.
+Responder's two-level preference for opener's first suit after a one-level
+response and opener's one- or two-level new-suit rebid is tagged
+`limited_hand`, including the Dutch 1C-1D; 1H/1S-2C continuations. XYNT
+responses after a 1NT rebid retain their convention-specific meanings instead.
+After a 1NT response to 1D, 1H, or 1S, weak new-minor rebids showing at
+least six cards are tagged, including 1S-1NT; 2C-2D, which can also show
+five diamonds.
+The weak 2H rebid after 1S-1NT; 2C/2D also carries `limited_hand`.
+The 1D-1H; 1S-2D preference is limited, not invitational.
+Opener's 1m-1M; 3m jump rebid is limited; the existing limited-hand
+simulation applies after specific continuations, without pass/blast/invite
+at this level. The same tag applies to the Dutch 1C-1D; 3C jump rebid.
+In Dutch 1C-1D; 1H/1S-2D, responder's diamond rebid is also limited.
+The Dutch 1C-1D; 1S-2S raise is limited with 6-9 HCP, including
+four-four-major hands with 8-9.
+Responder's 10-11 HCP 2NT and 3S rebids in the same auction are limited.
+Responder's 1NT after 1X-1Y; 1Z is limited in the configured sequences,
+except for the Dutch 1C-1D; 1H-1NT four-four-major response.
+In configured non-game-forcing continuations, responder's two-level rebid
+of their own suit after a one-level response and a suit rebid by opener is
+limited, except for the reverse response 1D-1S; 2H-2S. This suit-rebid rule
+does not apply to a 1NT response followed by 2NT, though another rule may tag it.
+In Dutch Doubleton, opener's three-of-the-opening-minor response to a 2NT
+reverse relay is also tagged `limited_hand`; specific continuations retain
+priority and the limited-hand simulation is available as a fallback.
 The untagged histories, with intervening passes omitted, are:
 
-- In both standard 2/1 and Dutch: `1H-1S; 2C/2D-2H`;
-  `1H-1NT; 2C-2D/2H` or `2D-2H/3C`;
-  `1S-1NT; 2C-2D/2H/2S`, `2D-2H/2S/3C`, or `2H-2S/3C/3D`;
-  `1D-1NT/1H/1S; 2C-2D`; and `1m-1M; 3m`.
-- Additionally in Dutch: `1D-1NT; 2H/2S-2NT; 3D` and
-  `1D-1S; 2H-2NT; 3D`; `1C-2D/2H/2S`; `1C-1D; 3C`;
-  `1C-1D; 1H-1NT/2C/2D`; `1C-1D; 1S-1NT/2C/2D/2S/2NT/3S`;
-  and `1C-1D; 1H-1S; 2C/2D`.
-- After standard 1NT, `1NT-2C; 2H-2NT` and `1NT-2D; 2S-2NT`.
-  The Dutch system also scopes these two continuations after each of its
-  two adapted 1NT rebids.
+- In Dutch: `1C-1D; 1H-1NT` and `1C-1D; 1H-1S; 2C/2D`.
+  These continuations were reviewed and remain untagged.
 
 Before game and outside a game force or slam-interest auction, it simulates pass,
 3NT, every known major and minor game,

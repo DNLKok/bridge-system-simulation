@@ -15,6 +15,16 @@ after_opening_calls = ["PASS", "1NT", "PASS"]
 call = "2NT"
 establishes_game_force = true
 
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS", "2C", "PASS"]
+call = "2D"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+after_opening_calls = ["PASS", "1NT", "PASS", "2D", "PASS"]
+call = "3C"
+add_tags = ["limited_hand"]
+
 [[rules]]
 id = "intermediate-four-clubs"
 call = "3C"

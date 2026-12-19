@@ -17,10 +17,8 @@ path = "modules/after-partner-limited-the-hand.toml"
 enabled_by_tags = { partner = ["limited_hand"] }
 after_partner_limited_the_hand_auctions = [
   ["1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
-  ["1NT", "PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],
   ["1NT", "PASS", "2C", "PASS", "2S", "PASS", "2NT", "PASS"],
   ["1NT", "PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"],
-  ["1NT", "PASS", "2D", "PASS", "2S", "PASS", "2NT", "PASS"],
   ["1NT", "PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
   ["1NT", "PASS", "2C", "PASS", "2H", "PASS", "3H", "PASS"],
   ["1NT", "PASS", "2C", "PASS", "2S", "PASS", "3S", "PASS"],

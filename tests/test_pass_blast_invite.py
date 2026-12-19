@@ -383,6 +383,88 @@ class PassBlastInviteTests(unittest.TestCase):
                 state = _context_with_public_signals(context(calls), (self.openings,), P)
                 self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
 
+    def test_two_value_public_bid_ranges_limit_the_caller(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(
+                no_contract_bid=True, min_hcp=20, max_hcp=21,
+            ), (bid("1C"),)),
+        ))
+        condition = RuleCondition(
+            opening_call=bid("1C"), after_opening_calls=(P,), min_hcp=10, max_hcp=11,
+        )
+        response = BiddingModule("response", "1", "response", (
+            BiddingRule("limited", condition, (bid("1D"),)),
+        ))
+        opening_state = _context_with_public_signals(
+            context((bid("1C"), P)), (opening, response), P,
+        )
+        self.assertFalse(opening_state.has_tag(Seat.NORTH, "limited_hand"))
+
+        calls = (bid("1C"), P, bid("1D"), P)
+        for prefix in ((), (P, P)):
+            with self.subTest(passed=bool(prefix)):
+                state = _context_with_public_signals(
+                    context(prefix + calls), (opening, response), P,
+                )
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+        for minimum, maximum in ((10, 10), (10, 12)):
+            with self.subTest(minimum=minimum, maximum=maximum):
+                other = replace(response, rules=(
+                    replace(response.rules[0], condition=replace(
+                        condition, min_hcp=minimum, max_hcp=maximum,
+                    )),
+                ))
+                state = _context_with_public_signals(context(calls), (opening, other), P)
+                self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+
+        for alternate in (
+            BiddingRule("wide", replace(condition, min_hcp=8, max_hcp=12), (bid("1D"),)),
+            BiddingRule("overlap", replace(condition, min_hcp=11, max_hcp=12), (bid("1D"),)),
+            BiddingRule("private", replace(condition, min_hcp=8, max_hcp=12),
+                        (bid("1D"),), private_only=True),
+            BiddingRule("private-simulation", replace(condition, min_hcp=8, max_hcp=12),
+                        (), private_only=True, xynt_major_simulation=True),
+        ):
+            other = replace(response, rules=(*response.rules, alternate))
+            state = _context_with_public_signals(context(calls), (opening, other), P)
+            self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+
+        advertised = replace(response, public_signals=_parse_public_signals([{
+            "opening_call": "1C", "after_opening_calls": ["PASS"], "call": "1D",
+            "min_hcp": 10, "max_hcp": 11,
+        }], {}))
+        other = BiddingModule("other", "1", "other", (
+            BiddingRule("wide", replace(condition, min_hcp=8, max_hcp=12), (bid("1D"),)),
+        ))
+        state = _context_with_public_signals(context(calls), (opening, advertised, other), P)
+        self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+
+        state = _context_with_public_signals(context(calls), (opening, response), bid("1D"))
+        self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+        state = _context_with_public_signals(context(calls), (opening, response), None)
+        self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+
+        forcing = replace(response, public_signals=_parse_public_signals([{
+            "opening_call": "1C", "after_opening_calls": ["PASS"], "call": "1D",
+            "establishes_game_force": True,
+        }], {}))
+        state = _context_with_public_signals(context(calls), (opening, forcing), P)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertFalse(state.has_tag(Seat.SOUTH, "limited_hand"))
+
+    def test_strong_two_club_notrump_rebid_is_not_automatically_limited(self) -> None:
+        system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        calls = tuple(call for text in ("2C", "2D", "2NT") for call in (bid(text), P))
+        for passed in (False, True):
+            with self.subTest(passed=passed):
+                state = _context_with_public_signals(
+                    context(((P, P) if passed else ()) + calls),
+                    system.modules, system.fallback,
+                )
+                self.assertEqual(state.partner_hcp_range, (22, 23))
+                self.assertFalse(state.has_tag(state.seat.next.next, "limited_hand"))
+
     def test_major_raise_tags_include_dutch_one_heart_one_spade(self) -> None:
         calls = (bid("1H"), P, bid("1S"), P, bid("2S"), P)
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
@@ -390,6 +472,48 @@ class PassBlastInviteTests(unittest.TestCase):
                 system = load_system(ROOT / "systems" / system_name)
                 state = _context_with_public_signals(context(calls), system.modules, P)
                 self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_weak_jump_shifts_use_pass_blast_invite(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            sequences = [("1D", "2H"), ("1D", "2S"), ("1H", "2S")]
+            if system_name == "dutch-doubleton.toml":
+                sequences.extend(("1C", response) for response in ("2D", "2H", "2S"))
+            for opening, response in sequences:
+                calls = tuple(call for text in (opening, response) for call in (bid(text), P))
+                shape = (3, 5, 3, 2) if opening == "1H" else (3, 3, 4, 3)
+                for passed in (False, True):
+                    with self.subTest(system=system_name, opening=opening,
+                                      response=response, passed=passed):
+                        opener = context(((P, P) if passed else ()) + calls, shape)
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                        self.assertFalse(state.invitation)
+                        self.assertEqual(state.partner_hcp_range, (4, 8) if opening == "1C" else (0, 8))
+                        self.assertEqual(
+                            state.fit_states[Denomination(response[1:])].partner_length.minimum, 6,
+                        )
+                        seen = []
+
+                        def major(candidates, suit, hcp):
+                            seen.append(("major", suit, hcp))
+                            return candidates[0], candidates[1]
+
+                        def notrump(majors, hcp):
+                            seen.append(("notrump", majors, hcp))
+                            return False, False
+
+                        selected = system.choose_call(replace(
+                            opener, pass_blast_invite_evaluator=major,
+                            pass_blast_notrump_evaluator=notrump,
+                        ))
+                        if response == "2D":
+                            self.assertEqual(selected, bid("2NT"))
+                            self.assertEqual(seen[0][0], "notrump")
+                        else:
+                            self.assertEqual(selected, bid("3" + response[1:]))
+                            self.assertEqual(seen[0][0], "major")
+                        self.assertEqual(len(seen), 1)
 
     def test_explicit_stayman_and_jacoby_limited_meanings(self) -> None:
         system = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
@@ -421,7 +545,7 @@ class PassBlastInviteTests(unittest.TestCase):
             (("1D", "1S", "2C", "3D"), True),
             (("1H", "1S", "2C", "2NT"), True),
             (("1S", "1NT", "2D", "3D"), True),
-            (("1D", "1H", "2C", "2D"), False),
+            (("1D", "1H", "2C", "2D"), True),
             (("1D", "1H", "2C", "2S"), False),
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
@@ -435,6 +559,335 @@ class PassBlastInviteTests(unittest.TestCase):
                             system.modules, system.fallback,
                         )
                         self.assertEqual(state.has_tag(state.seat.next.next, "limited_hand"), limited)
+
+    def test_opening_suit_preferences_limit_responder_except_xynt(self) -> None:
+        preferences = (
+            ("1D", "1H", "1S", "2D"),
+            ("1D", "1H", "2C", "2D"),
+            ("1D", "1S", "2C", "2D"),
+            ("1D", "1NT", "2C", "2D"),
+            ("1H", "1S", "2C", "2H"),
+            ("1H", "1S", "2D", "2H"),
+            ("1H", "1NT", "2C", "2H"),
+            ("1H", "1NT", "2D", "2H"),
+            ("1S", "1NT", "2C", "2S"),
+            ("1S", "1NT", "2D", "2S"),
+            ("1S", "1NT", "2H", "2S"),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            cases = [(sequence, True) for sequence in preferences]
+            cases.extend([
+                (("1C", "1H", "1NT", "2C"), False),
+                (("1D", "1H", "1NT", "2D"), False),
+                (("1H", "1S", "2C", "2D"), False),
+            ])
+            if system_name == "dutch-doubleton.toml":
+                cases.extend([
+                    (("1C", "1D", "1H", "2C"), True),
+                    (("1C", "1D", "1S", "2C"), True),
+                ])
+            for sequence, limited in cases:
+                calls = tuple(call for text in sequence for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, sequence=sequence, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.has_tag(state.seat.next.next, "limited_hand"), limited)
+
+    def test_diamond_preference_is_limited_not_invitational(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for passed in (False, True):
+                calls = tuple(call for text in ("1D", "1H", "1S", "2D") for call in (bid(text), P))
+                with self.subTest(system=system_name, passed=passed):
+                    opener = context(((P, P) if passed else ()) + calls)
+                    state = _context_with_public_signals(opener, system.modules, system.fallback)
+                    self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                    self.assertFalse(state.invitation)
+                    seen = []
+
+                    def evaluate(candidates, hcp):
+                        seen.append((candidates, hcp))
+                        return P
+
+                    self.assertEqual(system.choose_call(replace(
+                        opener, opposite_hcp_simulation_evaluator=evaluate,
+                        pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, True),
+                    )), P)
+                    self.assertEqual(seen, [])
+                    without_pass_blast = replace(system, modules=tuple(
+                        module for module in system.modules if module.module_id != "pass-blast-invite"
+                    ))
+                    self.assertEqual(without_pass_blast.choose_call(replace(
+                        opener, opposite_hcp_simulation_evaluator=evaluate,
+                    )), P)
+                    self.assertEqual(len(seen), 1)
+
+    def test_weak_long_minor_rebids_limit_responder(self) -> None:
+        sequences = (
+            ("1D", "1NT", "2D", "3C"),
+            ("1H", "1NT", "2C", "2D"),
+            ("1H", "1NT", "2D", "3C"),
+            ("1S", "1NT", "2C", "2D"),
+            ("1S", "1NT", "2D", "3C"),
+            ("1S", "1NT", "2H", "3C"),
+            ("1S", "1NT", "2H", "3D"),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for sequence in sequences:
+                calls = tuple(call for text in sequence for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, sequence=sequence, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                        self.assertFalse(state.invitation)
+
+    def test_weak_heart_rebid_after_spade_notrump_is_limited(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for rebid in ("2C", "2D"):
+                calls = tuple(call for text in ("1S", "1NT", rebid, "2H")
+                              for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, rebid=rebid, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                        self.assertFalse(state.invitation)
+
+    def test_jump_minor_rebids_are_limited_and_use_existing_simulation(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            for opening, rebid in (("1C", "3C"), ("1D", "3D")):
+                for response in ("1H", "1S"):
+                    calls = tuple(call for text in (opening, response, rebid)
+                                  for call in (bid(text), P))
+                    for passed in (False, True):
+                        with self.subTest(system=system_name, calls=calls, passed=passed):
+                            responder = context(((P, P) if passed else ()) + calls)
+                            state = _context_with_public_signals(
+                                responder, system.modules, system.fallback,
+                            )
+                            self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                            seen = []
+
+                            def evaluate(candidates, hcp):
+                                seen.append((candidates, hcp))
+                                return P
+
+                            self.assertEqual(system.choose_call(replace(
+                                responder, opposite_hcp_simulation_evaluator=evaluate,
+                            )), P)
+                            self.assertEqual(len(seen), 1)
+
+            calls = tuple(call for text in ("1C", "1H", "3C") for call in (bid(text), P))
+            responder = replace(context(calls), hand=HandProfile(8, (2, 6, 2, 3)))
+            self.assertEqual(system.choose_call(responder), bid("3H"))
+
+    def test_dutch_one_club_one_diamond_jump_rebid_is_limited(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        calls = tuple(call for text in ("1C", "1D", "3C") for call in (bid(text), P))
+        for passed in (False, True):
+            with self.subTest(passed=passed):
+                responder = context(((P, P) if passed else ()) + calls)
+                state = _context_with_public_signals(responder, system.modules, system.fallback)
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+                seen = []
+
+                def evaluate(candidates, hcp):
+                    seen.append((candidates, hcp))
+                    return P
+
+                self.assertEqual(system.choose_call(replace(
+                    responder, opposite_hcp_simulation_evaluator=evaluate,
+                )), P)
+                self.assertEqual(len(seen), 1)
+
+    def test_dutch_four_four_major_response_is_not_tagged(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        calls = tuple(call for text in ("1C", "1D", "1H", "1NT") for call in (bid(text), P))
+        for passed in (False, True):
+            with self.subTest(passed=passed):
+                state = _context_with_public_signals(
+                    context(((P, P) if passed else ()) + calls),
+                    system.modules, system.fallback,
+                )
+                self.assertFalse(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_one_notrump_responder_rebids_are_limited(self) -> None:
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            sequences = [("1D", "1H", "1S", "1NT")]
+            if system_name == "dutch-doubleton.toml":
+                sequences.extend([
+                    ("1C", "1D", "1S", "1NT"),
+                    ("1C", "1H", "1S", "1NT"),
+                ])
+            for sequence in sequences:
+                calls = tuple(call for text in sequence for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, sequence=sequence, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_dutch_long_diamond_responses_are_limited(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for rebid in ("1H", "1S"):
+            calls = tuple(call for text in ("1C", "1D", rebid, "2D") for call in (bid(text), P))
+            for passed in (False, True):
+                with self.subTest(rebid=rebid, passed=passed):
+                    state = _context_with_public_signals(
+                        context(((P, P) if passed else ()) + calls),
+                        system.modules, system.fallback,
+                    )
+                    self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_dutch_spade_raise_is_limited_including_four_four_majors(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for hcp, shape in ((6, (4, 2, 3, 4)), (7, (4, 2, 3, 4)),
+                           (8, (4, 4, 3, 2)), (9, (4, 4, 3, 2))):
+            with self.subTest(hcp=hcp):
+                hand = HandProfile(hcp, shape)
+                self.assertEqual(system.choose_call(replace(
+                    context((bid("1C"), P)), hand=hand,
+                )), bid("1D"))
+                calls = tuple(call for text in ("1C", "1D", "1S") for call in (bid(text), P))
+                self.assertEqual(system.choose_call(replace(context(calls), hand=hand)), bid("2S"))
+
+        calls = tuple(call for text in ("1C", "1D", "1S", "2S") for call in (bid(text), P))
+        for passed in (False, True):
+            with self.subTest(passed=passed):
+                state = _context_with_public_signals(
+                    context(((P, P) if passed else ()) + calls),
+                    system.modules, system.fallback,
+                )
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_dutch_ten_to_eleven_hcp_rebids_are_limited(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for final in ("2NT", "3S"):
+            calls = tuple(call for text in ("1C", "1D", "1S", final) for call in (bid(text), P))
+            for passed in (False, True):
+                with self.subTest(final=final, passed=passed):
+                    state = _context_with_public_signals(
+                        context(((P, P) if passed else ()) + calls),
+                        system.modules, system.fallback,
+                    )
+                    self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_responder_suit_rebids_are_limited_with_reverse_exception(self) -> None:
+        sequences = (
+            ("1C", "1D", "2C", "2D"),
+            ("1C", "1H", "1S", "2H"),
+            ("1C", "1H", "2C", "2H"),
+            ("1C", "1S", "2C", "2S"),
+            ("1D", "1H", "1S", "2H"),
+            ("1D", "1H", "2C", "2H"),
+            ("1D", "1H", "2D", "2H"),
+            ("1D", "1S", "2C", "2S"),
+            ("1D", "1S", "2D", "2S"),
+            ("1H", "1S", "2C", "2S"),
+            ("1H", "1S", "2D", "2S"),
+            ("1H", "1S", "2H", "2S"),
+        )
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_name)
+            cases = [(sequence, True) for sequence in sequences]
+            cases.extend([
+                (("1D", "1S", "2H", "2S"), False),
+                (("1D", "1NT", "2D", "2NT"), True),
+                (("1D", "1H", "1NT", "2D"), False),
+                (("1C", "1H", "2D", "2H"), False),
+                (("1C", "1S", "2D", "2S"), False),
+                (("1C", "1S", "2H", "2S"), False),
+            ])
+            for sequence, limited in cases:
+                calls = tuple(call for text in sequence for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, sequence=sequence, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.has_tag(state.seat.next.next, "limited_hand"), limited)
+                        if sequence in (
+                            ("1C", "1H", "2D", "2H"),
+                            ("1C", "1S", "2D", "2S"),
+                            ("1C", "1S", "2H", "2S"),
+                        ):
+                            self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_reverse_relay_minimum_rebids_limit_opener(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        sequences = (
+            ("1D", "1NT", "2H", "2NT", "3D"),
+            ("1D", "1NT", "2S", "2NT", "3D"),
+            ("1D", "1S", "2H", "2NT", "3D"),
+            ("1C", "1D", "2D", "2NT", "3C"),
+            ("1C", "1D", "1H", "1S", "2H", "2NT", "3C"),
+            ("1C", "1D", "1H", "1S", "2S", "2NT", "3C"),
+        )
+        for sequence in sequences:
+            for final, limited in ((sequence[-1], True), ("3NT", False)):
+                calls = tuple(call for text in (*sequence[:-1], final)
+                              for call in (bid(text), P))
+                for passed in (False, True):
+                    with self.subTest(sequence=sequence, final=final, passed=passed):
+                        state = _context_with_public_signals(
+                            context(((P, P) if passed else ()) + calls),
+                            system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.has_tag(state.seat.next.next, "limited_hand"), limited)
+
+        calls = tuple(call for text in sequences[0] for call in (bid(text), P))
+        responder = replace(context(calls), hand=HandProfile(8, (3, 4, 3, 3)))
+        self.assertEqual(system.choose_call(responder), bid("3H"))
+
+        calls = tuple(call for text in sequences[0] for call in (bid(text), P))
+        seen = []
+
+        def evaluate(candidates, hcp):
+            seen.append((candidates, hcp))
+            return P
+
+        self.assertEqual(system.choose_call(replace(
+            context(calls, (3, 2, 3, 5)), opposite_hcp_simulation_evaluator=evaluate,
+        )), P)
+        self.assertEqual(len(seen), 1)
+
+        for sequence, fit_shape, fit_bid in (
+            (sequences[3], (1, 8, 2, 2), "3H"),
+            (sequences[4], (3, 4, 3, 3), "3H"),
+            (sequences[5], (4, 3, 3, 3), "3S"),
+        ):
+            calls = tuple(call for text in sequence for call in (bid(text), P))
+            for passed in (False, True):
+                with self.subTest(sequence=sequence, passed=passed):
+                    prefix = (P, P) if passed else ()
+                    seen.clear()
+                    self.assertEqual(system.choose_call(replace(
+                        context(prefix + calls, (3, 2, 3, 5)),
+                        opposite_hcp_simulation_evaluator=evaluate,
+                    )), P)
+                    self.assertEqual(len(seen), 1)
+                    seen.clear()
+                    self.assertEqual(system.choose_call(replace(
+                        context(prefix + calls, fit_shape),
+                        opposite_hcp_simulation_evaluator=evaluate,
+                    )), bid(fit_bid))
+                    self.assertEqual(seen, [])
 
     def test_conflicting_call_meanings_do_not_leak_a_tag(self) -> None:
         other_opening = BiddingModule("other", "1", "other", (

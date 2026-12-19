@@ -10,6 +10,24 @@ uncontested_partner_opening = true
 [[public_signals]]
 after_opening_calls = ["PASS"]
 opening_call = "1D"
+call = "2H"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
+call = "2S"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1H"
+call = "2S"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+after_opening_calls = ["PASS"]
+opening_call = "1D"
 call = "2C"
 establishes_game_force = true
 unpassed_responder = true

@@ -1148,45 +1148,6 @@ class TwoOverOneGFTests(unittest.TestCase):
         self.assertTrue(state.game_reached)
         self.assertIsNone(generic.choose(state))
 
-    def test_one_diamond_two_hearts_uses_invitation_simulation(self) -> None:
-        system = load_system(SYSTEM_PATH)
-        system = replace(system, modules=tuple(
-            module for module in system.modules if module.module_id != "pass-blast-invite"
-        ))
-        for prefix in ((), (PassCall.PASS, PassCall.PASS)):
-            for shape, candidates in (
-                ((2, 2, 5, 4), (PassCall.PASS, _bid("4H"))),
-                ((3, 1, 5, 4), (PassCall.PASS, _bid("3NT"))),
-            ):
-                for selected in candidates:
-                    with self.subTest(passed=bool(prefix), shape=shape, selected=selected):
-                        calls = prefix + (
-                            _bid("1D"), PassCall.PASS, _bid("2H"), PassCall.PASS,
-                        )
-                        context = _context(calls, HandProfile(14, shape))
-                        legal_calls, _ = _auction_state(
-                            context.auction, context.dealer, context.seat,
-                        )
-                        seen: list[tuple[Call, ...]] = []
-
-                        def evaluate(options: Sequence[Call]) -> Call:
-                            seen.append(tuple(options))
-                            return selected
-
-                        context = replace(
-                            context, legal_calls=legal_calls, simulation_evaluator=evaluate,
-                        )
-                        state = _context_with_public_signals(
-                            context, system.modules, system.fallback,
-                        )
-                        self.assertTrue(state.invitation)
-                        self.assertEqual(
-                            state.fit_states[Denomination.HEARTS].partner_length.minimum, 6,
-                        )
-                        self.assertEqual(state.partner_hcp_range, (0, 8))
-                        self.assertEqual(system.choose_call(context), selected)
-                        self.assertEqual(seen, [candidates])
-
     def test_one_diamond_two_notrump_signs_off_in_three_diamonds(self) -> None:
         system = load_system(SYSTEM_PATH)
         for prefix in ((), (PassCall.PASS, PassCall.PASS)):
@@ -1226,11 +1187,9 @@ class TwoOverOneGFTests(unittest.TestCase):
             module for module in system.modules if module.module_id != "pass-blast-invite"
         ))
         cases = (
-            ("1D", "2S", (2, 2, 5, 4), (7, (6, 2, 2, 3)), ("4S",), True),
             ("1D", "3C", (2, 2, 5, 4), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
             ("1D", "3D", (2, 2, 5, 4), (7, (2, 2, 5, 4)), ("5D", "3NT"), True),
             ("1H", "2H", (2, 5, 3, 3), (8, (2, 3, 4, 4)), ("4H",), True),
-            ("1H", "2S", (2, 5, 3, 3), (7, (6, 1, 3, 3)), ("4S",), True),
             ("1H", "3C", (2, 5, 3, 3), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
             ("1H", "3D", (2, 5, 3, 3), (10, (2, 2, 6, 3)), ("5D", "3NT"), False),
             ("1H", "3H", (2, 5, 3, 3), (4, (2, 4, 3, 4)), ("4H",), True),

@@ -10,6 +10,18 @@ uncontested_partner_opening = true
 [[public_signals]]
 opening_call = "1D"
 after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
+call = "2D"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
+call = "2D"
+add_tags = ["limited_hand"]
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
 call = "2H"
 establishes_invitation = true
 add_tags = ["limited_hand"]
@@ -80,18 +92,21 @@ opening_call = "1C"
 after_opening_calls = ["PASS", "1D", "PASS", "2C", "PASS"]
 call = "2D"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1C"
 after_opening_calls = ["PASS", "1H", "PASS", "2C", "PASS"]
 call = "2H"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1C"
 after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS"]
 call = "2S"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1C"
@@ -104,12 +119,14 @@ opening_call = "1D"
 after_opening_calls = ["PASS", "1H", "PASS", "2D", "PASS"]
 call = "2H"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1D"
 after_opening_calls = ["PASS", "1S", "PASS", "2D", "PASS"]
 call = "2S"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1C"

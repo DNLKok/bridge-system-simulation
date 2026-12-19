@@ -3725,6 +3725,13 @@ class AuctionStateGenerator:
                 before_call, self.modules, entry.call, self._fallback, added_tags,
             )
         )
+        if (
+            self._strengths[partnership] not in (
+                AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
+            )
+            and _two_hcp_call_is_limited(before_call, self.modules, entry.call, self._fallback)
+        ):
+            self._public_tags[entry.seat].add("limited_hand")
 
         if (
             isinstance(entry.call, Bid)
@@ -4234,6 +4241,8 @@ def _infer_public_hcp_range(
     modules: Sequence[BiddingModule],
     observed_call: Call,
     fallback: Call | OutOfBookDecision | None,
+    *,
+    include_private_rules: bool = False,
 ) -> tuple[int, int]:
     modules = _pass_blast_priority_modules(context, modules)
     alternatives: list[tuple[int, int]] = []
@@ -4248,7 +4257,7 @@ def _infer_public_hcp_range(
         if not _matches_module_opening(module_context, module):
             continue
         for rule in module.rules:
-            if rule.private_only:
+            if rule.private_only and not include_private_rules:
                 continue
             if not rule.condition.matches_public_context(module_context):
                 continue
@@ -4276,6 +4285,7 @@ def _infer_public_hcp_range(
                 or rule.respond_to_invitation
                 or rule.show_extra_suit_length
                 or rule.maas_1m_2nt_continuation
+                or (include_private_rules and rule.xynt_major_simulation)
             ):
                 possible = True
             else:
@@ -4336,6 +4346,56 @@ def _infer_public_hcp_range(
             ):
                 bounds = max(bounds[0], midpoint + 1), bounds[1]
     return bounds
+
+
+def _two_hcp_call_is_limited(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Call,
+    fallback: Call | OutOfBookDecision | None,
+) -> bool:
+    if (
+        not isinstance(observed_call, Bid)
+        or fallback is None
+        or fallback is OutOfBookDecision.OUT_OF_BOOK
+        or fallback == observed_call
+        or context.auction_strength in (
+            AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
+        )
+    ):
+        return False
+    opening = next((entry for entry in context.auction if isinstance(entry.call, Bid)), None)
+    if opening is None:
+        return False
+    if (
+        opening.call == Bid(2, Denomination.CLUBS)
+        and opening.seat is context.seat
+        and observed_call == Bid(2, Denomination.NOTRUMP)
+    ):
+        return False
+    bounds = []
+    ordered = _pass_blast_priority_modules(context, modules)
+    for index, module in enumerate(ordered):
+        if any(rule.pass_blast_invite for rule in module.rules) and _earlier_auction_logic(
+            context, ordered[:index],
+        ):
+            continue
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        if not any(
+            _rule_may_select_public_call(rule, module_context, observed_call)
+            for rule in module.rules
+        ):
+            continue
+        bounds.append(_infer_public_hcp_range(
+            context, (module,), observed_call, fallback, include_private_rules=True,
+        ))
+    if not bounds:
+        return False
+    minimum = min(low for low, _ in bounds)
+    maximum = max(high for _, high in bounds)
+    return maximum == minimum + 1
 
 
 def _unambiguous_public_tags(

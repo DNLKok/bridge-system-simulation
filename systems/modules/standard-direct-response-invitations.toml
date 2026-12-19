@@ -10,12 +10,6 @@ uncontested_partner_opening = true
 [[public_signals]]
 opening_call = "1D"
 after_opening_calls = ["PASS"]
-call = "2S"
-establishes_invitation = true
-
-[[public_signals]]
-opening_call = "1D"
-after_opening_calls = ["PASS"]
 call = "3C"
 establishes_invitation = true
 
@@ -29,12 +23,6 @@ establishes_invitation = true
 opening_call = "1H"
 after_opening_calls = ["PASS"]
 call = "2H"
-establishes_invitation = true
-
-[[public_signals]]
-opening_call = "1H"
-after_opening_calls = ["PASS"]
-call = "2S"
 establishes_invitation = true
 
 [[public_signals]]
