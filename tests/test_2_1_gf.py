@@ -1128,7 +1128,12 @@ class TwoOverOneGFTests(unittest.TestCase):
                 state = _context_with_public_signals(
                     context, system.modules, system.fallback,
                 )
-                self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                expected_strength = (
+                    AuctionStrength.GAME_FORCING
+                    if auction == ("1D", "1H", "2H", "3NT")
+                    else AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+                )
+                self.assertEqual(state.auction_strength, expected_strength)
                 decision = generic.choose(state)
                 self.assertEqual(None if decision is None else str(decision.call), expected)
                 if expected is not None:

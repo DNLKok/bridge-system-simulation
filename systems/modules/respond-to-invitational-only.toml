@@ -50,6 +50,7 @@ call = "2S"
 opening_call = "1H"
 suit_lengths = { spades = { min = 3 } }
 dealer_constraint_only = true
+add_tags = ["limited_hand"]
 
 [[rules]]
 id = "one-club-spades-hearts-invitation-with-partscore-choices"
@@ -64,3 +65,4 @@ respond_to_invitation = true
 [rules.when]
 invitation = true
 auction_strength = "game_might_still_be_possible"
+pass_blast_invitation = false

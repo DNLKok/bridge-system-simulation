@@ -264,7 +264,7 @@ when = { after_opening_calls = ["PASS", "1H", "PASS"] }
             state = _context_with_public_signals(context(calls, None), (source, self.module), PassCall.PASS)
             self.assertEqual(state.partner_hcp_range, (12, 14))
 
-    def test_replay_does_not_infer_a_convention_from_the_generic_bid(self) -> None:
+    def test_replay_prefers_the_convention_to_the_generic_bid(self) -> None:
         modules = (
             load_module(ROOT / "systems/modules/standard-openings.toml"),
             self.module,
@@ -273,7 +273,7 @@ when = { after_opening_calls = ["PASS", "1H", "PASS"] }
         calls = (bid("1NT"), PassCall.PASS, bid("2H"), PassCall.PASS,
                  bid("2S"), PassCall.PASS)
         state = _context_with_public_signals(context(calls, None), modules, PassCall.PASS)
-        self.assertEqual(state.own_suit_lengths[Denomination.SPADES].minimum, 0)
+        self.assertEqual(state.own_suit_lengths[Denomination.SPADES].minimum, 5)
 
     def test_system_manifest_enables_only_specified_exact_auctions(self) -> None:
         manifest = f'''\

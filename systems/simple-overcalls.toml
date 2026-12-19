@@ -11,6 +11,11 @@ version = "1.0.0"
 path = "modules/simple-overcalls.toml"
 
 [[modules]]
+id = "respond-to-invitational-only"
+version = "1.0.0"
+path = "modules/respond-to-invitational-only.toml"
+
+[[modules]]
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 path = "modules/jump-to-game-in-GF.toml"

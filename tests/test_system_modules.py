@@ -1,6 +1,8 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Sequence
 
 from bridge_sim.auction import _legal_calls
 from bridge_sim import (
@@ -1062,9 +1064,17 @@ path = "module.toml"
                          Bid(2, Denomination.NOTRUMP))
 
         invite = prefix + (Bid(2, Denomination.NOTRUMP), p)
-        for hcp, expected in ((15, p), (16, Bid(3, Denomination.NOTRUMP)),
-                              (17, Bid(3, Denomination.NOTRUMP)), (18, Bid(3, Denomination.NOTRUMP))):
-            self.assertEqual(system.choose_call(response(invite, hcp, (3, 3, 3, 4))), expected)
+        for hcp in (15, 16, 17, 18):
+            for expected in (p, Bid(3, Denomination.NOTRUMP)):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return expected
+
+                ctx = replace(response(invite, hcp, (3, 3, 3, 4)), simulation_evaluator=evaluate)
+                self.assertEqual(system.choose_call(ctx), expected)
+                self.assertEqual(seen, [(p, Bid(3, Denomination.NOTRUMP))])
 
         with_fallback = system.modules + (load_module(ROOT / "systems/modules/pass-blast-invite.toml"),)
         initial = response(prefix, 9, (3, 3, 3, 4))

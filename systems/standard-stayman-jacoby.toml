@@ -14,6 +14,7 @@ path = "modules/standard-openings.toml"
 id = "after-partner-limited-the-hand"
 version = "1.0.0"
 path = "modules/after-partner-limited-the-hand.toml"
+enabled_by_tags = { partner = ["limited_hand"] }
 after_partner_limited_the_hand_auctions = [
   ["1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
   ["1NT", "PASS", "2C", "PASS", "2H", "PASS", "2NT", "PASS"],

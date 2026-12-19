@@ -697,7 +697,7 @@ game-no-longer-possible state. The 1NT module marks its specified
 responder bids and continuations this way. Signals with suit-length
 constraints also advertise those lengths. A signal
 can set `dealer_constraint_only = true` when its hand constraints supplement
-another module's call selection rather than selecting the call itself. The
+another module's call selection rather than selecting the call itself.
 Public signals may use `add_tags` and `remove_tags` arrays to update the
 caller's public tags. Tags remain until explicitly removed. Rules can require
 tags with `when = { tags = { partner = ["limited_hand"] } }`; supported seat
@@ -705,9 +705,11 @@ roles are `self`, `partner`, `left_opponent`, and `right_opponent`. Code can
 check any seat using `DecisionContext.has_tag(seat, tag)`.
 Signals for an opening use `on_opening = true` and `after_opening_calls = []`.
 The standard openings module tags its 1NT and 2NT openings, and 1m-1M and
-1M-1X tag their limited major raises, with `limited_hand`; it is not inferred
-automatically from an HCP bound. Existing generic
-continuation scopes have not yet been migrated to this tag.
+1M-1X tag their limited major raises, with `limited_hand`. Stayman, Jacoby, and
+XYNT also tag their explicitly limited invitational continuations. The tag is not
+inferred from an HCP bound or an invitation alone. Replay adds a tag only
+when no other possible call-producing module or fallback lacks that meaning;
+it never selects a private rule to determine a public tag.
 The
 reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
@@ -733,12 +735,18 @@ no higher-priority response applies.
 The reusable
 [respond-to-invitational-only module](systems/modules/respond-to-invitational-only.toml)
 simulates pass and the game options when partner shows exactly invitational
-values. It uses the current hand's private fit assessment: only the game in a
+values. In the standard 2/1 GF and Dutch Doubleton systems, it is enabled by
+the public invitation rather than an auction list, including competitive
+auctions. Specific continuations retain priority, and the pass/blast 2NT
+invitation retains its own response. The generic response uses the current
+hand's private fit assessment: only the game in a
 known major fit; for a known minor fit it also considers 3NT; and without a fit
 it considers pass or 3NT. A public fit is established when the partnership's
 announced length ranges guarantee at least eight cards, and rejected when even
 their maximum lengths cannot reach eight. The special
 1NT–2♦; 2♥–2♠ invitation retains its convention-specific simulation.
+The same generic response handles 1NT–2NT and 1NT–3D invitations, including
+after a 1NT overcall; the former no longer uses fixed opener HCP thresholds.
 In the standard 2/1 GF system, it also handles opener's rebid after
 1D-2H/2S/3C/3D, 1H-2H/2S/3C/3D/3H and
 1S-2S/3C/3D/3H/3S. This simulation does not change the responses'
@@ -747,12 +755,15 @@ After the 0-5 HCP 1D-2NT response with four or more diamonds, opener bids
 3D and responder passes.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
-is enabled on the auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
+is enabled by partner's `limited_hand` tag and on the legacy auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
 [Stayman-Jacoby](systems/standard-stayman-jacoby.toml), and
 [Dutch Doubleton](systems/dutch-doubleton.toml) system manifests. The
 1NT continuations are also enabled after the two Dutch Doubleton 1NT rebids.
-On the listed 1NT continuations it takes priority over older invitational
-responses. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
+Specific convention rules take priority; a listed limited-hand simulation
+remains available as an explicitly configured fallback when no specific rule
+matches. Where both generic modules apply, the listed legacy auctions use the
+limited-hand simulation; other tagged invitations use the invitation-response
+simulation. After 1NT-2C; 2S-3S, 3S is an invitation, not a game force.
 Before game and outside a game force or slam-interest auction, it simulates pass,
 3NT, every known major and minor game,
 and the cheapest available contract in each known fit. A standing contract in
@@ -779,8 +790,13 @@ after_partner_limited_the_hand_auctions = [
 
 This module-specific setting has the same exact-history semantics as
 `enabled_auctions`, and cannot be used alongside it in the same module
-reference. Later continuations must be listed separately. Module priority
-follows their order in the system manifest.
+reference. A system reference can also set
+`enabled_by_tags = { partner = ["limited_hand"] }`: the module is enabled
+when either the listed auction or all required tags match. Tag-based
+continuations can apply in competition, but are suppressed when a specific
+convention defines the auction. Explicitly listed auctions retain their
+configured fallback and preserve the specified priority between the two
+generic simulations.
 
 HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
@@ -792,8 +808,9 @@ calls constrain suit lengths. These bounds constrain simulated hands but do not 
 whether the module applies.
 
 The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) is a
-fallback after all other configured auction logic, regardless of module order.
-It does not apply when another module defines logic for the auction, even if
+fallback after convention-specific auction logic, regardless of module order,
+but takes priority over generic limited-hand simulation when both apply.
+It does not apply when specific logic defines the auction, even if
 that logic has no matching rule for the current hand. It applies
 when partner holds an undoubled contract of 2S or lower and the partnership is
 not game-forcing. With a privately known major fit it requires an available

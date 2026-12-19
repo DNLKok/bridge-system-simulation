@@ -47,15 +47,6 @@ auction_strength = "game_forcing"
 suit_lengths = { hearts = { min = 3 } }
 
 [[rules]]
-id = "simulate-heart-contract-after-two-notrump-signoff"
-evaluate_calls = ["PASS", "3H", "3NT", "4H"]
-
-[rules.when]
-after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"]
-auction_strength = "game_might_still_be_possible"
-suit_lengths = { hearts = { min = 3 } }
-
-[[rules]]
 id = "simulate-heart-game-after-three-notrump-signoff"
 evaluate_calls = ["PASS", "4H"]
 
@@ -70,15 +61,6 @@ call = "4S"
 [rules.when]
 after_opening_calls = ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"]
 auction_strength = "game_forcing"
-suit_lengths = { spades = { min = 3 } }
-
-[[rules]]
-id = "simulate-spade-contract-after-two-notrump-signoff"
-evaluate_calls = ["PASS", "3S", "3NT", "4S"]
-
-[rules.when]
-after_opening_calls = ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"]
-auction_strength = "game_might_still_be_possible"
 suit_lengths = { spades = { min = 3 } }
 
 [[rules]]

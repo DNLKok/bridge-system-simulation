@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from bridge_sim.auction import _legal_calls, run_auction
-from bridge_sim.deals import NoDealsGeneratedError, Vulnerability, parse_pbn
+from bridge_sim.auction_assistant import generate_dealer_script
+from bridge_sim.deals import CardHand, NoDealsGeneratedError, Vulnerability, parse_pbn
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.model_assistant import (
     CallRating, InsufficientDealsGeneratedError, rate_pass_blast_invite,
@@ -16,6 +17,7 @@ from bridge_sim.systems import (
     BiddingRule,
     CompositeBiddingSystem,
     DecisionContext,
+    OutOfBookDecision,
     PrivateFitState,
     PublicFitState,
     RuleCondition,
@@ -381,6 +383,58 @@ class PassBlastInviteTests(unittest.TestCase):
                 state = _context_with_public_signals(context(calls), (self.openings,), P)
                 self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
 
+    def test_major_raise_tags_include_dutch_one_heart_one_spade(self) -> None:
+        calls = (bid("1H"), P, bid("1S"), P, bid("2S"), P)
+        for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
+            with self.subTest(system=system_name):
+                system = load_system(ROOT / "systems" / system_name)
+                state = _context_with_public_signals(context(calls), system.modules, P)
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_explicit_stayman_and_jacoby_limited_meanings(self) -> None:
+        system = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
+        for calls in (
+            (bid("1NT"), P, bid("2C"), P, bid("2D"), P, bid("2NT"), P),
+            (bid("1NT"), P, bid("2H"), P, bid("2S"), P, bid("3S"), P),
+        ):
+            with self.subTest(calls=calls):
+                state = _context_with_public_signals(context(calls), system.modules, P)
+                self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+
+    def test_xynt_invitations_explicitly_limit_responder(self) -> None:
+        system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        for calls, limited in (
+            ((bid("1D"), P, bid("1H"), P, bid("1NT"), P, bid("2C"), P,
+              bid("2D"), P, bid("2H"), P), True),
+            ((bid("1C"), P, bid("1S"), P, bid("1NT"), P, bid("2C"), P,
+              bid("2D"), P, bid("2NT"), P), True),
+            ((bid("1D"), P, bid("1H"), P, bid("1NT"), P, bid("2C"), P), False),
+            ((bid("1D"), P, bid("1H"), P, bid("1NT"), P, bid("2D"), P), False),
+        ):
+            with self.subTest(calls=calls):
+                state = _context_with_public_signals(context(calls), system.modules, P)
+                self.assertEqual(state.has_tag(Seat.SOUTH, "limited_hand"), limited)
+
+    def test_conflicting_call_meanings_do_not_leak_a_tag(self) -> None:
+        other_opening = BiddingModule("other", "1", "other", (
+            BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1NT"),)),
+        ))
+        initial = context((bid("1NT"), P))
+        state = _context_with_public_signals(
+            initial, (other_opening, self.openings), P,
+        )
+        self.assertFalse(state.has_tag(state.seat.next.next, "limited_hand"))
+        tagged_opening = replace(other_opening, public_signals=self.openings.public_signals)
+        for shape in ((3, 3, 3, 4), (0, 0, 0, 13)):
+            state = _context_with_public_signals(
+                context((bid("1NT"), P), shape), (tagged_opening, self.openings), P,
+            )
+            self.assertTrue(state.has_tag(state.seat.next.next, "limited_hand"))
+        unknown = _context_with_public_signals(
+            initial, (self.openings,), OutOfBookDecision.OUT_OF_BOOK,
+        )
+        self.assertFalse(unknown.has_tag(unknown.seat.next.next, "limited_hand"))
+
     def test_tag_only_signal_does_not_claim_auction(self) -> None:
         signals = _parse_public_signals([
             {"after_opening_calls": ["PASS"], "call": "2D", "add_tags": ["example"]},
@@ -392,6 +446,17 @@ class PassBlastInviteTests(unittest.TestCase):
             pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
         ))
         self.assertEqual(decision, bid("2NT"))
+
+    def test_forced_call_is_not_replayed_as_pass_blast_invitation(self) -> None:
+        signals = _parse_public_signals([{
+            "after_opening_calls": ["PASS"], "call": "1H",
+            "establishes_one_round_force": True,
+        }], {})
+        forcing = BiddingModule("forcing", "1", "forcing", (), public_signals=signals)
+        calls = (bid("1C"), P, bid("1H"), P, bid("2NT"), P)
+        state = _context_with_public_signals(context(calls), (forcing, self.module), P)
+        self.assertFalse(state.pass_blast_invitation)
+        self.assertFalse(state.invitation)
 
     def test_two_notrump_invitation_after_limited_raise(self) -> None:
         for system_name, expected in (
@@ -406,7 +471,7 @@ class PassBlastInviteTests(unittest.TestCase):
                 self.assertTrue(state.pass_blast_invitation)
                 self.assertEqual(system.choose_call(opener), bid(expected))
 
-    def test_limited_hand_response_has_priority(self) -> None:
+    def test_pass_blast_precedes_limited_hand_at_low_level(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (
             BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1D"),)),
         ))
@@ -414,17 +479,138 @@ class PassBlastInviteTests(unittest.TestCase):
         system = CompositeBiddingSystem(
             "test", "1", "test", (opening, limited, self.module), P,
         )
+        selected = system.choose_call(replace(
+            context((bid("1D"), P)),
+            pass_blast_notrump_evaluator=lambda _majors, _bounds: (False, False),
+            opposite_hcp_simulation_evaluator=lambda _calls, _bounds: self.fail(
+                "limited-hand simulation must not take priority"
+            ),
+        ))
+        self.assertEqual(selected, bid("2NT"))
+
+        high = system.choose_call(replace(
+            context((bid("2NT"), P)),
+            opposite_hcp_simulation_evaluator=lambda calls, _bounds: calls[0],
+        ))
+        self.assertEqual(high, P)
+
+    def test_competitive_invitation_response_and_dealer_constraints(self) -> None:
+        signals = _parse_public_signals([{
+            "after_opening_calls": ["1S", "PASS", "2S", "PASS"],
+            "call": "3S", "establishes_invitation": True,
+            "suit_lengths": {"spades": {"min": 5}},
+        }], {})
+        source = BiddingModule("competitive", "1", "competitive", (), public_signals=signals)
+        invitation = load_module(ROOT / "systems/modules/respond-to-invitational-only.toml")
+        system = CompositeBiddingSystem(
+            "test", "1", "test", (source, invitation), OutOfBookDecision.OUT_OF_BOOK,
+        )
+        calls = (bid("1C"), bid("1S"), P, bid("2S"), P, bid("3S"), P)
+        initial = context(calls, (3, 3, 3, 4))
+        chosen = system.choose_call(replace(
+            initial, simulation_evaluator=lambda options: bid("4S"),
+        ))
+        self.assertEqual(chosen, bid("4S"))
+        assert isinstance(chosen, Bid)
+        condition = system.dealer_call_condition(initial, chosen)
+        self.assertTrue(condition.selects_call)
+        self.assertIn("(spades(west) >= 3)", condition.expressions)
+        script = generate_dealer_script(
+            perspective=Seat.EAST, hand=CardHand(("AKQJ", "AKQ", "AKQ", "AKQ")),
+            auction=context(calls + (bid("4S"), P)).auction,
+            partner_system=system, opponent_system=system,
+            dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+        )
+        self.assertIn("(spades(west) >= 3)", script)
+
+    def test_specific_rules_block_generic_invitation_even_when_hand_does_not_match(self) -> None:
+        signals = _parse_public_signals([{
+            "after_opening_calls": ["PASS"], "call": "2C",
+            "establishes_invitation": True,
+        }], {})
+        source = BiddingModule("source", "1", "source", (), public_signals=signals)
+        specific = BiddingModule("specific", "1", "specific", (
+            BiddingRule("strong", RuleCondition(
+                after_opening_calls=(P, bid("2C"), P), min_hcp=30,
+            ), (bid("2D"),)),
+        ))
+        invitation = load_module(ROOT / "systems/modules/respond-to-invitational-only.toml")
+        initial = context((bid("1C"), P, bid("2C"), P))
+        seen: list[tuple] = []
+
+        def evaluate(options):
+            seen.append(tuple(options))
+            return bid("3NT")
+
+        generic = CompositeBiddingSystem("test", "1", "test", (source, invitation), P)
+        self.assertEqual(generic.choose_call(replace(initial, simulation_evaluator=evaluate)), bid("3NT"))
+        blocked = replace(generic, modules=(source, invitation, specific))
+        seen.clear()
+        self.assertEqual(blocked.choose_call(replace(initial, simulation_evaluator=evaluate)), P)
+        self.assertEqual(seen, [])
+        with self.assertRaises(ValueError):
+            blocked.dealer_call_condition(initial, bid("3NT"))
+
+    def test_tagged_limited_hand_applies_in_competition_but_not_over_specific_logic(self) -> None:
+        opening = BiddingModule(
+            "opening", "1", "opening",
+            (BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1NT"),)),),
+            public_signals=_parse_public_signals([{
+                "on_opening": True, "after_opening_calls": [], "call": "1NT",
+                "add_tags": ["limited_hand"],
+            }], {}),
+        )
+        limited = replace(
+            load_module(ROOT / "systems/modules/after-partner-limited-the-hand.toml"),
+            enabled_auctions=(),
+            enabled_by_tags=(("partner", frozenset({"limited_hand"})),),
+        )
+        system = CompositeBiddingSystem("test", "1", "test", (opening, limited), P)
+        initial = context((bid("1NT"), bid("2C")))
         seen = []
 
         def evaluate(calls, bounds):
             seen.append((calls, bounds))
-            return calls[-1]
+            return bid("3NT")
 
-        selected = system.choose_call(replace(
-            context((bid("1D"), P)),
-            opposite_hcp_simulation_evaluator=evaluate,
+        self.assertEqual(system.choose_call(replace(
+            initial, opposite_hcp_simulation_evaluator=evaluate,
+        )), bid("3NT"))
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(system.dealer_call_condition(initial, bid("3NT")).selects_call)
+
+        specific = BiddingModule("specific", "1", "specific", (
+            BiddingRule("strong", RuleCondition(
+                after_opening_calls=(bid("2C"),), min_hcp=30,
+            ), (bid("2D"),)),
         ))
-        self.assertEqual(selected, seen[0][0][-1])
+        blocked = replace(system, modules=(opening, limited, specific))
+        seen.clear()
+        self.assertEqual(blocked.choose_call(replace(
+            initial, opposite_hcp_simulation_evaluator=evaluate,
+        )), P)
+        self.assertEqual(seen, [])
+
+        unknown = context((bid("1C"), bid("2C")))
+        self.assertEqual(system.choose_call(replace(
+            unknown, opposite_hcp_simulation_evaluator=evaluate,
+        )), P)
+        self.assertEqual(seen, [])
+
+    def test_system_uses_opening_tag_after_competitive_bid(self) -> None:
+        system = load_system(ROOT / "systems/standard-stayman-jacoby.toml")
+        initial = context((bid("1NT"), bid("2C")))
+        seen = []
+
+        def evaluate(calls, bounds):
+            seen.append(bounds)
+            return bid("3NT")
+
+        self.assertEqual(system.choose_call(replace(
+            initial, opposite_hcp_simulation_evaluator=evaluate,
+        )), bid("3NT"))
+        self.assertEqual(seen, [(15, 17)])
+        self.assertTrue(system.dealer_call_condition(initial, bid("3NT")).selects_call)
 
     def test_later_one_notrump_system_takes_priority(self) -> None:
         notrump = load_module(ROOT / "systems/modules/1nt-system.toml")
@@ -491,7 +677,7 @@ class PassBlastInviteTests(unittest.TestCase):
             context((bid("2S"), P, bid("3NT"), P)),
             (opening, other, limited, self.module), P,
         )
-        self.assertIs(replay.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(replay.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
         ambiguous = replace(other, rules=(
             BiddingRule("other-notrump", RuleCondition(no_contract_bid=False), (bid("3NT"),)),
         ))

@@ -169,8 +169,6 @@ class StaymanJacobyTests(unittest.TestCase):
              HandProfile(15, (3, 3, 3, 4), (5, 4, 5, 1)), Bid(3, Denomination.CLUBS)),
             ("diamond-transfer", HandProfile(9, (3, 3, 6, 1)), Bid(3, Denomination.CLUBS),
              HandProfile(15, (3, 3, 4, 3)), Bid(3, Denomination.DIAMONDS)),
-            ("diamond-transfer", HandProfile(8, (3, 3, 6, 1)), Bid(3, Denomination.DIAMONDS),
-             HandProfile(15, (3, 3, 4, 3)), Bid(3, Denomination.NOTRUMP)),
             ("(31)(54)", HandProfile(9, (3, 1, 5, 4)), Bid(3, Denomination.HEARTS),
              HandProfile(15, (3, 3, 4, 3)), Bid(5, Denomination.DIAMONDS)),
             ("(31)(54)", HandProfile(9, (1, 3, 5, 4)), Bid(3, Denomination.SPADES),
@@ -1500,20 +1498,22 @@ passout_seat = true
             Bid(2, Denomination.NOTRUMP),
             PassCall.PASS,
         )
-        for hcp, expected in (
-            (15, PassCall.PASS),
-            (16, Bid(3, Denomination.NOTRUMP)),
-            (17, Bid(3, Denomination.NOTRUMP)),
-        ):
-            with self.subTest(hcp=hcp):
-                decision = self.module.choose(
-                    _auction_context(
-                        HandProfile(hcp, (4, 3, 3, 3)),
-                        auction,
-                        Seat.NORTH,
-                    )
-                )
-                self.assertEqual(_selected_call(decision), expected)
+        system = load_system(SYSTEM_PATH)
+        for hcp in (15, 16, 17):
+            for selected in (PassCall.PASS, Bid(3, Denomination.NOTRUMP)):
+                with self.subTest(hcp=hcp, selected=selected):
+                    seen: list[tuple[Call, ...]] = []
+
+                    def evaluate(candidates: Sequence[Call]) -> Call:
+                        seen.append(tuple(candidates))
+                        return selected
+
+                    decision = system.choose_call(_auction_context(
+                        HandProfile(hcp, (4, 3, 3, 3)), auction, Seat.NORTH,
+                        simulation_evaluator=evaluate,
+                    ))
+                    self.assertEqual(decision, selected)
+                    self.assertEqual(seen, [(PassCall.PASS, Bid(3, Denomination.NOTRUMP))])
 
     def test_three_club_diamond_relay_responder_actions(self) -> None:
         auction = (
@@ -2067,10 +2067,6 @@ passout_seat = true
     def test_simulation_rule_uses_configured_legal_candidates(self) -> None:
         cases = (
             (
-                Bid(3, Denomination.DIAMONDS),
-                [PassCall.PASS, Bid(3, Denomination.NOTRUMP)],
-            ),
-            (
                 Bid(3, Denomination.SPADES),
                 [
                     Bid(3, Denomination.NOTRUMP),
@@ -2123,6 +2119,7 @@ passout_seat = true
             "Stayman test",
             (
                 load_module(ROOT / "systems/modules/standard-openings.toml"),
+                load_module(ROOT / "systems/modules/respond-to-invitational-only.toml"),
                 self.module,
             ),
             PassCall.PASS,
@@ -2144,6 +2141,7 @@ passout_seat = true
             return_value=(
                 CallRating(PassCall.PASS, 0.0),
                 CallRating(expected_call, 1.0),
+                CallRating(Bid(5, Denomination.DIAMONDS), -1.0),
             ),
         ) as rate_calls:
             result = run_auction(
@@ -2160,7 +2158,7 @@ passout_seat = true
         self.assertEqual(rate_calls.call_args.kwargs["seed"], 12345)
         self.assertEqual(
             rate_calls.call_args.kwargs["candidates"],
-            (PassCall.PASS, expected_call),
+            (PassCall.PASS, Bid(5, Denomination.DIAMONDS), expected_call),
         )
 
         with patch(

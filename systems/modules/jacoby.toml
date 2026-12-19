@@ -121,21 +121,25 @@ establishes_game_force = true
 after_opening_calls = ["PASS", "2H", "PASS", "2S", "PASS"]
 call = "2NT"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 after_opening_calls = ["PASS", "2H", "PASS", "2S", "PASS"]
 call = "3S"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS"]
 call = "2NT"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS"]
 call = "3H"
 establishes_invitation = true
+add_tags = ["limited_hand"]
 
 [strength_ranges]
 "Slam interest" = { min_hcp = 15 }

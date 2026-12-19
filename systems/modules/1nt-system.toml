@@ -85,12 +85,9 @@ rule_order = [
     "opener-completes-heart-transfer",
     "responder-passes-heart-transfer-completion",
     "opener-passes-three-notrump-response",
-    "opener-passes-fifteen-over-two-notrump",
-    "opener-raises-sixteen-seventeen-over-two-notrump",
     "responder-passes-after-two-notrump-acceptance",
     "simulate-over-three-spades",
     "simulate-over-three-hearts",
-    "simulate-three-notrump-versus-three-diamonds",
     "opener-relays-three-clubs-to-three-diamonds",
     "weak-responder-passes-three-diamond-relay",
     "responder-shows-spade-shortage-after-three-club-relay",
@@ -345,22 +342,4 @@ call = "PASS"
 
 [rules.when]
 after_opening_calls = ["PASS", "3NT", "PASS"]
-
-[[rules]]
-id = "opener-passes-fifteen-over-two-notrump"
-call = "PASS"
-
-[rules.when]
-after_opening_calls = ["PASS", "2NT", "PASS"]
-min_hcp = 15
-max_hcp = 15
-
-[[rules]]
-id = "opener-raises-sixteen-seventeen-over-two-notrump"
-call = "3NT"
-
-[rules.when]
-after_opening_calls = ["PASS", "2NT", "PASS"]
-min_hcp = 16
-max_hcp = 17
 
