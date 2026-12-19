@@ -26,6 +26,11 @@ path = "maas.toml"
 rule_id_prefix = "after-double-spade-"
 auction_remap = { opening_call = "1S", from = ["PASS", "2NT", "PASS"], to = ["DOUBLE", "2NT", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true }
 
+[[rules]]
+id = "simulate-after-invitational-heart-rebid"
+respond_to_invitation = true
+when = { opening_call = "1H", after_opening_calls = ["DOUBLE", "1S", "PASS", "3H", "PASS"], invitation = true, auction_strength = "game_might_still_be_possible" }
+
 [[public_signals]]
 opening_call = "1H"
 after_opening_calls = ["DOUBLE"]

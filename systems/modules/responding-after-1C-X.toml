@@ -56,6 +56,18 @@ establishes_one_round_force = true
 
 [[public_signals]]
 opening_call = "1C"
+after_opening_calls = ["DOUBLE", "1D", "PASS"]
+call = "3C"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["DOUBLE", "1D", "PASS"]
+call = "3D"
+establishes_invitation = true
+
+[[public_signals]]
+opening_call = "1C"
 after_opening_calls = ["DOUBLE", "1H", "PASS"]
 call = "2D"
 min_hcp = 16
@@ -187,6 +199,11 @@ when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "1D", "PASS"], mi
 id = "diamond-response-intermediate-diamonds"
 call = "3D"
 when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "1D", "PASS"], min_hcp = 15, max_hcp = 17, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { diamonds = { min = 4 } } }
+
+[[rules]]
+id = "diamond-response-simulate-after-invitational-jump"
+respond_to_invitation = true
+when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1D", "PASS", "3C", "PASS"], ["DOUBLE", "1D", "PASS", "3D", "PASS"]], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[rules]]
 id = "diamond-response-strong-notrump"

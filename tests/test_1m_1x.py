@@ -131,6 +131,38 @@ class OneMajorOneResponseTests(unittest.TestCase):
         self.assertEqual(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
         self.assertEqual(system.choose_call(responder), bid("4S"))
 
+    def test_invitational_jump_rebids_simulate_pass_or_game(self) -> None:
+        system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        for opening, response, rebid, shape, game in (
+            ("1H", "1S", "3H", (4, 0, 3, 6), "3NT"),
+            ("1H", "1NT", "3H", (2, 2, 4, 5), "4H"),
+            ("1S", "1NT", "3S", (2, 3, 4, 4), "4S"),
+        ):
+            base = context(opening, response, HandProfile(8, shape))
+            responder = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(rebid)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                seat=Seat.SOUTH,
+                legal_calls=_legal_calls(bid(rebid), Seat.NORTH, 1, Seat.SOUTH),
+            )
+            state = _context_with_public_signals(responder, system.modules, system.fallback)
+            self.assertTrue(state.invitation)
+            self.assertEqual(state.partner_hcp_range, (15, 17))
+            self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+            for selection in (PassCall.PASS, bid(game)):
+                seen = []
+
+                def evaluate(candidates):
+                    seen.append(tuple(candidates))
+                    return selection
+
+                with self.subTest(opening=opening, response=response, selection=selection):
+                    self.assertEqual(system.choose_call(replace(
+                        responder, simulation_evaluator=evaluate,
+                    )), selection)
+                    self.assertEqual(seen, [(PassCall.PASS, bid(game))])
+
     def test_weak_notrump_and_four_five_pass(self) -> None:
         cases = (
             ("1H", "1S", 11, (3, 5, 3, 2), None),

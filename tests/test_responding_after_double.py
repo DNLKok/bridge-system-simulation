@@ -56,6 +56,37 @@ class RespondingAfterDoubleTests(unittest.TestCase):
             with self.subTest(opening=opening):
                 self.assertEqual(system.choose_call(response_context(opening, 8, hand)), bid(expected))
 
+    def test_limited_jump_rebids_after_double_simulate_invitation(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for opening, response, rebid in (
+            ("1H", "1S", "3H"), ("1C", "1D", "3C"), ("1C", "1D", "3D"),
+        ):
+            shape = (4, 2, 4, 3) if opening == "1H" else (3, 3, 4, 3)
+            base = response_context(opening, 8, shape)
+            responder = replace(
+                base,
+                auction=(*base.auction, AuctionEntry(Seat.SOUTH, bid(response)),
+                         AuctionEntry(Seat.WEST, PassCall.PASS),
+                         AuctionEntry(Seat.NORTH, bid(rebid)),
+                         AuctionEntry(Seat.EAST, PassCall.PASS)),
+                legal_calls=_legal_calls(bid(rebid), Seat.NORTH, 1, Seat.SOUTH),
+            )
+            state = _context_with_public_signals(responder, system.modules, system.fallback)
+            with self.subTest(opening=opening, rebid=rebid):
+                self.assertTrue(state.invitation)
+                self.assertFalse(state.one_round_forcing)
+                self.assertEqual(state.partner_hcp_range, (15, 17))
+                seen = []
+
+                def evaluate(candidates):
+                    seen.append(tuple(candidates))
+                    return PassCall.PASS
+
+                self.assertEqual(system.choose_call(replace(
+                    responder, simulation_evaluator=evaluate,
+                )), PassCall.PASS)
+                self.assertIn(bid("4H") if rebid == "3H" else bid("3NT"), seen[0])
+
     def test_raise_ranges_and_priority(self) -> None:
         for opening, suit_index in (("1H", 1), ("1S", 0)):
             for hcp, support, level in (

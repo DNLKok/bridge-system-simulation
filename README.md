@@ -441,6 +441,8 @@ balanced hands bid game-forcing 2NT. Remaining hands bid the cheapest four-card
 minor at the two level with up to 17 HCP, or jump to the three level with 18+
 HCP, establishing a game force. Without one, six or more hearts are rebid at 2H with up
 to 14 HCP, 3H with 15-17, or game-forcing 3NT with 18+.
+After a non-forcing jump to 3H or 3S, responder simulates pass against game
+using the invitation-response logic. This also applies after 1H-(X)-1S; 3H.
 Singleton-shortage decisions require per-suit HCP. A weak notrump passes 1M-1NT.
 After 1H-1NT,
 4=5=x=y passes with at most 15 HCP. Otherwise, opener bids the cheapest
@@ -587,7 +589,8 @@ apply. Over 1D, opener bids 1NT with a weak notrump, an unbalanced four-card
 major (hearts first), 2C/3C with six clubs and 11-14/15-17 HCP, 2D/3D with
 unbalanced four-card diamonds and 11-14/15-17, 2NT with a stronger balanced
 hand, or 3NT with other 18+ hands, in that order. The 1D response is a
-one-round force.
+one-round force. Over opener's limited 3C or 3D jump, responder simulates
+pass against game.
 After 1M, uncontested continuations apply except that 2D and, over 1S, 2H
 are natural 16+ reverses, forcing for one round but not to game, using the
 reverse module. Opener bids 3NT with 18+ and six clubs when no earlier rebid
