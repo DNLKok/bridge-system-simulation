@@ -263,6 +263,117 @@ def rate_pass_blast_invite(
     return minimum, maximum
 
 
+def rate_pass_blast_notrump(
+    *,
+    perspective: Seat,
+    hand: CardHand,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    opponent_system: str | Path | CompositeBiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    majors: Sequence[Denomination],
+    partner_hcp_range: tuple[int, int] | None,
+    n: int,
+    seed: int,
+    generate: int = DEFAULT_GENERATE_LIMIT,
+    dealer_provider: _BoardProvider | None = None,
+    dds_solver: _TrickTableSolver | None = None,
+    unconstrained_entries: Sequence[int] = (),
+) -> tuple[bool, bool]:
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+        raise ValueError("seed must be a non-negative integer.")
+    legal_calls, standing = _auction_state(auction, dealer, perspective)
+    if len(set(majors)) != len(majors) or any(
+        suit not in (Denomination.HEARTS, Denomination.SPADES) for suit in majors
+    ):
+        raise ValueError("Possible majors must be distinct hearts or spades.")
+    _validate_opposite_hcp_range(partner_hcp_range)
+    partscore: tuple[Call, ...] = (
+        PassCall.PASS, Bid(2, Denomination.NOTRUMP), *(Bid(3, suit) for suit in majors),
+    )
+    games: tuple[Call, ...] = (
+        Bid(3, Denomination.NOTRUMP), *(Bid(4, suit) for suit in majors),
+    )
+    if not set((*partscore, *games)) <= legal_calls:
+        raise ValueError("Pass-blast-invite notrump candidates must all be legal.")
+    provider = dealer_provider if dealer_provider is not None else DealerProvider()
+    solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
+
+    def sample(bounds: tuple[int, int] | None):
+        return _sample_auction_boards(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, n=n, seed=seed,
+            generate=generate, provider=provider, solver=solver,
+            unconstrained_entries=unconstrained_entries, opposite_hcp_range=bounds,
+        )
+
+    def score(call: Call, board: PBNBoard, table: TrickTable) -> int:
+        value = _score_call_ns(call, table, board.vulnerability, perspective, standing, auction)
+        return value if perspective in (Seat.NORTH, Seat.SOUTH) else -value
+
+    def evaluate(boards: Sequence[PBNBoard], tables: Sequence[TrickTable], minimum: bool) -> bool:
+        if not majors:
+            ratings = _rate_calls(
+                boards, tables, frozenset((*partscore, *games)), standing, perspective, auction,
+            )
+            chosen = _highest_rated_call((*partscore, *games), ratings)
+            return chosen == (games[0] if minimum else PassCall.PASS)
+        partscore_imps: list[int] = []
+        game_imps: list[int] = []
+        for board, table in zip(boards, tables, strict=True):
+            par = calculate_par_result(table, board.dealer, board.vulnerability).score_ns
+            par = par if perspective in (Seat.NORTH, Seat.SOUTH) else -par
+            partscore_imps.append(max(
+                calculate_imps(score(call, board, table) - par) for call in partscore
+            ))
+            game_imps.append(max(
+                calculate_imps(score(call, board, table) - par) for call in games
+            ))
+        game_wins = mean(game_imps) > mean(partscore_imps)
+        return game_wins if minimum else not game_wins
+
+    results: list[bool | None] = [None, None]
+    if partner_hcp_range not in (None, (0, 37)):
+        assert partner_hcp_range is not None
+        endpoint_boards: tuple[tuple[PBNBoard, ...], tuple[TrickTable, ...]] | None = None
+        for index, endpoint in enumerate(partner_hcp_range):
+            if index == 1 and endpoint == partner_hcp_range[0]:
+                if endpoint_boards is not None:
+                    results[index] = evaluate(*endpoint_boards, minimum=False)
+                continue
+            try:
+                endpoint_boards = sample((endpoint, endpoint))
+            except NoDealsGeneratedError:
+                warnings.warn(
+                    f"No compatible deals at partner's {endpoint} HCP endpoint; "
+                    "using the corresponding sampled strength half.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+            else:
+                results[index] = evaluate(*endpoint_boards, minimum=index == 0)
+    if any(result is None for result in results):
+        boards, tables = sample(None)
+        benchmarks = (Bid(1, Denomination.NOTRUMP), *(Bid(2, suit) for suit in majors))
+        ordered = sorted(
+            zip(boards, tables, strict=True),
+            key=lambda item: max(score(call, item[0], item[1]) for call in benchmarks),
+        )
+        half = (len(ordered) + 1) // 2
+        for index, group in enumerate((ordered[:half], ordered[-half:])):
+            if results[index] is None:
+                results[index] = evaluate(
+                    tuple(board for board, _ in group),
+                    tuple(table for _, table in group),
+                    index == 0,
+                )
+    minimum, maximum = results
+    assert minimum is not None and maximum is not None
+    return minimum, maximum
+
+
 def run_model_assistant(
     *,
     perspective: Seat,
@@ -375,6 +486,28 @@ def run_model_assistant(
             unconstrained_entries=unconstrained_entries,
         )
 
+    def evaluate_pass_blast_notrump(
+        majors: Sequence[Denomination], hcp_range: tuple[int, int] | None,
+    ) -> tuple[bool, bool]:
+        return rate_pass_blast_notrump(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, majors=majors,
+            partner_hcp_range=hcp_range, n=n, seed=seed, generate=generate,
+            dealer_provider=provider, dds_solver=solver,
+            unconstrained_entries=unconstrained_entries,
+        )
+
+    def evaluate_pass_blast_response(candidates: Sequence[Call]) -> Call:
+        ratings = rate_candidate_calls(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, candidates=candidates,
+            n=n, seed=seed, generate=generate, dealer_provider=provider,
+            dds_solver=solver, unconstrained_entries=unconstrained_entries,
+        )
+        return _highest_rated_call(candidates, ratings)
+
     system_decision = system.choose_call(
         DecisionContext(
             hand=hand.profile,
@@ -389,6 +522,8 @@ def run_model_assistant(
             ),
             partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
             pass_blast_invite_evaluator=evaluate_pass_blast_invite,
+            pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
+            pass_blast_response_evaluator=evaluate_pass_blast_response,
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK

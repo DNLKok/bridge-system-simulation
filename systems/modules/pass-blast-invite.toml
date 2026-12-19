@@ -5,6 +5,6 @@ version = "1.0.0"
 name = "Pass, blast or invite"
 
 [[rules]]
-id = "private-major-fit"
+id = "pass-blast-or-invite"
 pass_blast_invite = true
 when = { no_contract_bid = false }

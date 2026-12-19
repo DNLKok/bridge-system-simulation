@@ -704,19 +704,36 @@ branch requires a privately known major fit and an available 2M contract;
 partner's standing 2M is represented by pass. With two known major fits, it
 chooses the longest guaranteed fit, preferring hearts on a tie.
 
-The module compares 2M against 4M opposite each endpoint of partner's public
+With a known major fit, the module compares 2M against 4M opposite each endpoint of partner's public
 HCP range. It bids 4M if game wins opposite the minimum, otherwise 2M (or
 passes a standing 2M) if partscore wins opposite the maximum, and otherwise
 invites with 3M. These suit bids confirm the fit; 3M is invitational, and no
 numeric HCP range is promised. A pass does not itself confirm a fit, since
-the system fallback can also pass without one. No behavior is defined here
-for hands without a privately known major fit.
+the system fallback can also pass without one.
+
+Without a known major fit, a suit remains possible if the bidder's length plus
+partner's publicly advertised maximum reaches eight and the fit has not been
+rejected. If neither major is possible, the module compares PASS, 2NT and 3NT.
+Otherwise, on each sampled deal it compares the best of 3NT and the possible
+4M games against the best of PASS, 2NT and the possible 3M partscores. If game
+wins opposite the minimum, it bids a game-forcing 3NT. With a possible major,
+it passes if the grouped partscore wins opposite the maximum; without one,
+it passes if PASS itself wins. Otherwise it invites with 2NT. Partner can
+correct 3NT to a privately known major fit through the game-force module.
+
+Over this 2NT, partner passes with a minimum and no known fit, bids 3M with a
+minimum and a known fit, bids 3NT with a maximum and no known fit, or bids 4M
+with a maximum and a known fit. A known public HCP range is split at its
+midpoint, with an odd middle value in the minimum half. If the range is
+unknown, partner simulates the appropriate partscore against game using its
+own hand and the other hands' public auction information.
 
 If partner's HCP range is unknown, or an exact endpoint produces no compatible
-deals, compatible sampled deals are ranked by double-dummy tricks for the
-major's declarer. The weakest and strongest halves stand in for the respective
-endpoints. Ties retain sampling order; for an odd number of deals the middle
-deal belongs to both halves. An unavailable endpoint emits a warning.
+deals, compatible sampled deals are divided into weakest and strongest halves.
+With a known major fit they are ranked by double-dummy tricks in that major;
+without one, by the better double-dummy score of hypothetical 1NT or 2M in
+each possible major. Ties retain sampling order; for an odd number of deals
+the middle deal belongs to both halves. An unavailable endpoint emits a warning.
 
 ## Standard bidding-system test
 

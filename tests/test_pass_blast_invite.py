@@ -6,7 +6,9 @@ from unittest.mock import patch
 from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.deals import NoDealsGeneratedError, Vulnerability, parse_pbn
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
-from bridge_sim.model_assistant import CallRating, rate_pass_blast_invite, run_model_assistant
+from bridge_sim.model_assistant import (
+    CallRating, rate_pass_blast_invite, rate_pass_blast_notrump, run_model_assistant,
+)
 from bridge_sim.systems import (
     AuctionStrength,
     BiddingModule,
@@ -106,7 +108,6 @@ class PassBlastInviteTests(unittest.TestCase):
         self.module.choose(replace(initial, fit_states=fits, pass_blast_invite_evaluator=evaluate))
         self.assertEqual(seen[-1], S)
         for item in (
-            initial,
             replace(initial, fit_states=fits, auction_strength=AuctionStrength.GAME_FORCING),
             replace(initial, fit_states=fits, game_reached=True),
             replace(context((bid("1D"), DoubleCall.DOUBLE)), fit_states=fits),
@@ -116,6 +117,155 @@ class PassBlastInviteTests(unittest.TestCase):
         ):
             with self.subTest(auction=item.auction, strength=item.auction_strength):
                 self.assertIsNone(self.module.choose(item))
+
+    def test_no_known_fit_outcomes_and_possible_majors(self) -> None:
+        initial = context((bid("1D"), P))
+        for possible in ((), (H,), (H, S)):
+            fits = dict(initial.fit_states)
+            for suit in (H, S):
+                fits[suit] = SuitFitAssessment(
+                    private=(PrivateFitState.NOT_YET_KNOWN if suit in possible
+                             else PrivateFitState.NO_FIT),
+                )
+            for game, partscore, expected in (
+                (True, False, bid("3NT")), (True, True, bid("3NT")),
+                (False, True, P), (False, False, bid("2NT")),
+            ):
+                seen = []
+
+                def evaluate(majors, hcp):
+                    seen.append((majors, hcp))
+                    return game, partscore
+
+                with self.subTest(possible=possible, game=game, partscore=partscore):
+                    decision = self.module.choose(replace(
+                        initial, fit_states=fits, partner_hcp_range=(12, 15),
+                        pass_blast_notrump_evaluator=evaluate,
+                    ))
+                    assert decision is not None
+                    self.assertEqual(decision.call, expected)
+                    self.assertEqual(seen, [(possible, (12, 15))])
+
+    def test_possible_fit_uses_actual_length_and_public_maximum(self) -> None:
+        initial = context((bid("1D"), P), (3, 3, 3, 4))
+        fits = dict(initial.fit_states)
+        fits[H] = SuitFitAssessment(partner_length=SuitLengthRange(0, 4))
+        fits[S] = SuitFitAssessment(partner_length=SuitLengthRange(0, 5))
+        state = _context_with_public_signals(
+            replace(initial, fit_states=fits), (self.module,), P,
+        )
+        self.assertIs(state.fit_states[H].private, PrivateFitState.NO_FIT)
+        self.assertIs(state.fit_states[S].private, PrivateFitState.NOT_YET_KNOWN)
+        seen = []
+
+        def evaluate(majors, _hcp):
+            seen.append(majors)
+            return False, False
+
+        decision = self.module.choose(replace(state, pass_blast_notrump_evaluator=evaluate))
+        assert decision is not None
+        self.assertEqual(decision.call, bid("2NT"))
+        self.assertEqual(seen, [(S,)])
+
+    def test_notrump_invitation_responses(self) -> None:
+        initial = replace(
+            context((bid("1D"), P, bid("2NT"), P)),
+            pass_blast_invitation=True, own_hcp_range=(12, 16),
+        )
+        for hcp, fit, expected in (
+            (12, False, P), (14, False, P), (15, False, bid("3NT")),
+            (14, True, bid("3H")), (15, True, bid("4H")),
+        ):
+            fits = dict(initial.fit_states)
+            if fit:
+                fits[H] = SuitFitAssessment(private=PrivateFitState.FIT)
+            decision = self.module.choose(replace(
+                initial, hand=HandProfile(hcp, (3, 3, 3, 4)), fit_states=fits,
+            ))
+            assert decision is not None
+            self.assertEqual(decision.call, expected)
+        fits = dict(initial.fit_states)
+        fits[H] = SuitFitAssessment(private=PrivateFitState.FIT)
+        seen = []
+
+        def evaluate(candidates):
+            seen.append(candidates)
+            return candidates[1]
+
+        decision = self.module.choose(replace(
+            initial, fit_states=fits, own_hcp_range=(0, 37),
+            pass_blast_response_evaluator=evaluate,
+        ))
+        assert decision is not None
+        self.assertEqual(decision.call, bid("4H"))
+        self.assertEqual(seen, [(bid("3H"), bid("4H"))])
+
+    def test_notrump_signals_and_replay(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(
+                no_contract_bid=True, min_hcp=12, max_hcp=15,
+                suit_lengths=((H, 5, None),),
+            ), (bid("1H"),)),
+        ))
+        system = CompositeBiddingSystem("test", "1", "test", (opening, self.module), P)
+        for call, game_force in (("2NT", False), ("3NT", True)):
+            replay = context((bid("1H"), P, bid(call), P), (3, 5, 3, 2))
+            state = _context_with_public_signals(replay, system.modules, P)
+            self.assertEqual(state.pass_blast_invitation, not game_force)
+            self.assertEqual(state.invitation, not game_force)
+            self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, game_force)
+            self.assertLessEqual(state.fit_states[H].partner_length.maximum, 2)
+            if not game_force:
+                self.assertEqual(system.choose_call(replace(
+                    replay, hand=HandProfile(12, (3, 5, 3, 2)),
+                )), P)
+                self.assertEqual(system.choose_call(replace(
+                    replay, hand=HandProfile(15, (3, 5, 3, 2)),
+                )), bid("3NT"))
+                completed = context((bid("1H"), P, bid("2NT"), P, bid("3NT"), P))
+                after = _context_with_public_signals(completed, system.modules, P)
+                self.assertEqual(after.partner_hcp_range, (14, 15))
+                condition = system.dealer_call_condition(replay, bid("3NT"))
+                self.assertIn("(hcp(north) > 13)", condition.expressions)
+
+    def test_notrump_invitation_and_game_force_find_private_fit(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(
+                no_contract_bid=True, min_hcp=12, max_hcp=15,
+                suit_lengths=((H, 4, None),),
+            ), (bid("1D"),)),
+            BiddingRule("response", RuleCondition(
+                opening_call=bid("1D"), after_opening_calls=(P,),
+                suit_lengths=((H, 3, None),),
+            ), (bid("1H"),)),
+            BiddingRule("rebid", RuleCondition(
+                opening_call=bid("1D"), after_opening_calls=(P, bid("1H"), P),
+                suit_lengths=((S, 4, None),),
+            ), (bid("1S"),)),
+        ))
+        game_force = load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml")
+        system = CompositeBiddingSystem(
+            "test", "1", "test", (opening, game_force, self.module), P,
+        )
+        prefix = (bid("1D"), P, bid("1H"), P, bid("1S"), P)
+        inviter = context(prefix, (3, 3, 4, 3))
+        for game, expected in ((False, bid("2NT")), (True, bid("3NT"))):
+            decision = system.choose_call(replace(
+                inviter, pass_blast_notrump_evaluator=lambda _majors, _hcp: (game, False),
+            ))
+            self.assertEqual(decision, expected)
+        for invitation, hcp, expected in (
+            ("2NT", 12, bid("3H")), ("2NT", 15, bid("4H")),
+            ("3NT", 12, bid("4H")),
+        ):
+            responder = context(prefix + (bid(invitation), P), (4, 5, 2, 2))
+            self.assertEqual(system.choose_call(replace(
+                responder, hand=HandProfile(hcp, (4, 5, 2, 2)),
+            )), expected)
+        replay = context(prefix + (bid("2NT"), P, bid("3H"), P))
+        state = _context_with_public_signals(replay, system.modules, P)
+        self.assertIs(state.fit_states[H].public, PublicFitState.FIT_ESTABLISHED)
+        self.assertEqual(state.partner_hcp_range, (12, 13))
 
     def test_public_signals_dealer_constraints_and_replay(self) -> None:
         system = CompositeBiddingSystem("test", "1", "test", (self.openings, self.module), P)
@@ -183,6 +333,67 @@ class PassBlastSimulationTests(unittest.TestCase):
             self.assertEqual(self.rate((12, 12)), (self.candidates[1], self.candidates[1]))
             self.assertEqual(rate.call_count, 1)
 
+    def test_notrump_group_scores_are_best_per_deal(self) -> None:
+        from types import SimpleNamespace
+
+        boards = (self.board, self.board)
+        minimum_tables = (
+            {"PASS": 7, "2NT": 7, "3H": 7, "3NT": 12, "4H": 0},
+            {"PASS": 7, "2NT": 7, "3H": 7, "3NT": 0, "4H": 12},
+        )
+        maximum_tables = (
+            {"PASS": 12, "2NT": 1, "3H": 0, "3NT": 7, "4H": 7},
+            {"PASS": 0, "2NT": 1, "3H": 12, "3NT": 7, "4H": 7},
+        )
+
+        def score(call, table, *_args):
+            return table[str(call)]
+
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   side_effect=((boards, minimum_tables), (boards, maximum_tables))) as sample, \
+             patch("bridge_sim.model_assistant._score_call_ns", side_effect=score), \
+             patch("bridge_sim.model_assistant.calculate_par_result", return_value=SimpleNamespace(score_ns=0)), \
+             patch("bridge_sim.model_assistant.calculate_imps", side_effect=lambda value: value):
+            result = rate_pass_blast_notrump(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=self.auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, majors=(H,), partner_hcp_range=(12, 15),
+                n=2, seed=7,
+            )
+        self.assertEqual(result, (True, True))
+        self.assertEqual([call.kwargs["opposite_hcp_range"] for call in sample.call_args_list],
+                         [(12, 12), (15, 15)])
+
+    def test_notrump_missing_endpoint_uses_score_ranked_half(self) -> None:
+        boards = (self.board,) * 5
+        tables = tuple({"1NT": score} for score in (100, 40, 80, 60, 120))
+        groups = []
+
+        def score(call, table, *_args):
+            return table[str(call)]
+
+        def rate(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+            groups.append(tuple(table["1NT"] for table in sampled_tables))
+            return (
+                CallRating(P, 2 if len(groups) == 1 else 0),
+                CallRating(bid("2NT"), 1),
+                CallRating(bid("3NT"), 0 if len(groups) == 1 else 2),
+            )
+
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   side_effect=(NoDealsGeneratedError("none"), (boards, tables), (boards, tables))), \
+             patch("bridge_sim.model_assistant._score_call_ns", side_effect=score), \
+             patch("bridge_sim.model_assistant._rate_calls", side_effect=rate), \
+             self.assertWarnsRegex(RuntimeWarning, "12 HCP"):
+            result = rate_pass_blast_notrump(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=self.auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, majors=(), partner_hcp_range=(12, 15),
+                n=5, seed=7,
+            )
+        self.assertEqual(result, (True, True))
+        self.assertEqual(groups, [(100, 40, 80, 60, 120), (40, 60, 80)])
+
     def test_unknown_and_missing_endpoint_split_by_declarer_tricks(self) -> None:
         boards = (self.board,) * 5
         tables = tuple({H: {Seat.NORTH: tricks, Seat.SOUTH: 13 - tricks}}
@@ -248,6 +459,45 @@ class PassBlastSimulationTests(unittest.TestCase):
             )
         self.assertEqual(assistant.system_call, bid("3S"))
         self.assertEqual(evaluate.call_args.kwargs["partner_hcp_range"], (12, 15))
+
+    def test_notrump_entry_points_use_only_current_hand(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(
+                no_contract_bid=True, suit_lengths=((Denomination.DIAMONDS, 2, None),),
+            ), (bid("1D"),)),
+        ))
+        module = load_module(ROOT / "systems/modules/pass-blast-invite.toml")
+        system = CompositeBiddingSystem("test", "1", "test", (opening, module), P)
+        opponents = CompositeBiddingSystem("pass", "1", "pass", (), P)
+        ratings = (CallRating(P, 0), CallRating(bid("3NT"), 1))
+        with patch("bridge_sim.model_assistant.rate_pass_blast_notrump",
+                   return_value=(False, False)) as notrump, \
+             patch("bridge_sim.model_assistant.rate_candidate_calls",
+                   return_value=ratings) as response:
+            result = run_auction(
+                self.board, opponents, system, dealer=Seat.WEST,
+                vulnerability=self.board.vulnerability, simulation_n=1, simulation_seed=7,
+            )
+        self.assertEqual(result.entries[2].call, bid("2NT"))
+        self.assertEqual(result.entries[4].call, bid("3NT"))
+        self.assertEqual(notrump.call_args.kwargs["hand"], self.board.hands[Seat.EAST])
+        self.assertEqual(response.call_args.kwargs["hand"], self.board.hands[Seat.WEST])
+        self.assertNotIn("unconstrained_entries", notrump.call_args.kwargs)
+        self.assertNotIn("unconstrained_entries", response.call_args.kwargs)
+
+        auction = (AuctionEntry(Seat.WEST, bid("1D")), AuctionEntry(Seat.NORTH, P))
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   return_value=((self.board,), ({},))), \
+             patch("bridge_sim.model_assistant._rate_calls", return_value=ratings), \
+             patch("bridge_sim.model_assistant.rate_pass_blast_notrump",
+                   return_value=(False, False)) as notrump:
+            assistant = run_model_assistant(
+                perspective=Seat.EAST, hand=self.board.hands[Seat.EAST], auction=auction,
+                partner_system=system, opponent_system=opponents, dealer=Seat.WEST,
+                vulnerability=self.board.vulnerability, n=1, seed=7,
+            )
+        self.assertEqual(assistant.system_call, bid("2NT"))
+        self.assertEqual(notrump.call_args.kwargs["hand"], self.board.hands[Seat.EAST])
 
 
 if __name__ == "__main__":
