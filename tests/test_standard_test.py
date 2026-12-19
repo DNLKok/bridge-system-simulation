@@ -7,19 +7,24 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+from weasyprint import HTML
+
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
     AuctionEntry,
     AuctionResult,
     Bid,
+    Call,
     Contract,
     Denomination,
+    DoubleCall,
     PassCall,
     Seat,
 )
 from bridge_sim.standard_test import (
     BoardAuction,
     _ReportStatistic,
+    _board_html,
     _build_report_statistics,
     _auction_headers,
     _auction_prefix_tag,
@@ -677,7 +682,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("Standard 16-board rotation", html)
         self.assertIn("North-South (STD)", html)
         self.assertIn("Standard openings, preempts, and overcalls", html)
-        self.assertIn("Simple overcalls and takeout doubles", html)
+        self.assertNotIn("Simple overcalls and takeout doubles", html)
         self.assertIn("AKQJ", html)
         self.assertIn("JT98", html)
         self.assertIn("5432", html)
@@ -735,6 +740,50 @@ class StandardTestReportTests(unittest.TestCase):
         )
         self.assertIn("Simulation seed:", conditional_html)
         self.assertIn("Dealer seeds (boards 1\u2013N):</span> 20261128", conditional_html)
+
+    def test_full_dutch_system_and_statistics_fit_on_first_page(self) -> None:
+        system_path = ROOT / "systems/dutch-doubleton.toml"
+        system = load_system(system_path)
+        settings = replace(
+            load_settings(CONFIG), deal_count=512,
+            north_south_system=system_path, east_west_system=system_path,
+        )
+        statistics = tuple(
+            replace(statistic, occurrences=512, reference_count=512)
+            for statistic in _build_report_statistics((), {})
+        )
+        html = _report_html(
+            settings, system, system, (), datetime.now().astimezone(),
+            statistics=statistics, trick_tables={},
+        )
+        self.assertEqual(len(HTML(string=html).render().pages), 1)
+
+    def test_long_conditional_seed_list_moves_to_boards(self) -> None:
+        settings = replace(load_settings(CONDITIONAL_CONFIG), deal_count=64)
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        result = BoardAuction(_statistics_board(1), AuctionResult((), None))
+        trick_table = {
+            denomination: {seat: 0 for seat in Seat} for denomination in Denomination
+        }
+        seeds = tuple(range(1797692000, 1797692064))
+        statistics = tuple(
+            replace(statistic, occurrences=64, reference_count=64)
+            for statistic in _build_report_statistics((), {})
+        )
+        with patch("bridge_sim.standard_test._board_html", return_value="") as board_html:
+            html = _report_html(
+                settings, system, system, (result,) * 64, datetime.now().astimezone(),
+                statistics=statistics, trick_tables={1: trick_table}, dealer_seeds=seeds,
+            )
+        self.assertIn("shown on each board and in the deal archive", html)
+        self.assertEqual(len(HTML(string=html).render().pages), 1)
+        self.assertEqual(board_html.call_count, 64)
+        self.assertEqual(board_html.call_args_list[0].kwargs["dealer_seed"], seeds[0])
+        self.assertEqual(board_html.call_args_list[-1].kwargs["dealer_seed"], seeds[-1])
+        self.assertIn(
+            f"Dealer seed: {seeds[0]}",
+            _board_html(result, first=True, trick_table=trick_table, dealer_seed=seeds[0]),
+        )
 
     def test_outcome_statistics_cover_dd_contracts_fits_and_passouts(self) -> None:
         boards = tuple(_statistics_board(number) for number in range(1, 5))
@@ -847,6 +896,90 @@ class StandardTestReportTests(unittest.TestCase):
                 statistics["Passed out"].reference_count,
             ),
             (1, 4),
+        )
+
+    def test_auction_classification_and_stronger_declaring_side(self) -> None:
+        ranks = "AKQJT98765432"
+        tied_hands = {
+            Seat.NORTH: CardHand((ranks, "", "", "")),
+            Seat.EAST: CardHand(("", ranks, "", "")),
+            Seat.SOUTH: CardHand(("", "", ranks, "")),
+            Seat.WEST: CardHand(("", "", "", ranks)),
+        }
+        stronger_ns = {
+            **tied_hands,
+            Seat.NORTH: CardHand(("AKQJT9876543", "J", "", "")),
+            Seat.EAST: CardHand(("2", "AKQT98765432", "", "")),
+        }
+        stronger_ew = {
+            **stronger_ns,
+            Seat.NORTH: stronger_ns[Seat.EAST],
+            Seat.EAST: stronger_ns[Seat.NORTH],
+        }
+
+        def result(
+            number: int,
+            hands: dict[Seat, CardHand],
+            calls: tuple[Call, ...],
+            contract: Contract | None,
+        ) -> BoardAuction:
+            board = PBNBoard(number, Seat.NORTH, Vulnerability.NONE, hands)
+            seats = (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
+            entries = tuple(
+                AuctionEntry(seats[index % 4], call)
+                for index, call in enumerate(calls)
+            )
+            return BoardAuction(board, AuctionResult(entries, contract))
+
+        p = PassCall.PASS
+        x = DoubleCall.DOUBLE
+        one_club = Bid(1, Denomination.CLUBS)
+        one_diamond = Bid(1, Denomination.DIAMONDS)
+        one_heart = Bid(1, Denomination.HEARTS)
+        results = (
+            result(1, stronger_ns, (one_club, one_diamond, one_heart, p, p, p),
+                   Contract(1, Denomination.HEARTS, Seat.SOUTH)),
+            result(2, stronger_ew, (one_club, x, p, one_diamond, p, p, p),
+                   Contract(1, Denomination.DIAMONDS, Seat.WEST)),
+            result(3, stronger_ew, (one_club, x, p, p, p),
+                   Contract(1, Denomination.CLUBS, Seat.NORTH, 2)),
+            result(4, tied_hands, (one_club, p, one_heart, p, p, p),
+                   Contract(1, Denomination.HEARTS, Seat.SOUTH)),
+            result(5, stronger_ns, (p, p, p, p), None),
+        )
+        table = {denomination: {seat: 0 for seat in Seat} for denomination in Denomination}
+        statistics = _build_report_statistics(
+            results, {item.board.board_number: table for item in results},
+        )
+        by_label = {statistic.label: statistic for statistic in statistics}
+        for label, occurrences, reference, percentage in (
+            ("Contested auctions", 2, 5, 40.0),
+            ("Ambiguous auctions", 1, 5, 20.0),
+            ("Uncontested auctions", 1, 5, 20.0),
+            ("Passed out", 1, 5, 20.0),
+            ("Stronger side declared", 2, 3, 200 / 3),
+        ):
+            with self.subTest(label=label):
+                statistic = by_label[label]
+                self.assertEqual(
+                    (statistic.occurrences, statistic.reference_count, statistic.percentage),
+                    (occurrences, reference, percentage),
+                )
+        self.assertEqual(
+            [statistic.label for statistic in statistics[-5:]],
+            ["Contested auctions", "Ambiguous auctions", "Uncontested auctions",
+             "Passed out", "Stronger side declared"],
+        )
+
+        empty_reference = {
+            statistic.label: statistic for statistic in _build_report_statistics(
+                (results[3], results[4]), {4: table, 5: table},
+            )
+        }["Stronger side declared"]
+        self.assertEqual(
+            (empty_reference.occurrences, empty_reference.reference_count,
+             empty_reference.percentage),
+            (0, 0, 0.0),
         )
 
     def test_report_statistics_batch_dds_for_all_deals_and_use_zero_percentages(self) -> None:

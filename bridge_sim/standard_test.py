@@ -15,7 +15,7 @@ from typing import Sequence
 
 from weasyprint import HTML
 
-from .auction import run_auction
+from .auction import _partnership, run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT, _deduplicate_dealer_shapes
 from .deals import DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from .dds import TablesPBN4Solver
@@ -1026,10 +1026,30 @@ def _build_report_statistics(
     trick_tables: _TrickTablesByBoard,
 ) -> tuple[_ReportStatistic, ...]:
     outcomes: list[_ContractOutcome] = []
+    contested_count = 0
+    ambiguous_count = 0
+    uncontested_count = 0
     for result in results:
         contract = result.auction.contract
         if contract is None:
             continue
+
+        bid_sides = {
+            _partnership(entry.seat)
+            for entry in result.auction.entries
+            if isinstance(entry.call, Bid)
+        }
+        if len(bid_sides) == 2:
+            contested_count += 1
+        elif len(bid_sides) == 1:
+            if any(
+                entry.call is DoubleCall.DOUBLE
+                and _partnership(entry.seat) not in bid_sides
+                for entry in result.auction.entries
+            ):
+                ambiguous_count += 1
+            else:
+                uncontested_count += 1
 
         trick_table = trick_tables[result.board.board_number]
         declaring_side = (contract.declarer, contract.declarer.next.next)
@@ -1082,6 +1102,9 @@ def _build_report_statistics(
     )
     low_hcp_outcomes = tuple(
         outcome for outcome in outcomes if outcome.declaring_hcp <= 21
+    )
+    unequal_hcp_outcomes = tuple(
+        outcome for outcome in outcomes if outcome.declaring_hcp != 20
     )
     passed_out_count = deal_count - contract_count
 
@@ -1158,11 +1181,20 @@ def _build_report_statistics(
             "bid contracts",
             contract_count,
         ),
+        _ReportStatistic("Contested auctions", contested_count, "deals", deal_count),
+        _ReportStatistic("Ambiguous auctions", ambiguous_count, "deals", deal_count),
+        _ReportStatistic("Uncontested auctions", uncontested_count, "deals", deal_count),
         _ReportStatistic(
             "Passed out",
             passed_out_count,
             "deals",
             deal_count,
+        ),
+        _ReportStatistic(
+            "Stronger side declared",
+            sum(outcome.declaring_hcp >= 21 for outcome in unequal_hcp_outcomes),
+            "contracts excluding 20-20 HCP",
+            len(unequal_hcp_outcomes),
         ),
     )
 
@@ -1223,6 +1255,17 @@ def _report_html(
     trick_tables: _TrickTablesByBoard,
     dealer_seeds: Sequence[int] | None = None,
 ) -> str:
+    show_board_seeds = (
+        bool(settings.auction_prefix_options)
+        and dealer_seeds is not None
+        and len(dealer_seeds) > 8
+    )
+    if (
+        show_board_seeds
+        and dealer_seeds is not None
+        and len(dealer_seeds) != len(results)
+    ):
+        raise ValueError("Dealer seeds must match the number of report boards.")
     system_details = (
         _system_html(
             "North-South",
@@ -1240,6 +1283,11 @@ def _report_html(
             result,
             first=index == 0,
             trick_table=trick_tables[result.board.board_number],
+            dealer_seed=(
+                dealer_seeds[index]
+                if show_board_seeds and dealer_seeds is not None
+                else None
+            ),
         )
         for index, result in enumerate(results)
     )
@@ -1274,7 +1322,11 @@ def _report_html(
             f"{html.escape(prefix_text)}</p>\n"
         )
         if dealer_seeds is not None:
-            seed_text = ", ".join(str(seed) for seed in dealer_seeds)
+            seed_text = (
+                "shown on each board and in the deal archive"
+                if show_board_seeds
+                else ", ".join(str(seed) for seed in dealer_seeds)
+            )
             condition_details += (
                 '<p class="setting"><span class="label">Dealer seeds '
                 "(boards 1\u2013N):</span> "
@@ -1375,13 +1427,10 @@ def _system_html(
     abbreviation: str,
     system: CompositeBiddingSystem,
 ) -> str:
-    modules = " &rarr; ".join(
-        html.escape(module.name) for module in system.modules
-    )
     return (
         f'<p class="setting"><span class="label">{html.escape(label)} '
         f"({html.escape(abbreviation)}):</span> "
-        f"{html.escape(system.name)}<br><span class=\"small\">{modules}</span></p>"
+        f"{html.escape(system.name)}</p>"
     )
 
 
@@ -1390,6 +1439,7 @@ def _board_html(
     *,
     first: bool,
     trick_table: _TrickTable,
+    dealer_seed: int | None = None,
 ) -> str:
     board = result.board
     dealer = html.escape(board.dealer.name.title())
@@ -1414,12 +1464,18 @@ def _board_html(
     ) or "Passed out"
     rows = _auction_rows(result.auction)
     headers = _auction_headers(board.vulnerability)
+    seed_html = (
+        f"<span>Dealer seed: {dealer_seed}</span>"
+        if dealer_seed is not None
+        else ""
+    )
     return f"""\
 <article class="board{first_class}">
   <h2>Board {board.board_number}</h2>
   <div class="board-meta">
     <span>Dealer: {dealer}</span>
     <span>Vulnerability: {vulnerability}</span>
+    {seed_html}
   </div>
   <div class="deal-layout">
     {hands}

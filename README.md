@@ -928,12 +928,18 @@ seconds use different seeds. The default sample size for each simulated
 decision is 64. To reproduce a run, replace `seed = "unix"` in the settings
 file with its reported integer seed. It generates 16 deals and writes a
 timestamped PDF under `reports/`, named
-`YYYYMMDD_HHMMSS_NS-<abbr>_EW-<abbr>.pdf`. The PDF starts with the systems and
+`YYYYMMDD_HHMMSS_NS-<abbr>_EW-<abbr>.pdf`. The PDF starts with the system names,
 settings and an outcome-statistics table on its own page (or pages); deals
-start afterward. The table includes auction outcomes and double-dummy contract
-and game availability rates. Deal-based percentages include passed-out boards,
-which are also listed separately. Statistics that require double-dummy results
-are calculated in one batch with the workspace `TablesPBN4` solver. Each deal
+start afterward. Longer conditional runs show each Dealer seed on its board
+instead of listing all seeds on the front page. The table includes auction
+outcomes and double-dummy contract and game availability rates. Auctions are
+contested when both sides bid,
+ambiguous when only one side bid and the other doubled, and uncontested when
+one side passed throughout. These rates use all deals, including passed-out
+boards. The stronger-side-declared rate excludes passed-out deals and 20-20
+HCP splits. Passed-out boards are also listed separately. Statistics that require
+double-dummy results are calculated in one batch with the workspace `TablesPBN4`
+solver. Each deal
 shows a compass hand diagram, a double-dummy tricks table, the PAR score from
 North-South's perspective with all tied PAR contracts, and its complete
 auction. Double-dummy tables list North and South first, followed by East and
