@@ -1,0 +1,22 @@
+schema_version = 1
+kind = "module"
+id = "responding-after-double"
+version = "1.0.0"
+name = "Responding after a double"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+rules = []
+
+[[imports]]
+id = "responding-after-1M-X"
+version = "1.0.0"
+path = "responding-after-1M-X.toml"
+
+[[imports]]
+id = "responding-after-1D-X"
+version = "1.0.0"
+path = "responding-after-1D-X.toml"
+
+[[imports]]
+id = "responding-after-1C-X"
+version = "1.0.0"
+path = "responding-after-1C-X.toml"

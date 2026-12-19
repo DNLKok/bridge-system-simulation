@@ -109,6 +109,14 @@ Its rules and public signals are then scoped to that full auction.
 To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
+An `auction_remap` import selects rules and signals for one exact opening and
+auction suffix, then substitutes a same-length suffix and the listed partner
+opening activation. This lets a module reuse continuations after interference.
+Set `include_descendants = true` to remap longer auctions beginning with that
+suffix as well.
+Public signals may use `establishes_one_round_force = true`: partner must act
+once unless an opponent intervenes first. If no continuation is configured,
+the system reports an error instead of passing.
 For example, a module activated by 2C can reuse 2NT responses after
 2C-2D-2NT with:
 
@@ -506,7 +514,8 @@ The opener's 3C and shortage jumps show Slam Interest. After 3C, responder
 jumps with a biddable shortage or describes support and strength; after 3oM,
 responder simulates 4M versus 4oM, and a 4oM response establishes that other
 major fit publicly. After 3M, responder compares staying in 3M against 3NT and
-4M with opener constrained to 12 HCP, and after 3D compares 3M versus 4M.
+4M with opener constrained to 12 HCP, and after the non-game-forcing 3D
+compares 3M versus 4M.
 After 1S-2NT, 3H is publicly described as a game force with
 14+ HCP and four or more hearts, 3D as exactly 13 HCP, and 3S as exactly
 12 HCP. After 1H-2NT, the matching meanings are 3S with 14+ HCP and four or
@@ -532,6 +541,27 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 9+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+The [responding-after-double module](systems/modules/responding-after-double.toml)
+imports separate 1M, 1D, and 1C submodules. After 1M is doubled, responder
+raises to 3M with 0-5 HCP and exactly four-card support, or 4M with five or
+more; 5-9 HCP with at least three-card support raises to 2M, and 10+ bids 2NT
+with at least three-card support. These bids establish the major fit. Otherwise,
+6+ HCP and five spades bids 1S over 1H, and 10+ HCP with a five-card minor
+bids 2m, choosing the longer minor or diamonds on a tie. With no earlier bid,
+8-10 HCP bids 1NT, 11+ redoubles, and 0-7 passes. After 1S, 10+ HCP with five
+hearts and fewer than three spades bids 2H ahead of a minor. The 1S response
+to 1H, 2m, 2H over 1S, and 2NT are one-round forces, not game forces; an
+opponent's intervention cancels the force. After 1H-(X)-1S, opener uses the
+standard 1H-1S rebids. After a forcing 2m or 2H, opener simulates a cheapest
+rebid of the opening major against the game choices from the passed-hand 2/1
+invitation logic. After 2NT, the Maas continuations apply, although this raise
+shows 10+ HCP rather than the uncontested Maas range of 10-14 HCP and may
+include a shortage with four-card support. Maas's existing opener public
+meanings and simulation thresholds are unchanged. In particular, its public
+12-HCP 3M and 13-HCP 3D descriptions can differ from opener's actual HCP,
+because opener chooses them by simulation. The 1C and 1D submodules remain
+inactive. The parent module is not yet included in the standard or Dutch
+Doubleton systems.
 The [standard openings module](systems/modules/standard-openings.toml) opens
 with at least 12 HCP or when HCP plus the lengths of the two longest suits
 total at least 20. The `min_rule_of_20` condition applies this same 12-HCP

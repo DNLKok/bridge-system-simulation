@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "responding-after-1C-X"
+version = "1.0.0"
+name = "Responding after 1C doubled"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+rules = []

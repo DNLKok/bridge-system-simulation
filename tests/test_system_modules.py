@@ -168,6 +168,20 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_responding_after_double_minor_scaffolds_are_inactive(self) -> None:
+        module = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        for suit in (Denomination.CLUBS, Denomination.DIAMONDS):
+            auction = (
+                AuctionEntry(Seat.NORTH, Bid(1, suit)),
+                AuctionEntry(Seat.EAST, DoubleCall.DOUBLE),
+            )
+            decision = context(
+                HandProfile(8, (4, 3, 3, 3)), auction,
+                frozenset({PassCall.PASS}), Seat.SOUTH,
+            )
+            with self.subTest(opening=suit):
+                self.assertIsNone(module.choose(decision))
+
     def test_explicit_empty_module_and_reverse_scopes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "empty.toml"

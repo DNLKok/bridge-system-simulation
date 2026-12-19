@@ -10,12 +10,14 @@ from bridge_sim.model import (
     Bid,
     Call,
     Denomination,
+    DoubleCall,
     HandProfile,
     PassCall,
     Seat,
 )
 from bridge_sim.systems import (
     AuctionStrength,
+    CompositeBiddingSystem,
     DecisionContext,
     PublicFitState,
     _context_with_public_signals,
@@ -106,6 +108,81 @@ class MaasTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(MODULE_PATH)
         self.system = load_system(SYSTEM_PATH)
+
+    def test_doubled_raise_uses_maas_opener_continuations(self) -> None:
+        competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        for system_path in (SYSTEM_PATH, ROOT / "systems/dutch-doubleton.toml"):
+            base = load_system(system_path)
+            system = replace(base, modules=(*base.modules, competitive))
+            for opening, shape in (("1H", (3, 5, 3, 2)), ("1S", (5, 3, 3, 2))):
+                major = opening[1:]
+                cases = (
+                    ({10: f"3{major}", 11: f"3{major}"}, f"3{major}"),
+                    ({10: f"3{major}", 11: f"4{major}"}, "3D"),
+                    ({10: f"4{major}", 13: f"4{major}"}, f"4{major}"),
+                    ({10: f"4{major}", 13: f"6{major}"}, "3C"),
+                )
+                for outcomes, expected in cases:
+                    context = _context(
+                        (_bid(opening), DoubleCall.DOUBLE, _bid("2NT"), PassCall.PASS),
+                        HandProfile(14, shape), opposite_hcp_results=outcomes,
+                    )
+                    with self.subTest(system=system_path.name, opening=opening, outcomes=outcomes):
+                        self.assertEqual(system.choose_call(context), _bid(expected))
+
+    def test_doubled_raise_remaps_responder_continuations_and_signals(self) -> None:
+        competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        system = CompositeBiddingSystem("test", "1", "test", (competitive,), PassCall.PASS)
+        cases = (
+            ("1H", "3C", HandProfile(16, (3, 4, 3, 3)), None, None, "3D"),
+            ("1S", "3C", HandProfile(16, (4, 1, 4, 4)), None, None, "4H"),
+            ("1H", "3H", HandProfile(15, (3, 3, 4, 3)), {12: "PASS"}, None, "PASS"),
+            ("1S", "3D", HandProfile(15, (3, 3, 4, 3)), None, "3S", "3S"),
+            ("1H", "3S", HandProfile(15, (4, 3, 3, 3)), None, "4S", "4S"),
+        )
+        for opening, rebid, hand, results, simulation, expected in cases:
+            calls = (_bid(opening), DoubleCall.DOUBLE, _bid("2NT"),
+                     PassCall.PASS, _bid(rebid), PassCall.PASS)
+            context = _context(
+                calls, hand, opposite_hcp_results=results, simulation_call=simulation,
+            )
+            with self.subTest(opening=opening, rebid=rebid, hand=hand):
+                self.assertEqual(system.choose_call(context), _call(expected))
+                state = _context_with_public_signals(context, system.modules)
+                if rebid == "3C":
+                    self.assertIs(state.auction_strength, AuctionStrength.SLAM_INTEREST)
+                if rebid == "3D":
+                    self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+                    self.assertEqual(state.partner_hcp_range, (13, 13))
+                if rebid == "3S" and opening == "1H":
+                    self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                    self.assertGreaterEqual(
+                        state.fit_states[Denomination.SPADES].partner_length.minimum, 4,
+                    )
+
+    def test_doubled_raise_dealer_preserves_unbounded_strength(self) -> None:
+        competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        base = load_system(ROOT / "systems/dutch-doubleton.toml")
+        system = replace(base, modules=(*base.modules, competitive))
+        script = generate_dealer_script(
+            perspective=Seat.NORTH,
+            hand=CardHand(("AKQJ", "AKQ", "AKQ", "AKQ")),
+            auction=(
+                AuctionEntry(Seat.NORTH, _bid("1H")),
+                AuctionEntry(Seat.EAST, DoubleCall.DOUBLE),
+                AuctionEntry(Seat.SOUTH, _bid("2NT")),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+            ),
+            partner_system=system,
+            opponent_system=load_system(ROOT / "systems/always-pass.toml"),
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+            opposite_hcp_range=(13, 13),
+            unconstrained_entries=(1,),
+        )
+        self.assertIn("hcp(south) >= 10", script)
+        self.assertNotIn("hcp(south) <= 14", script)
+        self.assertIn("hearts(south) >= 3", script)
 
     def test_maas_precedes_two_over_one_and_1m_2nt_applies_to_passed_hands(self) -> None:
         module_ids = tuple(module.module_id for module in self.system.modules)
@@ -573,18 +650,48 @@ class MaasTests(unittest.TestCase):
                     _bid(best_game),
                 )
 
+    def test_three_diamonds_allows_stopping_in_three_of_the_major(self) -> None:
+        competitive = load_module(ROOT / "systems/modules/responding-after-double.toml")
+        for system_path in (SYSTEM_PATH, ROOT / "systems/dutch-doubleton.toml"):
+            base = load_system(system_path)
+            for doubled in (False, True):
+                system = replace(base, modules=(*base.modules, competitive)) if doubled else base
+                interference = DoubleCall.DOUBLE if doubled else PassCall.PASS
+                for opening in ("1H", "1S"):
+                    major = f"3{opening[1:]}"
+                    calls = (
+                        _bid(opening), interference, _bid("2NT"), PassCall.PASS,
+                        _bid("3D"), PassCall.PASS,
+                    )
+                    responder = _context(
+                        calls, HandProfile(11, (3, 4, 3, 3)), simulation_call=major,
+                    )
+                    opener = _context(
+                        (*calls, _bid(major), PassCall.PASS),
+                        HandProfile(13, (5, 5, 2, 1)),
+                    )
+                    with self.subTest(system=system_path.name, doubled=doubled, opening=opening):
+                        state = _context_with_public_signals(responder, system.modules)
+                        self.assertIs(
+                            state.auction_strength,
+                            AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+                        )
+                        self.assertEqual(state.partner_hcp_range, (13, 13))
+                        self.assertEqual(system.choose_call(responder), _bid(major))
+                        self.assertIs(system.choose_call(opener), PassCall.PASS)
+
     def test_game_force_continuations_are_publicly_signaled(self) -> None:
         continuations = (
             ("1H", "3C", AuctionStrength.SLAM_INTEREST),
             ("1H", "3S", AuctionStrength.GAME_FORCING),
-            ("1H", "3D", AuctionStrength.GAME_FORCING),
+            ("1H", "3D", AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE),
             ("1H", "3NT", AuctionStrength.GAME_FORCING),
             ("1H", "4C", AuctionStrength.SLAM_INTEREST),
             ("1H", "4D", AuctionStrength.SLAM_INTEREST),
             ("1H", "4H", AuctionStrength.GAME_FORCING),
             ("1S", "3C", AuctionStrength.SLAM_INTEREST),
             ("1S", "3H", AuctionStrength.GAME_FORCING),
-            ("1S", "3D", AuctionStrength.GAME_FORCING),
+            ("1S", "3D", AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE),
             ("1S", "3NT", AuctionStrength.GAME_FORCING),
             ("1S", "4C", AuctionStrength.SLAM_INTEREST),
             ("1S", "4D", AuctionStrength.SLAM_INTEREST),
