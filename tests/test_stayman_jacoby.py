@@ -113,6 +113,50 @@ class StaymanJacobyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.module = load_module(MODULE_PATH)
 
+    def test_opener_three_major_after_invitation_confirms_fit_and_simulates(self) -> None:
+        system = load_system(SYSTEM_PATH)
+        p = PassCall.PASS
+        cases = (
+            ((Bid(2, Denomination.DIAMONDS), Bid(2, Denomination.HEARTS)), Denomination.HEARTS, (2, 5, 1, 5), 3),
+            ((Bid(2, Denomination.HEARTS), Bid(2, Denomination.SPADES)), Denomination.SPADES, (5, 2, 1, 5), 3),
+            ((Bid(2, Denomination.CLUBS), Bid(2, Denomination.HEARTS)), Denomination.SPADES, (4, 3, 3, 3), 4),
+        )
+        for (response, rebid), suit, shape, minimum in cases:
+            invitation = Bid(2, Denomination.SPADES) if response.denomination is Denomination.CLUBS else Bid(2, Denomination.NOTRUMP)
+            calls = (Bid(1, Denomination.NOTRUMP), p, response, p, rebid, p, invitation, p, Bid(3, suit), p)
+            for selected in (p, Bid(4, suit)):
+                seen: list[tuple[Call, ...]] = []
+
+                def evaluate(candidates: Sequence[Call]) -> Call:
+                    seen.append(tuple(candidates))
+                    return selected
+
+                with self.subTest(response=response, suit=suit, selected=selected):
+                    ctx = _auction_context(HandProfile(8, shape), calls, Seat.SOUTH, simulation_evaluator=evaluate)
+                    state = _context_with_public_signals(ctx, system.modules, system.fallback)
+                    self.assertEqual(state.fit_states[suit].public, PublicFitState.FIT_ESTABLISHED)
+                    self.assertEqual(state.fit_states[suit].partner_length.minimum, minimum)
+                    self.assertEqual(system.choose_call(ctx), selected)
+                    self.assertEqual(seen, [(p, Bid(4, suit))])
+                    if selected is not p:
+                        opener_ctx = _auction_context(
+                            HandProfile(16, (4, 4, 3, 2)),
+                            (*calls, selected, p),
+                            Seat.NORTH,
+                        )
+                        self.assertEqual(system.choose_call(opener_ctx), p)
+
+                    if response.denomination is not Denomination.CLUBS:
+                        opener_before_bid = _auction_context(
+                            HandProfile(16, (4, 4, 3, 2)), calls[:-2], Seat.NORTH,
+                            legal_calls=_legal_calls(invitation, Seat.SOUTH, 1, Seat.NORTH),
+                        )
+                        condition = system.dealer_call_condition(opener_before_bid, Bid(3, suit))
+                        self.assertIn(
+                            f"({'hearts' if suit is Denomination.HEARTS else 'spades'}(north) >= {minimum})",
+                            condition.expressions,
+                        )
+
     def test_extracted_conventions_responses_and_continuations(self) -> None:
         cases = (
             ("stayman", HandProfile(8, (4, 4, 3, 2)), Bid(2, Denomination.CLUBS),

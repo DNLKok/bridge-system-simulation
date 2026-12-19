@@ -7,6 +7,10 @@ name = "1NT System"
 partner_opening_calls = ["1NT"]
 uncontested_partner_opening = true
 rule_order = [
+    "simulate-heart-game-after-jacoby-invitation",
+    "simulate-spade-game-after-jacoby-or-stayman-invitation",
+    "opener-passes-after-invitational-heart-game",
+    "opener-passes-after-invitational-spade-game",
     "4h-transfer-to-spades",
     "4d-transfer-to-hearts",
     "3s-with-1-3-5-4",
@@ -190,11 +194,52 @@ after_opening_calls = ["PASS"]
 call = "2NT"
 establishes_invitation = true
 
+[[public_signals]]
+after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS"]
+call = "3H"
+establishes_fit = "hearts"
+suit_lengths = { hearts = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+suit_lengths = { spades = { min = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+after_opening_calls = ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS"]
+call = "3S"
+establishes_fit = "spades"
+suit_lengths = { spades = { min = 4 } }
+dealer_constraint_only = true
+
 [strength_ranges]
 "Slam interest" = { min_hcp = 15 }
 GF = { min_hcp = 9, max_hcp = 14 }
 Invitational = { min_hcp = 8, max_hcp = 8 }
 Weak = { min_hcp = 0, max_hcp = 7 }
+
+[[rules]]
+id = "simulate-heart-game-after-jacoby-invitation"
+evaluate_calls = ["PASS", "4H"]
+when = { after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS"] }
+
+[[rules]]
+id = "simulate-spade-game-after-jacoby-or-stayman-invitation"
+evaluate_calls = ["PASS", "4S"]
+when = { after_opening_calls_any = [["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS", "3S", "PASS"], ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS"]] }
+
+[[rules]]
+id = "opener-passes-after-invitational-heart-game"
+call = "PASS"
+when = { after_opening_calls = ["PASS", "2D", "PASS", "2H", "PASS", "2NT", "PASS", "3H", "PASS", "4H", "PASS"] }
+
+[[rules]]
+id = "opener-passes-after-invitational-spade-game"
+call = "PASS"
+when = { after_opening_calls_any = [["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS", "3S", "PASS", "4S", "PASS"], ["PASS", "2C", "PASS", "2H", "PASS", "2S", "PASS", "3S", "PASS", "4S", "PASS"]] }
 
 [[rules]]
 id = "weak-six-diamonds-transfer"

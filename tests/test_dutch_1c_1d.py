@@ -150,6 +150,30 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
                         self.assertEqual(result, standard_result)
                         self.assertEqual(actual, expected)
 
+    def test_invitational_three_major_confirms_fit_after_notrump_rebids(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for prefix, hcp in ((("1NT",), 6), (("1H", "1S", "1NT"), 11)):
+            for passed in (False, True):
+                for response, rebid, invitation, suit, shape, minimum in (
+                    ("2D", "2H", "2NT", Denomination.HEARTS, (2, 5, 1, 5), 3),
+                    ("2H", "2S", "2NT", Denomination.SPADES, (5, 2, 1, 5), 3),
+                    ("2C", "2H", "2S", Denomination.SPADES, (4, 3, 3, 3), 4),
+                ):
+                    with self.subTest(prefix=prefix, passed=passed, suit=suit):
+                        calls = sequence(*prefix, response, rebid, invitation, f"3{suit.value}", passed=passed)
+                        seen: list[tuple[Call, ...]] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.append(tuple(candidates))
+                            return bid(f"4{suit.value}")
+
+                        ctx = replace(context(calls, HandProfile(hcp, shape)), simulation_evaluator=evaluate)
+                        state = _context_with_public_signals(ctx, system.modules, system.fallback)
+                        self.assertEqual(state.fit_states[suit].public, PublicFitState.FIT_ESTABLISHED)
+                        self.assertEqual(state.fit_states[suit].partner_length.minimum, minimum)
+                        self.assertEqual(system.choose_call(ctx), bid(f"4{suit.value}"))
+                        self.assertEqual(seen, [(PassCall.PASS, bid(f"4{suit.value}"))])
+
     def test_strong_club_rebid_simulates_specified_contracts(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         expected = (PassCall.PASS, bid("3C"), bid("3NT"), bid("5C"))

@@ -583,6 +583,10 @@ fit by bidding 3♥ or 3♠; the GF module then continues to game in that fit.
 After a Jacoby transfer and an NT signoff, opener also considers correcting to
 the major with three-card support. The 2NT sequences simulate pass, 3M, 3NT, and
 4M (or force 4M in a GF auction); the 3NT sequences simulate pass versus 4M.
+When opener chooses 3M after an invitational Jacoby 2NT, it confirms an
+eight-card fit and at least three cards in M; responder simulates passing
+versus 4M. The same applies after Stayman 2C-2H-2S-3S, with opener promising
+at least four spades. Opener passes if responder chooses game.
 Responder uses 2♣ with invitational/GF/Slam-interest hands having exactly four
 cards in one or both majors (the other major no longer), or with GF/Slam-interest
 5-4 major hands either way; the weak 5+/4+ major treatment is unchanged. Other
