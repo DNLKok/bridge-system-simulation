@@ -302,7 +302,7 @@ class PassBlastInviteTests(unittest.TestCase):
         state = _context_with_public_signals(replay, system.modules, P)
         self.assertIs(state.fit_states[H].public, PublicFitState.FIT_UNKNOWN)
 
-    def test_invitational_priority_and_opening_inference(self) -> None:
+    def test_limited_raise_and_opening_inference(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         calls = (P, P, P, bid("1C"), P, bid("1H"), P, bid("2H"), P)
         initial = context(calls, (2, 4, 4, 3))
@@ -322,18 +322,21 @@ class PassBlastInviteTests(unittest.TestCase):
             context((bid("1C"), P, bid("1H"), P)), hand=minimum_opener,
         )), bid("2H"))
         self.assertEqual(system.choose_call(replace(
-            initial, simulation_evaluator=lambda _calls: P,
-        )), P)
-        dealer = system.dealer_call_condition(initial, P)
-        self.assertFalse(dealer.selects_call)
+            initial, pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
+        )), bid("2NT"))
 
-        prior = BiddingModule("other-convention", "1", "other", (
-            BiddingRule("strong", RuleCondition(invitation=True, min_hcp=30), (bid("3C"),)),
-        ))
-        blocked = replace(system, modules=system.modules[:-1] + (prior, system.modules[-1]))
-        self.assertEqual(blocked.choose_call(replace(
-            initial, simulation_evaluator=lambda calls: P,
-        )), P)
+    def test_two_notrump_invitation_after_limited_raise(self) -> None:
+        for system_name, expected in (
+            ("standard-2-1-gf.toml", "3NT"),
+            ("dutch-doubleton.toml", "4H"),
+        ):
+            system = load_system(ROOT / "systems" / system_name)
+            calls = (bid("1C"), P, bid("1H"), P, bid("2H"), P, bid("2NT"), P)
+            opener = replace(context(calls), hand=HandProfile(13, (4, 4, 3, 2)))
+            state = _context_with_public_signals(opener, system.modules, P)
+            with self.subTest(system=system_name):
+                self.assertTrue(state.pass_blast_invitation)
+                self.assertEqual(system.choose_call(opener), bid(expected))
 
     def test_limited_hand_response_has_priority(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (

@@ -305,9 +305,11 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
-After 1X-1M; 2M, responder uses the generic invitation simulation. The raise
-shows at least three-card support; a major fit is confirmed only when the
-known suit lengths total at least eight.
+After 1X-1M; 2M, the raise is limited, not invitational. Responder uses the
+generic pass/blast/invite simulation and may initiate an invitation; opener
+uses the invitation simulation over 3M. The raise shows at least three-card
+support; a major fit is confirmed only when known suit lengths total at least
+eight.
 
 The [reverses module](systems/modules/reverses.toml) handles 1D-1S; 2H,
 1D-1NT; 2H/2S, 1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S. With a known major fit, responder

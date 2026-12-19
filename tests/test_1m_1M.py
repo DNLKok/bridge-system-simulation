@@ -444,56 +444,63 @@ class OneMinorOneMajorTests(unittest.TestCase):
                     PublicFitState.FIT_ESTABLISHED,
                 )
 
-    def test_two_major_raise_invitation_does_not_assume_four_card_support(self) -> None:
+    def test_limited_major_raise_allows_responder_to_invite(self) -> None:
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
-            system = replace(system, modules=tuple(
-                module for module in system.modules if module.module_id != "pass-blast-invite"
-            ))
-            for opening, response, raise_call, short_shape, long_shape in (
-                ("1C", "1H", "2H", (3, 4, 3, 3), (2, 5, 3, 3)),
-                ("1C", "1S", "2S", (4, 2, 3, 4), (5, 2, 3, 3)),
-                ("1D", "1H", "2H", (3, 4, 3, 3), (2, 5, 3, 3)),
-                ("1D", "1S", "2S", (4, 2, 3, 4), (5, 2, 3, 3)),
-                ("1H", "1S", "2S", (4, 1, 4, 4), (5, 1, 4, 3)),
+            for opening, response, short_shape, long_shape, opener_shape in (
+                ("1C", "1H", (3, 4, 3, 3), (2, 5, 3, 3), (2, 3, 2, 6)),
+                ("1C", "1S", (4, 2, 3, 4), (5, 2, 3, 3), (3, 2, 2, 6)),
+                ("1D", "1H", (3, 4, 3, 3), (2, 5, 3, 3), (2, 3, 6, 2)),
+                ("1D", "1S", (4, 2, 3, 4), (5, 2, 3, 3), (3, 2, 6, 2)),
+                ("1H", "1S", (4, 1, 4, 4), (5, 1, 4, 3), (3, 6, 2, 2)),
             ):
                 major = bid(response).denomination
+                raise_call = bid("2" + major.value)
+                invite = bid("3" + major.value)
                 game = bid("4" + major.value)
-                for shape, has_fit in ((short_shape, False), (long_shape, True)):
-                    with self.subTest(system=system_name, opening=opening, response=response, shape=shape):
-                        base = context(opening, response, HandProfile(10, shape))
+                for passed in (False, True):
+                    with self.subTest(system=system_name, opening=opening, response=response, passed=passed):
+                        base = context(opening, response, HandProfile(10, short_shape))
                         initial = replace(
-                            base,
-                            auction=(*base.auction, AuctionEntry(Seat.NORTH, bid(raise_call)),
-                                     AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            base, auction=(*base.auction, AuctionEntry(Seat.NORTH, raise_call),
+                                           AuctionEntry(Seat.EAST, PassCall.PASS)),
                             seat=Seat.SOUTH,
-                            legal_calls=_legal_calls(bid(raise_call), Seat.NORTH, 1, Seat.SOUTH),
+                            legal_calls=_legal_calls(raise_call, Seat.NORTH, 1, Seat.SOUTH),
                         )
+                        if passed:
+                            initial = replace(
+                                initial, auction=(AuctionEntry(Seat.WEST, PassCall.PASS), *initial.auction),
+                                dealer=Seat.WEST,
+                            )
                         state = _context_with_public_signals(initial, system.modules, system.fallback)
-                        self.assertTrue(state.invitation)
+                        self.assertFalse(state.invitation)
                         self.assertEqual(state.fit_states[major].partner_length.minimum, 3)
                         self.assertEqual(state.fit_states[major].public, PublicFitState.FIT_UNKNOWN)
+                        self.assertEqual(system.choose_call(replace(
+                            initial, pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
+                        )), bid("2NT"))
+
+                        with_fit = replace(
+                            initial, hand=HandProfile(10, long_shape),
+                            pass_blast_invite_evaluator=lambda calls, _suit, _hcp: (calls[0], calls[1]),
+                        )
+                        self.assertEqual(system.choose_call(with_fit), invite)
+                        opener = replace(
+                            initial, hand=HandProfile(13, opener_shape), seat=Seat.NORTH,
+                            auction=(*initial.auction, AuctionEntry(Seat.SOUTH, invite),
+                                     AuctionEntry(Seat.WEST, PassCall.PASS)),
+                            legal_calls=_legal_calls(invite, Seat.SOUTH, 1, Seat.NORTH),
+                        )
+                        state = _context_with_public_signals(opener, system.modules, system.fallback)
+                        self.assertTrue(state.invitation)
                         seen: list[tuple[Call, ...]] = []
 
                         def evaluate(candidates: Sequence[Call]) -> Call:
                             seen.append(tuple(candidates))
-                            return candidates[-1]
+                            return game
 
-                        system.choose_call(replace(initial, simulation_evaluator=evaluate))
-                        self.assertEqual(len(seen), 1)
-                        self.assertIn(PassCall.PASS, seen[0])
-                        self.assertEqual(game in seen[0], has_fit)
-                        self.assertEqual(bid("3NT") in seen[0], not has_fit)
-                        seen.clear()
-                        system.choose_call(replace(
-                            initial,
-                            auction=(AuctionEntry(Seat.WEST, PassCall.PASS), *initial.auction),
-                            dealer=Seat.WEST,
-                            simulation_evaluator=evaluate,
-                        ))
-                        self.assertEqual(len(seen), 1)
-                        self.assertEqual(game in seen[0], has_fit)
-                        self.assertEqual(bid("3NT") in seen[0], not has_fit)
+                        self.assertEqual(system.choose_call(replace(opener, simulation_evaluator=evaluate)), game)
+                        self.assertEqual(seen, [(PassCall.PASS, game)])
 
     def test_dealer_respects_six_spade_priority_over_three_hearts(self) -> None:
         base = context("1C", "1S", HandProfile(8, (5, 4, 2, 2)))
