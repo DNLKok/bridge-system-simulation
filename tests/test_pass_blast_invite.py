@@ -391,7 +391,7 @@ class PassBlastInviteTests(unittest.TestCase):
         )), bid("2C"))
         self.assertTrue(system.dealer_call_condition(responder, bid("2C")).selects_call)
 
-    def test_notrump_replay_preserves_limited_response_ambiguity(self) -> None:
+    def test_limited_hand_notrump_game_is_forcing_without_fit_constraints(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (
             BiddingRule("open", RuleCondition(
                 no_contract_bid=True, suit_lengths=((H, 5, None),),
@@ -411,8 +411,24 @@ class PassBlastInviteTests(unittest.TestCase):
             context((bid("2S"), P, bid("3NT"), P)), system.modules, P,
         )
         self.assertIs(
-            replay.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+            replay.auction_strength, AuctionStrength.GAME_FORCING,
         )
+        other = BiddingModule("other", "1", "other", (
+            BiddingRule("other-call", RuleCondition(no_contract_bid=False), (bid("3C"),)),
+        ))
+        replay = _context_with_public_signals(
+            context((bid("2S"), P, bid("3NT"), P)),
+            (opening, other, limited, self.module), P,
+        )
+        self.assertIs(replay.auction_strength, AuctionStrength.GAME_FORCING)
+        ambiguous = replace(other, rules=(
+            BiddingRule("other-notrump", RuleCondition(no_contract_bid=False), (bid("3NT"),)),
+        ))
+        replay = _context_with_public_signals(
+            context((bid("2S"), P, bid("3NT"), P)),
+            (opening, ambiguous, limited, self.module), P,
+        )
+        self.assertIs(replay.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
 
     def test_enabled_last_in_both_systems(self) -> None:
         for filename in ("dutch-doubleton.toml", "standard-2-1-gf.toml"):

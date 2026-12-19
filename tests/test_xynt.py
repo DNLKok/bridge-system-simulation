@@ -149,7 +149,7 @@ class XYNTTests(unittest.TestCase):
             ((True, False), ("4H", "PASS", "PASS", "PASS")),
             ((False, True), ("2H", "PASS", "PASS", "PASS")),
             ((False, False), ("2C", "PASS", "2D", "PASS", "2H", "PASS",
-                              "3NT", "PASS", "PASS", "PASS")),
+                              "3NT", "PASS", "4H", "PASS", "PASS", "PASS")),
         ):
             with self.subTest(result=result), patch(
                 "bridge_sim.model_assistant.rate_xynt_majors", return_value=result,

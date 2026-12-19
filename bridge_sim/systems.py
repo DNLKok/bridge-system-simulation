@@ -1600,7 +1600,7 @@ def _load_module_reference(
             key for key in (
                 "strength_ranges", "after_opening_prefix",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
-                "exclude_rule_ids", "rule_call_overrides",
+                "exclude_rule_ids", "rule_call_overrides", "after_opponent_opening_overcall",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -1770,6 +1770,49 @@ def _load_module_reference(
         )
     if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
         raise ValueError(f"{label} must provide both an auction prefix and partner openings.")
+    if "after_opponent_opening_overcall" in reference:
+        overcall = _parse_call(reference["after_opponent_opening_overcall"])
+        if (
+            not isinstance(overcall, Bid)
+            or module.partner_opening_calls != frozenset((overcall,))
+            or module.opponent_opening_calls is not None
+            or not module.uncontested_partner_opening
+            or module.unpassed_responder
+            or module.allow_opening
+            or "after_opening_prefix" in reference
+            or "auction_remap" in reference
+            or any(
+                rule.condition.opening_call is not None
+                or (rule.condition.after_opening_calls is None
+                    and rule.condition.after_opening_calls_any is None)
+                for rule in module.rules
+            )
+            or any(signal.opening_call is not None for signal in module.public_signals)
+        ):
+            raise ValueError(f"{label} cannot adapt this module to an overcall.")
+        module = replace(
+            module,
+            partner_opening_calls=None,
+            uncontested_partner_opening=False,
+            rules=tuple(
+                replace(rule, condition=replace(
+                    rule.condition,
+                    after_opening_calls=(
+                        (overcall,) + rule.condition.after_opening_calls
+                        if rule.condition.after_opening_calls is not None else None
+                    ),
+                    after_opening_calls_any=(
+                        tuple((overcall,) + calls for calls in rule.condition.after_opening_calls_any)
+                        if rule.condition.after_opening_calls_any is not None else None
+                    ),
+                ))
+                for rule in module.rules
+            ),
+            public_signals=tuple(
+                replace(signal, after_opening_calls=(overcall,) + signal.after_opening_calls)
+                for signal in module.public_signals
+            ),
+        )
     if "after_opening_prefix" in reference:
         raw_prefix = reference["after_opening_prefix"]
         if not isinstance(raw_prefix, list) or not raw_prefix or len(raw_prefix) % 2:
@@ -3529,6 +3572,8 @@ class AuctionStateGenerator:
                 self._invitation_active = True
             else:
                 self._strengths[partnership] = AuctionStrength.GAME_FORCING
+        if _limited_hand_notrump_game_signal(before_call, self.modules, entry.call):
+            self._strengths[partnership] = AuctionStrength.GAME_FORCING
         if _pass_blast_response_signal(before_call, self.modules, entry.call):
             assert isinstance(entry.call, Bid)
             self._public_fit_updates[partnership][entry.call.denomination] = (
@@ -4369,6 +4414,57 @@ def _pass_blast_priority_modules(
         else:
             ordinary.append(module)
     return tuple(ordinary + fallback)
+
+
+def _limited_hand_notrump_game_signal(
+    context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
+) -> bool:
+    if call != Bid(3, Denomination.NOTRUMP):
+        return False
+    modules = _pass_blast_priority_modules(context, modules)
+    for index, module in enumerate(modules):
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        for rule_index, rule in enumerate(module.rules):
+            if (
+                rule.after_partner_limited
+                and rule.condition.matches_public_context(module_context)
+                and _partner_limited_applies(module_context)
+                and _limited_hand_may_select(module_context, call)
+            ):
+                prior = tuple(modules[:index]) + (
+                    replace(module, rules=module.rules[:rule_index], public_signals=()),
+                )
+                return not _earlier_call_possible(context, prior, call)
+    return False
+
+
+def _earlier_call_possible(
+    context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
+) -> bool:
+    for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        if any(_public_signal_matches(module_context, call, signal) for signal in module.public_signals):
+            return True
+        for rule in module.rules:
+            if not rule.condition.matches_public_context(module_context):
+                continue
+            if (
+                rule.jump_to_game_in_gf or rule.respond_to_invitation
+                or rule.show_extra_suit_length or rule.maas_1m_2nt_continuation
+                or rule.after_partner_limited or rule.pass_blast_invite
+                or rule.xynt_major_simulation
+            ):
+                return True
+            if call in {
+                dict(rule.simulated_call_map).get(candidate, candidate)
+                for candidate in rule.preferred_calls
+            }:
+                return True
+    return False
 
 
 def _pass_blast_public_signal(

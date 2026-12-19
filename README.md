@@ -546,6 +546,10 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 9+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+After a direct 1NT overcall and a pass, the 1NT system applies: responder is
+weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
+in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for
+the system's strength-dependent continuations.
 The [responding-after-double module](systems/modules/responding-after-double.toml)
 imports separate 1M, 1D, and 1C submodules. After 1M is doubled, responder
 raises to 3M with 0-5 HCP and exactly four-card support, or 4M with five or
@@ -740,6 +744,8 @@ that fit is represented by pass; duplicate and illegal calls are removed.
 The existing simulation uses the auction's Dealer constraints and partner's
 inferred HCP bounds, regardless of their width, and selects the highest
 expected IMP result. If no HCP bounds are known, the full 0-37 range is used.
+A 3NT selected by this simulation is game-forcing, allowing partner to correct
+to a known major fit.
 
 For example, to enable it only immediately after an uncontested 1NT opening
 or 1C-1H-1NT, add the following module reference to a system manifest:

@@ -19,3 +19,8 @@ path = "modules/traditional-preempts.toml"
 id = "simple-overcalls"
 version = "1.0.0"
 path = "modules/simple-overcalls.toml"
+
+[[modules]]
+id = "jump-to-game-in-GF"
+version = "1.0.0"
+path = "modules/jump-to-game-in-GF.toml"

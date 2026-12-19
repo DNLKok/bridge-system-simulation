@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from bridge_sim.auction import _legal_calls
 from bridge_sim import (
     AuctionEntry,
     Bid,
@@ -17,6 +18,9 @@ from bridge_sim import (
     load_system,
 )
 from bridge_sim.systems import (
+    AuctionStateGenerator,
+    AuctionStrength,
+    _context_with_public_signals,
     _infer_public_suit_lengths,
     _matches_module_opening,
     _parse_condition,
@@ -1003,6 +1007,89 @@ path = "module.toml"
                     system.choose_call(_simple_overcall_context(hand, opening)),
                     expected,
                 )
+
+    def test_one_notrump_overcall_continuations_and_strength_boundaries(self) -> None:
+        system = load_system(SIMPLE_OVERCALL_SYSTEM)
+        p = PassCall.PASS
+
+        def response(calls: tuple[Call, ...], hcp: int, shape: tuple[int, int, int, int]) -> DecisionContext:
+            seat = Seat.NORTH
+            entries = []
+            last_bid = None
+            bidder = None
+            for call in calls:
+                entries.append(AuctionEntry(seat, call))
+                if isinstance(call, Bid):
+                    last_bid, bidder = call, seat
+                seat = seat.next
+            return context(HandProfile(hcp, shape), tuple(entries),
+                           _legal_calls(last_bid, bidder, 1, seat), seat)
+
+        club = Bid(1, Denomination.CLUBS)
+        nt = Bid(1, Denomination.NOTRUMP)
+        prefix = (club, nt, p)
+        for hcp, expected in (
+            (0, p), (7, p), (8, Bid(2, Denomination.NOTRUMP)),
+            (9, Bid(3, Denomination.NOTRUMP)), (13, Bid(3, Denomination.NOTRUMP)),
+        ):
+            with self.subTest(hcp=hcp):
+                self.assertEqual(system.choose_call(response(prefix, hcp, (3, 3, 3, 4))), expected)
+
+        stayman = prefix + (Bid(2, Denomination.CLUBS), p, Bid(2, Denomination.SPADES), p)
+        for hcp, expected in ((13, Bid(4, Denomination.SPADES)), (14, Bid(3, Denomination.HEARTS))):
+            with self.subTest(hcp=hcp):
+                ctx = response(stayman, hcp, (4, 4, 3, 2))
+                self.assertEqual(system.choose_call(ctx), expected)
+                self.assertTrue(system.dealer_call_condition(ctx, expected).selects_call)
+
+        for opening in (Denomination.CLUBS, Denomination.DIAMONDS,
+                        Denomination.HEARTS, Denomination.SPADES):
+            smolen = (Bid(1, opening), nt, p)
+            self.assertEqual(system.choose_call(response(smolen, 10, (5, 4, 1, 3))),
+                             Bid(2, Denomination.CLUBS))
+            smolen += (Bid(2, Denomination.CLUBS), p)
+            self.assertEqual(system.choose_call(response(smolen, 15, (2, 3, 4, 4))),
+                             Bid(2, Denomination.DIAMONDS))
+            smolen += (Bid(2, Denomination.DIAMONDS), p)
+            self.assertEqual(system.choose_call(response(smolen, 10, (5, 4, 1, 3))),
+                             Bid(3, Denomination.HEARTS))
+            smolen += (Bid(3, Denomination.HEARTS), p)
+            self.assertEqual(system.choose_call(response(smolen, 15, (2, 3, 4, 4))),
+                             Bid(3, Denomination.NOTRUMP))
+
+        transfer = prefix + (Bid(2, Denomination.HEARTS), p)
+        self.assertEqual(system.choose_call(response(transfer, 18, (4, 3, 4, 2))),
+                         Bid(2, Denomination.NOTRUMP))
+
+        invite = prefix + (Bid(2, Denomination.NOTRUMP), p)
+        for hcp, expected in ((15, p), (16, Bid(3, Denomination.NOTRUMP)),
+                              (17, Bid(3, Denomination.NOTRUMP)), (18, Bid(3, Denomination.NOTRUMP))):
+            self.assertEqual(system.choose_call(response(invite, hcp, (3, 3, 3, 4))), expected)
+
+        with_fallback = system.modules + (load_module(ROOT / "systems/modules/pass-blast-invite.toml"),)
+        initial = response(prefix, 9, (3, 3, 3, 4))
+        state = _context_with_public_signals(initial, with_fallback, p)
+        self.assertEqual(state.partner_hcp_range, (15, 18))
+        replay = response(prefix + (Bid(3, Denomination.NOTRUMP), p), 15, (3, 3, 3, 4))
+        self.assertIs(_context_with_public_signals(replay, with_fallback, p).auction_strength,
+                      AuctionStrength.GAME_FORCING)
+        generator = AuctionStateGenerator(with_fallback, fallback=p)
+        for index, entry in enumerate(replay.auction):
+            before = response(tuple(item.call for item in replay.auction[:index]), 15, (3, 3, 3, 4))
+            generator.advance(entry, before)
+        self.assertEqual(generator.context_for(replay).auction_strength,
+                         _context_with_public_signals(replay, with_fallback, p).auction_strength)
+
+        interference = response((club, nt, Bid(2, Denomination.DIAMONDS)), 10, (5, 4, 1, 3))
+        self.assertIsNone(system.modules[0].choose(interference))
+
+        ordinary = load_module(ROOT / "systems/modules/1nt-system.toml")
+        ordinary_ctx = response((nt, p, Bid(2, Denomination.CLUBS), p,
+                                 Bid(2, Denomination.SPADES), p), 14, (4, 4, 3, 2))
+        decision = ordinary.choose(ordinary_ctx)
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.call, Bid(4, Denomination.SPADES))
 
     def test_major_stopper_rules_require_honor_profile(self) -> None:
         system = load_system(SIMPLE_OVERCALL_SYSTEM)
