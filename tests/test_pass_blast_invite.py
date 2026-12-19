@@ -7,7 +7,8 @@ from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.deals import NoDealsGeneratedError, Vulnerability, parse_pbn
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.model_assistant import (
-    CallRating, rate_pass_blast_invite, rate_pass_blast_notrump, run_model_assistant,
+    CallRating, InsufficientDealsGeneratedError, rate_pass_blast_invite,
+    rate_pass_blast_notrump, run_model_assistant,
 )
 from bridge_sim.systems import (
     AuctionStrength,
@@ -271,7 +272,7 @@ class PassBlastInviteTests(unittest.TestCase):
         system = CompositeBiddingSystem("test", "1", "test", (self.openings, self.module), P)
         initial = context((bid("1H"), P), (3, 3, 3, 4))
         before = _context_with_public_signals(initial, system.modules, P)
-        self.assertEqual(before.partner_hcp_range, (0, 37))
+        self.assertEqual(before.partner_hcp_range, (7, 37))
         self.assertEqual(before.fit_states[H].partner_length.minimum, 5)
         decision = system.choose_call(replace(
             initial, pass_blast_invite_evaluator=lambda calls, _s, _h: (calls[0], calls[1]),
@@ -300,6 +301,86 @@ class PassBlastInviteTests(unittest.TestCase):
         replay = context((bid("1H"), P, bid("2H"), P))
         state = _context_with_public_signals(replay, system.modules, P)
         self.assertIs(state.fit_states[H].public, PublicFitState.FIT_UNKNOWN)
+
+    def test_invitational_priority_and_opening_inference(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        calls = (P, P, P, bid("1C"), P, bid("1H"), P, bid("2H"), P)
+        initial = context(calls, (2, 4, 4, 3))
+        state = _context_with_public_signals(initial, system.modules, P)
+        self.assertEqual(state.partner_hcp_range, (7, 14))
+        self.assertEqual(state.fit_states[S].partner_length.maximum, 4)
+        self.assertIs(state.fit_states[S].private, PrivateFitState.NO_FIT)
+        opening = _context_with_public_signals(
+            context((bid("1C"), P), (3, 3, 4, 3)), system.modules, P,
+        )
+        self.assertGreaterEqual(opening.fit_states[S].partner_length.maximum, 5)
+        minimum_opener = HandProfile(7, (0, 3, 0, 10))
+        self.assertEqual(system.choose_call(replace(
+            context((P, P, P)), hand=minimum_opener,
+        )), bid("1C"))
+        self.assertEqual(system.choose_call(replace(
+            context((bid("1C"), P, bid("1H"), P)), hand=minimum_opener,
+        )), bid("2H"))
+        seen = []
+
+        def evaluate(majors, hcp):
+            seen.append((majors, hcp))
+            return False, False
+
+        self.assertEqual(system.choose_call(replace(
+            initial, pass_blast_notrump_evaluator=evaluate,
+        )), bid("2NT"))
+        self.assertEqual(seen, [((H,), (7, 14))])
+        dealer = system.dealer_call_condition(initial, bid("2NT"))
+        self.assertTrue(dealer.selects_call)
+        replay = _context_with_public_signals(
+            context(calls + (bid("2NT"), P)), system.modules, P,
+        )
+        self.assertTrue(replay.pass_blast_invitation)
+
+        prior = BiddingModule("other-convention", "1", "other", (
+            BiddingRule("strong", RuleCondition(invitation=True, min_hcp=30), (bid("3C"),)),
+        ))
+        blocked = replace(system, modules=system.modules[:-1] + (prior, system.modules[-1]))
+        self.assertEqual(blocked.choose_call(replace(
+            initial, simulation_evaluator=lambda calls: P,
+        )), P)
+
+    def test_priority_over_limited_hand_response(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1D"),)),
+        ))
+        limited = load_module(ROOT / "systems/modules/after-partner-limited-the-hand.toml")
+        system = CompositeBiddingSystem(
+            "test", "1", "test", (opening, limited, self.module), P,
+        )
+        self.assertEqual(system.choose_call(replace(
+            context((bid("1D"), P)),
+            pass_blast_notrump_evaluator=lambda _majors, _hcp: (False, False),
+        )), bid("2NT"))
+
+    def test_notrump_replay_preserves_limited_response_ambiguity(self) -> None:
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(
+                no_contract_bid=True, suit_lengths=((H, 5, None),),
+            ), (bid("2S"),)),
+        ))
+        limited = load_module(ROOT / "systems/modules/after-partner-limited-the-hand.toml")
+        system = CompositeBiddingSystem(
+            "test", "1", "test", (opening, limited, self.module), P,
+        )
+        initial = context((bid("2S"), P))
+        self.assertEqual(system.choose_call(replace(
+            initial, opposite_hcp_simulation_evaluator=lambda _calls, _hcp: bid("3NT"),
+        )), bid("3NT"))
+        condition = system.dealer_call_condition(initial, bid("3NT"))
+        self.assertFalse(any("hearts(south) <" in item for item in condition.expressions))
+        replay = _context_with_public_signals(
+            context((bid("2S"), P, bid("3NT"), P)), system.modules, P,
+        )
+        self.assertIs(
+            replay.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE,
+        )
 
     def test_enabled_last_in_both_systems(self) -> None:
         for filename in ("dutch-doubleton.toml", "standard-2-1-gf.toml"):
@@ -423,6 +504,33 @@ class PassBlastSimulationTests(unittest.TestCase):
                    side_effect=RuntimeError("solver failed")):
             with self.assertRaisesRegex(RuntimeError, "solver failed"):
                 self.rate((12, 15))
+
+    def test_partial_endpoint_uses_fallback_in_both_branches(self) -> None:
+        boards = (self.board,) * 2
+        tables = ({H: {Seat.NORTH: 7, Seat.SOUTH: 6}},) * 2
+        ratings = (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 0))
+        with patch("bridge_sim.model_assistant.rate_candidate_calls",
+                   side_effect=(InsufficientDealsGeneratedError("only one deal"), ratings)), \
+             patch("bridge_sim.model_assistant._sample_auction_boards", return_value=(boards, tables)), \
+             patch("bridge_sim.model_assistant._rate_calls", return_value=ratings), \
+             self.assertWarnsRegex(RuntimeWarning, "12 HCP endpoint.*only one deal"):
+            self.assertEqual(self.rate((12, 15)), (self.candidates[0], self.candidates[0]))
+
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   side_effect=(InsufficientDealsGeneratedError("only one deal"),
+                                (boards, ({}, {})), (boards, ({}, {})))), \
+             patch("bridge_sim.model_assistant._score_call_ns", return_value=0), \
+             patch("bridge_sim.model_assistant.calculate_par_result") as par, \
+             patch("bridge_sim.model_assistant.calculate_imps", return_value=0), \
+             self.assertWarnsRegex(RuntimeWarning, "12 HCP endpoint.*only one deal"):
+            par.return_value.score_ns = 0
+            result = rate_pass_blast_notrump(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=self.auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, majors=(), partner_hcp_range=(12, 15),
+                n=2, seed=7,
+            )
+        self.assertEqual(result, (False, True))
 
     def test_both_entry_points_invoke_endpoint_evaluator(self) -> None:
         opening = BiddingModule("opening", "1", "opening", (

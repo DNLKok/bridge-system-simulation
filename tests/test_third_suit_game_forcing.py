@@ -162,6 +162,9 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for major, hcp, hand_shape, call, opener_shape, expected in cases:
                 for passed in (False, True):
                     with self.subTest(system=system_name, major=major, call=call, passed=passed):
@@ -195,6 +198,9 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
     def test_weak_diamond_preference_uses_limited_hand_simulation(self) -> None:
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for major, shape in (("H", (2, 5, 3, 3)), ("S", (5, 2, 3, 3))):
                 initial = context("1D", "1" + major, "2C", HandProfile(8, shape))
                 self.assertEqual(system.choose_call(initial), bid("2D"))
@@ -446,6 +452,9 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for opening, response, rebid, hcp, shape, call, is_invitation in cases:
                 with self.subTest(system=system_name, opening=opening, response=response, call=call):
                     initial = context(opening, response, rebid, HandProfile(hcp, shape))
@@ -483,6 +492,9 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         initial = context("1C", "1S", "2C", HandProfile(9, (5, 5, 1, 2)))
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for shape, expected in (
                 ((2, 2, 4, 5), ("PASS", "2S", "3C", "3NT")),
                 ((3, 2, 3, 5), ("PASS", "2S", "3C", "4S")),

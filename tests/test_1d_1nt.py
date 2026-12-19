@@ -138,6 +138,9 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
         opener = context(calls, HandProfile(14, (2, 3, 5, 3)))
         for name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
 
             def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
@@ -250,6 +253,9 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
                 self.assertIsNone(self.module.choose(context(calls, hand)))
 
         system = load_system(ROOT / "systems/standard-2-1-gf.toml")
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, {
             Seat.NORTH: CardHand(("AK", "KQ2", "Q9876", "987")),
             Seat.EAST: CardHand(("QT76", "JT9", "AK", "AKJT")),

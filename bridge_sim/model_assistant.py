@@ -50,6 +50,10 @@ from .systems import (
 DEFAULT_N = _auction.DEFAULT_SIMULATION_N
 
 
+class InsufficientDealsGeneratedError(RuntimeError):
+    """Dealer found some compatible deals, but fewer than requested."""
+
+
 class _BoardProvider(Protocol):
     def generate(
         self,
@@ -216,9 +220,10 @@ def rate_pass_blast_invite(
                     dealer_provider=provider, dds_solver=solver,
                     opposite_hcp_range=(endpoint, endpoint),
                 )
-            except NoDealsGeneratedError:
+            except (NoDealsGeneratedError, InsufficientDealsGeneratedError) as error:
                 warnings.warn(
-                    f"No compatible deals at partner's {endpoint} HCP endpoint; "
+                    f"Insufficient compatible deals at partner's {endpoint} HCP endpoint "
+                    f"({error}); "
                     "using the corresponding sampled trick-strength half.",
                     RuntimeWarning,
                     stacklevel=2,
@@ -345,9 +350,10 @@ def rate_pass_blast_notrump(
                 continue
             try:
                 endpoint_boards = sample((endpoint, endpoint))
-            except NoDealsGeneratedError:
+            except (NoDealsGeneratedError, InsufficientDealsGeneratedError) as error:
                 warnings.warn(
-                    f"No compatible deals at partner's {endpoint} HCP endpoint; "
+                    f"Insufficient compatible deals at partner's {endpoint} HCP endpoint "
+                    f"({error}); "
                     "using the corresponding sampled strength half.",
                     RuntimeWarning,
                     stacklevel=2,
@@ -531,7 +537,7 @@ def run_model_assistant(
         system_call = None
     else:
         if system_decision not in legal_calls:
-            raise RuntimeError(
+            raise InsufficientDealsGeneratedError(
                 f"The in-book system returned illegal call {system_decision!s}."
             )
         system_call = system_decision

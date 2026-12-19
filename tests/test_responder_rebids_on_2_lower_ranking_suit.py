@@ -231,6 +231,9 @@ class ResponderRebidsTests(unittest.TestCase):
         initial = context("1S", "1NT", "2D", HandProfile(11, (5, 4, 4, 0)))
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             seen: list[tuple[tuple[Call, ...], tuple[int, int]]] = []
 
             def evaluate(candidates: tuple[Call, ...], hcp: tuple[int, int]) -> Call:
@@ -274,6 +277,9 @@ class ResponderRebidsTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for opening, response, rebid, call, shape, opener_shape in cases:
                 for passed in (False, True):
                     initial = context(opening, response, rebid, HandProfile(9, shape))

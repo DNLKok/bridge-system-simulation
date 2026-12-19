@@ -403,6 +403,9 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
         ):
             system = load_system(ROOT / "systems" / system_file)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             limited_module = next(
                 module for module in system.modules
                 if module.module_id == "after-partner-limited-the-hand"
@@ -458,6 +461,9 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         self.assertEqual(limited_calls, [(8, 8)])
 
         dutch = load_system(ROOT / "systems/dutch-doubleton.toml")
+        dutch = replace(dutch, modules=tuple(
+            module for module in dutch.modules if module.module_id != "pass-blast-invite"
+        ))
         for prefix, expected_hcp in (
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS), (6, 6)),
             ((bid("1C"), PassCall.PASS, bid("1D"), PassCall.PASS,
@@ -515,6 +521,9 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
 
     def test_wide_dutch_response_range_is_used_in_simulation(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
 
         def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:

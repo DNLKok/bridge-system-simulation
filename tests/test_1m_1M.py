@@ -152,6 +152,9 @@ class OneMinorOneMajorTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for hcp, shape, call, opener_shape, expected in cases:
                 for passed in (False, True):
                     with self.subTest(system=system_name, call=call, passed=passed):
@@ -443,6 +446,9 @@ class OneMinorOneMajorTests(unittest.TestCase):
     def test_two_major_raise_invitation_does_not_assume_four_card_support(self) -> None:
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for opening, response, raise_call, short_shape, long_shape in (
                 ("1C", "1H", "2H", (3, 4, 3, 3), (2, 5, 3, 3)),
                 ("1C", "1S", "2S", (4, 2, 3, 4), (5, 2, 3, 3)),

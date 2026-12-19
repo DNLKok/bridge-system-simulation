@@ -194,6 +194,9 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
 
     def test_two_heart_rebid_uses_invitation_with_actual_fit(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         for shape, expected in (
             ((3, 3, 3, 4), ("PASS", "4H")),
             ((3, 2, 4, 4), ("PASS", "3NT")),

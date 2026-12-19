@@ -1275,9 +1275,10 @@ class CompositeBiddingSystem:
         self,
         context: DecisionContext,
     ) -> Call | OutOfBookDecision:
-        for index, module in enumerate(self.modules):
+        modules = _pass_blast_priority_modules(context, self.modules)
+        for index, module in enumerate(modules):
             if any(rule.pass_blast_invite for rule in module.rules) and (
-                _earlier_auction_logic(context, self.modules[:index])
+                _earlier_auction_logic(context, modules[:index])
             ):
                 continue
             decision = module.choose(context)
@@ -3035,6 +3036,7 @@ class AuctionStateGenerator:
             seat: {suit: SuitLengthRange() for suit in _SUIT_ORDER}
             for seat in Seat
         }
+        self._opening_shapes: dict[Seat, set[tuple[int, int, int, int]]] = {}
         self._public_fit_updates: dict[
             int, dict[Denomination, PublicFitState]
         ] = {0: {}, 1: {}}
@@ -3116,6 +3118,12 @@ class AuctionStateGenerator:
                 min(maximum, inferred_hcp[1]),
             )
         if isinstance(entry.call, Bid):
+            if not any(isinstance(item.call, Bid) for item in context.auction):
+                shapes = _opening_call_shapes(
+                    before_call, self.modules, entry.call, self._fallback,
+                )
+                if shapes is not None:
+                    self._opening_shapes[entry.seat] = shapes
             inferred_ranges = _infer_public_suit_lengths(
                 before_call,
                 self.modules,
@@ -3134,6 +3142,25 @@ class AuctionStateGenerator:
                     minimum,
                     maximum,
                 )
+            if entry.seat in self._opening_shapes:
+                ranges = self._advertised_lengths[entry.seat]
+                shapes = {
+                    shape for shape in self._opening_shapes[entry.seat]
+                    if all(
+                        ranges[suit].minimum <= shape[index] <= ranges[suit].maximum
+                        for index, suit in enumerate(_SUIT_ORDER)
+                    )
+                }
+                if not shapes:
+                    raise RuntimeError(
+                        f"Auction call {entry.call!s} contradicts the opening shape."
+                    )
+                self._opening_shapes[entry.seat] = shapes
+                for index, suit in enumerate(_SUIT_ORDER):
+                    self._advertised_lengths[entry.seat][suit] = SuitLengthRange(
+                        min(shape[index] for shape in shapes),
+                        max(shape[index] for shape in shapes),
+                    )
 
         if self._invitation_signal_seat is not None and self._invitation_active:
             if (
@@ -3614,12 +3641,82 @@ def _infer_public_suit_lengths(
     return inferred
 
 
+def _opening_call_shapes(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Bid,
+    fallback: Call | OutOfBookDecision | None,
+) -> set[tuple[int, int, int, int]] | None:
+    if fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
+        return None
+    alternatives: list[tuple[BiddingRule, dict[Denomination, SuitLengthRange]]] = []
+    for module in modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        for rule in module.rules:
+            if not rule.condition.matches_public_context(module_context):
+                continue
+            if rule.jump_to_game_in_gf or rule.respond_to_invitation or rule.simulated_call_map:
+                return None
+            if observed_call not in rule.preferred_calls:
+                continue
+            ranges = _rule_suit_length_ranges(rule.condition, observed_call)
+            if ranges is not None:
+                alternatives.append((rule, ranges))
+    if not alternatives:
+        return None
+    result: set[tuple[int, int, int, int]] = set()
+    for spades in range(14):
+        for hearts in range(14 - spades):
+            for diamonds in range(14 - spades - hearts):
+                shape = (spades, hearts, diamonds, 13 - spades - hearts - diamonds)
+                for rule, ranges in alternatives:
+                    condition = rule.condition
+                    sorted_shape = tuple(sorted(shape, reverse=True))
+                    if (
+                        (condition.shapes is not None and sorted_shape not in condition.shapes)
+                        or sorted_shape in condition.excluded_shapes
+                        or any(
+                            not ranges[suit].minimum <= shape[index] <= ranges[suit].maximum
+                            for index, suit in enumerate(_SUIT_ORDER)
+                        )
+                    ):
+                        continue
+                    if condition.suit_opening_min_lengths:
+                        minimums = dict(condition.suit_opening_min_lengths)
+                        order = condition.suit_tie_order
+                        if order is None:
+                            raise RuntimeError("Suit opening choices must define a tie order.")
+                        order_index = {suit: index for index, suit in enumerate(order)}
+                        candidates = [
+                            call for call in rule.preferred_calls
+                            if isinstance(call, Bid)
+                            and call.denomination in minimums
+                            and shape[_SUIT_ORDER.index(call.denomination)] >= minimums[call.denomination]
+                        ]
+                        selected = min(
+                            candidates,
+                            key=lambda call: (
+                                -shape[_SUIT_ORDER.index(call.denomination)],
+                                order_index[call.denomination],
+                            ),
+                            default=None,
+                        )
+                        if selected != observed_call:
+                            continue
+                    result.add(shape)
+                    break
+    return result or None
+
+
 def _infer_public_hcp_range(
     context: DecisionContext,
     modules: Sequence[BiddingModule],
     observed_call: Call,
     fallback: Call | OutOfBookDecision | None,
 ) -> tuple[int, int]:
+    modules = _pass_blast_priority_modules(context, modules)
     alternatives: list[tuple[int, int]] = []
     if fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
         alternatives.append((0, 37))
@@ -3673,6 +3770,8 @@ def _infer_public_hcp_range(
             condition = rule.condition
             for minimum, maximum in condition.hcp_ranges or ((None, None),):
                 low = max(condition.min_hcp or 0, minimum or 0)
+                if condition.min_rule_of_20 is not None:
+                    low = max(low, min(12, condition.min_rule_of_20 - 13))
                 high = min(
                     condition.max_hcp if condition.max_hcp is not None else 37,
                     maximum if maximum is not None else 37,
@@ -3766,6 +3865,11 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
         and standing is not None
         and (partscore.order > standing.order or standing == partscore)
         and context.fit_states[call.denomination].public is not PublicFitState.FIT_REJECTED
+        and (
+            context.fit_states[call.denomination].public is PublicFitState.FIT_ESTABLISHED
+            or context.own_suit_lengths[call.denomination].maximum
+            + context.fit_states[call.denomination].partner_length.minimum >= 8
+        )
     )
 
 
@@ -3898,9 +4002,41 @@ def _earlier_auction_logic(
     return False
 
 
+def _pass_blast_priority_modules(
+    context: DecisionContext, modules: Sequence[BiddingModule],
+) -> Sequence[BiddingModule]:
+    pass_index = next(
+        (index for index, module in enumerate(modules)
+         if any(rule.pass_blast_invite for rule in module.rules)),
+        None,
+    )
+    response_modules = {
+        "respond-to-invitational-only",
+        "after-partner-limited-the-hand",
+    }
+    response_indices = [
+        index for index, module in enumerate(modules)
+        if module.module_id in response_modules
+    ]
+    if (
+        pass_index is None or not response_indices or pass_index < min(response_indices)
+        or not (context.pass_blast_invitation or _pass_blast_applies(context))
+        or _earlier_auction_logic(
+            context,
+            tuple(module for module in modules[:pass_index]
+                  if module.module_id not in response_modules),
+        )
+    ):
+        return modules
+    reordered = list(modules)
+    reordered.insert(min(response_indices), reordered.pop(pass_index))
+    return reordered
+
+
 def _pass_blast_public_signal(
     context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
 ) -> bool:
+    modules = _pass_blast_priority_modules(context, modules)
     for index, module in enumerate(modules):
         if any(rule.pass_blast_invite for rule in module.rules):
             return (
@@ -3918,7 +4054,10 @@ def _pass_blast_public_signal(
 def _pass_blast_notrump_signal(
     context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
 ) -> bool:
+    modules = _pass_blast_priority_modules(context, modules)
     if call not in (Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP)):
+        return False
+    if _pass_blast_notrump_ambiguous(context, modules, call):
         return False
     if not _pass_blast_applies(context) or any(
         context.fit_states[suit].public is PublicFitState.FIT_ESTABLISHED
@@ -3938,6 +4077,37 @@ def _pass_blast_notrump_signal(
     return False
 
 
+def _pass_blast_notrump_ambiguous(
+    context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
+) -> bool:
+    if call != Bid(3, Denomination.NOTRUMP) or not _pass_blast_applies(context):
+        return False
+    standing = next(
+        (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+        None,
+    )
+    heart = context.fit_states[Denomination.HEARTS]
+    if (
+        standing != Bid(2, Denomination.SPADES)
+        or heart.public is PublicFitState.FIT_REJECTED
+        or context.own_suit_lengths[Denomination.HEARTS].maximum
+        + heart.partner_length.minimum < 8
+    ):
+        return False
+    for module in modules:
+        if module.module_id != "after-partner-limited-the-hand":
+            continue
+        module_context = module._context_for_activation(context)
+        if _matches_module_opening(module_context, module) and any(
+            rule.after_partner_limited
+            and rule.condition.matches_public_context(module_context)
+            and _partner_limited_applies(module_context)
+            for rule in module.rules
+        ):
+            return True
+    return False
+
+
 def _pass_blast_response_signal(
     context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
 ) -> bool:
@@ -3953,6 +4123,7 @@ def _pass_blast_response_signal(
 def _pass_blast_response_applies(
     context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> bool:
+    modules = _pass_blast_priority_modules(context, modules)
     if not context.pass_blast_invitation:
         return False
     for index, module in enumerate(modules):
@@ -4493,6 +4664,7 @@ def _dealer_call_condition(
     observed_call: Call,
     system_name: str,
 ) -> DealerCallCondition:
+    modules = _pass_blast_priority_modules(context, modules)
     expressions: list[str] = []
     for module in modules:
         module_context = module._context_for_activation(context)
@@ -4510,7 +4682,15 @@ def _dealer_call_condition(
             _earlier_auction_logic(context, modules[:index])
         ):
             continue
-        condition = module.dealer_call_condition(context, observed_call)
+        if _matches_module_opening(context, module) and any(
+            rule.pass_blast_invite and rule.condition.matches_public_context(context)
+            for rule in module.rules
+        ) and (
+            _pass_blast_notrump_ambiguous(context, modules, observed_call)
+        ):
+            condition = DealerCallCondition(selects_call=True)
+        else:
+            condition = module.dealer_call_condition(context, observed_call)
         expressions.extend(
             expression for expression in condition.expressions
             if expression not in expressions

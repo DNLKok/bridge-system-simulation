@@ -693,15 +693,18 @@ HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
 combined, including possible fallback or out-of-book calls; the engine does
 not attempt to prove that earlier rule priorities or hand shapes eliminate an
-alternative. These bounds constrain simulated hands but do not determine
+alternative. A rule-of-20 opening guarantees at least seven HCP. Opening
+shape alternatives and suit-selection priorities are retained when later
+calls constrain suit lengths. These bounds constrain simulated hands but do not determine
 whether the module applies.
 
-The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) is last
-in the Dutch Doubleton and standard 2/1 GF systems. It applies only when no
-earlier rule covers the current auction, partner holds an undoubled contract
-of 2S or lower, and the partnership is not game-forcing. Its currently defined
-branch requires a privately known major fit and an available 2M contract;
-partner's standing 2M is represented by pass. With two known major fits, it
+The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) takes
+priority over `respond-to-invitational-only` and
+`after-partner-limited-the-hand` in the Dutch Doubleton and standard 2/1 GF
+systems, but not over other earlier auction logic. It applies
+when partner holds an undoubled contract of 2S or lower and the partnership is
+not game-forcing. With a privately known major fit it requires an available
+2M contract; partner's standing 2M is represented by pass. With two known major fits, it
 chooses the longest guaranteed fit, preferring hearts on a tie.
 
 With a known major fit, the module compares 2M against 4M opposite each endpoint of partner's public
@@ -728,8 +731,9 @@ midpoint, with an odd middle value in the minimum half. If the range is
 unknown, partner simulates the appropriate partscore against game using its
 own hand and the other hands' public auction information.
 
-If partner's HCP range is unknown, or an exact endpoint produces no compatible
-deals, compatible sampled deals are divided into weakest and strongest halves.
+If partner's HCP range is unknown, or an exact endpoint produces fewer than the
+requested number of compatible deals, compatible sampled deals are divided
+into weakest and strongest halves; a warning identifies an undersampled endpoint.
 With a known major fit they are ranked by double-dummy tricks in that major;
 without one, by the better double-dummy score of hypothetical 1NT or 2M in
 each possible major. Ties retain sampling order; for an odd number of deals
