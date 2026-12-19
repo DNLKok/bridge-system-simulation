@@ -148,6 +148,89 @@ def run_auction(
         def evaluate_candidates_for_partner(candidates: Sequence[Call]) -> Call:
             return evaluate_candidate_calls(candidates, None, current_seat.next.next)
 
+        def evaluate_pass_blast_invite(
+            candidates: Sequence[Call], major: Denomination,
+            hcp_range: tuple[int, int] | None,
+        ) -> tuple[Call, Call]:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError(
+                    "Simulation-based bidding requires a PBNBoard with the complete cards."
+                )
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError(
+                    "Simulation-based bidding requires modular composite systems."
+                )
+            from .model_assistant import rate_pass_blast_invite
+
+            auction = tuple(entries)
+            return rate_pass_blast_invite(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=auction, partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, candidates=candidates, major=major,
+                partner_hcp_range=hcp_range, n=simulation_n,
+                seed=resolved_simulation_seed,
+            )
+
+        def evaluate_pass_blast_notrump(
+            majors: Sequence[Denomination], hcp_range: tuple[int, int] | None,
+        ) -> tuple[bool, bool]:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Simulation-based bidding requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Simulation-based bidding requires modular composite systems.")
+            from .model_assistant import rate_pass_blast_notrump
+
+            return rate_pass_blast_notrump(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, majors=majors,
+                partner_hcp_range=hcp_range, n=simulation_n, seed=resolved_simulation_seed,
+            )
+
+        def evaluate_pass_blast_response(candidates: Sequence[Call]) -> Call:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Simulation-based bidding requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Simulation-based bidding requires modular composite systems.")
+            from .model_assistant import _highest_rated_call, rate_candidate_calls
+
+            ratings = rate_candidate_calls(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, candidates=candidates,
+                n=simulation_n, seed=resolved_simulation_seed,
+            )
+            return _highest_rated_call(candidates, ratings)
+
+        def evaluate_xynt_majors(
+            partscores: Sequence[Call], games: Sequence[Call],
+            hcp_range: tuple[int, int] | None,
+        ) -> tuple[bool, bool]:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Simulation-based bidding requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Simulation-based bidding requires modular composite systems.")
+            from .model_assistant import rate_xynt_majors
+
+            return rate_xynt_majors(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, partscores=partscores, games=games,
+                partner_hcp_range=hcp_range, n=simulation_n, seed=resolved_simulation_seed,
+            )
+
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
             auction=tuple(entries),
@@ -160,6 +243,10 @@ def run_auction(
                 evaluate_candidates_with_opposite_hcp
             ),
             partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
+            pass_blast_invite_evaluator=evaluate_pass_blast_invite,
+            pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
+            pass_blast_response_evaluator=evaluate_pass_blast_response,
+            xynt_major_evaluator=evaluate_xynt_majors,
         )
         if isinstance(system, CompositeBiddingSystem):
             call = system.choose_call_with_state(

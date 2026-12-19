@@ -575,7 +575,7 @@ class OneDiamondTwoClubsContinuationTests(unittest.TestCase):
                 HandProfile(10, (2, 2, 3, 6)),
             )
             state = _context_with_public_signals(responder, system.modules, system.fallback)
-            self.assertEqual(state.partner_hcp_range, (0, 13))
+            self.assertEqual(state.partner_hcp_range, (7, 13))
             self.assertEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 6)
             self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
             for selected in (PassCall.PASS, _bid("3C")):
@@ -1105,6 +1105,9 @@ class TwoOverOneGFTests(unittest.TestCase):
 
     def test_after_game_preserves_scope_and_corrects_to_a_major_fit(self) -> None:
         system = load_system(SYSTEM_PATH)
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         generic = next(
             module for module in system.modules if module.module_id == "jump-to-game-in-GF"
         )
@@ -1142,6 +1145,9 @@ class TwoOverOneGFTests(unittest.TestCase):
 
     def test_one_diamond_two_hearts_uses_invitation_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         for prefix in ((), (PassCall.PASS, PassCall.PASS)):
             for shape, candidates in (
                 ((2, 2, 5, 4), (PassCall.PASS, _bid("4H"))),
@@ -1211,6 +1217,9 @@ class TwoOverOneGFTests(unittest.TestCase):
 
     def test_direct_responses_use_invitation_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
+        system = replace(system, modules=tuple(
+            module for module in system.modules if module.module_id != "pass-blast-invite"
+        ))
         cases = (
             ("1D", "2S", (2, 2, 5, 4), (7, (6, 2, 2, 3)), ("4S",), True),
             ("1D", "3C", (2, 2, 5, 4), (10, (2, 2, 3, 6)), ("5C", "3NT"), False),
@@ -1726,6 +1735,9 @@ class TwoOverOneGFTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "pass-blast-invite"
+            ))
             for opening, response, responder_shape, opener_shape, games in cases:
                 expected = (PassCall.PASS, *(_bid(game) for game in games))
                 for prefix in (

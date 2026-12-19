@@ -227,3 +227,8 @@ after_partner_limited_the_hand_auctions = [
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
 ]
+
+[[modules]]
+id = "pass-blast-invite"
+version = "1.0.0"
+path = "modules/pass-blast-invite.toml"

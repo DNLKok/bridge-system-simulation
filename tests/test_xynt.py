@@ -3,9 +3,10 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Sequence
+from unittest.mock import patch
 
 from bridge_sim.auction import _legal_calls, run_auction
-from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, PBNBoard, Vulnerability
 from bridge_sim.model import (
     AuctionEntry, Bid, Call, Deal, Denomination, DoubleCall, HandProfile,
     PassCall, Seat,
@@ -54,6 +55,7 @@ def context(
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
         simulation_evaluator=evaluator,
+        xynt_major_evaluator=lambda _parts, _games, _hcp: (hand.hcp >= 12, hand.hcp < 12),
     )
 
 
@@ -70,6 +72,140 @@ class XYNTTests(unittest.TestCase):
     def assert_call(self, calls: tuple[Call, ...], hand: HandProfile, expected: str | None) -> None:
         decision = self.module.choose(context(calls, hand))
         self.assertEqual(None if decision is None else str(decision.call), expected)
+
+    def test_simulated_major_routes_and_candidates(self) -> None:
+        cases = (
+            ("1C", "1H", (2, 6, 4, 1), ("2H",), ("4H",), ("4H", "2H", "2C")),
+            ("1C", "1H", (3, 5, 3, 2), ("2H",), ("4H", "3NT"), ("2D", "2H", "2C")),
+            ("1C", "1S", (5, 5, 2, 1), ("2H", "2S"), ("4H", "4S"), ("2NT", "2H", "2C")),
+            ("1C", "1H", (5, 6, 1, 1), ("2H",), ("4H",), ("4H", "2H", "2C")),
+            ("1H", "1S", (5, 5, 2, 1), ("2H",), ("4H", "4S"), ("2NT", "2H", "2C")),
+            ("1H", "1S", (4, 6, 2, 1), ("2H",), ("4H",), ("4H", "2H", "2C")),
+        )
+        for opening, response, shape, parts, games, expected in cases:
+            for result, call in zip(((True, True), (False, True), (False, False)), expected):
+                with self.subTest(opening=opening, response=response, shape=shape, result=result):
+                    seen = []
+                    def evaluate(part, game, hcp_range):
+                        seen.append((tuple(map(str, part)), tuple(map(str, game)), hcp_range))
+                        return result
+                    hand = HandProfile(8, shape)
+                    ctx = replace(context(prefix(opening, response), hand),
+                                  xynt_major_evaluator=evaluate, partner_hcp_range=(12, 14))
+                    decision = self.module.choose(ctx)
+                    self.assertIsNotNone(decision)
+                    assert decision is not None
+                    self.assertEqual(str(decision.call), call)
+                    self.assertEqual(seen, [(parts, games, (12, 14))])
+
+    def test_simulated_relays_and_one_heart_signoff(self) -> None:
+        for opening, response, shape, call in (
+            ("1C", "1H", (2, 6, 4, 1), "2H"),
+            ("1C", "1S", (5, 2, 4, 2), "2S"),
+            ("1C", "1S", (5, 5, 2, 1), "2H"),
+            ("1C", "1H", (5, 6, 1, 1), "2H"),
+        ):
+            auction = (*prefix(opening, response), bid("2C"), PassCall.PASS,
+                       bid("2D"), PassCall.PASS)
+            self.assert_call(auction, HandProfile(8, shape), call)
+        auction = (*prefix("1C", "1S"), bid("2NT"), PassCall.PASS,
+                   bid("3C"), PassCall.PASS)
+        self.assert_call(auction, HandProfile(8, (5, 5, 2, 1)), "3H")
+        auction = (*prefix("1H", "1S"), bid("2H"), PassCall.PASS)
+        self.assert_call(auction, HandProfile(12, (2, 5, 3, 3)), "PASS")
+
+    def test_simulation_is_required_and_slam_routes_take_priority(self) -> None:
+        ctx = replace(context(prefix("1C", "1H"), HandProfile(8, (2, 6, 4, 1))),
+                      xynt_major_evaluator=None)
+        with self.assertRaisesRegex(RuntimeError, "requires an XYNT simulation evaluator"):
+            self.module.choose(ctx)
+        ctx = replace(context(prefix("1C", "1S"), HandProfile(18, (6, 2, 3, 2))),
+                      xynt_major_evaluator=None)
+        decision = self.module.choose(ctx)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "3S")
+
+    def test_public_hcp_ranges_ignore_private_simulation(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for call, expected in (("2H", (8, 10)), ("2D", (12, 37)),
+                               ("2C", (8, 11)), ("4H", (12, 17))):
+            auction = (*prefix("1C", "1H"), bid(call), PassCall.PASS)
+            state = _context_with_public_signals(
+                context(auction, HandProfile(12, (3, 3, 4, 3))), system.modules, system.fallback,
+            )
+            self.assertEqual(state.partner_hcp_range, expected)
+
+    def test_board_29_real_auction_uses_simulation(self) -> None:
+        board = PBNBoard(29, Seat.NORTH, Vulnerability.ALL, {
+            Seat.NORTH: CardHand(("AK97", "K4", "K965", "J96")),
+            Seat.EAST: CardHand(("QJ5", "QJ63", "T7", "KT43")),
+            Seat.SOUTH: CardHand(("8", "AT9872", "J8432", "A")),
+            Seat.WEST: CardHand(("T6432", "5", "AQ", "Q8752")),
+        })
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        initial = ("1C", "PASS", "1H", "PASS", "1NT", "PASS")
+        for result, continuation in (
+            ((True, False), ("4H", "PASS", "PASS", "PASS")),
+            ((False, True), ("2H", "PASS", "PASS", "PASS")),
+            ((False, False), ("2C", "PASS", "2D", "PASS", "2H", "PASS",
+                              "3NT", "PASS", "4H", "PASS", "PASS", "PASS")),
+        ):
+            with self.subTest(result=result), patch(
+                "bridge_sim.model_assistant.rate_xynt_majors", return_value=result,
+            ) as rate:
+                auction = run_auction(board, system, opponents, dealer=board.dealer,
+                                      vulnerability=board.vulnerability, simulation_seed=1)
+                self.assertEqual(tuple(str(entry.call) for entry in auction.entries),
+                                 (*initial, *continuation))
+                self.assertEqual(rate.call_count, 1)
+
+        from bridge_sim.model_assistant import CallRating, run_model_assistant
+        entries = context(tuple(bid(c) if c != "PASS" else PassCall.PASS
+                                for c in initial), board.hands[Seat.SOUTH].profile).auction
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   return_value=((board,), ({},))), \
+             patch("bridge_sim.model_assistant._rate_calls",
+                   return_value=(CallRating(bid("4H"), 0),)), \
+             patch("bridge_sim.model_assistant.rate_xynt_majors",
+                   return_value=(True, False)) as rate:
+            result = run_model_assistant(
+                perspective=Seat.SOUTH, hand=board.hands[Seat.SOUTH], auction=entries,
+                partner_system=system, opponent_system=opponents, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.ALL, n=1, seed=1,
+            )
+        self.assertEqual(result.recommended_call, bid("4H"))
+        self.assertEqual(rate.call_count, 1)
+
+    def test_low_hcp_five_five_auction_relays(self) -> None:
+        from bridge_sim.model_assistant import CallRating
+
+        board = PBNBoard(1, Seat.NORTH, Vulnerability.ALL, {
+            Seat.NORTH: CardHand(("54", "A85", "QJT7", "KQ75")),
+            Seat.EAST: CardHand(("J763", "3", "A954", "J983")),
+            Seat.SOUTH: CardHand(("AT982", "KQT72", "3", "T4")),
+            Seat.WEST: CardHand(("KQ", "J964", "K862", "A62")),
+        })
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        opponents = load_system(ROOT / "systems/always-pass.toml")
+        prefix_calls = ("1C", "PASS", "1S", "PASS", "1NT", "PASS")
+        for result, continuation in (
+            ((True, False), ("2NT", "PASS", "3C", "PASS", "3H", "PASS", "4H",
+                             "PASS", "PASS", "PASS")),
+            ((False, True), ("2H", "PASS", "PASS", "PASS")),
+            ((False, False), ("2C", "PASS", "2D", "PASS", "2H", "PASS",
+                              "2NT", "PASS", "PASS", "PASS")),
+        ):
+            def rate(**kwargs):
+                return tuple(CallRating(call, -index)
+                             for index, call in enumerate(kwargs["candidates"]))
+            with self.subTest(result=result), \
+                 patch("bridge_sim.model_assistant.rate_xynt_majors", return_value=result), \
+                 patch("bridge_sim.model_assistant.rate_candidate_calls", side_effect=rate):
+                auction = run_auction(board, system, opponents, dealer=board.dealer,
+                                      vulnerability=board.vulnerability, simulation_seed=1)
+            self.assertEqual(tuple(str(entry.call) for entry in auction.entries),
+                             (*prefix_calls, *continuation))
 
     def test_standard_system_enables_minor_auction_continuations(self) -> None:
         system = load_system(ROOT / "systems" / "standard-2-1-gf.toml")
@@ -109,12 +245,8 @@ class XYNTTests(unittest.TestCase):
             Seat.SOUTH: HandProfile(8, (5, 2, 4, 2)),
             Seat.WEST: HandProfile(10, (2, 5, 2, 4)),
         })
-        result = run_auction(deal, system, load_system(ROOT / "systems" / "always-pass.toml"))
-        self.assertEqual(
-            tuple(str(entry.call) for entry in result.entries),
-            ("1D", "PASS", "1S", "PASS", "1NT", "PASS", "2S",
-             "PASS", "PASS", "PASS"),
-        )
+        with self.assertRaisesRegex(RuntimeError, "requires a PBNBoard"):
+            run_auction(deal, system, load_system(ROOT / "systems" / "always-pass.toml"))
 
     def test_weak_responder_priorities_and_strength_boundaries(self) -> None:
         cases = (
@@ -139,7 +271,7 @@ class XYNTTests(unittest.TestCase):
 
     def test_relay_and_invitational_continuations(self) -> None:
         cases = (
-            ("1H", "1S", 10, (5, 4, 2, 2), "2H"),
+            ("1H", "1S", 10, (5, 4, 2, 2), "2S"),
             ("1C", "1H", 10, (5, 6, 1, 1), "2H"),
             ("1C", "1H", 11, (3, 5, 3, 2), "2H"),
             ("1C", "1S", 11, (5, 3, 3, 2), "2S"),
@@ -208,9 +340,9 @@ class XYNTTests(unittest.TestCase):
 
     def test_game_and_slam_initial_responses(self) -> None:
         cases = (
-            ("1H", "1S", 12, (5, 3, 3, 2), "4H"),
+            ("1H", "1S", 12, (5, 3, 3, 2), "2D"),
             ("1H", "1S", 18, (5, 3, 3, 2), "3H"),
-            ("1C", "1H", 12, (2, 5, 5, 1), "2NT"),
+            ("1C", "1H", 12, (2, 5, 5, 1), "2D"),
             ("1C", "1S", 18, (5, 5, 2, 1), "2NT"),
             ("1C", "1H", 12, (2, 6, 3, 2), "4H"),
             ("1C", "1S", 18, (6, 2, 3, 2), "3S"),
@@ -413,7 +545,7 @@ class XYNTTests(unittest.TestCase):
                         with self.assertRaises(NoDealsGeneratedError):
                             tuple(DealerProvider().generate(path, seed=3))
 
-    def test_composed_system_runs_weak_major_signoff(self) -> None:
+    def test_composed_auction_requires_cards_for_major_simulation(self) -> None:
         system = CompositeBiddingSystem(
             "xyn-test", "1.0.0", "XYNT test",
             (
@@ -430,14 +562,10 @@ class XYNTTests(unittest.TestCase):
             Seat.SOUTH: HandProfile(6, (5, 2, 3, 3)),
             Seat.WEST: HandProfile(12, (3, 3, 3, 4)),
         })
-        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
-        self.assertEqual(
-            tuple(str(entry.call) for entry in result.entries),
-            ("1H", "PASS", "1S", "PASS", "1NT", "PASS", "2S",
-             "PASS", "PASS", "PASS"),
-        )
+        with self.assertRaisesRegex(RuntimeError, "requires a PBNBoard"):
+            run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
 
-    def test_composed_system_confirms_game_forcing_major_fit(self) -> None:
+    def test_game_forcing_auction_requires_cards_for_major_simulation(self) -> None:
         system = CompositeBiddingSystem(
             "xynt-gf-test", "1.0.0", "XYNT GF test",
             (
@@ -455,13 +583,8 @@ class XYNTTests(unittest.TestCase):
             Seat.SOUTH: HandProfile(12, (5, 2, 4, 2)),
             Seat.WEST: HandProfile(8, (3, 3, 3, 4)),
         })
-        result = run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
-        self.assertEqual(
-            tuple(str(entry.call) for entry in result.entries),
-            ("1H", "PASS", "1S", "PASS", "1NT", "PASS", "2D",
-             "PASS", "2S", "PASS", "3S", "PASS", "4S", "PASS",
-             "PASS", "PASS"),
-        )
+        with self.assertRaisesRegex(RuntimeError, "requires a PBNBoard"):
+            run_auction(deal, system, load_system(ROOT / "systems/always-pass.toml"))
 
 
 if __name__ == "__main__":

@@ -445,28 +445,41 @@ one card in opener's major. If several suits qualify, hearts take priority
 over a minor; otherwise the longer minor takes priority, with diamonds preferred
 when equal. The standard 2/1 GF system includes this module.
 The [XYNT module](systems/modules/XYNT.toml) handles uncontested
-1X-1H/1S; 1NT auctions. Responder is weak with 0-9 HCP unbalanced or 0-10
-balanced, invitational with 10-11 unbalanced or 11 balanced, game-forcing
-with 12-17, and slam-interested with 18+. Balanced means 4333, 4432, or 5332.
-Weak responder bids 2H with 5+ spades and 4+ hearts after a 1m-1S response;
-opener compares passing 2H with correcting to 2S by simulation. The 2H
-signoff is not used after 1H-1S. Otherwise,
-responder bids a five-card major, uses 2C to sign off in diamonds with five
-diamonds or three-card support for a 1D opening, uses 2NT to sign off in
-six-card clubs, or passes. Opener completes the minor relays and passes a
-direct major signoff. This assumes a 1S response denies four spades with five
-hearts; after 1H, a responder with five spades has longer hearts.
+1X-1H/1S; 1NT auctions. The public strength descriptions remain weak with
+0-9 HCP unbalanced or 0-10 balanced, invitational with 10-11 unbalanced or
+11 balanced, game-forcing with 12-17, and slam-interested with 18+. Balanced
+means 4333, 4432, or 5332. Below slam interest, responder privately chooses
+long-major routes by simulation rather than these HCP ranges. With a six-card
+major, compare 2M with 4M; with exactly five, compare 2M with the better of
+4M and 3NT. Bid game (using the game-forcing 2D relay with five cards) if it
+wins opposite a minimum, sign off in 2M if partscore wins opposite a maximum,
+and otherwise invite with 2C-2D-2M. With both majors at least five cards after
+a 1S response, compare the better of 2H/2S with the better of 4H/4S: use
+2NT-3C-3H for game, 2H for partscore, or 2C-2D-2H to invite. After a minor
+opening, opener simulates passing 2H or correcting to 2S; after 1H-1S opener
+always passes 2H, so the partscore comparison uses only 2H. After a 1H
+response, a 6H-5S hand uses the heart route. Grouped alternatives use the
+best score per deal. For partner HCP ranges containing at most four values,
+the endpoints are sampled separately; wider or unknown ranges, and endpoints
+with too few compatible deals, use the corresponding weakest or strongest
+sampled half. Public bid descriptions and inference remain unchanged even
+when the private simulation selects a route outside its nominal HCP range.
+The newly available 2H signoff after 1H-1S publicly shows at least five hearts
+and weak values.
+
+Otherwise weak responder uses 2C to sign off in diamonds with five diamonds
+or three-card support for a 1D opening, uses 2NT to sign off in six-card clubs,
+or passes. Opener completes the minor relays and passes a direct major signoff.
 Invitational responder uses 2C followed by 2D, then shows the majors, bids a
 six-card minor or three-card diamond support after 1D, or invites with 2NT.
 Those second calls publicly establish an invitation; the limited-hand module
 handles opener's continuations in the standard and Dutch Doubleton systems.
-Game-forcing or slam-interested responder with three-card heart support after
-1H-1S bids 4H or 3H respectively. Otherwise a 5-5 two-suiter uses 2NT-3C,
-followed by the second suit, or the original major when clubs are the second
-suit; this final bid establishes a game force. With a six-card major and no
-other five-card suit, responder bids 4M with game values or 3M with slam
-interest; both establish the fit. A five-card major, other slam-interest
-hands, and 4=4 majors with a qualifying minor use game-forcing 2D.
+Slam-interested responder with three-card heart support after 1H-1S bids 3H.
+Other slam routes retain their priority, including 3M with a suitable six-card
+major. For other hands, a game-forcing 5-5 two-suiter uses 2NT-3C followed by
+the second suit, or the original major when clubs are the second suit; this
+final bid establishes a game force. Other slam-interest hands and 4=4 majors
+with a qualifying minor use game-forcing 2D.
 Opener shows support for responder's major, then an applicable four-card
 other major, or bids 2NT. Responder announces a known major fit immediately.
 After 1m-1H; 1NT-2D; 2H, 2S shows exactly 4=4 majors; opener raises with
@@ -693,8 +706,53 @@ HCP bounds are tracked per seat from matching rules and explicit public
 signals, intersected across calls. Alternative rules are conservatively
 combined, including possible fallback or out-of-book calls; the engine does
 not attempt to prove that earlier rule priorities or hand shapes eliminate an
-alternative. These bounds constrain simulated hands but do not determine
+alternative. A rule-of-20 opening guarantees at least seven HCP. Opening
+shape alternatives and suit-selection priorities are retained when later
+calls constrain suit lengths. These bounds constrain simulated hands but do not determine
 whether the module applies.
+
+The [pass-blast-invite module](systems/modules/pass-blast-invite.toml) takes
+priority over `respond-to-invitational-only` and
+`after-partner-limited-the-hand` in the Dutch Doubleton and standard 2/1 GF
+systems, but not over other earlier auction logic. It applies
+when partner holds an undoubled contract of 2S or lower and the partnership is
+not game-forcing. With a privately known major fit it requires an available
+2M contract; partner's standing 2M is represented by pass. With two known major fits, it
+chooses the longest guaranteed fit, preferring hearts on a tie.
+
+With a known major fit, the module compares 2M against 4M opposite each endpoint of partner's public
+HCP range. It bids 4M if game wins opposite the minimum, otherwise 2M (or
+passes a standing 2M) if partscore wins opposite the maximum, and otherwise
+invites with 3M. These suit bids confirm the fit; 3M is invitational, and no
+numeric HCP range is promised. A pass does not itself confirm a fit, since
+the system fallback can also pass without one.
+
+Without a known major fit, a suit remains possible if the bidder's length plus
+partner's publicly advertised maximum reaches eight and the fit has not been
+rejected. If neither major is possible, the module compares PASS, 2NT and 3NT.
+Otherwise, on each sampled deal it compares the best of 3NT and the possible
+4M games against the best of PASS, 2NT and the possible 3M partscores. If game
+wins opposite the minimum, it bids a game-forcing 3NT. With a possible major,
+it passes if the grouped partscore wins opposite the maximum; without one,
+it passes if PASS itself wins. Otherwise it invites with 2NT. Partner can
+correct 3NT to a privately known major fit through the game-force module.
+
+Over this 2NT, partner passes with a minimum and no known fit, bids 3M with a
+minimum and a known fit, bids 3NT with a maximum and no known fit, or bids 4M
+with a maximum and a known fit. A known public HCP range is split at its
+midpoint, with an odd middle value in the minimum half. If the range is
+unknown, partner simulates the appropriate partscore against game using its
+own hand and the other hands' public auction information.
+
+If partner's HCP range is unknown or contains more than four possible HCP
+values, compatible sampled deals are divided into weakest and strongest halves
+without sampling exact endpoints. For a range of at most four values, an
+endpoint producing fewer than the requested number of compatible deals uses
+the corresponding half instead and emits a warning.
+With a known major fit they are ranked by double-dummy tricks in that major;
+without one, by the better double-dummy score of hypothetical 1NT or 2M in
+each possible major. Ties retain sampling order; for an odd number of deals
+the middle deal belongs to both halves.
 
 ## Standard bidding-system test
 

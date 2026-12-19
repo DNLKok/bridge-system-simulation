@@ -18,6 +18,7 @@ from bridge_sim.model import (
 from bridge_sim.auction_assistant import DEFAULT_GENERATE_LIMIT
 from bridge_sim.model_assistant import (
     DEFAULT_N,
+    InsufficientDealsGeneratedError,
     ModelAssistantResult,
     _advanced_candidate_calls,
     _result_as_json,
@@ -113,6 +114,12 @@ class ModelAssistantTests(unittest.TestCase):
             dealer_provider=provider,
             dds_solver=solver,
         )
+
+    def test_partial_dealer_sample_raises_specific_error_before_solving(self) -> None:
+        solver = FakeDDS()
+        with self.assertRaisesRegex(InsufficientDealsGeneratedError, "produced 1 boards"):
+            self._run(FakeDealerProvider((self.board,)), solver, n=2)
+        self.assertEqual(solver.call_count, 0)
 
     def test_defaults_to_64_and_solves_all_boards_in_one_batch(self) -> None:
         provider = FakeDealerProvider((self.board,) * DEFAULT_N)
