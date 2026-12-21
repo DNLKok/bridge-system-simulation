@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from weasyprint import HTML
@@ -24,12 +25,14 @@ from bridge_sim.model import (
 from bridge_sim.standard_test import (
     BoardAuction,
     _ReportStatistic,
+    _ReportScoreSummary,
     _board_html,
     _build_report_statistics,
     _auction_headers,
     _auction_prefix_tag,
     _auction_rows,
     _calculate_report_statistics,
+    _calculate_report_score_summary,
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
@@ -700,6 +703,7 @@ class StandardTestReportTests(unittest.TestCase):
             datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
             statistics=statistics,
             trick_tables=trick_tables,
+            score_summary=_ReportScoreSummary(12.5, -4.0, 29.0, 16),
         )
 
         self.assertIn("Deals:</span> 16", html)
@@ -736,6 +740,11 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
         self.assertIn("Test statistic", html)
+        self.assertIn(
+            "Average NS score vs PAR:</strong> +12.5 raw points per deal; "
+            "95% normal-approximation CI: -4.0 to +29.0",
+            html,
+        )
         self.assertIn("page-break-after: always", html)
         self.assertLess(html.index("</header>"), html.index("Board 1"))
         deal_layout_start = html.index('<div class="deal-layout">')
@@ -785,8 +794,73 @@ class StandardTestReportTests(unittest.TestCase):
         html = _report_html(
             settings, system, system, (), datetime.now().astimezone(),
             statistics=statistics, trick_tables={},
+            score_summary=_ReportScoreSummary(12.5, -4.0, 29.0, 512),
         )
         self.assertEqual(len(HTML(string=html).render().pages), 1)
+
+    def test_report_score_summary_uses_ns_points_and_includes_passouts(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 4))
+        results = (
+            BoardAuction(
+                boards[0],
+                AuctionResult((), Contract(1, Denomination.CLUBS, Seat.NORTH)),
+            ),
+            BoardAuction(
+                boards[1],
+                AuctionResult((), Contract(1, Denomination.CLUBS, Seat.EAST)),
+            ),
+            BoardAuction(boards[2], AuctionResult((), None)),
+        )
+        trick_tables = {
+            board.board_number: {
+                denomination: {seat: 7 for seat in Seat}
+                for denomination in Denomination
+            }
+            for board in boards
+        }
+        trick_tables[2][Denomination.CLUBS][Seat.EAST] = 6
+        par_results = (
+            SimpleNamespace(score_ns=50),
+            SimpleNamespace(score_ns=0),
+            SimpleNamespace(score_ns=-100),
+        )
+
+        with patch(
+            "bridge_sim.standard_test.calculate_par_result",
+            side_effect=par_results,
+        ):
+            summary = _calculate_report_score_summary(results, trick_tables)
+
+        self.assertIsNotNone(summary)
+        assert summary is not None
+        assert summary.confidence_low is not None
+        assert summary.confidence_high is not None
+        self.assertEqual(summary.deal_count, 3)
+        self.assertAlmostEqual(summary.average_per_deal, 56.6666667)
+        self.assertAlmostEqual(summary.confidence_low, 10.934, places=3)
+        self.assertAlmostEqual(summary.confidence_high, 102.399, places=3)
+
+    def test_report_score_summary_marks_single_deal_interval_unavailable(self) -> None:
+        board = _statistics_board(1)
+        result = BoardAuction(board, AuctionResult((), None))
+        trick_table = {
+            denomination: {seat: 7 for seat in Seat}
+            for denomination in Denomination
+        }
+        with patch(
+            "bridge_sim.standard_test.calculate_par_result",
+            return_value=SimpleNamespace(score_ns=-100),
+        ):
+            summary = _calculate_report_score_summary(
+                (result,),
+                {board.board_number: trick_table},
+            )
+
+        self.assertIsNotNone(summary)
+        assert summary is not None
+        self.assertEqual(summary.average_per_deal, 100)
+        self.assertIsNone(summary.confidence_low)
+        self.assertIsNone(summary.confidence_high)
 
     def test_long_conditional_seed_list_moves_to_boards(self) -> None:
         settings = replace(load_settings(CONDITIONAL_CONFIG), deal_count=64)

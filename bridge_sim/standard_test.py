@@ -11,7 +11,9 @@ import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
+from math import sqrt
 from pathlib import Path
+from statistics import NormalDist, fmean, stdev
 from typing import Sequence
 
 from weasyprint import HTML
@@ -41,6 +43,7 @@ from .model import (
 )
 from .model_assistant import _auction_state
 from .par import calculate_par_result
+from .scoring import calculate_score_ns
 from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
@@ -149,6 +152,14 @@ class _ReportStatistic:
         if self.reference_count == 0:
             return 0.0
         return self.occurrences * 100 / self.reference_count
+
+
+@dataclass(frozen=True)
+class _ReportScoreSummary:
+    average_per_deal: float
+    confidence_low: float | None
+    confidence_high: float | None
+    deal_count: int
 
 
 @dataclass(frozen=True)
@@ -363,6 +374,7 @@ def _run_standard_test(
             results,
             trick_tables=trick_tables,
         )
+        score_summary = _calculate_report_score_summary(results, trick_tables)
         document = _report_html(
             settings,
             north_south,
@@ -372,6 +384,7 @@ def _run_standard_test(
             statistics=statistics,
             trick_tables=trick_tables,
             dealer_seeds=dealer_seeds,
+            score_summary=score_summary,
         )
         _write_report_deals(results, output_path, settings)
         _render_pdf(document, output_path)
@@ -420,6 +433,7 @@ def _run_standard_test(
         results,
         trick_tables=trick_tables,
     )
+    score_summary = _calculate_report_score_summary(results, trick_tables)
     document = _report_html(
         settings,
         north_south,
@@ -428,6 +442,7 @@ def _run_standard_test(
         generated_at,
         statistics=statistics,
         trick_tables=trick_tables,
+        score_summary=score_summary,
     )
     _write_report_deals(results, output_path, settings)
     _render_pdf(document, output_path)
@@ -1056,6 +1071,46 @@ def _calculate_report_trick_tables(
     }
 
 
+def _calculate_report_score_summary(
+    results: Sequence[BoardAuction],
+    trick_tables: _TrickTablesByBoard,
+) -> _ReportScoreSummary | None:
+    score_differences: list[int] = []
+    for result in results:
+        trick_table = trick_tables[result.board.board_number]
+        contract = result.auction.contract
+        score_ns = 0
+        if contract is not None:
+            tricks = trick_table[contract.denomination][contract.declarer]
+            trick_delta = tricks - (contract.level + 6)
+            score_ns = calculate_score_ns(
+                contract,
+                result.board.vulnerability,
+                trick_delta,
+            )
+        par_score_ns = calculate_par_result(
+            trick_table,
+            result.board.dealer,
+            result.board.vulnerability,
+        ).score_ns
+        score_differences.append(score_ns - par_score_ns)
+
+    if not score_differences:
+        return None
+    average = fmean(score_differences)
+    if len(score_differences) < 2:
+        return _ReportScoreSummary(average, None, None, len(score_differences))
+
+    standard_error = stdev(score_differences) / sqrt(len(score_differences))
+    margin = NormalDist().inv_cdf(0.975) * standard_error
+    return _ReportScoreSummary(
+        average,
+        average - margin,
+        average + margin,
+        len(score_differences),
+    )
+
+
 def _report_progress(message: str) -> None:
     print(f"[standard-test] {message}", file=sys.stderr, flush=True)
 
@@ -1292,6 +1347,7 @@ def _report_html(
     *,
     statistics: Sequence[_ReportStatistic],
     trick_tables: _TrickTablesByBoard,
+    score_summary: _ReportScoreSummary | None = None,
     dealer_seeds: Sequence[int] | None = None,
 ) -> str:
     show_board_seeds = (
@@ -1340,6 +1396,23 @@ def _report_html(
         "</tr>"
         for statistic in statistics
     )
+    score_summary_html = ""
+    if score_summary is not None:
+        score_text = (
+            "95% CI unavailable for one deal"
+            if score_summary.confidence_low is None
+            or score_summary.confidence_high is None
+            else (
+                "95% normal-approximation CI: "
+                f"{score_summary.confidence_low:+,.1f} to "
+                f"{score_summary.confidence_high:+,.1f}"
+            )
+        )
+        score_summary_html = (
+            '<p class="score-summary"><strong>Average NS score vs PAR:</strong> '
+            f"{score_summary.average_per_deal:+,.1f} raw points per deal; "
+            f"{score_text}.</p>"
+        )
     condition_details = ""
     seed_label = "Dealer seed"
     if settings.auction_prefix_options:
@@ -1398,6 +1471,7 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .statistics-table thead th {{ background: #edf3f6; }}
 .statistics-table tbody tr {{ break-inside: avoid; page-break-inside: avoid; }}
 .statistics-table .number, .statistics-table .rate {{ text-align: right; white-space: nowrap; }}
+.score-summary {{ margin: 2mm 0 0; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}
@@ -1453,6 +1527,7 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
       </thead>
       <tbody>{statistic_rows}</tbody>
     </table>
+    {score_summary_html}
   </section>
 </header>
 {boards}
