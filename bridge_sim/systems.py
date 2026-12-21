@@ -5664,6 +5664,16 @@ def _jump_to_game_in_gf(
         _is_defending_doubled_contract(context)
         and PassCall.PASS in context.legal_calls
     ):
+        if not major_fits:
+            legal_candidates = [
+                *legal_candidates,
+                *(
+                    call
+                    for suit in _possible_fit_suits(context)
+                    if (call := game_calls_by_suit[suit]) in context.legal_calls
+                    and call not in legal_candidates
+                ),
+            ]
         if not legal_candidates:
             legal_candidates = [
                 call for call in game_calls if call in context.legal_calls
@@ -5705,6 +5715,35 @@ def _jump_to_game_in_gf(
     if legal_candidates:
         return legal_candidates[0]
     return PassCall.PASS if PassCall.PASS in context.legal_calls else None
+
+
+def _possible_fit_suits(context: DecisionContext) -> list[Denomination]:
+    # Unconfirmed suits where partner could still hold the 8th card with at
+    # most 4 cards and we hold 4+: not rejected, not bid by the opponents.
+    opponent_suits = {
+        entry.call.denomination
+        for entry in context.auction
+        if isinstance(entry.call, Bid)
+        and not _same_partnership(entry.seat, context.seat)
+    }
+    suits = []
+    for suit in (
+        Denomination.SPADES,
+        Denomination.HEARTS,
+        Denomination.DIAMONDS,
+        Denomination.CLUBS,
+    ):
+        assessment = context.fit_states[suit]
+        own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
+        needed = 8 - own_length
+        if (
+            assessment.private is PrivateFitState.NOT_YET_KNOWN
+            and suit not in opponent_suits
+            and own_length >= 4
+            and needed <= assessment.partner_length.maximum
+        ):
+            suits.append(suit)
+    return suits
 
 
 def _is_defending_doubled_contract(context: DecisionContext) -> bool:

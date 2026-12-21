@@ -136,6 +136,28 @@ class RespondingAfterJumpOvercallTests(unittest.TestCase):
         self.assertEqual(seen[-1][0], "PASS")
         self.assertGreater(len(seen[-1]), 1)
 
+        over_four_diamonds = (
+            AuctionEntry(Seat.SOUTH, bid("1H")),
+            AuctionEntry(Seat.WEST, bid("4D")),
+            AuctionEntry(Seat.NORTH, DoubleCall.DOUBLE),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+        )
+        seen.clear()
+        context = DecisionContext(
+            hand=HandProfile(
+                17, (5, 6, 1, 1), suit_honors=("AKQJ", "AK", "", ""),
+                suit_intermediates=("", "", "", ""),
+            ),
+            auction=over_four_diamonds,
+            legal_calls=_legal_calls(bid("4D"), Seat.SOUTH, 2, Seat.SOUTH),
+            seat=Seat.SOUTH,
+            dealer=Seat.SOUTH,
+            vulnerability=Vulnerability.ALL,
+            simulation_evaluator=evaluator,
+        )
+        system.choose_call(context)
+        self.assertEqual(seen[-1], ("PASS", "4S"))
+
         game_force = (
             AuctionEntry(Seat.EAST, bid("1H")),
             AuctionEntry(Seat.SOUTH, bid("2S")),
