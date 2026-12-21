@@ -204,6 +204,7 @@ class RuleCondition:
     suit_opening_min_lengths: tuple[tuple[Denomination, int], ...] = ()
     stopper_suit: Denomination | None = None
     has_stopper: bool | None = None
+    stopper_strength: str = "full"
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int, int | None], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
@@ -291,10 +292,20 @@ class RuleCondition:
                     "in this hand profile."
                 )
             suit_index = _SUIT_ORDER.index(self.stopper_suit)
+            intermediates = ""
+            if self.stopper_strength == "half":
+                if context.hand.suit_intermediates is None:
+                    raise ValueError(
+                        "A half-stopper rule requires suit intermediates, "
+                        "which are unavailable in this hand profile."
+                    )
+                intermediates = context.hand.suit_intermediates[suit_index]
             if (
                 _has_stopper(
                     context.hand.suit_honors[suit_index],
                     context.hand.shape[suit_index],
+                    half=self.stopper_strength == "half",
+                    intermediates=intermediates,
                 )
                 is not self.has_stopper
             ):
@@ -533,7 +544,11 @@ class RuleCondition:
                 f"{quality_comparison} hcp({seat_name}, {other_name}))))"
             )
         if self.stopper_suit is not None and self.has_stopper is not None:
-            stopper = _dealer_stopper_expression(seat_name, self.stopper_suit)
+            stopper = _dealer_stopper_expression(
+                seat_name,
+                self.stopper_suit,
+                half=self.stopper_strength == "half",
+            )
             expressions.append(
                 stopper if self.has_stopper else f"!({stopper})"
             )
@@ -2715,6 +2730,7 @@ def _parse_condition(
         "suit_opening_min_lengths",
         "stopper_suit",
         "has_stopper",
+        "stopper_strength",
         "nonjump_new_suit_overcall",
         "suit_overcall_tiers",
         "after_opening_calls",
@@ -2853,6 +2869,14 @@ def _parse_condition(
     if (stopper_suit is None) != (has_stopper is None):
         raise ValueError(
             f"Module rule {index} must define stopper_suit and has_stopper together."
+        )
+    stopper_strength = value.get("stopper_strength", "full")
+    if stopper_strength not in ("full", "half") or (
+        stopper_suit is None and "stopper_strength" in value
+    ):
+        raise ValueError(
+            f"Module rule {index} stopper_strength must be full or half "
+            "and requires stopper_suit."
         )
     nonjump_new_suit_overcall = value.get("nonjump_new_suit_overcall", False)
     if not isinstance(nonjump_new_suit_overcall, bool):
@@ -3020,6 +3044,7 @@ def _parse_condition(
         suit_opening_min_lengths=suit_opening_min_lengths,
         stopper_suit=stopper_suit,
         has_stopper=has_stopper,
+        stopper_strength=stopper_strength,
         nonjump_new_suit_overcall=nonjump_new_suit_overcall,
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,
@@ -5769,7 +5794,22 @@ def _same_partnership(left: Seat, right: Seat) -> bool:
     )
 
 
-def _has_stopper(honors: str, suit_length: int) -> bool:
+def _has_stopper(
+    honors: str,
+    suit_length: int,
+    *,
+    half: bool = False,
+    intermediates: str = "",
+) -> bool:
+    if half:
+        return (
+            "A" in honors
+            or "K" in honors
+            or ("Q" in honors and suit_length >= 2)
+            or ("J" in honors and suit_length >= 3)
+            or ("T" in intermediates and suit_length >= 4)
+            or suit_length >= 5
+        )
     return (
         "A" in honors
         or ("K" in honors and suit_length >= 2)
@@ -5779,9 +5819,28 @@ def _has_stopper(honors: str, suit_length: int) -> bool:
     )
 
 
-def _dealer_stopper_expression(seat_name: str, suit: Denomination) -> str:
+def _dealer_stopper_expression(
+    seat_name: str,
+    suit: Denomination,
+    *,
+    half: bool = False,
+) -> str:
     suit_name = _SUIT_NAMES[suit]
     suit_code = _SUIT_CARD_CODES[suit]
+    if half:
+        return "(" + " || ".join(
+            (
+                f"hascard({seat_name}, A{suit_code})",
+                f"hascard({seat_name}, K{suit_code})",
+                f"(({suit_name}({seat_name}) >= 2) && "
+                f"hascard({seat_name}, Q{suit_code}))",
+                f"(({suit_name}({seat_name}) >= 3) && "
+                f"hascard({seat_name}, J{suit_code}))",
+                f"(({suit_name}({seat_name}) >= 4) && "
+                f"hascard({seat_name}, T{suit_code}))",
+                f"({suit_name}({seat_name}) >= 5)",
+            )
+        ) + ")"
     return "(" + " || ".join(
         (
             f"hascard({seat_name}, A{suit_code})",
