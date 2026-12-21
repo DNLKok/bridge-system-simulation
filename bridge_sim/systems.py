@@ -3870,6 +3870,10 @@ class AuctionStateGenerator:
             rule.after_partner_limited or rule.pass_blast_invite
             or rule.xynt_major_simulation or rule.maas_1m_2nt_continuation
             for module in modules for rule in module.rules
+        ) or any(
+            (signal.min_hcp is not None or signal.max_hcp is not None)
+            and not signal.dealer_constraint_only
+            for module in modules for signal in module.public_signals
         )
         self._advertised_hcp = {seat: (0, 37) for seat in Seat}
         self._strengths = {
