@@ -53,9 +53,10 @@ The auction prefix uses clockwise `SEAT:CALL` entries. Omit it for an
 unconditional standard run. Deal count and decision simulation size default
 from `simulation/standard-test.toml`.
 
-The first page reports North-South's average raw score relative to
-double-dummy par per deal, with a 95% normal-approximation confidence interval.
-Passed-out deals are included, with an actual score of zero.
+The first page reports North-South's average IMPs relative to double-dummy par
+per deal, with a 95% normal-approximation confidence interval. Score differences
+are converted to IMPs per deal; passed-out deals are included with an actual
+score of zero.
 
 The report command writes per-deal auction progress and double-dummy phase
 markers to stderr. Each Dealer process has a five-minute timeout by default;

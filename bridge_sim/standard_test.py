@@ -41,6 +41,7 @@ from .model import (
     RedoubleCall,
     Seat,
 )
+from .imps import calculate_imps
 from .model_assistant import _auction_state
 from .par import calculate_par_result
 from .scoring import calculate_score_ns
@@ -1075,15 +1076,15 @@ def _calculate_report_score_summary(
     results: Sequence[BoardAuction],
     trick_tables: _TrickTablesByBoard,
 ) -> _ReportScoreSummary | None:
-    score_differences: list[int] = []
+    imps_differences: list[int] = []
     for result in results:
         trick_table = trick_tables[result.board.board_number]
         contract = result.auction.contract
-        score_ns = 0
+        actual_score_ns = 0
         if contract is not None:
             tricks = trick_table[contract.denomination][contract.declarer]
             trick_delta = tricks - (contract.level + 6)
-            score_ns = calculate_score_ns(
+            actual_score_ns = calculate_score_ns(
                 contract,
                 result.board.vulnerability,
                 trick_delta,
@@ -1093,21 +1094,23 @@ def _calculate_report_score_summary(
             result.board.dealer,
             result.board.vulnerability,
         ).score_ns
-        score_differences.append(score_ns - par_score_ns)
+        imps_differences.append(
+            calculate_imps(actual_score_ns - par_score_ns)
+        )
 
-    if not score_differences:
+    if not imps_differences:
         return None
-    average = fmean(score_differences)
-    if len(score_differences) < 2:
-        return _ReportScoreSummary(average, None, None, len(score_differences))
+    average = fmean(imps_differences)
+    if len(imps_differences) < 2:
+        return _ReportScoreSummary(average, None, None, len(imps_differences))
 
-    standard_error = stdev(score_differences) / sqrt(len(score_differences))
+    standard_error = stdev(imps_differences) / sqrt(len(imps_differences))
     margin = NormalDist().inv_cdf(0.975) * standard_error
     return _ReportScoreSummary(
         average,
         average - margin,
         average + margin,
-        len(score_differences),
+        len(imps_differences),
     )
 
 
@@ -1364,12 +1367,10 @@ def _report_html(
     system_details = (
         _system_html(
             "North-South",
-            settings.north_south_abbreviation,
             north_south,
         ),
         _system_html(
             "East-West",
-            settings.east_west_abbreviation,
             east_west,
         ),
     )
@@ -1405,12 +1406,12 @@ def _report_html(
             else (
                 "95% normal-approximation CI: "
                 f"{score_summary.confidence_low:+,.1f} to "
-                f"{score_summary.confidence_high:+,.1f}"
+                f"{score_summary.confidence_high:+,.1f} IMPs"
             )
         )
         score_summary_html = (
-            '<p class="score-summary"><strong>Average NS score vs PAR:</strong> '
-            f"{score_summary.average_per_deal:+,.1f} raw points per deal; "
+            '<p class="score-summary"><strong>Average NS IMPs vs PAR:</strong> '
+            f"{score_summary.average_per_deal:+,.1f} IMPs per deal; "
             f"{score_text}.</p>"
         )
     condition_details = ""
@@ -1471,7 +1472,7 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .statistics-table thead th {{ background: #edf3f6; }}
 .statistics-table tbody tr {{ break-inside: avoid; page-break-inside: avoid; }}
 .statistics-table .number, .statistics-table .rate {{ text-align: right; white-space: nowrap; }}
-.score-summary {{ margin: 2mm 0 0; }}
+.score-summary {{ background: #edf5f9; border: 1px solid #a8c0cc; border-left: 4px solid #176b87; border-radius: 1.5mm; color: #123b5d; font-size: 10.5pt; font-weight: bold; margin: 2.5mm 0 0; padding: 2mm 3mm; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}
@@ -1538,12 +1539,10 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 
 def _system_html(
     label: str,
-    abbreviation: str,
     system: CompositeBiddingSystem,
 ) -> str:
     return (
-        f'<p class="setting"><span class="label">{html.escape(label)} '
-        f"({html.escape(abbreviation)}):</span> "
+        f'<p class="setting"><span class="label">{html.escape(label)}:</span> '
         f"{html.escape(system.name)}</p>"
     )
 

@@ -714,7 +714,10 @@ class StandardTestReportTests(unittest.TestCase):
         )
         self.assertIn("Advanced out-of-book logic:</span> Disabled", html)
         self.assertIn("Standard 16-board rotation", html)
-        self.assertIn("North-South (STD)", html)
+        self.assertIn("North-South:</span>", html)
+        self.assertIn("East-West:</span>", html)
+        self.assertNotIn("North-South (STD)", html)
+        self.assertNotIn("East-West (STD)", html)
         self.assertIn("Standard openings, preempts, and overcalls", html)
         self.assertNotIn("Simple overcalls and takeout doubles", html)
         self.assertIn("AKQJ", html)
@@ -741,8 +744,12 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("Outcome statistics", html)
         self.assertIn("Test statistic", html)
         self.assertIn(
-            "Average NS score vs PAR:</strong> +12.5 raw points per deal; "
-            "95% normal-approximation CI: -4.0 to +29.0",
+            "Average NS IMPs vs PAR:</strong> +12.5 IMPs per deal; "
+            "95% normal-approximation CI: -4.0 to +29.0 IMPs",
+            html,
+        )
+        self.assertIn(
+            ".score-summary { background: #edf5f9;",
             html,
         )
         self.assertIn("page-break-after: always", html)
@@ -836,9 +843,9 @@ class StandardTestReportTests(unittest.TestCase):
         assert summary.confidence_low is not None
         assert summary.confidence_high is not None
         self.assertEqual(summary.deal_count, 3)
-        self.assertAlmostEqual(summary.average_per_deal, 56.6666667)
-        self.assertAlmostEqual(summary.confidence_low, 10.934, places=3)
-        self.assertAlmostEqual(summary.confidence_high, 102.399, places=3)
+        self.assertAlmostEqual(summary.average_per_deal, 2.0)
+        self.assertAlmostEqual(summary.confidence_low, 0.868, places=3)
+        self.assertAlmostEqual(summary.confidence_high, 3.132, places=3)
 
     def test_report_score_summary_marks_single_deal_interval_unavailable(self) -> None:
         board = _statistics_board(1)
@@ -858,7 +865,7 @@ class StandardTestReportTests(unittest.TestCase):
 
         self.assertIsNotNone(summary)
         assert summary is not None
-        self.assertEqual(summary.average_per_deal, 100)
+        self.assertEqual(summary.average_per_deal, 3)
         self.assertIsNone(summary.confidence_low)
         self.assertIsNone(summary.confidence_high)
 
