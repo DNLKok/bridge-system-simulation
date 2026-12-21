@@ -713,10 +713,14 @@ def _run_conditional_auctions(
                         for index, reason in sorted(infeasible.items())
                     )
                 )
-            for alternative_index, (
-                expected_prefix,
-                conditions,
-            ) in enumerate(zip(expected_prefixes, condition_groups)):
+            # Start each board at a different alternative so the first
+            # feasible one does not take every board.
+            for offset in range(alternative_count):
+                alternative_index = (
+                    board_number - 1 + offset
+                ) % alternative_count
+                expected_prefix = expected_prefixes[alternative_index]
+                conditions = condition_groups[alternative_index]
                 if alternative_index in infeasible:
                     continue
                 generation_seed = (
