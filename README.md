@@ -574,7 +574,7 @@ The [responding after a major opening and jump overcall module](systems/modules/
 covers single jumps (1H-(2S/3C/3D), 1S-(3C/3D/3H)) and double jumps
 (1H-(3S/4C/4D), 1S-(4C/4D/4H)). Over 1H-(2S): 3S is a splinter, 2NT is a
 10+ HCP raise, 3H is 6-9 and 4H is 0-5 with four trumps. Over other single
-jumps: 3M is 6-10, 4M is 11-13 with three trumps or 0-5 with four, and the cue
+jumps: 3M is 6-9, 4M is 10-13 with three trumps or 0-5 with four, and the cue
 bid is 14+ with three trumps. Over double jumps 4M is 9+ with three trumps or
 0-8 with four. A double shows at most two cards in both the major
 and the opponent's suit; it needs 10+ HCP over 1H-(2S) and 11+ otherwise.
