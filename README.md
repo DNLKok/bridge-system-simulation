@@ -561,6 +561,14 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+In a composed system, after an opponent's 1- or 2-level suit opening, the
+module also makes a preempt from any included preempt module when its marked
+`preemptive_opening` rule selects a legal jump in a new suit. This applies in
+direct second seat and fourth seat after two passes or after partner passes
+and the opponents make a contract response; it takes priority over non-jump
+suit overcalls. The response may be a suit or notrump bid. The standalone
+simple-overcalls system has no preempt source, so this behavior only activates
+when composed with a marked preempt module.
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 not included in existing systems by default; compose it where this treatment

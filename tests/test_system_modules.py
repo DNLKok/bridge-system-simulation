@@ -1147,6 +1147,137 @@ path = "module.toml"
                     expected,
                 )
 
+    def test_systemic_preempts_jump_overcall_in_second_and_fourth_seat(self) -> None:
+        system = load_system(ROOT / "systems/standard-test.toml")
+        hand = _profile_from_suits(("AKJT98", "765", "43", "32"))
+        opening = Bid(1, Denomination.CLUBS)
+
+        self.assertEqual(
+            system.choose_call(_simple_overcall_context(hand, opening)),
+            Bid(2, Denomination.SPADES),
+        )
+
+        rule_of_twenty_hand = _profile_from_suits(
+            ("AKQJ98", "J65", "43", "32")
+        )
+        self.assertEqual(
+            system.choose_call(
+                _simple_overcall_context(rule_of_twenty_hand, opening)
+            ),
+            Bid(1, Denomination.SPADES),
+        )
+
+        fourth_seat_auction = (
+            AuctionEntry(Seat.NORTH, opening),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+        )
+        fourth_seat = context(
+            hand,
+            fourth_seat_auction,
+            _legal_calls(opening, Seat.NORTH, 1, Seat.WEST),
+            Seat.WEST,
+        )
+        self.assertEqual(system.choose_call(fourth_seat), Bid(2, Denomination.SPADES))
+
+        suit_response = Bid(1, Denomination.HEARTS)
+        response_auction = (
+            AuctionEntry(Seat.NORTH, opening),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, suit_response),
+        )
+        response_context = context(
+            hand,
+            response_auction,
+            _legal_calls(suit_response, Seat.SOUTH, 1, Seat.WEST),
+            Seat.WEST,
+        )
+        self.assertEqual(system.choose_call(response_context), Bid(2, Denomination.SPADES))
+        self.assertTrue(
+            system.dealer_call_condition(
+                response_context, Bid(2, Denomination.SPADES),
+            ).selects_call
+        )
+
+        notrump_response = Bid(1, Denomination.NOTRUMP)
+        notrump_auction = (
+            AuctionEntry(Seat.NORTH, opening),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, notrump_response),
+        )
+        seven_card_spade_hand = _profile_from_suits(
+            ("AKJT987", "65", "43", "32")
+        )
+        notrump_context = context(
+            seven_card_spade_hand,
+            notrump_auction,
+            _legal_calls(notrump_response, Seat.SOUTH, 1, Seat.WEST),
+            Seat.WEST,
+        )
+        self.assertEqual(
+            system.choose_call(notrump_context),
+            Bid(3, Denomination.SPADES),
+        )
+        self.assertTrue(
+            system.dealer_call_condition(
+                notrump_context, Bid(3, Denomination.SPADES),
+            ).selects_call
+        )
+
+        generated_condition = system.dealer_call_condition(
+            _simple_overcall_context(hand, opening),
+            Bid(2, Denomination.SPADES),
+        )
+        self.assertTrue(generated_condition.selects_call)
+        self.assertTrue(any("hascard" in expression for expression in generated_condition.expressions))
+
+    def test_systemic_preempt_source_is_module_agnostic(self) -> None:
+        manifest = f"""\
+schema_version = 1
+kind = "system"
+id = "traditional-preempts-with-simple-overcalls"
+version = "1.0.0"
+name = "Traditional preempts with simple overcalls"
+on_no_match = "PASS"
+
+[[modules]]
+id = "traditional-preempts"
+version = "1.1.0"
+path = "{ROOT / 'systems/modules/traditional-preempts.toml'}"
+
+[[modules]]
+id = "simple-overcalls"
+version = "1.1.0"
+path = "{ROOT / 'systems/modules/simple-overcalls.toml'}"
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            system_path = Path(directory) / "system.toml"
+            system_path.write_text(manifest, encoding="utf-8")
+            system = load_system(system_path)
+
+        hand = _profile_from_suits(("AKJT98", "765", "43", "32"))
+        self.assertEqual(
+            system.choose_call(
+                _simple_overcall_context(hand, Bid(1, Denomination.CLUBS))
+            ),
+            Bid(2, Denomination.SPADES),
+        )
+
+    def test_systemic_preempt_must_be_a_jump_in_a_new_suit(self) -> None:
+        system = load_system(ROOT / "systems/standard-test.toml")
+        hand = _profile_from_suits(("AKJT98", "765", "43", "32"))
+        same_suit_opening = Bid(1, Denomination.SPADES)
+        two_level_opening = Bid(2, Denomination.CLUBS)
+
+        self.assertIs(
+            system.choose_call(_simple_overcall_context(hand, same_suit_opening)),
+            PassCall.PASS,
+        )
+        self.assertIs(
+            system.choose_call(_simple_overcall_context(hand, two_level_opening)),
+            PassCall.PASS,
+        )
+
     def test_simple_overcalls_enforce_strength_caps_and_tier_boundaries(self) -> None:
         system = load_system(SIMPLE_OVERCALL_SYSTEM)
         cases = (
@@ -1422,7 +1553,7 @@ path = "special.toml"
 
 [[modules]]
 id = "simple-overcalls"
-version = "1.0.0"
+version = "1.1.0"
 path = "{ROOT / 'systems/modules/simple-overcalls.toml'}"
 """
         with tempfile.TemporaryDirectory() as directory:

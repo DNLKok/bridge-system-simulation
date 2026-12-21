@@ -1,7 +1,7 @@
 schema_version = 1
 kind = "module"
 id = "simple-overcalls"
-version = "1.0.0"
+version = "1.1.0"
 name = "Simple overcalls and takeout doubles"
 
 [[imports]]
@@ -146,6 +146,21 @@ call = "X"
 opponent_opening_calls = ["2C", "2D", "2H", "2S"]
 shapes = ["4333", "4432", "5332"]
 min_hcp = 20
+
+[[rules]]
+id = "systemic-preempt-jump-overcall"
+try_calls = [
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+  "4S", "4H", "4D", "4C",
+  "5S", "5H", "5D", "5C",
+  "6S", "6H", "6D", "6C",
+  "7S", "7H", "7D", "7C",
+]
+systemic_preempt_overcall = true
+
+[rules.when]
+opponent_opening_calls = ["1C", "1D", "1H", "1S", "2C", "2D", "2H", "2S"]
 
 [[rules]]
 id = "nonjump-new-suit-overcall"

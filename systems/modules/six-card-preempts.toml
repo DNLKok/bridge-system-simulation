@@ -1,12 +1,13 @@
 schema_version = 1
 kind = "module"
 id = "six-card-preempts"
-version = "1.0.0"
+version = "1.1.0"
 name = "Six-card preempts"
 
 [[rules]]
 id = "open-2d-six-card"
 call = "2D"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -20,6 +21,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-2h-six-card"
 call = "2H"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -33,6 +35,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-2s-six-card"
 call = "2S"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -46,6 +49,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3c-six-or-seven-card"
 call = "3C"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -59,6 +63,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3d-seven-card"
 call = "3D"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -72,6 +77,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3h-seven-card"
 call = "3H"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -85,6 +91,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3s-seven-card"
 call = "3S"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -98,6 +105,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4c-eight-card"
 call = "4C"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -111,6 +119,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4d-eight-card"
 call = "4D"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -124,6 +133,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4h-eight-plus-card"
 call = "4H"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -136,6 +146,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4s-eight-plus-card"
 call = "4S"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -148,6 +159,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-5c-nine-plus-card"
 call = "5C"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11
@@ -160,6 +172,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-5d-nine-plus-card"
 call = "5D"
+preemptive_opening = true
 
 [rules.when]
 max_hcp = 11

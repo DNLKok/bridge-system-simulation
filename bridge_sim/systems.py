@@ -108,6 +108,8 @@ class DecisionContext:
     one_round_forcing: bool = False
     responder_unpassed_override: bool | None = None
     public_tags: Mapping[Seat, frozenset[str]] = field(default_factory=dict)
+    systemic_preempt_call: Bid | None = None
+    systemic_preempt_call_conditions: tuple[tuple[Bid, str], ...] = ()
 
     def has_tag(self, seat: Seat, tag: str) -> bool:
         return tag in self.public_tags.get(seat, frozenset())
@@ -647,9 +649,16 @@ class BiddingRule:
     xynt_major_simulation: bool = False
     private_only: bool = False
     invitation_rebid_opening_major: bool = False
+    preemptive_opening: bool = False
+    systemic_preempt_overcall: bool = False
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
-        if not self.condition.matches(context):
+        condition_matches = (
+            _systemic_preempt_overcall_condition_matches(context, self.condition)
+            if self.systemic_preempt_overcall
+            else self.condition.matches(context)
+        )
+        if not condition_matches:
             return None
         if self.xynt_major_simulation:
             response = context.auction[-4].call
@@ -826,8 +835,19 @@ class BiddingRule:
         context: DecisionContext,
         observed_call: Call,
     ) -> DealerCallCondition:
-        if not self.condition.matches_public_context(context):
+        public_context_matches = (
+            _systemic_preempt_overcall_public_context_matches(
+                context, self.condition,
+            )
+            if self.systemic_preempt_overcall
+            else self.condition.matches_public_context(context)
+        )
+        if not public_context_matches:
             return DealerCallCondition()
+        if self.systemic_preempt_overcall:
+            return _systemic_preempt_overcall_dealer_condition(
+                context, observed_call, self.preferred_calls,
+            )
         if self.pass_blast_invite:
             if context.pass_blast_invitation:
                 return _pass_blast_response_dealer_condition(context, observed_call)
@@ -974,6 +994,10 @@ class BiddingRule:
         return DealerCallCondition((f"!({expression})",))
 
     def _selected_call(self, context: DecisionContext) -> Call | None:
+        if self.systemic_preempt_overcall:
+            return _systemic_preempt_overcall_call(
+                context, self.preferred_calls,
+            )
         if self.jump_to_game_in_gf:
             return _jump_to_game_in_gf(context, self.rule_id)
         if self.condition.suit_opening_min_lengths:
@@ -1402,6 +1426,12 @@ class CompositeBiddingSystem:
         self,
         context: DecisionContext,
     ) -> Call | OutOfBookDecision:
+        context = replace(
+            context,
+            systemic_preempt_call=_systemic_preemptive_opening_call(
+                context, self.modules,
+            ),
+        )
         if context.one_round_forcing:
             context = replace(context, legal_calls=context.legal_calls - {PassCall.PASS})
         continuation = _uncontested_continuation_context(context, self.modules)
@@ -1446,6 +1476,12 @@ class CompositeBiddingSystem:
         observed_call: Call,
     ) -> DealerCallCondition:
         context = _context_with_public_signals(context, self.modules, self.fallback)
+        context = replace(
+            context,
+            systemic_preempt_call_conditions=(
+                _systemic_preemptive_opening_call_conditions(context, self.modules)
+            ),
+        )
         return _dealer_call_condition(
             self.modules,
             self.fallback,
@@ -2097,6 +2133,8 @@ def _parse_rule(
         "xynt_major_simulation",
         "private_only",
         "invitation_rebid_opening_major",
+        "preemptive_opening",
+        "systemic_preempt_overcall",
         "opposite_hcp_range",
         "simulated_call_map",
         "simulate_partner_declarer",
@@ -2149,6 +2187,15 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} invitation_rebid_opening_major must be a boolean.")
     if invitation_rebid_opening_major and not respond_to_invitation:
         raise ValueError(f"Module rule {index} invitation_rebid_opening_major requires respond_to_invitation.")
+    preemptive_opening = value.get("preemptive_opening", False)
+    systemic_preempt_overcall = value.get("systemic_preempt_overcall", False)
+    if not isinstance(preemptive_opening, bool) or not isinstance(
+        systemic_preempt_overcall, bool
+    ):
+        raise ValueError(
+            f"Module rule {index} preemptive_opening and "
+            "systemic_preempt_overcall must be booleans."
+        )
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
@@ -2280,6 +2327,25 @@ def _parse_rule(
         preferred_calls = tuple(_parse_call(call) for call in raw_calls)
         if len(set(preferred_calls)) != len(preferred_calls):
             raise ValueError(f"Module rule {index} has duplicate try_calls.")
+    if preemptive_opening and (
+        condition.no_contract_bid is not True
+        or len(preferred_calls) != 1
+        or not isinstance(preferred_calls[0], Bid)
+        or condition.dealer_expression(Seat.NORTH) is None
+    ):
+        raise ValueError(
+            f"Module rule {index} preemptive_opening requires a single contract "
+            "call, no_contract_bid = true, and Dealer-expressible conditions."
+        )
+    if systemic_preempt_overcall and (
+        condition.opponent_opening_calls is None
+        or not preferred_calls
+        or any(not isinstance(call, Bid) for call in preferred_calls)
+    ):
+        raise ValueError(
+            f"Module rule {index} systemic_preempt_overcall requires opponent "
+            "opening calls and one or more contract bids."
+        )
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
     if "simulated_call_map" in value:
         raw_map = value["simulated_call_map"]
@@ -2339,6 +2405,8 @@ def _parse_rule(
         xynt_major_simulation,
         private_only,
         invitation_rebid_opening_major,
+        preemptive_opening,
+        systemic_preempt_overcall,
     )
 
 
@@ -3316,6 +3384,230 @@ def _is_nonjump_new_suit_overcall(
         default=None,
     )
     return cheapest_in_suit == call
+
+
+def _systemic_preempt_opening_bid(context: DecisionContext) -> Bid | None:
+    opening_index = next(
+        (
+            index
+            for index, entry in enumerate(context.auction)
+            if entry.call is not PassCall.PASS
+        ),
+        None,
+    )
+    if opening_index is None:
+        return None
+    opening = context.auction[opening_index]
+    if (
+        not isinstance(opening.call, Bid)
+        or opening.call.denomination is Denomination.NOTRUMP
+        or opening.call.level not in (1, 2)
+    ):
+        return None
+
+    calls_after_opening = context.auction[opening_index + 1 :]
+    if len(calls_after_opening) == 0:
+        expected_seat = opening.seat.next
+    elif (
+        len(calls_after_opening) == 2
+        and all(entry.call is PassCall.PASS for entry in calls_after_opening)
+    ):
+        expected_seat = opening.seat.next.next.next
+    elif (
+        len(calls_after_opening) == 2
+        and calls_after_opening[0].seat is opening.seat.next
+        and calls_after_opening[0].call is PassCall.PASS
+        and calls_after_opening[1].seat is opening.seat.next.next
+        and isinstance(calls_after_opening[1].call, Bid)
+    ):
+        expected_seat = opening.seat.next.next.next
+    else:
+        return None
+    return opening.call if context.seat is expected_seat else None
+
+
+def _systemic_preempt_overcall_opening(
+    context: DecisionContext,
+    condition: RuleCondition,
+) -> Bid | None:
+    opening = _systemic_preempt_opening_bid(context)
+    if (
+        opening is None
+        or (
+            condition.opponent_opening_calls is not None
+            and opening not in condition.opponent_opening_calls
+        )
+    ):
+        return None
+    return opening
+
+
+def _systemic_preempt_overcall_condition_matches(
+    context: DecisionContext,
+    condition: RuleCondition,
+) -> bool:
+    if _systemic_preempt_overcall_opening(context, condition) is None:
+        return False
+    return replace(condition, opponent_opening_calls=None).matches(context)
+
+
+def _systemic_preempt_overcall_public_context_matches(
+    context: DecisionContext,
+    condition: RuleCondition,
+) -> bool:
+    if _systemic_preempt_overcall_opening(context, condition) is None:
+        return False
+    return replace(
+        condition, opponent_opening_calls=None,
+    ).matches_public_context(context)
+
+
+def _preempt_opening_context(context: DecisionContext) -> DecisionContext:
+    opening_calls = frozenset(
+        {
+            PassCall.PASS,
+            *(
+                Bid(level, denomination)
+                for level in range(1, 8)
+                for denomination in Denomination
+            ),
+        }
+    )
+    return DecisionContext(
+        hand=context.hand,
+        auction=(),
+        legal_calls=opening_calls,
+        seat=context.seat,
+        dealer=context.dealer,
+        vulnerability=context.vulnerability,
+    )
+
+
+def _systemic_preemptive_opening_call(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+) -> Bid | None:
+    if _systemic_preempt_opening_bid(context) is None:
+        return None
+    opening_context = _preempt_opening_context(context)
+    for module in modules:
+        decision = module.choose(opening_context)
+        if decision is None:
+            continue
+        rule = next(rule for rule in module.rules if rule.rule_id == decision.rule_id)
+        if rule.preemptive_opening and isinstance(decision.call, Bid):
+            return decision.call
+        return None
+    return None
+
+
+def _systemic_preemptive_opening_call_conditions(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+) -> tuple[tuple[Bid, str], ...]:
+    if _systemic_preempt_opening_bid(context) is None:
+        return ()
+    opening_context = _preempt_opening_context(context)
+    conditions: list[tuple[Bid, str]] = []
+    preempt_calls = tuple(
+        dict.fromkeys(
+            rule.preferred_calls[0]
+            for module in modules
+            for rule in module.rules
+            if rule.preemptive_opening
+        )
+    )
+    preempt_calls = tuple(
+        call
+        for call in preempt_calls
+        if isinstance(call, Bid) and _is_jump_new_suit_overcall(context, call)
+    )
+    for call in preempt_calls:
+        opening_condition = _dealer_call_condition(
+            modules,
+            call,
+            opening_context,
+            call,
+            "systemic preempt opening",
+        )
+        if not opening_condition.selects_call:
+            continue
+        if not opening_condition.expressions:
+            raise RuntimeError(
+                f"Preempt opening {call!s} has no Dealer constraint expression."
+            )
+        expression = " && ".join(opening_condition.expressions)
+        conditions.append((call, expression))
+    return tuple(conditions)
+
+
+def _is_jump_new_suit_overcall(
+    context: DecisionContext,
+    call: Bid,
+) -> bool:
+    if (
+        call not in context.legal_calls
+        or call.denomination is Denomination.NOTRUMP
+        or any(
+            isinstance(entry.call, Bid)
+            and entry.call.denomination is call.denomination
+            for entry in context.auction
+        )
+    ):
+        return False
+    cheapest_in_suit = min(
+        (
+            legal_call
+            for legal_call in context.legal_calls
+            if isinstance(legal_call, Bid)
+            and legal_call.denomination is call.denomination
+        ),
+        key=lambda legal_call: legal_call.order,
+        default=None,
+    )
+    return cheapest_in_suit is not None and call.order > cheapest_in_suit.order
+
+
+def _systemic_preempt_overcall_call(
+    context: DecisionContext,
+    preferred_calls: Sequence[Call],
+) -> Bid | None:
+    if _systemic_preempt_opening_bid(context) is None:
+        return None
+    call = context.systemic_preempt_call
+    if (
+        call is None
+        or call not in preferred_calls
+        or not _is_jump_new_suit_overcall(context, call)
+    ):
+        return None
+    return call
+
+
+def _systemic_preempt_overcall_dealer_condition(
+    context: DecisionContext,
+    observed_call: Call,
+    preferred_calls: Sequence[Call],
+) -> DealerCallCondition:
+    if _systemic_preempt_opening_bid(context) is None:
+        return DealerCallCondition()
+    preempt_calls = tuple(
+        (call, expression)
+        for call, expression in context.systemic_preempt_call_conditions
+        if call in preferred_calls and _is_jump_new_suit_overcall(context, call)
+    )
+    if not preempt_calls:
+        return DealerCallCondition()
+    matching = tuple(
+        expression for call, expression in preempt_calls if call == observed_call
+    )
+    if matching:
+        return DealerCallCondition(
+            ("(" + " || ".join(f"({expression})" for expression in matching) + ")",),
+            selects_call=True,
+        )
+    active = " || ".join(f"({expression})" for _, expression in preempt_calls)
+    return DealerCallCondition((f"!({active})",))
 
 
 def _suit_overcall_qualifies(

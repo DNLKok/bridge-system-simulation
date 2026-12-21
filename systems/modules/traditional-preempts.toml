@@ -1,12 +1,13 @@
 schema_version = 1
 kind = "module"
 id = "traditional-preempts"
-version = "1.0.0"
+version = "1.1.0"
 name = "Traditional suit preempts"
 
 [[rules]]
 id = "open-2d"
 call = "2D"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -23,6 +24,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-2h"
 call = "2H"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -39,6 +41,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-2s"
 call = "2S"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -55,6 +58,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3c"
 call = "3C"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -71,6 +75,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3d"
 call = "3D"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -87,6 +92,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3h"
 call = "3H"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -103,6 +109,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-3s"
 call = "3S"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -119,6 +126,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4c"
 call = "4C"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -135,6 +143,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4d"
 call = "4D"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -151,6 +160,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4h"
 call = "4H"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -167,6 +177,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-4s"
 call = "4S"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -183,6 +194,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-5c"
 call = "5C"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
@@ -198,6 +210,7 @@ suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 [[rules]]
 id = "open-5d"
 call = "5D"
+preemptive_opening = true
 
 [rules.when]
 min_hcp = 4
