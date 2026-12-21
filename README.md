@@ -555,14 +555,21 @@ at the five level. It chooses the longest qualifying suit and breaks ties in
 S-H-D-C order. Standard one-level openings retain priority when both modules
 match. The previous [traditional preempts module](systems/modules/traditional-preempts.toml)
 remains available as a standalone legacy system.
+The [responding after a major opening and 1NT overcall module](systems/modules/responding-after-1M-NT-overcall.toml)
+handles responder after partner opens 1H or 1S and RHO overcalls 1NT.
+Jump changes of suit are splinters; 2M/3M/4M are weak raises, 2NT shows
+9+ HCP and 3+ support, doubles show 9+ without support, and two-level new
+suits show 6+ cards with 0-8 HCP. Opener simulates 3M versus 4M after the
+2NT fit bid. It is included in the
+[Dutch Doubleton system](systems/dutch-doubleton.toml).
 The [responding after a major opening and suit overcall module](systems/modules/responding-after-1M-overcall.toml)
 handles responder after partner opens 1H or 1S and RHO makes an immediate
 non-jump overcall in a different suit (1H-(1S/2C/2D) or 1S-(2C/2D/2H)).
 It defines weak and strong major raises, cue-bids, notrump support, takeout
 doubles, and forcing new-suit responses; remaining 11+ HCP hands without
 another defined response bid 3NT. It is included in the
-[Dutch Doubleton system](systems/dutch-doubleton.toml). Jump suit overcalls,
-1NT overcalls, and responses after minor openings are not covered yet.
+[Dutch Doubleton system](systems/dutch-doubleton.toml). Jump suit overcalls
+and responses after minor openings are not covered yet.
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
 opponent system. Its standalone system is in

@@ -1,0 +1,314 @@
+schema_version = 1
+kind = "module"
+id = "responding-after-1M-NT-overcall"
+version = "1.0.0"
+name = "Responding after a major opening and 1NT overcall"
+partner_opening_calls = ["1H", "1S"]
+
+[[rules]]
+id = "heart-splinter-spades"
+call = "3S"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { hearts = { min = 4 }, spades = { max = 1 } } }
+
+[[rules]]
+id = "heart-splinter-diamonds"
+call = "3D"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { hearts = { min = 4 }, diamonds = { max = 1 } } }
+
+[[rules]]
+id = "heart-splinter-clubs"
+call = "3C"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { hearts = { min = 4 }, clubs = { max = 1 } } }
+
+[[rules]]
+id = "spade-splinter-hearts"
+call = "3H"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { spades = { min = 4 }, hearts = { max = 1 } } }
+
+[[rules]]
+id = "spade-splinter-diamonds"
+call = "3D"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { spades = { min = 4 }, diamonds = { max = 1 } } }
+
+[[rules]]
+id = "spade-splinter-clubs"
+call = "3C"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 8, suit_lengths = { spades = { min = 4 }, clubs = { max = 1 } } }
+
+[[rules]]
+id = "weak-five-heart-support"
+call = "4H"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "weak-four-heart-support"
+call = "3H"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { hearts = { min = 4, max = 4 } } }
+
+[[rules]]
+id = "weak-five-spade-support"
+call = "4S"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "weak-four-spade-support"
+call = "3S"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { spades = { min = 4, max = 4 } } }
+
+[[rules]]
+id = "heart-support-two-notrump"
+call = "2NT"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 9, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "spade-support-two-notrump"
+call = "2NT"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 9, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "simple-heart-raise"
+call = "2H"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 5, max_hcp = 8, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "simple-spade-raise"
+call = "2S"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 5, max_hcp = 8, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "heart-double-without-support"
+call = "DOUBLE"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], min_hcp = 9, suit_lengths = { hearts = { max = 2 } } }
+
+[[rules]]
+id = "spade-double-without-support"
+call = "DOUBLE"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], min_hcp = 9, suit_lengths = { spades = { max = 2 } } }
+
+[[rules]]
+id = "heart-response-two-clubs"
+call = "2C"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "heart-response-two-diamonds"
+call = "2D"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "heart-response-two-spades"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { spades = { min = 6 } } }
+
+[[rules]]
+id = "spade-response-two-clubs"
+call = "2C"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "spade-response-two-diamonds"
+call = "2D"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "spade-response-two-hearts"
+call = "2H"
+when = { opening_call = "1S", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "other-heart-hands-pass"
+call = "PASS"
+when = { opening_call = "1H", after_opening_calls = ["1NT"] }
+
+[[rules]]
+id = "other-spade-hands-pass"
+call = "PASS"
+when = { opening_call = "1S", after_opening_calls = ["1NT"] }
+
+[[rules]]
+id = "opener-after-heart-support-two-notrump"
+evaluate_calls = ["3H", "4H"]
+when = { opening_call = "1H", after_opening_calls = ["1NT", "2NT", "PASS"] }
+
+[[rules]]
+id = "opener-after-spade-support-two-notrump"
+evaluate_calls = ["3S", "4S"]
+when = { opening_call = "1S", after_opening_calls = ["1NT", "2NT", "PASS"] }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "2H"
+establishes_fit = "hearts"
+min_hcp = 5
+max_hcp = 8
+suit_lengths = { hearts = { min = 3 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "3H"
+establishes_fit = "hearts"
+max_hcp = 5
+suit_lengths = { hearts = { min = 4 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "4H"
+establishes_fit = "hearts"
+max_hcp = 5
+suit_lengths = { hearts = { min = 5 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "2S"
+establishes_fit = "spades"
+min_hcp = 5
+max_hcp = 8
+suit_lengths = { spades = { min = 3 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "3S"
+establishes_fit = "spades"
+max_hcp = 5
+suit_lengths = { spades = { min = 4 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "4S"
+establishes_fit = "spades"
+max_hcp = 5
+suit_lengths = { spades = { min = 5 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "2NT"
+establishes_fit = "hearts"
+min_hcp = 9
+suit_lengths = { hearts = { min = 3 } }
+establishes_one_round_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "2NT"
+establishes_fit = "spades"
+min_hcp = 9
+suit_lengths = { spades = { min = 3 } }
+establishes_one_round_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "3S"
+establishes_fit = "hearts"
+min_hcp = 8
+suit_lengths = { hearts = { min = 4 }, spades = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "3D"
+establishes_fit = "hearts"
+min_hcp = 8
+suit_lengths = { hearts = { min = 4 }, diamonds = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "3C"
+establishes_fit = "hearts"
+min_hcp = 8
+suit_lengths = { hearts = { min = 4 }, clubs = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "3H"
+establishes_fit = "spades"
+min_hcp = 8
+suit_lengths = { spades = { min = 4 }, hearts = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "3D"
+establishes_fit = "spades"
+min_hcp = 8
+suit_lengths = { spades = { min = 4 }, diamonds = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "3C"
+establishes_fit = "spades"
+min_hcp = 8
+suit_lengths = { spades = { min = 4 }, clubs = { max = 1 } }
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "DOUBLE"
+min_hcp = 9
+suit_lengths = { hearts = { max = 2 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "DOUBLE"
+min_hcp = 9
+suit_lengths = { spades = { max = 2 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "2C"
+max_hcp = 8
+suit_lengths = { clubs = { min = 6 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "2D"
+max_hcp = 8
+suit_lengths = { diamonds = { min = 6 } }
+
+[[public_signals]]
+opening_call = "1H"
+after_opening_calls = ["1NT"]
+call = "2S"
+max_hcp = 8
+suit_lengths = { spades = { min = 6 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "2C"
+max_hcp = 8
+suit_lengths = { clubs = { min = 6 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "2D"
+max_hcp = 8
+suit_lengths = { diamonds = { min = 6 } }
+
+[[public_signals]]
+opening_call = "1S"
+after_opening_calls = ["1NT"]
+call = "2H"
+max_hcp = 8
+suit_lengths = { hearts = { min = 6 } }
