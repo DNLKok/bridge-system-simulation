@@ -558,9 +558,9 @@ cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
-handles natural suit bids after 1X-P-1Y, 1X-P-2Y, and 1X-P-2X. It is not
-included in existing systems by default; compose it where this treatment is
-wanted. It also defines takeout doubles in the configured response auctions;
+handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
+not included in existing systems by default; compose it where this treatment
+is wanted. It also defines takeout doubles in the configured response auctions;
 the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.

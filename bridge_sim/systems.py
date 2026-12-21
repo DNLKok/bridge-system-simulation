@@ -3285,28 +3285,25 @@ def _suit_overcall_qualifies(
     suit_index = _SUIT_ORDER.index(call.denomination)
     suit_length = context.hand.shape[suit_index]
     suit_hcp = context.hand.suit_hcp
-    if suit_hcp is None and any(
-        level == call.level and minimum_suit_hcp is not None
-        for level, _, _, minimum_suit_hcp in condition.suit_overcall_tiers
+    for level, minimum_hcp, minimum_length, minimum_suit_hcp in (
+        condition.suit_overcall_tiers
     ):
-        raise ValueError(
-            "This bidding rule requires per-suit HCP, which is unavailable "
-            "in this hand profile."
-        )
-    return any(
-        call.level == level
-        and context.hand.hcp >= minimum_hcp
-        and suit_length >= minimum_length
-        and (
-            minimum_suit_hcp is None
-            or (
-                suit_hcp is not None
-                and suit_hcp[suit_index] >= minimum_suit_hcp
+        if (
+            call.level != level
+            or context.hand.hcp < minimum_hcp
+            or suit_length < minimum_length
+        ):
+            continue
+        if minimum_suit_hcp is None:
+            return True
+        if suit_hcp is None:
+            raise ValueError(
+                "This bidding rule requires per-suit HCP, which is unavailable "
+                "in this hand profile."
             )
-        )
-        for level, minimum_hcp, minimum_length, minimum_suit_hcp
-        in condition.suit_overcall_tiers
-    )
+        if suit_hcp[suit_index] >= minimum_suit_hcp:
+            return True
+    return False
 
 
 def _suit_overcall_dealer_expression(

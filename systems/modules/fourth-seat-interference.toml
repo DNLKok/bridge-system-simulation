@@ -185,12 +185,88 @@ suit_overcall_tiers = [
 ]
 
 [[rules]]
+id = "over-one-notrump-response-after-clubs"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1NT"]
+min_hcp = 8
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-one-notrump-response-after-diamonds"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1NT"]
+min_hcp = 8
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-one-notrump-response-after-hearts"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1NT"]
+min_hcp = 8
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-one-notrump-response-after-spades"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "1NT"]
+min_hcp = 8
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
 id = "takeout-double-over-raised-clubs-12-plus-spades"
 call = "X"
 
 [rules.when]
 opening_call = "1C"
-after_opening_calls = ["PASS", "2C"]
+after_opening_calls_any = [["PASS", "2C"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { clubs = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -200,7 +276,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1C"
-after_opening_calls = ["PASS", "2C"]
+after_opening_calls_any = [["PASS", "2C"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { clubs = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -210,7 +286,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1C"
-after_opening_calls = ["PASS", "2C"]
+after_opening_calls_any = [["PASS", "2C"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { clubs = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -220,7 +296,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1C"
-after_opening_calls = ["PASS", "2C"]
+after_opening_calls_any = [["PASS", "2C"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { clubs = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -230,7 +306,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1D"
-after_opening_calls = ["PASS", "2D"]
+after_opening_calls_any = [["PASS", "2D"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { diamonds = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -240,7 +316,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1D"
-after_opening_calls = ["PASS", "2D"]
+after_opening_calls_any = [["PASS", "2D"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { diamonds = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -250,7 +326,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1D"
-after_opening_calls = ["PASS", "2D"]
+after_opening_calls_any = [["PASS", "2D"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { diamonds = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -260,7 +336,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1D"
-after_opening_calls = ["PASS", "2D"]
+after_opening_calls_any = [["PASS", "2D"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { diamonds = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -270,7 +346,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1H"
-after_opening_calls = ["PASS", "2H"]
+after_opening_calls_any = [["PASS", "2H"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { hearts = { max = 2 }, spades = { min = 4, max = 4 } }
 
@@ -280,7 +356,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1H"
-after_opening_calls = ["PASS", "2H"]
+after_opening_calls_any = [["PASS", "2H"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { hearts = { max = 1 }, spades = { min = 4, max = 4 } }
 
@@ -290,7 +366,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1S"
-after_opening_calls = ["PASS", "2S"]
+after_opening_calls_any = [["PASS", "2S"], ["PASS", "1NT"]]
 min_hcp = 12
 suit_lengths = { spades = { max = 2 }, hearts = { min = 4, max = 4 } }
 
@@ -300,7 +376,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1S"
-after_opening_calls = ["PASS", "2S"]
+after_opening_calls_any = [["PASS", "2S"], ["PASS", "1NT"]]
 min_hcp = 10
 suit_lengths = { spades = { max = 1 }, hearts = { min = 4, max = 4 } }
 
@@ -310,7 +386,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1C"
-after_opening_calls = ["PASS", "2C"]
+after_opening_calls_any = [["PASS", "2C"], ["PASS", "1NT"]]
 min_hcp = 19
 
 [[rules]]
@@ -319,7 +395,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1D"
-after_opening_calls = ["PASS", "2D"]
+after_opening_calls_any = [["PASS", "2D"], ["PASS", "1NT"]]
 min_hcp = 19
 
 [[rules]]
@@ -328,7 +404,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1H"
-after_opening_calls = ["PASS", "2H"]
+after_opening_calls_any = [["PASS", "2H"], ["PASS", "1NT"]]
 min_hcp = 19
 
 [[rules]]
@@ -337,7 +413,7 @@ call = "X"
 
 [rules.when]
 opening_call = "1S"
-after_opening_calls = ["PASS", "2S"]
+after_opening_calls_any = [["PASS", "2S"], ["PASS", "1NT"]]
 min_hcp = 19
 
 [[rules]]

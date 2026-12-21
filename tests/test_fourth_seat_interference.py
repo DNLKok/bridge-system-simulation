@@ -146,6 +146,25 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(decision.call, _bid("3C"))
 
+    def test_one_notrump_response_uses_two_level_overcall_thresholds(self) -> None:
+        cases = (
+            HandProfile(8, (3, 6, 3, 1), (0, 4, 4, 0)),
+            HandProfile(8, (3, 7, 2, 1), (5, 0, 3, 0)),
+        )
+        for hand in cases:
+            with self.subTest(shape=hand.shape, hcp=hand.hcp):
+                decision = MODULE.choose(
+                    _fourth_seat_context(hand, "1C", "1NT")
+                )
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, _bid("2H"))
+
+        weak_suit = HandProfile(8, (3, 6, 3, 1), (3, 3, 2, 0))
+        self.assertIsNone(
+            MODULE.choose(_fourth_seat_context(weak_suit, "1C", "1NT"))
+        )
+
     def test_one_level_response_uses_long_suit_rule_or_standard_overcall(self) -> None:
         long_weak_hand = HandProfile(5, (3, 6, 3, 1), (0, 5, 0, 0))
         decision = MODULE.choose(
@@ -188,6 +207,33 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         self.assertIsNone(
             MODULE.choose(_fourth_seat_context(too_weak, "1H", "2H"))
         )
+
+    def test_one_notrump_response_uses_regular_takeout_double(self) -> None:
+        cases = (
+            (HandProfile(12, (4, 3, 3, 3)), "1C"),
+            (HandProfile(10, (4, 4, 1, 4), (4, 3, 0, 3)), "1D"),
+            (HandProfile(12, (4, 2, 4, 3)), "1H"),
+            (HandProfile(12, (2, 4, 4, 3)), "1S"),
+            (HandProfile(19, (4, 3, 3, 3)), "1S"),
+        )
+        for hand, opening in cases:
+            with self.subTest(opening=opening, shape=hand.shape, hcp=hand.hcp):
+                decision = MODULE.choose(
+                    _fourth_seat_context(hand, opening, "1NT")
+                )
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        overcall_and_double = HandProfile(
+            12, (4, 3, 6, 0), (4, 3, 4, 1)
+        )
+        decision = MODULE.choose(
+            _fourth_seat_context(overcall_and_double, "1C", "1NT")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.call, _bid("2D"))
 
     def test_one_major_response_takeout_doubles(self) -> None:
         minor_takeout = HandProfile(11, (2, 2, 5, 4), (1, 1, 6, 3))
@@ -252,7 +298,7 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         assert decision is not None
         self.assertIs(decision.call, DoubleCall.DOUBLE)
 
-    def test_already_bid_suits_and_notrump_response_are_excluded(self) -> None:
+    def test_already_bid_suits_and_other_notrump_auctions_are_excluded(self) -> None:
         opponent_suit = HandProfile(5, (3, 3, 6, 1), (0, 0, 5, 0))
         self.assertIsNone(
             MODULE.choose(_fourth_seat_context(opponent_suit, "1C", "1D"))
@@ -260,7 +306,7 @@ class FourthSeatInterferenceTests(unittest.TestCase):
 
         notrump_response = HandProfile(10, (3, 6, 3, 1), (0, 10, 0, 0))
         self.assertIsNone(
-            MODULE.choose(_fourth_seat_context(notrump_response, "1C", "1NT"))
+            MODULE.choose(_fourth_seat_context(notrump_response, "1C", "2NT"))
         )
 
     def test_tier_specific_suit_hcp_is_available_to_dealer_constraints(self) -> None:
