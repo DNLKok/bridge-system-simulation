@@ -2,8 +2,10 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from bridge_sim.model import HandProfile
-from bridge_sim.systems import _has_stopper, load_module, load_system
+from bridge_sim.auction import _legal_calls
+from bridge_sim.deals import Vulnerability
+from bridge_sim.model import AuctionEntry, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.systems import DecisionContext, _has_stopper, load_module, load_system
 from tests.test_responding_after_overcall import bid, response_context
 
 
@@ -100,6 +102,61 @@ class RespondingAfterJumpOvercallTests(unittest.TestCase):
         self.assertIsNone(
             self.module.choose(response_context("1H", "1S", 12, (3, 3, 4, 3)))
         )
+
+    def test_gf_continuation_considers_pass_only_when_defending_doubled_contract(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        seen: list[tuple[str, ...]] = []
+
+        def evaluator(candidates):
+            seen.append(tuple(str(call) for call in candidates))
+            return candidates[0]
+
+        def decide(auction, last_bid, multiplier):
+            context = DecisionContext(
+                hand=HandProfile(
+                    15, (1, 6, 3, 3), suit_honors=("", "AK", "", ""),
+                    suit_intermediates=("", "", "", ""),
+                ),
+                auction=auction,
+                legal_calls=_legal_calls(last_bid, Seat.SOUTH, multiplier, Seat.SOUTH),
+                seat=Seat.SOUTH,
+                dealer=Seat.SOUTH,
+                vulnerability=Vulnerability.NONE,
+                simulation_evaluator=evaluator,
+            )
+            system.choose_call(context)
+
+        doubled = (
+            AuctionEntry(Seat.SOUTH, bid("1H")),
+            AuctionEntry(Seat.WEST, bid("3S")),
+            AuctionEntry(Seat.NORTH, DoubleCall.DOUBLE),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+        )
+        decide(doubled, bid("3S"), 2)
+        self.assertEqual(seen[-1][0], "PASS")
+        self.assertGreater(len(seen[-1]), 1)
+
+        game_force = (
+            AuctionEntry(Seat.EAST, bid("1H")),
+            AuctionEntry(Seat.SOUTH, bid("2S")),
+            AuctionEntry(Seat.WEST, bid("3C")),
+            AuctionEntry(Seat.NORTH, PassCall.PASS),
+        )
+        seen.clear()
+        context = DecisionContext(
+            hand=HandProfile(
+                13, (2, 7, 0, 4), suit_honors=("", "AQ", "", "AK"),
+                suit_intermediates=("", "", "", ""),
+            ),
+            auction=game_force,
+            legal_calls=_legal_calls(bid("3C"), Seat.EAST, 1, Seat.EAST),
+            seat=Seat.EAST,
+            dealer=Seat.EAST,
+            vulnerability=Vulnerability.NORTH_SOUTH,
+            simulation_evaluator=evaluator,
+        )
+        system.choose_call(context)
+        self.assertEqual(seen[-1], ("3NT", "5C"))
 
     def test_half_stopper_accepts_k_qx_jxx_txxx(self) -> None:
         self.assertTrue(_has_stopper("K", 1, half=True))

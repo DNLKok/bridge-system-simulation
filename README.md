@@ -791,7 +791,10 @@ the better-scoring option. Without a confirmed suit fit it bids 3NT. If the
 partnership has already reached game in a known major fit, it simulates passing
 to retain the current contract against any other legal major game. If no other
 major game is legal, it passes; when the current contract is not in a known
-major fit, it corrects to a legal major game when available.
+major fit, it corrects to a legal major game when available. When the
+partnership is defending a doubled or redoubled contract, pass joins the
+candidates and is simulated against the usual game choice; otherwise pass is
+never considered.
 Composite systems can set `game_force_activation_strengths` on a module
 reference to apply this behavior to selected auction strengths only within
 that module; other modules still see the original strength. The standard 2/1 GF

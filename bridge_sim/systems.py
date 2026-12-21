@@ -5660,6 +5660,28 @@ def _jump_to_game_in_gf(
     legal_candidates = [
         call for call in candidates if call in context.legal_calls
     ]
+    if (
+        _is_defending_doubled_contract(context)
+        and PassCall.PASS in context.legal_calls
+    ):
+        if not legal_candidates:
+            legal_candidates = [
+                call for call in game_calls if call in context.legal_calls
+            ][:1]
+        simulation_candidates = [PassCall.PASS, *legal_candidates]
+        if len(simulation_candidates) == 1:
+            return PassCall.PASS
+        if context.simulation_evaluator is None:
+            raise RuntimeError(
+                f"Rule {rule_id!r} requires a simulation evaluator."
+            )
+        call = context.simulation_evaluator(simulation_candidates)
+        if call not in simulation_candidates:
+            raise RuntimeError(
+                f"Simulation for rule {rule_id!r} returned "
+                f"unconfigured call {call!s}."
+            )
+        return call
     if minor_fits and not major_fits and legal_candidates:
         if len(legal_candidates) == 1:
             return legal_candidates[0]
@@ -5683,6 +5705,19 @@ def _jump_to_game_in_gf(
     if legal_candidates:
         return legal_candidates[0]
     return PassCall.PASS if PassCall.PASS in context.legal_calls else None
+
+
+def _is_defending_doubled_contract(context: DecisionContext) -> bool:
+    last = next(
+        (entry for entry in reversed(context.auction) if entry.call is not PassCall.PASS),
+        None,
+    )
+    if last is None:
+        return False
+    same_side = _same_partnership(last.seat, context.seat)
+    return (last.call is DoubleCall.DOUBLE and same_side) or (
+        last.call is RedoubleCall.REDOUBLE and not same_side
+    )
 
 
 def _is_game_bid(call: Bid) -> bool:
