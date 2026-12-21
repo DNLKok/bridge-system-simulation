@@ -557,6 +557,11 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
+handles natural suit bids after 1X-P-1Y, 1X-P-2Y, and 1X-P-2X. It is not
+included in existing systems by default; compose it where this treatment is
+wanted. For multiple qualifying suits it prefers the longest, then majors,
+then the cheapest legal bid.
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
 in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for

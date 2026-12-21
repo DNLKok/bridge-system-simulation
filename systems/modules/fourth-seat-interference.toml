@@ -1,0 +1,313 @@
+schema_version = 1
+kind = "module"
+id = "fourth-seat-interference"
+version = "1.0.0"
+name = "Fourth-seat suit interference"
+
+[[rules]]
+id = "over-two-level-response-after-clubs"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls_any = [
+  ["PASS", "2D"],
+  ["PASS", "2H"],
+  ["PASS", "2S"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+  { level = 3, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 3, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-two-level-response-after-diamonds"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "2C"],
+  ["PASS", "2H"],
+  ["PASS", "2S"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+  { level = 3, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 3, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-two-level-response-after-hearts"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [
+  ["PASS", "2C"],
+  ["PASS", "2D"],
+  ["PASS", "2S"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+  { level = 3, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 3, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-two-level-response-after-spades"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [
+  ["PASS", "2C"],
+  ["PASS", "2D"],
+  ["PASS", "2H"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 2, min_hcp = 8, min_suit_length = 7 },
+  { level = 3, min_hcp = 8, min_suit_length = 6, min_suit_hcp = 4 },
+  { level = 3, min_hcp = 8, min_suit_length = 7 },
+]
+
+[[rules]]
+id = "over-raised-clubs"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+suit_lengths = { clubs = { max = 1 } }
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 10, min_suit_length = 5 },
+  { level = 2, min_hcp = 6, min_suit_length = 6 },
+  { level = 3, min_hcp = 10, min_suit_length = 5 },
+  { level = 3, min_hcp = 6, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-raised-diamonds"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+suit_lengths = { diamonds = { max = 1 } }
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 10, min_suit_length = 5 },
+  { level = 2, min_hcp = 6, min_suit_length = 6 },
+  { level = 3, min_hcp = 10, min_suit_length = 5 },
+  { level = 3, min_hcp = 6, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-raised-hearts"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2H"]
+suit_lengths = { hearts = { max = 1 } }
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 10, min_suit_length = 5 },
+  { level = 2, min_hcp = 6, min_suit_length = 6 },
+  { level = 3, min_hcp = 10, min_suit_length = 5 },
+  { level = 3, min_hcp = 6, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-raised-spades"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2S"]
+suit_lengths = { spades = { max = 1 } }
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 2, min_hcp = 10, min_suit_length = 5 },
+  { level = 2, min_hcp = 6, min_suit_length = 6 },
+  { level = 3, min_hcp = 10, min_suit_length = 5 },
+  { level = 3, min_hcp = 6, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-one-level-response-with-long-suit-after-clubs"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls_any = [
+  ["PASS", "1D"],
+  ["PASS", "1H"],
+  ["PASS", "1S"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+  { level = 2, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+]
+
+[[rules]]
+id = "over-one-level-response-with-long-suit-after-diamonds"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "1H"],
+  ["PASS", "1S"],
+]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+  { level = 2, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+]
+
+[[rules]]
+id = "over-one-level-response-with-long-suit-after-hearts"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+  { level = 2, min_hcp = 0, min_suit_length = 6, min_suit_hcp = 5 },
+]
+
+[[rules]]
+id = "over-one-level-response-standard-after-clubs"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls_any = [
+  ["PASS", "1D"],
+  ["PASS", "1H"],
+  ["PASS", "1S"],
+]
+max_hcp = 17
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 8, min_suit_length = 5 },
+  { level = 2, min_hcp = 12, min_suit_length = 5 },
+  { level = 2, min_hcp = 10, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-one-level-response-standard-after-diamonds"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls_any = [
+  ["PASS", "1H"],
+  ["PASS", "1S"],
+]
+max_hcp = 17
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 8, min_suit_length = 5 },
+  { level = 2, min_hcp = 12, min_suit_length = 5 },
+  { level = 2, min_hcp = 10, min_suit_length = 6 },
+]
+
+[[rules]]
+id = "over-one-level-response-standard-after-hearts"
+try_calls = [
+  "1S", "1H", "1D", "1C",
+  "2S", "2H", "2D", "2C",
+  "3S", "3H", "3D", "3C",
+]
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+max_hcp = 17
+nonjump_new_suit_overcall = true
+suit_tie_order = ["hearts", "spades", "clubs", "diamonds"]
+suit_overcall_tiers = [
+  { level = 1, min_hcp = 8, min_suit_length = 5 },
+  { level = 2, min_hcp = 12, min_suit_length = 5 },
+  { level = 2, min_hcp = 10, min_suit_length = 6 },
+]

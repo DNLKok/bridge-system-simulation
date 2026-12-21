@@ -202,7 +202,7 @@ class RuleCondition:
     stopper_suit: Denomination | None = None
     has_stopper: bool | None = None
     nonjump_new_suit_overcall: bool = False
-    suit_overcall_tiers: tuple[tuple[int, int, int], ...] = ()
+    suit_overcall_tiers: tuple[tuple[int, int, int, int | None], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
     after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
     opening_call: Bid | None = None
@@ -1020,7 +1020,7 @@ class BiddingRule:
             and call in context.legal_calls
             and any(
                 level == call.level
-                for level, _, _ in self.condition.suit_overcall_tiers
+                for level, _, _, _ in self.condition.suit_overcall_tiers
             )
             and _is_nonjump_new_suit_overcall(context, call)
         )
@@ -3176,30 +3176,32 @@ def _parse_suit_opening_min_lengths(
 def _parse_suit_overcall_tiers(
     value: object,
     index: int,
-) -> tuple[tuple[int, int, int], ...]:
+) -> tuple[tuple[int, int, int, int | None], ...]:
     if value is None:
         return ()
     if not isinstance(value, list) or not value:
         raise ValueError(
             f"Module rule {index} suit_overcall_tiers must be a non-empty array."
         )
-    tiers: list[tuple[int, int, int]] = []
+    tiers: list[tuple[int, int, int, int | None]] = []
     for tier in value:
-        if not isinstance(tier, dict) or set(tier) != {
-            "level",
-            "min_hcp",
-            "min_suit_length",
-        }:
+        required_keys = {"level", "min_hcp", "min_suit_length"}
+        if (
+            not isinstance(tier, dict)
+            or not required_keys.issubset(tier)
+            or set(tier) - required_keys - {"min_suit_hcp"}
+        ):
             raise ValueError(
                 f"Module rule {index} suit overcall tiers must define level, "
-                "min_hcp, and min_suit_length."
+                "min_hcp, and min_suit_length, with optional min_suit_hcp."
             )
         level = _parse_integer_condition(tier, "level", 1, 7)
         minimum_hcp = _parse_integer_condition(tier, "min_hcp", 0, 37)
         minimum_length = _parse_integer_condition(tier, "min_suit_length", 0, 13)
+        minimum_suit_hcp = _parse_integer_condition(tier, "min_suit_hcp", 0, 10)
         if level is None or minimum_hcp is None or minimum_length is None:
             raise ValueError(f"Module rule {index} has an incomplete suit overcall tier.")
-        tiers.append((level, minimum_hcp, minimum_length))
+        tiers.append((level, minimum_hcp, minimum_length, minimum_suit_hcp))
     return tuple(tiers)
 
 
@@ -3244,11 +3246,22 @@ def _is_nonjump_new_suit_overcall(
     context: DecisionContext,
     call: Bid,
 ) -> bool:
-    opening = _opponent_opening(context)
+    if not context.auction:
+        return False
+    last_entry = context.auction[-1]
     if (
-        opening is None
-        or call.denomination is Denomination.NOTRUMP
-        or call.denomination is opening.denomination
+        not isinstance(last_entry.call, Bid)
+        or last_entry.seat.next is not context.seat
+        or _same_partnership(last_entry.seat, context.seat)
+    ):
+        return False
+    if (
+        call.denomination is Denomination.NOTRUMP
+        or any(
+            isinstance(entry.call, Bid)
+            and entry.call.denomination is call.denomination
+            for entry in context.auction
+        )
     ):
         return False
     cheapest_in_suit = min(
@@ -3269,12 +3282,30 @@ def _suit_overcall_qualifies(
     call: Bid,
     condition: RuleCondition,
 ) -> bool:
-    suit_length = context.hand.shape[_SUIT_ORDER.index(call.denomination)]
+    suit_index = _SUIT_ORDER.index(call.denomination)
+    suit_length = context.hand.shape[suit_index]
+    suit_hcp = context.hand.suit_hcp
+    if suit_hcp is None and any(
+        level == call.level and minimum_suit_hcp is not None
+        for level, _, _, minimum_suit_hcp in condition.suit_overcall_tiers
+    ):
+        raise ValueError(
+            "This bidding rule requires per-suit HCP, which is unavailable "
+            "in this hand profile."
+        )
     return any(
         call.level == level
         and context.hand.hcp >= minimum_hcp
         and suit_length >= minimum_length
-        for level, minimum_hcp, minimum_length in condition.suit_overcall_tiers
+        and (
+            minimum_suit_hcp is None
+            or (
+                suit_hcp is not None
+                and suit_hcp[suit_index] >= minimum_suit_hcp
+            )
+        )
+        for level, minimum_hcp, minimum_length, minimum_suit_hcp
+        in condition.suit_overcall_tiers
     )
 
 
@@ -3285,12 +3316,21 @@ def _suit_overcall_dealer_expression(
 ) -> str:
     seat_name = _SEAT_NAMES[seat]
     suit_name = _SUIT_NAMES[call.denomination]
-    alternatives = (
-        f"((hcp({seat_name}) >= {minimum_hcp}) && "
-        f"({suit_name}({seat_name}) >= {minimum_length}))"
-        for level, minimum_hcp, minimum_length in condition.suit_overcall_tiers
-        if level == call.level
-    )
+    alternatives: list[str] = []
+    for level, minimum_hcp, minimum_length, minimum_suit_hcp in (
+        condition.suit_overcall_tiers
+    ):
+        if level != call.level:
+            continue
+        expression = (
+            f"(hcp({seat_name}) >= {minimum_hcp}) && "
+            f"({suit_name}({seat_name}) >= {minimum_length})"
+        )
+        if minimum_suit_hcp is not None:
+            expression += (
+                f" && (hcp({seat_name}, {suit_name}) >= {minimum_suit_hcp})"
+            )
+        alternatives.append(f"({expression})")
     return "(" + " || ".join(alternatives) + ")"
 
 
@@ -5015,7 +5055,7 @@ def _rule_suit_length_ranges(
             constrain(observed_call.denomination, minimum=opening_minimum)
         overcall_minimums = [
             minimum_length
-            for level, _, minimum_length in condition.suit_overcall_tiers
+            for level, _, minimum_length, _ in condition.suit_overcall_tiers
             if level == observed_call.level
         ]
         if overcall_minimums:
