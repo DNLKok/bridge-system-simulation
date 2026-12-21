@@ -562,6 +562,14 @@ Jump changes of suit are splinters; 2M/3M/4M are weak raises, 2NT shows
 suits show 6+ cards with 0-8 HCP. Opener simulates 3M versus 4M after the
 2NT fit bid. It is included in the
 [Dutch Doubleton system](systems/dutch-doubleton.toml).
+The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
+handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
+major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
+2 clubs, or 10+ HCP, 4-2 or longer in the majors and at most 4 clubs); 3C (10+
+HCP, 3+ diamonds); 3D (6-9 HCP, 4+ diamonds); 2D (6-9 HCP, exactly 3
+diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
+2NT are forcing for one round; 2D, 3D, 3C and 2NT establish the diamond fit.
+Opener always bids 3D over 2NT; other continuations are not yet defined.
 The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
 handles responder after 1C-(1D). Priority: double (4=4 in the majors, 6+ HCP);
 weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+ HCP); 1NT (6-9 HCP, no 4-card
