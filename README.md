@@ -562,6 +562,19 @@ Jump changes of suit are splinters; 2M/3M/4M are weak raises, 2NT shows
 suits show 6+ cards with 0-8 HCP. Opener simulates 3M versus 4M after the
 2NT fit bid. It is included in the
 [Dutch Doubleton system](systems/dutch-doubleton.toml).
+The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
+handles responder after 1C-(1D). Priority: double (4=4 in the majors, 6+ HCP);
+weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+ HCP); 1NT (6-9 HCP, no 4-card
+major, at most 5 clubs, at least a half diamond stopper); 2D (5+ clubs, 10+
+HCP); 2C (5+ clubs, 6-9 HCP); 2NT (5+ clubs, 0-5 HCP); otherwise pass. The
+double, 1M, 2D and 2NT are forcing for one round; 1NT, 2C and 2M are limited.
+Opener always bids 3C over 2NT and reuses the uncontested 1C-1M first-round
+rebids over 1M; responder's second round is not yet defined. Over the double,
+opener bids the longest 4+ card major (hearts if equal) at the 2-level with up
+to 14 HCP, the 3-level with 15-17 and the 4-level with 18+. Without a major
+opener bids 1NT with a balanced 14 or fewer, 2NT with a balanced 18-19, 2C/3C/3NT
+with 6+ clubs (14 or fewer / 15-17 / 18+), and 1NT with 5+ clubs and 4+
+diamonds and 14 or fewer (15+ passes). Everything else passes.
 The [responding after a minor opening and 1NT overcall module](systems/modules/responding-after-1m-NT-overcall.toml)
 handles responder after partner opens 1C or 1D and RHO overcalls 1NT. In
 priority order: a double shows 9+ HCP and is for penalties; 2H/2S show 6+

@@ -1,0 +1,73 @@
+schema_version = 1
+kind = "module"
+id = "responding-after-1C-1D-overcall"
+version = "1.0.0"
+name = "Responding after a 1C opening and 1D overcall"
+partner_opening_calls = ["1C"]
+
+# Priority: double, weak 2M, 1M, 1NT, 2D, 2C, 2NT, pass.
+# Forcing for one round: double, 1M, 2D, 2NT. Limited: 1NT, 2C, 2M.
+# Opener: 2NT is always answered 3C; the double and 1M first-round rebids follow
+# the uncontested 1C-1M rebids (imports below). Second-round rebids are not yet defined.
+public_signals = [
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "DOUBLE", establishes_one_round_force = true, min_hcp = 6, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 4, max = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "1H", establishes_one_round_force = true, min_hcp = 6, suit_lengths = { hearts = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "1S", establishes_one_round_force = true, min_hcp = 6, suit_lengths = { spades = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "2H", min_hcp = 4, max_hcp = 8, suit_lengths = { hearts = { min = 6 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "2S", min_hcp = 4, max_hcp = 8, suit_lengths = { spades = { min = 6 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "1NT", min_hcp = 6, max_hcp = 9, suit_lengths = { spades = { max = 3 }, hearts = { max = 3 }, clubs = { max = 5 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "2C", establishes_fit = "clubs", min_hcp = 6, max_hcp = 9, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "2D", establishes_fit = "clubs", establishes_one_round_force = true, min_hcp = 10, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "1C", after_opening_calls = ["1D"], call = "2NT", establishes_fit = "clubs", establishes_one_round_force = true, max_hcp = 5, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "2H", establishes_fit = "hearts", suit_lengths = { hearts = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "3H", establishes_fit = "hearts", suit_lengths = { hearts = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "4H", establishes_fit = "hearts", suit_lengths = { hearts = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "2S", establishes_fit = "spades", suit_lengths = { spades = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "3S", establishes_fit = "spades", suit_lengths = { spades = { min = 4 } } },
+  { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], call = "4S", establishes_fit = "spades", suit_lengths = { spades = { min = 4 } } },
+]
+
+rules = [
+  { id = "double-four-four-majors", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 6, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 4, max = 4 } } } },
+  { id = "weak-two-spades", call = "2S", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 4, max_hcp = 8, suit_lengths = { spades = { min = 6 } } } },
+  { id = "weak-two-hearts", call = "2H", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 4, max_hcp = 8, suit_lengths = { hearts = { min = 6 } } } },
+  { id = "one-spade", call = "1S", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 6, suit_lengths = { spades = { min = 4 } } } },
+  { id = "one-heart", call = "1H", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 6, suit_lengths = { hearts = { min = 4 } } } },
+  { id = "one-notrump", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 6, max_hcp = 9, suit_lengths = { spades = { max = 3 }, hearts = { max = 3 }, clubs = { max = 5 } }, stopper_suit = "diamonds", has_stopper = true, stopper_strength = "half" } },
+  { id = "cuebid-two-diamonds", call = "2D", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 10, suit_lengths = { clubs = { min = 5 } } } },
+  { id = "raise-two-clubs", call = "2C", when = { opening_call = "1C", after_opening_calls = ["1D"], min_hcp = 6, max_hcp = 9, suit_lengths = { clubs = { min = 5 } } } },
+  { id = "weak-two-notrump", call = "2NT", when = { opening_call = "1C", after_opening_calls = ["1D"], max_hcp = 5, suit_lengths = { clubs = { min = 5 } } } },
+  { id = "other-hands-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["1D"] } },
+  { id = "x-hearts-minimum", call = "2H", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "spades" }] } },
+  { id = "x-hearts-intermediate", call = "3H", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "spades" }] } },
+  { id = "x-hearts-strong", call = "4H", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "spades" }] } },
+  { id = "x-spades-minimum", call = "2S", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "x-spades-intermediate", call = "3S", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "x-spades-strong", call = "4S", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "x-balanced-minimum", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, shapes = ["4333", "4432", "5332"] } },
+  { id = "x-balanced-very-strong", call = "2NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] } },
+  { id = "x-long-clubs-minimum", call = "2C", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "x-long-clubs-intermediate", call = "3C", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "x-long-clubs-strong", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "x-clubs-diamonds-minimum", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 5 }, diamonds = { min = 4 } } } },
+  { id = "x-other-hands-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"] } },
+  { id = "two-notrump-three-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["1D", "2NT", "PASS"] } },
+]
+
+[strength_ranges]
+weak_notrump = { min_hcp = 12, max_hcp = 14 }
+very_strong_notrump = { min_hcp = 18, max_hcp = 19 }
+
+[[imports]]
+id = "1m-1M"
+version = "1.1.0"
+path = "1m-1M.toml"
+rule_id_prefix = "heart-rebid-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "PASS"], to = ["1D", "1H", "PASS"], partner_opening_calls = ["1C"], include_unscoped = true }
+
+[[imports]]
+id = "1m-1M"
+version = "1.1.0"
+path = "1m-1M.toml"
+rule_id_prefix = "spade-rebid-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "PASS"], to = ["1D", "1S", "PASS"], partner_opening_calls = ["1C"], include_unscoped = true }
