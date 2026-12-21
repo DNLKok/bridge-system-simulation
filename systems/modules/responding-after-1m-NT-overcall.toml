@@ -1,0 +1,32 @@
+schema_version = 1
+kind = "module"
+id = "responding-after-1m-NT-overcall"
+version = "1.0.0"
+name = "Responding after a minor opening and 1NT overcall"
+partner_opening_calls = ["1C", "1D"]
+
+# Priority: penalty double (9+ HCP), weak 2H/2S (6+), raises, other minor (6+), pass.
+# Raises: 2m 6-8 HCP (3+ diamonds, 5+ clubs); weak jump 3m 0-5 HCP (4+ diamonds, 6+ clubs).
+public_signals = [
+  { opening_call = "1C", after_opening_calls = ["1NT"], call = "2C", establishes_fit = "clubs", min_hcp = 6, max_hcp = 8, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "1C", after_opening_calls = ["1NT"], call = "3C", establishes_fit = "clubs", max_hcp = 5, suit_lengths = { clubs = { min = 6 } } },
+  { opening_call = "1D", after_opening_calls = ["1NT"], call = "2D", establishes_fit = "diamonds", min_hcp = 6, max_hcp = 8, suit_lengths = { diamonds = { min = 3 } } },
+  { opening_call = "1D", after_opening_calls = ["1NT"], call = "3D", establishes_fit = "diamonds", max_hcp = 5, suit_lengths = { diamonds = { min = 4 } } },
+]
+
+rules = [
+  { id = "c-penalty-double", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["1NT"], min_hcp = 9 } },
+  { id = "d-penalty-double", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls = ["1NT"], min_hcp = 9 } },
+  { id = "c-weak-two-spades", call = "2S", when = { opening_call = "1C", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { spades = { min = 6 } } } },
+  { id = "c-weak-two-hearts", call = "2H", when = { opening_call = "1C", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { hearts = { min = 6 } } } },
+  { id = "d-weak-two-spades", call = "2S", when = { opening_call = "1D", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { spades = { min = 6 } } } },
+  { id = "d-weak-two-hearts", call = "2H", when = { opening_call = "1D", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { hearts = { min = 6 } } } },
+  { id = "c-weak-jump-raise", call = "3C", when = { opening_call = "1C", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "d-weak-jump-raise", call = "3D", when = { opening_call = "1D", after_opening_calls = ["1NT"], max_hcp = 5, suit_lengths = { diamonds = { min = 4 } } } },
+  { id = "c-simple-raise", call = "2C", when = { opening_call = "1C", after_opening_calls = ["1NT"], min_hcp = 6, max_hcp = 8, suit_lengths = { clubs = { min = 5 } } } },
+  { id = "d-simple-raise", call = "2D", when = { opening_call = "1D", after_opening_calls = ["1NT"], min_hcp = 6, max_hcp = 8, suit_lengths = { diamonds = { min = 3 } } } },
+  { id = "c-new-diamonds", call = "2D", when = { opening_call = "1C", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { diamonds = { min = 6 } } } },
+  { id = "d-new-clubs", call = "2C", when = { opening_call = "1D", after_opening_calls = ["1NT"], max_hcp = 8, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "c-other-hands-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["1NT"] } },
+  { id = "d-other-hands-pass", call = "PASS", when = { opening_call = "1D", after_opening_calls = ["1NT"] } },
+]
