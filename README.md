@@ -576,8 +576,9 @@ covers single jumps (1H-(2S/3C/3D), 1S-(3C/3D/3H)) and double jumps
 10+ HCP raise, 3H is 6-9 and 4H is 0-5 with four trumps. Over other single
 jumps: 3M is 6-9, 4M is 10-13 with three trumps or 0-5 with four, and the cue
 bid is 14+ with three trumps. Over double jumps 4M is 9+ with three trumps or
-0-8 with four. A double shows at most two cards in both the major
-and the opponent's suit; it needs 10+ HCP over 1H-(2S) and 11+ otherwise.
+0-8 with four. A double shows at most two cards in the major and is
+tiered by length in the opponent's suit: 11+ HCP with three, 10+ with two,
+9+ with one or none.
 New suits show 5+ cards and 11+ HCP and are game forcing at the 3-level. The
 lowest 4-level minor new suit shows 6+ cards and 11+ HCP and is game forcing.
 3NT shows 11+ with a half stopper (K, Qx, Jxx, Txxx;
