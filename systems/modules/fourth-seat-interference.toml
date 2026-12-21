@@ -185,6 +185,242 @@ suit_overcall_tiers = [
 ]
 
 [[rules]]
+id = "takeout-double-over-raised-clubs-12-plus-spades"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+min_hcp = 12
+suit_lengths = { clubs = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-clubs-12-plus-hearts"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+min_hcp = 12
+suit_lengths = { clubs = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-clubs-short-clubs-spades"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+min_hcp = 10
+suit_lengths = { clubs = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-clubs-short-clubs-hearts"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+min_hcp = 10
+suit_lengths = { clubs = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-12-plus-spades"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+min_hcp = 12
+suit_lengths = { diamonds = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-12-plus-hearts"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+min_hcp = 12
+suit_lengths = { diamonds = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-short-diamonds-spades"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+min_hcp = 10
+suit_lengths = { diamonds = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-short-diamonds-hearts"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+min_hcp = 10
+suit_lengths = { diamonds = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
+
+[[rules]]
+id = "takeout-double-over-raised-hearts-12-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2H"]
+min_hcp = 12
+suit_lengths = { hearts = { max = 2 }, spades = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-hearts-short-hearts"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2H"]
+min_hcp = 10
+suit_lengths = { hearts = { max = 1 }, spades = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-spades-12-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2S"]
+min_hcp = 12
+suit_lengths = { spades = { max = 2 }, hearts = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-spades-short-spades"
+call = "X"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2S"]
+min_hcp = 10
+suit_lengths = { spades = { max = 1 }, hearts = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-clubs-19-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "2C"]
+min_hcp = 19
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-19-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "2D"]
+min_hcp = 19
+
+[[rules]]
+id = "takeout-double-over-raised-hearts-19-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "2H"]
+min_hcp = 19
+
+[[rules]]
+id = "takeout-double-over-raised-spades-19-plus"
+call = "X"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls = ["PASS", "2S"]
+min_hcp = 19
+
+[[rules]]
+id = "takeout-double-over-raised-minor-response-hearts-short"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H"]
+min_hcp = 11
+suit_lengths = { hearts = { max = 1 }, spades = { min = 4, max = 4 }, diamonds = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-minor-response-hearts-long-minor"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1H"]
+min_hcp = 11
+suit_lengths = { spades = { min = 4, max = 4 }, diamonds = { min = 5, max = 6 } }
+
+[[rules]]
+id = "takeout-double-over-raised-minor-response-spades-short"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { spades = { max = 1 }, hearts = { min = 4, max = 4 }, diamonds = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-minor-response-spades-long-minor"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { hearts = { min = 4, max = 4 }, diamonds = { min = 5, max = 6 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-response-hearts-short"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H"]
+min_hcp = 11
+suit_lengths = { hearts = { max = 1 }, spades = { min = 4, max = 4 }, clubs = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-response-hearts-long-minor"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1H"]
+min_hcp = 11
+suit_lengths = { spades = { min = 4, max = 4 }, clubs = { min = 5, max = 6 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-response-spades-short"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { spades = { max = 1 }, hearts = { min = 4, max = 4 }, clubs = { min = 4, max = 4 } }
+
+[[rules]]
+id = "takeout-double-over-raised-diamonds-response-spades-long-minor"
+call = "X"
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { hearts = { min = 4, max = 4 }, clubs = { min = 5, max = 6 } }
+
+[[rules]]
 id = "over-one-level-response-with-long-suit-after-clubs"
 try_calls = [
   "1S", "1H", "1D", "1C",
@@ -311,3 +547,33 @@ suit_overcall_tiers = [
   { level = 2, min_hcp = 12, min_suit_length = 5 },
   { level = 2, min_hcp = 10, min_suit_length = 6 },
 ]
+
+[[rules]]
+id = "takeout-double-over-heart-response-five-four-minors"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { clubs = { min = 5 }, diamonds = { min = 4 } }
+
+[[rules]]
+id = "takeout-double-over-heart-response-four-five-minors"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { clubs = { min = 4 }, diamonds = { min = 5 } }
+
+[[rules]]
+id = "takeout-double-over-club-response-four-four-majors"
+call = "X"
+
+[rules.when]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D"]
+min_hcp = 11
+suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 4, max = 4 } }

@@ -6,6 +6,7 @@ from bridge_sim import (
     Bid,
     DecisionContext,
     Denomination,
+    DoubleCall,
     HandProfile,
     PassCall,
     Seat,
@@ -161,6 +162,95 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         self.assertIsNotNone(decision)
         assert decision is not None
         self.assertEqual(decision.call, _bid("1S"))
+
+    def test_raise_doubles_mirror_direct_takeout_shapes(self) -> None:
+        cases = (
+            (HandProfile(12, (4, 3, 3, 3)), "1C", "2C"),
+            (HandProfile(10, (4, 4, 4, 1), (4, 3, 3, 0)), "1C", "2C"),
+            (HandProfile(12, (4, 3, 3, 3)), "1D", "2D"),
+            (HandProfile(10, (4, 4, 1, 4), (4, 3, 0, 3)), "1D", "2D"),
+            (HandProfile(12, (4, 2, 4, 3)), "1H", "2H"),
+            (HandProfile(10, (4, 1, 4, 4), (4, 1, 3, 2)), "1H", "2H"),
+            (HandProfile(12, (2, 4, 4, 3)), "1S", "2S"),
+            (HandProfile(10, (1, 4, 4, 4), (0, 4, 3, 3)), "1S", "2S"),
+            (HandProfile(19, (4, 3, 3, 3)), "1S", "2S"),
+        )
+        for hand, opening, response in cases:
+            with self.subTest(opening=opening, shape=hand.shape, hcp=hand.hcp):
+                decision = MODULE.choose(
+                    _fourth_seat_context(hand, opening, response)
+                )
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        too_weak = HandProfile(9, (4, 2, 4, 3))
+        self.assertIsNone(
+            MODULE.choose(_fourth_seat_context(too_weak, "1H", "2H"))
+        )
+
+    def test_one_major_response_takeout_doubles(self) -> None:
+        minor_takeout = HandProfile(11, (2, 2, 5, 4), (1, 1, 6, 3))
+        decision = MODULE.choose(
+            _fourth_seat_context(minor_takeout, "1H", "1S")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        stronger_minor_hand = HandProfile(12, (2, 2, 5, 4), (1, 1, 7, 3))
+        decision = MODULE.choose(
+            _fourth_seat_context(stronger_minor_hand, "1H", "1S")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.call, _bid("2D"))
+
+        four_four_minors = HandProfile(11, (2, 3, 4, 4), (2, 2, 4, 3))
+        self.assertIsNone(
+            MODULE.choose(_fourth_seat_context(four_four_minors, "1H", "1S"))
+        )
+
+        major_takeout = HandProfile(11, (4, 4, 3, 2), (4, 4, 3, 0))
+        decision = MODULE.choose(
+            _fourth_seat_context(major_takeout, "1C", "1D")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+    def test_minor_response_takeout_double_preempts_other_minor_overcall(self) -> None:
+        hand = HandProfile(12, (4, 2, 5, 2), (4, 0, 8, 0))
+        decision = MODULE.choose(_fourth_seat_context(hand, "1C", "1H"))
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        short_response_suit = HandProfile(11, (4, 1, 4, 4), (4, 1, 3, 3))
+        decision = MODULE.choose(
+            _fourth_seat_context(short_response_suit, "1C", "1H")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        one_spade_and_four_hearts = HandProfile(
+            11, (1, 4, 4, 4), (0, 4, 4, 3)
+        )
+        decision = MODULE.choose(
+            _fourth_seat_context(one_spade_and_four_hearts, "1D", "1S")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+        long_clubs = HandProfile(11, (4, 2, 2, 5), (4, 0, 0, 7))
+        decision = MODULE.choose(
+            _fourth_seat_context(long_clubs, "1D", "1H")
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
 
     def test_already_bid_suits_and_notrump_response_are_excluded(self) -> None:
         opponent_suit = HandProfile(5, (3, 3, 6, 1), (0, 0, 5, 0))

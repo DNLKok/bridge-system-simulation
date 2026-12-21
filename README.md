@@ -560,8 +560,10 @@ include the suit-honor details needed to evaluate stopper rules.
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-2Y, and 1X-P-2X. It is not
 included in existing systems by default; compose it where this treatment is
-wanted. For multiple qualifying suits it prefers the longest, then majors,
-then the cheapest legal bid.
+wanted. It also defines takeout doubles in the configured response auctions;
+the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
+multiple qualifying suits it prefers the longest, then majors, then the
+cheapest legal bid.
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
 in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for
