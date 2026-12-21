@@ -568,6 +568,13 @@ After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
 in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for
 the system's strength-dependent continuations.
+
+The [Multi-Landy module](systems/modules/multi-landy.toml) defends against
+opponent 1NT openings. It defines 2C as both majors, 2D as a one-major hand,
+and 2M as a major-minor two-suiter, with distinct fourth-seat actions after
+(1NT)-PASS-PASS. It also includes the specified responder continuations.
+It is a standalone module and is not included in existing system manifests by
+default; compose it into a system where this treatment is wanted.
 The [responding-after-double module](systems/modules/responding-after-double.toml)
 imports separate 1M, 1D, and 1C submodules. After 1M is doubled, responder
 raises to 3M with 0-5 HCP and exactly four-card support, or 4M with five or
