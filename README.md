@@ -538,14 +538,18 @@ After 1S-2NT, 3H is publicly described as a game force with
 more spades, 3D with exactly 13 HCP, and 3H with exactly 12 HCP. These public
 ranges constrain responder simulations; opener's private choice remains based
 on its configured simulation.
-The [traditional preempts module](systems/modules/traditional-preempts.toml)
-demonstrates suit-aware rules and can be loaded as the
-[traditional preempts system](systems/traditional-preempts.toml). It covers
-suit bids from 2D through 5D (excluding notrump and 2C), maps 6/7/8/9+
-cards to the 2/3/4/5 level, and prefers the longest qualifying suit, breaking
-ties using the S-H-D-C order declared in the module TOML. Hand profiles from
-cards include per-suit HCP; a
-profile-only hand without per-suit HCP cannot evaluate a rule that requires it.
+The [six-card preempts module](systems/modules/six-card-preempts.toml) is used by
+the standard-test and Dutch Doubleton systems, and is also available as the
+[standalone six-card preempts system](systems/six-card-preempts.toml). With up
+to 11 HCP and no lower limit, it requires a six-card suit and at least half the
+hand's HCP in that suit, 5+ suit HCP, or one of A/K/Q plus two of J/T/9. Six-card
+diamonds and majors open at the two level; clubs open 3C with six or seven
+cards. Seven-card diamonds and majors open at the three level, eight-card
+minors and eight-plus-card majors at the four level, and nine-plus-card minors
+at the five level. It chooses the longest qualifying suit and breaks ties in
+S-H-D-C order. Standard one-level openings retain priority when both modules
+match. The previous [traditional preempts module](systems/modules/traditional-preempts.toml)
+remains available as a standalone legacy system.
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
 opponent system. Its standalone system is in

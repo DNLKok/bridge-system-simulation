@@ -1,0 +1,170 @@
+schema_version = 1
+kind = "module"
+id = "six-card-preempts"
+version = "1.0.0"
+name = "Six-card preempts"
+
+[[rules]]
+id = "open-2d-six-card"
+call = "2D"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "diamonds"
+min_suit_length = 6
+max_suit_length = 6
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-2h-six-card"
+call = "2H"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "hearts"
+min_suit_length = 6
+max_suit_length = 6
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-2s-six-card"
+call = "2S"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "spades"
+min_suit_length = 6
+max_suit_length = 6
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-3c-six-or-seven-card"
+call = "3C"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "clubs"
+min_suit_length = 6
+max_suit_length = 7
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-3d-seven-card"
+call = "3D"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "diamonds"
+min_suit_length = 7
+max_suit_length = 7
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-3h-seven-card"
+call = "3H"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "hearts"
+min_suit_length = 7
+max_suit_length = 7
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-3s-seven-card"
+call = "3S"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "spades"
+min_suit_length = 7
+max_suit_length = 7
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-4c-eight-card"
+call = "4C"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "clubs"
+min_suit_length = 8
+max_suit_length = 8
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-4d-eight-card"
+call = "4D"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "diamonds"
+min_suit_length = 8
+max_suit_length = 8
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-4h-eight-plus-card"
+call = "4H"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "hearts"
+min_suit_length = 8
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-4s-eight-plus-card"
+call = "4S"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "spades"
+min_suit_length = 8
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-5c-nine-plus-card"
+call = "5C"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "clubs"
+min_suit_length = 9
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
+
+[[rules]]
+id = "open-5d-nine-plus-card"
+call = "5D"
+
+[rules.when]
+max_hcp = 11
+no_contract_bid = true
+suit = "diamonds"
+min_suit_length = 9
+longest_preempt_suit = true
+suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]

@@ -77,12 +77,13 @@ Call: TypeAlias = Bid | PassCall | DoubleCall | RedoubleCall
 
 @dataclass(frozen=True)
 class HandProfile:
-    """Auction-relevant facts without retaining a full hand of cards."""
+    """Auction-relevant facts, optionally including rank detail by suit."""
 
     hcp: int
     shape: tuple[int, int, int, int]
     suit_hcp: tuple[int, int, int, int] | None = None
     suit_honors: tuple[str, str, str, str] | None = None
+    suit_intermediates: tuple[str, str, str, str] | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -141,6 +142,23 @@ class HandProfile:
                     raise ValueError(
                         "Suit honors must agree with the per-suit HCP values."
                     )
+        if self.suit_intermediates is not None:
+            if (
+                not isinstance(self.suit_intermediates, tuple)
+                or len(self.suit_intermediates) != 4
+            ):
+                raise ValueError("Suit intermediates must contain four suit values.")
+            if any(
+                not isinstance(ranks, str)
+                or any(rank not in "T9" for rank in ranks)
+                or len(set(ranks)) != len(ranks)
+                or len(ranks) > self.shape[index]
+                for index, ranks in enumerate(self.suit_intermediates)
+            ):
+                raise ValueError(
+                    "Each suit-intermediate string must contain distinct T or 9 "
+                    "ranks and not exceed the suit length."
+                )
 
     @property
     def canonical_shape(self) -> tuple[int, int, int, int]:

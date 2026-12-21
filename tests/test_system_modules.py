@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ONE_NT_MODULE = ROOT / "systems" / "modules" / "open-1nt-balanced-15-17.toml"
 PASSOUT_SYSTEM = ROOT / "systems" / "passout-cheapest-call.toml"
 PREEMPT_SYSTEM = ROOT / "systems" / "traditional-preempts.toml"
+SIX_CARD_PREEMPT_SYSTEM = ROOT / "systems" / "six-card-preempts.toml"
 SIMPLE_OVERCALL_SYSTEM = ROOT / "systems" / "simple-overcalls.toml"
 STANDARD_OPENINGS_SYSTEM = ROOT / "systems" / "standard-openings.toml"
 
@@ -152,6 +153,55 @@ def _preempt_legal_calls() -> frozenset[Call]:
     ):
         calls.update(Bid(level, denomination) for denomination in denominations)
     return frozenset(calls)
+
+
+def _profile_from_suits(
+    suits: tuple[str, str, str, str],
+) -> HandProfile:
+    points = {"A": 4, "K": 3, "Q": 2, "J": 1}
+    suit_hcp = tuple(
+        sum(points.get(rank, 0) for rank in cards)
+        for cards in suits
+    )
+    shape = tuple(len(cards) for cards in suits)
+    honors = (
+        "".join(rank for rank in "AKQJ" if rank in suits[0]),
+        "".join(rank for rank in "AKQJ" if rank in suits[1]),
+        "".join(rank for rank in "AKQJ" if rank in suits[2]),
+        "".join(rank for rank in "AKQJ" if rank in suits[3]),
+    )
+    intermediates = (
+        "".join(rank for rank in "T9" if rank in suits[0]),
+        "".join(rank for rank in "T9" if rank in suits[1]),
+        "".join(rank for rank in "T9" if rank in suits[2]),
+        "".join(rank for rank in "T9" if rank in suits[3]),
+    )
+    return HandProfile(
+        sum(suit_hcp),
+        shape,
+        suit_hcp,
+        honors,
+        intermediates,
+    )
+
+
+def _long_suit_profile(suit_name: str, length: int) -> HandProfile:
+    suit_order = ("spades", "hearts", "diamonds", "clubs")
+    target_index = suit_order.index(suit_name)
+    other_indices = [index for index in range(4) if index != target_index]
+    remainder = 13 - length
+    shape = [0] * 4
+    shape[target_index] = length
+    for offset, index in enumerate(other_indices):
+        shape[index] = remainder // 3 + (offset < remainder % 3)
+
+    rank_order = "AKJ98765432QT"
+    low_cards = "T98765432"
+    suits = ["" for _ in range(4)]
+    suits[target_index] = rank_order[:length]
+    for index in other_indices:
+        suits[index] = low_cards[:shape[index]]
+    return _profile_from_suits(tuple(suits))
 
 
 def _simple_overcall_context(
@@ -779,6 +829,160 @@ modules = []
                     system.choose_call(context(profile, (), legal_calls, Seat.NORTH)),
                     expected,
                 )
+
+    def test_six_card_preempts_use_each_quality_rule_and_allow_zero_hcp(self) -> None:
+        system = load_system(SIX_CARD_PREEMPT_SYSTEM)
+        legal_calls = _preempt_legal_calls()
+        cases = (
+            (("T98765", "432", "76", "54"), Bid(2, Denomination.SPADES)),
+            (("A98765", "KJ8", "32", "54"), Bid(2, Denomination.SPADES)),
+            (("KQ9876", "KQJ", "32", "54"), Bid(2, Denomination.SPADES)),
+            (("QJT987", "AKJ", "32", "54"), Bid(2, Denomination.SPADES)),
+            (("A98765", "AK8", "32", "54"), PassCall.PASS),
+            (("AKQJ98", "Q98", "76", "54"), PassCall.PASS),
+        )
+        for suits, expected in cases:
+            with self.subTest(suits=suits):
+                self.assertEqual(
+                    system.choose_call(
+                        context(
+                            _profile_from_suits(suits),
+                            (),
+                            legal_calls,
+                            Seat.NORTH,
+                        )
+                    ),
+                    expected,
+                )
+
+    def test_six_card_preempts_map_suit_lengths_and_club_exceptions(self) -> None:
+        system = load_system(SIX_CARD_PREEMPT_SYSTEM)
+        legal_calls = _preempt_legal_calls()
+        cases = (
+            ("spades", 6, Bid(2, Denomination.SPADES)),
+            ("hearts", 7, Bid(3, Denomination.HEARTS)),
+            ("diamonds", 7, Bid(3, Denomination.DIAMONDS)),
+            ("clubs", 6, Bid(3, Denomination.CLUBS)),
+            ("clubs", 7, Bid(3, Denomination.CLUBS)),
+            ("spades", 8, Bid(4, Denomination.SPADES)),
+            ("hearts", 9, Bid(4, Denomination.HEARTS)),
+            ("diamonds", 8, Bid(4, Denomination.DIAMONDS)),
+            ("clubs", 8, Bid(4, Denomination.CLUBS)),
+            ("spades", 9, Bid(4, Denomination.SPADES)),
+            ("diamonds", 9, Bid(5, Denomination.DIAMONDS)),
+            ("clubs", 9, Bid(5, Denomination.CLUBS)),
+        )
+        for suit, length, expected in cases:
+            with self.subTest(suit=suit, length=length):
+                profile = _long_suit_profile(suit, length)
+                self.assertEqual(
+                    system.choose_call(
+                        context(profile, (), legal_calls, Seat.NORTH)
+                    ),
+                    expected,
+                )
+
+    def test_six_card_preempts_choose_longest_then_keep_suit_tie_order(self) -> None:
+        system = load_system(SIX_CARD_PREEMPT_SYSTEM)
+        legal_calls = _preempt_legal_calls()
+        cases = (
+            (
+                ("T98765", "T987654", "", ""),
+                Bid(3, Denomination.HEARTS),
+            ),
+            (
+                ("T98765", "T98765", "2", ""),
+                Bid(2, Denomination.SPADES),
+            ),
+            (
+                ("", "2", "T98765", "T98765"),
+                Bid(2, Denomination.DIAMONDS),
+            ),
+        )
+        for suits, expected in cases:
+            with self.subTest(suits=suits):
+                self.assertEqual(
+                    system.choose_call(
+                        context(
+                            _profile_from_suits(suits),
+                            (),
+                            legal_calls,
+                            Seat.NORTH,
+                        )
+                    ),
+                    expected,
+                )
+
+    def test_six_card_preempts_retain_standard_opening_priority(self) -> None:
+        system = load_system(ROOT / "systems" / "standard-test.toml")
+        legal_calls = frozenset(
+            {
+                PassCall.PASS,
+                *(
+                    Bid(level, denomination)
+                    for level in range(1, 8)
+                    for denomination in Denomination
+                ),
+            }
+        )
+        profile = _profile_from_suits(("KQ9876", "AJT2", "54", "3"))
+        self.assertEqual(
+            system.choose_call(context(profile, (), legal_calls, Seat.NORTH)),
+            Bid(1, Denomination.SPADES),
+        )
+
+    def test_six_card_preempts_dealer_constraints_include_honor_quality(self) -> None:
+        system = load_system(SIX_CARD_PREEMPT_SYSTEM)
+        profile = _profile_from_suits(("QJT987", "AKJ", "32", "54"))
+        decision_context = context(
+            profile,
+            (),
+            _preempt_legal_calls(),
+            Seat.NORTH,
+        )
+        condition = system.dealer_call_condition(
+            decision_context,
+            Bid(2, Denomination.SPADES),
+        )
+        expression = " ".join(condition.expressions)
+        self.assertTrue(condition.selects_call)
+        self.assertIn("hcp(north, spades)", expression)
+        for card in ("AS", "KS", "QS", "JS", "TS", "9S"):
+            with self.subTest(card=card):
+                self.assertIn(f"hascard(north, {card})", expression)
+
+    def test_six_card_preempts_require_suit_hcp_and_rank_metadata(self) -> None:
+        system = load_system(SIX_CARD_PREEMPT_SYSTEM)
+        profile_without_rank_detail = HandProfile(
+            8,
+            (6, 3, 2, 2),
+            (4, 4, 0, 0),
+        )
+        with self.assertRaisesRegex(ValueError, "honor and intermediate ranks"):
+            system.choose_call(
+                context(
+                    profile_without_rank_detail,
+                    (),
+                    _preempt_legal_calls(),
+                    Seat.NORTH,
+                )
+            )
+
+        profile_without_suit_hcp = HandProfile(
+            8,
+            (6, 3, 2, 2),
+            suit_honors=("A", "KJ", "", ""),
+            suit_intermediates=("9", "", "", ""),
+        )
+        with self.assertRaisesRegex(ValueError, "per-suit HCP"):
+            system.choose_call(
+                context(
+                    profile_without_suit_hcp,
+                    (),
+                    _preempt_legal_calls(),
+                    Seat.NORTH,
+                )
+            )
 
     def test_suit_tie_order_is_selected_by_module_toml(self) -> None:
         suit_order = '["clubs", "diamonds", "hearts", "spades"]'

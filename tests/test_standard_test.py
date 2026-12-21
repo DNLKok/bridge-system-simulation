@@ -287,7 +287,7 @@ class StandardTestReportTests(unittest.TestCase):
         system = load_system(ROOT / "systems/standard-test.toml")
         self.assertEqual(
             tuple(module.module_id for module in system.modules),
-            ("standard-openings", "traditional-preempts", "simple-overcalls",
+            ("standard-openings", "six-card-preempts", "simple-overcalls",
              "respond-to-invitational-only", "jump-to-game-in-GF"),
         )
 

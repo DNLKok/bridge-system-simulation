@@ -187,6 +187,7 @@ class RuleCondition:
     max_outside_major_length: int | None = None
     longest_qualifying_suit_min_length: int | None = None
     suit_tie_order: tuple[Denomination, ...] | None = None
+    longest_preempt_suit: bool = False
     suit_lengths: tuple[
         tuple[Denomination, int | None, int | None], ...
     ] = ()
@@ -367,6 +368,16 @@ class RuleCondition:
                         )
                     ):
                         return False
+        if self.longest_preempt_suit:
+            if self.suit is None or self.suit_tie_order is None:
+                raise RuntimeError(
+                    "A longest-preempt-suit condition must define its suit and tie order."
+                )
+            if _longest_preempt_suit(
+                context.hand,
+                self.suit_tie_order,
+            ) is not self.suit:
+                return False
         return True
 
     def matches_public_context(self, context: DecisionContext) -> bool:
@@ -599,6 +610,18 @@ class RuleCondition:
                     expressions.append(
                         "!(" + " && ".join(other_qualifiers) + ")"
                     )
+        if self.longest_preempt_suit:
+            if self.suit is None or self.suit_tie_order is None:
+                raise RuntimeError(
+                    "A longest-preempt-suit condition must define its suit and tie order."
+                )
+            expressions.extend(
+                _longest_preempt_suit_dealer_expressions(
+                    seat_name,
+                    self.suit,
+                    self.suit_tie_order,
+                )
+            )
         if not expressions:
             return None
         return " && ".join(expressions)
@@ -2616,6 +2639,7 @@ def _parse_condition(
         "has_ace_or_king",
         "max_outside_major_length",
         "longest_qualifying_suit_min_length",
+        "longest_preempt_suit",
         "suit_tie_order",
         "suit_lengths",
         "suit_length_comparisons",
@@ -2705,6 +2729,11 @@ def _parse_condition(
         raise ValueError(f"Module rule {index} has_ace_or_king must be a boolean.")
     if has_ace_or_king is not None and suit is None:
         raise ValueError(f"Module rule {index} has_ace_or_king requires a suit.")
+    longest_preempt_suit = value.get("longest_preempt_suit", False)
+    if not isinstance(longest_preempt_suit, bool):
+        raise ValueError(
+            f"Module rule {index} longest_preempt_suit must be a boolean."
+        )
     suit_length_values = {
         "min_suit_length": _parse_integer_condition(value, "min_suit_length", 0, 13),
         "max_suit_length": _parse_integer_condition(value, "max_suit_length", 0, 13),
@@ -2887,9 +2916,20 @@ def _parse_condition(
         and suit_length_values["longest_qualifying_suit_min_length"] is None
         and not suit_overcall_tiers
         and not suit_opening_min_lengths
+        and not longest_preempt_suit
     ):
         raise ValueError(
             "suit_tie_order requires a longest-suit or suit-overcall condition."
+        )
+    if longest_preempt_suit and (
+        suit is None
+        or suit_tie_order is None
+        or suit_length_values["min_suit_length"] is None
+        or suit_length_values["min_suit_length"] < 6
+    ):
+        raise ValueError(
+            f"Module rule {index} longest_preempt_suit requires a suit, "
+            "suit_tie_order, and min_suit_length of at least 6."
         )
     return RuleCondition(
         min_hcp=min_hcp,
@@ -2905,6 +2945,7 @@ def _parse_condition(
         suit=suit,
         has_ace_or_king=has_ace_or_king,
         suit_tie_order=suit_tie_order,
+        longest_preempt_suit=longest_preempt_suit,
         suit_lengths=suit_lengths,
         suit_length_comparisons=suit_length_comparisons,
         suit_quality_tiebreak=suit_quality_tiebreak,
@@ -5671,6 +5712,104 @@ _SUIT_CARD_CODES = {
     Denomination.DIAMONDS: "D",
     Denomination.CLUBS: "C",
 }
+
+
+def _preempt_suit_qualifies(hand: HandProfile, suit: Denomination) -> bool:
+    if hand.suit_hcp is None:
+        raise ValueError(
+            "This bidding rule requires per-suit HCP, which is unavailable "
+            "in this hand profile."
+        )
+    if hand.suit_honors is None or hand.suit_intermediates is None:
+        raise ValueError(
+            "This bidding rule requires per-suit honor and intermediate ranks, "
+            "which are unavailable in this hand profile."
+        )
+    index = _SUIT_ORDER.index(suit)
+    if hand.shape[index] < 6:
+        return False
+    suit_hcp = hand.suit_hcp[index]
+    honors = hand.suit_honors[index]
+    intermediates = hand.suit_intermediates[index]
+    return (
+        suit_hcp >= hand.hcp - suit_hcp
+        or suit_hcp >= 5
+        or (
+            any(rank in honors for rank in "AKQ")
+            and int("J" in honors) + len(intermediates) >= 2
+        )
+    )
+
+
+def _longest_preempt_suit(
+    hand: HandProfile,
+    tie_order: tuple[Denomination, ...],
+) -> Denomination | None:
+    qualifying_suits = [
+        suit for suit in _SUIT_ORDER if _preempt_suit_qualifies(hand, suit)
+    ]
+    if not qualifying_suits:
+        return None
+    return min(
+        qualifying_suits,
+        key=lambda suit: (
+            -hand.shape[_SUIT_ORDER.index(suit)],
+            tie_order.index(suit),
+        ),
+    )
+
+
+def _preempt_suit_qualifies_dealer_expression(
+    seat_name: str,
+    suit: Denomination,
+) -> str:
+    suit_name = _SUIT_NAMES[suit]
+    suit_code = _SUIT_CARD_CODES[suit]
+    suit_hcp = f"hcp({seat_name}, {suit_name})"
+    top_honors = " || ".join(
+        f"hascard({seat_name}, {rank}{suit_code})" for rank in "AKQ"
+    )
+    low_honor_pairs = " || ".join(
+        "("
+        + " && ".join(
+            f"hascard({seat_name}, {rank}{suit_code})"
+            for rank in pair
+        )
+        + ")"
+        for pair in ("JT", "J9", "T9")
+    )
+    return (
+        f"(({suit_name}({seat_name}) >= 6) && "
+        f"(({suit_hcp} >= (hcp({seat_name}) - {suit_hcp})) || "
+        f"({suit_hcp} >= 5) || "
+        f"(({top_honors}) && ({low_honor_pairs}))))"
+    )
+
+
+def _longest_preempt_suit_dealer_expressions(
+    seat_name: str,
+    selected_suit: Denomination,
+    tie_order: tuple[Denomination, ...],
+) -> tuple[str, ...]:
+    selected_length = f"{_SUIT_NAMES[selected_suit]}({seat_name})"
+    expressions = [
+        _preempt_suit_qualifies_dealer_expression(seat_name, selected_suit)
+    ]
+    for other_suit in _SUIT_ORDER:
+        if other_suit is selected_suit:
+            continue
+        other_length = f"{_SUIT_NAMES[other_suit]}({seat_name})"
+        length_comparison = (
+            f"({other_length} >= {selected_length})"
+            if tie_order.index(other_suit) < tie_order.index(selected_suit)
+            else f"({other_length} > {selected_length})"
+        )
+        expressions.append(
+            "!("
+            + _preempt_suit_qualifies_dealer_expression(seat_name, other_suit)
+            + f" && {length_comparison})"
+        )
+    return tuple(expressions)
 
 
 def _parse_shape(value: object) -> tuple[int, int, int, int]:

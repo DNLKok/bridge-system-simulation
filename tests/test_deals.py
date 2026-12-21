@@ -33,7 +33,13 @@ class PBNTests(unittest.TestCase):
         )
         self.assertEqual(
             boards[0].hand_for(Seat.NORTH),
-            HandProfile(5, (3, 4, 6, 0), (2, 0, 3, 0), ("Q", "", "QJ", "")),
+            HandProfile(
+                5,
+                (3, 4, 6, 0),
+                (2, 0, 3, 0),
+                ("Q", "", "QJ", ""),
+                ("", "9", "T9", ""),
+            ),
         )
         self.assertEqual(
             boards[0].hands[Seat.NORTH].suits,
