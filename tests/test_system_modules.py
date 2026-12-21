@@ -896,6 +896,11 @@ path = "module.toml"
         system = load_system(SIMPLE_OVERCALL_SYSTEM)
         cases = (
             (
+                HandProfile(8, (5, 3, 3, 2)),
+                Bid(1, Denomination.CLUBS),
+                Bid(1, Denomination.SPADES),
+            ),
+            (
                 HandProfile(9, (5, 3, 3, 2)),
                 Bid(1, Denomination.CLUBS),
                 Bid(1, Denomination.SPADES),
@@ -941,6 +946,7 @@ path = "module.toml"
     def test_simple_overcalls_enforce_strength_caps_and_tier_boundaries(self) -> None:
         system = load_system(SIMPLE_OVERCALL_SYSTEM)
         cases = (
+            (HandProfile(7, (5, 3, 3, 2)), Bid(1, Denomination.CLUBS)),
             (HandProfile(11, (5, 3, 3, 2)), Bid(2, Denomination.CLUBS)),
             (HandProfile(9, (6, 3, 2, 2)), Bid(2, Denomination.CLUBS)),
             (HandProfile(10, (5, 4, 2, 2)), Bid(2, Denomination.SPADES)),

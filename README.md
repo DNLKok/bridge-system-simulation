@@ -552,7 +552,7 @@ opponent system. Its standalone system is in
 [systems/simple-overcalls.toml](systems/simple-overcalls.toml); in a composed
 system, place specialized opening-response modules before it so they can take
 priority. The module chooses the longest qualifying non-jump suit overcall,
-then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 9+ HCP at the
+then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 1-level, 12+ with five cards or 10+ with six at the 2-level, and 13+ with five
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles

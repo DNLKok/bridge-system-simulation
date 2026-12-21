@@ -161,7 +161,7 @@ max_hcp = 17
 nonjump_new_suit_overcall = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 suit_overcall_tiers = [
-  { level = 1, min_hcp = 9, min_suit_length = 5 },
+  { level = 1, min_hcp = 8, min_suit_length = 5 },
   { level = 2, min_hcp = 12, min_suit_length = 5 },
   { level = 2, min_hcp = 10, min_suit_length = 6 },
   { level = 3, min_hcp = 13, min_suit_length = 5 },
