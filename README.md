@@ -53,6 +53,11 @@ The auction prefix uses clockwise `SEAT:CALL` entries. Omit it for an
 unconditional standard run. Deal count and decision simulation size default
 from `simulation/standard-test.toml`.
 
+The report command writes per-deal auction progress and double-dummy phase
+markers to stderr. Each Dealer process has a five-minute timeout by default;
+override it with `--dealer-timeout SECONDS`, or use `--dealer-timeout 0` to
+disable the deadline.
+
 Every report also saves the exact generated PBN deals beside the PDF using the
 same filename stem. To replay those deals with current bidding rules, pass
 that PBN file with `--replay-deals`; the board count and run seed are read from

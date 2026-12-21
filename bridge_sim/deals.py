@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread, Timer
 from types import MappingProxyType
 from typing import Iterable, Iterator, Mapping
 
@@ -26,6 +27,7 @@ _EXPECTED_DECK = {
 _DEFAULT_DEALER_EXECUTABLE = (
     Path(__file__).resolve().parents[1] / "bin" / "dealer"
 )
+DEFAULT_DEALER_TIMEOUT_SECONDS = 300.0
 
 
 class Vulnerability(str, Enum):
@@ -239,8 +241,20 @@ class DealerProvider:
     def __init__(
         self,
         executable: str | Path = _DEFAULT_DEALER_EXECUTABLE,
+        *,
+        timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
     ) -> None:
+        if timeout is not None and (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout <= 0
+        ):
+            raise ValueError(
+                "Dealer timeout must be a positive finite number or None."
+            )
         self.executable = str(executable)
+        self.timeout = timeout
 
     def generate(
         self,
@@ -248,6 +262,7 @@ class DealerProvider:
         *,
         seed: int | None = None,
     ) -> Iterator[PBNBoard]:
+        """Yield generated boards, terminating Dealer after its timeout."""
         script = Path(script_path)
         if not script.is_file():
             raise FileNotFoundError(f"Dealer script not found: {script}")
@@ -277,6 +292,7 @@ class DealerProvider:
         output_tail: deque[str] = deque(maxlen=20)
         error_tail: deque[str] = deque(maxlen=20)
         board_count = 0
+        timed_out = Event()
 
         def capture_output() -> Iterator[str]:
             for output_line in process.stdout:
@@ -287,15 +303,46 @@ class DealerProvider:
             for error_line in process.stderr:
                 error_tail.append(error_line.rstrip())
 
+        def terminate_after_timeout() -> None:
+            if process.poll() is None:
+                timed_out.set()
+                process.kill()
+
+        timeout_timer = (
+            Timer(self.timeout, terminate_after_timeout)
+            if self.timeout is not None
+            else None
+        )
+        if timeout_timer is not None:
+            timeout_timer.daemon = True
+            timeout_timer.start()
+
         error_reader = Thread(target=capture_errors, daemon=True)
         error_reader.start()
+
+        def timeout_error() -> TimeoutError:
+            return TimeoutError(
+                f"dealer timed out after {self.timeout} seconds "
+                f"while running script {script}."
+            )
+
         try:
-            for board in parse_pbn(capture_output()):
-                board_count += 1
-                yield board
+            try:
+                for board in parse_pbn(capture_output()):
+                    board_count += 1
+                    yield board
+            except ValueError as error:
+                if timed_out.is_set():
+                    raise timeout_error() from error
+                raise
 
             return_code = process.wait()
+            if timeout_timer is not None:
+                timeout_timer.cancel()
+                timeout_timer.join()
             error_reader.join()
+            if timed_out.is_set():
+                raise timeout_error()
             if return_code != 0:
                 diagnostic = (
                     "stderr:\n"
@@ -312,9 +359,13 @@ class DealerProvider:
                     "complete PBN deals, such as 'action printpbn'."
                 )
         finally:
+            if timeout_timer is not None:
+                timeout_timer.cancel()
             if process.poll() is None:
                 process.terminate()
                 process.wait()
+            if timeout_timer is not None:
+                timeout_timer.join()
             error_reader.join()
             process.stdout.close()
             process.stderr.close()

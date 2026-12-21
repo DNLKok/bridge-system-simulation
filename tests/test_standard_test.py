@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from datetime import datetime, timezone
 from io import StringIO
@@ -40,6 +40,7 @@ from bridge_sim.standard_test import (
     _report_html,
     _output_filename,
     _run_standard_test,
+    _run_board_auctions,
     _standard_rotation,
     _validate_auction_prefix,
     _write_report_deals,
@@ -155,6 +156,29 @@ class StandardTestReportTests(unittest.TestCase):
             cached, = _load_report_deals(cached_output.with_suffix(".pbn"))
             self.assertEqual(cached.hands, board.hands)
 
+    def test_board_auction_progress_is_reported_to_stderr(self) -> None:
+        settings = replace(load_settings(CONFIG), deal_count=1)
+        board = _statistics_board(1)
+        system = load_system(ROOT / "systems/always-pass.toml")
+        progress = StringIO()
+
+        with redirect_stderr(progress):
+            results = _run_board_auctions(
+                (board,),
+                settings,
+                system,
+                system,
+            )
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            progress.getvalue().splitlines(),
+            [
+                "[standard-test] Starting auction processing (board count: 1).",
+                "[standard-test] Auction progress: 1/1 deals complete.",
+            ],
+        )
+
     def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
         output = ROOT / "reports" / "cli-test.pdf"
         with patch(
@@ -177,9 +201,15 @@ class StandardTestReportTests(unittest.TestCase):
                     "32",
                     "--decision-simulation-n",
                     "128",
+                    "--dealer-timeout",
+                    "12.5",
                 ]
             )
 
+        self.assertEqual(
+            run_standard_test.call_args.kwargs["dealer_timeout"],
+            12.5,
+        )
         settings = run_standard_test.call_args.args[0]
         self.assertEqual(settings.north_south_system, ROOT / "systems/standard-stayman-jacoby.toml")
         self.assertEqual(settings.east_west_system, ROOT / "systems/always-pass.toml")

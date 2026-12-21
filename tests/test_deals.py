@@ -1,3 +1,4 @@
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -75,6 +76,22 @@ class PBNTests(unittest.TestCase):
                 "produced no PBN boards",
             ):
                 tuple(DealerProvider().generate(script, seed=3))
+
+    def test_dealer_timeout_terminates_process_with_timeout_error(self) -> None:
+        with TemporaryDirectory() as directory:
+            script = Path(directory) / "slow-dealer.py"
+            script.write_text(
+                "import time\n"
+                "time.sleep(10)\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(TimeoutError, "dealer timed out"):
+                tuple(
+                    DealerProvider(sys.executable, timeout=0.1).generate(
+                        script,
+                    )
+                )
 
 
 if __name__ == "__main__":

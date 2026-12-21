@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import html
 import re
+import sys
 import tempfile
 import time
 import tomllib
@@ -17,7 +18,13 @@ from weasyprint import HTML
 
 from .auction import _partnership, run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT, _deduplicate_dealer_shapes
-from .deals import DealerProvider, PBNBoard, Vulnerability, parse_pbn
+from .deals import (
+    DEFAULT_DEALER_TIMEOUT_SECONDS,
+    DealerProvider,
+    PBNBoard,
+    Vulnerability,
+    parse_pbn,
+)
 from .dds import TablesPBN4Solver
 from .model import (
     AuctionEntry,
@@ -299,8 +306,13 @@ def run_standard_test(
     config_path: str | Path = _DEFAULT_CONFIG,
     *,
     output: str | Path | None = None,
+    dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
 ) -> Path:
-    return _run_standard_test(load_settings(config_path), output=output)
+    return _run_standard_test(
+        load_settings(config_path),
+        output=output,
+        dealer_timeout=dealer_timeout,
+    )
 
 
 def _run_standard_test(
@@ -308,6 +320,7 @@ def _run_standard_test(
     *,
     output: str | Path | None = None,
     predealt_boards: Sequence[PBNBoard] | None = None,
+    dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
 ) -> Path:
     generated_at = datetime.now().astimezone()
     north_south = load_system(settings.north_south_system)
@@ -327,6 +340,7 @@ def _run_standard_test(
                 settings,
                 north_south,
                 east_west,
+                dealer_timeout=dealer_timeout,
             )
         else:
             boards = _validate_predealt_boards(
@@ -364,6 +378,9 @@ def _run_standard_test(
         return output_path
 
     if predealt_boards is None:
+        _report_progress(
+            f"Generating unrestricted deals: {settings.deal_count} requested."
+        )
         with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
             dealer_script = Path(directory) / "unrestricted.dealer"
             dealer_script.write_text(
@@ -371,7 +388,10 @@ def _run_standard_test(
                 encoding="utf-8",
             )
             generated_boards = tuple(
-                DealerProvider().generate(dealer_script, seed=settings.seed)
+                DealerProvider(timeout=dealer_timeout).generate(
+                    dealer_script,
+                    seed=settings.seed,
+                )
             )
 
         if len(generated_boards) != settings.deal_count:
@@ -382,6 +402,7 @@ def _run_standard_test(
         if any(board.seed != settings.seed for board in generated_boards):
             raise RuntimeError("Dealer output did not retain the requested seed.")
         boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
+        _report_progress(f"Generated {len(boards)} deals; starting auctions.")
     else:
         boards = _validate_predealt_boards(
             predealt_boards,
@@ -419,21 +440,22 @@ def _run_board_auctions(
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
 ) -> tuple[BoardAuction, ...]:
-    return tuple(
-        BoardAuction(
+    results: list[BoardAuction] = []
+    total = len(boards)
+    _report_progress(f"Starting auction processing (board count: {total}).")
+    for index, board in enumerate(boards, start=1):
+        auction = run_auction(
             board,
-            run_auction(
-                board,
-                north_south,
-                east_west,
-                dealer=board.dealer,
-                vulnerability=board.vulnerability,
-                simulation_n=settings.decision_simulation_n,
-                simulation_seed=settings.seed,
-            ),
+            north_south,
+            east_west,
+            dealer=board.dealer,
+            vulnerability=board.vulnerability,
+            simulation_n=settings.decision_simulation_n,
+            simulation_seed=settings.seed,
         )
-        for board in boards
-    )
+        results.append(BoardAuction(board, auction))
+        _report_progress(f"Auction progress: {index}/{total} deals complete.")
+    return tuple(results)
 
 
 def _validate_predealt_boards(
@@ -579,11 +601,17 @@ def _run_conditional_auctions(
     settings: StandardTestSettings,
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
+    *,
+    dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
 ) -> tuple[tuple[BoardAuction, ...], tuple[int, ...]]:
     if not settings.auction_prefix_options:
         raise ValueError("A conditional test requires an auction prefix.")
 
-    provider = DealerProvider()
+    _report_progress(
+        "Generating auction-conditioned deals: "
+        f"{settings.deal_count} requested."
+    )
+    provider = DealerProvider(timeout=dealer_timeout)
     results: list[BoardAuction] = []
     dealer_seeds: list[int] = []
     seen_deals: set[tuple[tuple[str, ...], ...]] = set()
@@ -693,6 +721,9 @@ def _run_conditional_auctions(
                 seen_deals.add(fingerprint)
                 results.append(BoardAuction(candidate, auction))
                 dealer_seeds.append(generation_seed)
+                _report_progress(
+                    f"Auction progress: {board_number}/{settings.deal_count} deals complete."
+                )
                 accepted = True
                 break
             if accepted:
@@ -1008,9 +1039,13 @@ def _calculate_report_statistics(
 def _calculate_report_trick_tables(
     results: Sequence[BoardAuction],
 ) -> dict[int, dict[Denomination, dict[Seat, int]]]:
+    _report_progress(
+        f"Calculating double-dummy tables for {len(results)} deals."
+    )
     trick_tables = TablesPBN4Solver().solve_trick_tables(
         tuple(result.board for result in results)
     )
+    _report_progress("Double-dummy table calculation complete.")
     return {
         result.board.board_number: trick_table
         for result, trick_table in zip(
@@ -1019,6 +1054,10 @@ def _calculate_report_trick_tables(
             strict=True,
         )
     }
+
+
+def _report_progress(message: str) -> None:
+    print(f"[standard-test] {message}", file=sys.stderr, flush=True)
 
 
 def _build_report_statistics(
@@ -1622,6 +1661,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--seed", type=int, help="reproducible simulation seed")
     parser.add_argument(
+        "--dealer-timeout",
+        type=float,
+        default=DEFAULT_DEALER_TIMEOUT_SECONDS,
+        help=(
+            "maximum seconds for each Dealer process "
+            f"(default: {DEFAULT_DEALER_TIMEOUT_SECONDS:g}; use 0 to disable)"
+        ),
+    )
+    parser.add_argument(
         "--deal-count",
         type=int,
         help="number of boards to generate (inferred from --replay-deals if omitted)",
@@ -1707,6 +1755,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings,
         output=arguments.output,
         predealt_boards=replay_boards,
+        dealer_timeout=(
+            None if arguments.dealer_timeout == 0 else arguments.dealer_timeout
+        ),
     )
     print(
         f"Generated {settings.deal_count} boards with seed {settings.seed}: "
