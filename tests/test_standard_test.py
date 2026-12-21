@@ -51,6 +51,8 @@ from bridge_sim.standard_test import (
     _write_report_deals,
     load_settings,
     main,
+    summarize_auction_prefixes,
+    _parse_auction_prefix,
 )
 from bridge_sim.systems import CompositeBiddingSystem, load_module, load_system
 
@@ -1154,3 +1156,22 @@ class StandardTestReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SummarizeAuctionPrefixesTests(unittest.TestCase):
+    def test_collapses_seats_and_final_calls(self) -> None:
+        seats = ("N", "E", "S", "W")
+        prefixes = [
+            _parse_auction_prefix(
+                [f"{seats[(i + k) % 4]}:{call}" for k, call in enumerate(calls)]
+            )
+            for calls in (("1H", "1S"), ("1H", "2C"))
+            for i in range(4)
+        ]
+        self.assertEqual(
+            summarize_auction_prefixes(prefixes), "1H-(1S|2C) (any seat)"
+        )
+
+    def test_lists_partial_seats(self) -> None:
+        prefixes = [_parse_auction_prefix(["N:1H"]), _parse_auction_prefix(["S:1H"])]
+        self.assertEqual(summarize_auction_prefixes(prefixes), "1H (from N/S)")

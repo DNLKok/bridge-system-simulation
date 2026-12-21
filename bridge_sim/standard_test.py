@@ -537,6 +537,52 @@ def _format_auction_prefix(prefix: Sequence[AuctionEntry]) -> str:
     return " ".join(f"{entry.seat.value}:{entry.call}" for entry in prefix)
 
 
+def summarize_auction_prefixes(
+    prefixes: Sequence[Sequence[AuctionEntry]],
+) -> str:
+    """Losslessly condense prefixes that differ only by seat or final call.
+
+    Prefixes are grouped by their call sequence; sequences that agree on
+    everything but the last call merge into "1H-(1NT|1S)", and a group that
+    occurs from all four seats is labelled "any seat".
+    """
+    if len(prefixes) == 1:
+        return _format_auction_prefix(prefixes[0])
+    seats_by_calls: dict[tuple[str, ...], set[Seat]] = {}
+    for prefix in prefixes:
+        if any(
+            index and entry.seat != prefix[index - 1].seat.next
+            for index, entry in enumerate(prefix)
+        ):
+            return " OR ".join(_format_auction_prefix(p) for p in prefixes)
+        seats_by_calls.setdefault(
+            tuple(str(entry.call) for entry in prefix), set()
+        ).add(prefix[0].seat)
+
+    by_stem: dict[tuple[tuple[str, ...], frozenset[Seat]], list[str]] = {}
+    for calls, seats in seats_by_calls.items():
+        by_stem.setdefault((calls[:-1], frozenset(seats)), []).append(
+            calls[-1]
+        )
+    parts = []
+    for (stem, seats), last_calls in by_stem.items():
+        text = "-".join(stem)
+        if len(last_calls) == 1:
+            text = "-".join((*stem, last_calls[0]))
+        else:
+            options = "|".join(last_calls)
+            text = f"{text}-({options})" if stem else f"({options})"
+        where = (
+            "any seat"
+            if len(seats) == len(Seat)
+            else "from " + "/".join(
+                seat.value for seat in sorted(seats, key=list(Seat).index)
+            )
+        )
+        parts.append(f"{text} ({where})")
+    return "; ".join(parts)
+
+
 def _deal_cache_path(settings: StandardTestSettings) -> Path:
     cache_key = "\n".join(
         (
@@ -1475,9 +1521,8 @@ def _report_html(
             if len(settings.auction_prefix_options) == 1
             else "prefixes"
         )
-        prefix_text = " OR ".join(
-            _format_auction_prefix(prefix)
-            for prefix in settings.auction_prefix_options
+        prefix_text = summarize_auction_prefixes(
+            settings.auction_prefix_options
         )
         subtitle = f"Conditional test for auction {prefix_noun} {prefix_text}"
         condition_details = (

@@ -1024,7 +1024,8 @@ this does not change their public descriptions.
 
 To accept any one of several prefixes, use `auction_any` with an array of call
 arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata
-lists the alternatives with `OR`.
+summarizes the alternatives automatically: prefixes that differ only by seat or
+final call are merged, e.g. `1H-(1NT|1S|2C|2D) (any seat)`.
 When the quick Dealer search finds no deal, the runner checks whether the calls
 can hold together (each seat's possible HCP and suit lengths must be able to add
 up to 40 HCP and 13 cards per suit). Impossible alternatives, such as a dealer who
