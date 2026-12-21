@@ -15,7 +15,7 @@ from bridge_sim.model import (
     RedoubleCall,
     Seat,
 )
-from bridge_sim.auction_assistant import DEFAULT_GENERATE_LIMIT
+from bridge_sim.feasibility import QUICK_GENERATE_LIMIT
 from bridge_sim.model_assistant import (
     DEFAULT_N,
     InsufficientDealsGeneratedError,
@@ -129,7 +129,7 @@ class ModelAssistantTests(unittest.TestCase):
 
         self.assertIn(f"produce {DEFAULT_N}", provider.script or "")
         self.assertIn(
-            f"generate {DEFAULT_GENERATE_LIMIT}",
+            f"generate {QUICK_GENERATE_LIMIT}",
             provider.script or "",
         )
         self.assertEqual(provider.seed, 20261127)

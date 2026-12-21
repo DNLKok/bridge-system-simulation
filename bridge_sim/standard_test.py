@@ -20,9 +20,15 @@ from weasyprint import HTML
 
 from .auction import _partnership, run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT, _deduplicate_dealer_shapes
+from .feasibility import (
+    QUICK_GENERATE_LIMIT,
+    InfeasibleConstraintsError,
+    verify_constraints_feasible,
+)
 from .deals import (
     DEFAULT_DEALER_TIMEOUT_SECONDS,
     DealerProvider,
+    NoDealsGeneratedError,
     PBNBoard,
     Vulnerability,
     parse_pbn,
@@ -633,9 +639,10 @@ def _run_conditional_auctions(
     seen_deals: set[tuple[tuple[str, ...], ...]] = set()
     for board_number in range(1, settings.deal_count + 1):
         dealer, vulnerability = _standard_rotation(board_number)
+        configured_prefixes = settings.auction_prefix_options
         expected_prefixes = tuple(
             _conditional_prefix_for_dealer(prefix, dealer)
-            for prefix in settings.auction_prefix_options
+            for prefix in configured_prefixes
         )
         condition_groups = tuple(
             _conditional_dealer_conditions(
@@ -649,11 +656,23 @@ def _run_conditional_auctions(
         )
         accepted = False
         alternative_count = len(expected_prefixes)
+        infeasible: dict[int, str] = {}
         for attempt in range(_CONDITIONAL_MAX_ATTEMPTS):
+            if len(infeasible) == alternative_count:
+                raise RuntimeError(
+                    f"No configured auction prefix can be generated for board "
+                    f"{board_number} with dealer {dealer.value}:\n"
+                    + "\n".join(
+                        f"  {_format_prefix(expected_prefixes[index])}: {reason}"
+                        for index, reason in sorted(infeasible.items())
+                    )
+                )
             for alternative_index, (
                 expected_prefix,
                 conditions,
             ) in enumerate(zip(expected_prefixes, condition_groups)):
+                if alternative_index in infeasible:
+                    continue
                 generation_seed = (
                     settings.seed
                     + (board_number - 1)
@@ -662,19 +681,17 @@ def _run_conditional_auctions(
                     + attempt * alternative_count
                     + alternative_index
                 )
-                script = _conditional_dealer_script(
-                    dealer,
-                    vulnerability,
-                    conditions,
-                )
-                with tempfile.TemporaryDirectory(
-                    prefix="bridge-conditional-test-"
-                ) as directory:
-                    dealer_script = Path(directory) / "condition.dealer"
-                    dealer_script.write_text(script, encoding="utf-8")
-                    generated = tuple(
-                        provider.generate(dealer_script, seed=generation_seed)
+                try:
+                    generated = _generate_conditional_deals(
+                        provider,
+                        dealer,
+                        vulnerability,
+                        conditions,
+                        generation_seed,
                     )
+                except InfeasibleConstraintsError as error:
+                    infeasible[alternative_index] = str(error)
+                    continue
                 if not generated:
                     raise RuntimeError(
                         f"Dealer produced no deals for board {board_number}."
@@ -777,6 +794,40 @@ def _conditional_prefix_for_dealer(
     return tuple(prefix)
 
 
+def _generate_conditional_deals(
+    provider: DealerProvider,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    conditions: Sequence[str],
+    seed: int,
+) -> tuple[PBNBoard, ...]:
+    def run(attempts: int) -> tuple[PBNBoard, ...]:
+        script = _conditional_dealer_script(
+            dealer, vulnerability, conditions, generate=attempts,
+        )
+        with tempfile.TemporaryDirectory(
+            prefix="bridge-conditional-test-"
+        ) as directory:
+            dealer_script = Path(directory) / "condition.dealer"
+            dealer_script.write_text(script, encoding="utf-8")
+            return tuple(provider.generate(dealer_script, seed=seed))
+
+    try:
+        generated = run(QUICK_GENERATE_LIMIT)
+    except NoDealsGeneratedError:
+        generated = ()
+    if generated or not conditions:
+        return generated
+    # A fruitless quick search may mean the calls contradict each other; check
+    # before spending the full attempt limit on an impossible request.
+    verify_constraints_feasible(conditions, executable=provider.executable)
+    return run(DEFAULT_GENERATE_LIMIT)
+
+
+def _format_prefix(prefix: Sequence[AuctionEntry]) -> str:
+    return " ".join(f"{entry.seat.value}:{entry.call!s}" for entry in prefix)
+
+
 def _conditional_dealer_conditions(
     prefix: Sequence[AuctionEntry],
     dealer: Seat,
@@ -857,6 +908,7 @@ def _conditional_dealer_script(
     dealer: Seat,
     vulnerability: Vulnerability,
     conditions: Sequence[str],
+    generate: int = DEFAULT_GENERATE_LIMIT,
 ) -> str:
     vulnerability_name = {
         Vulnerability.NONE: "none",
@@ -865,7 +917,7 @@ def _conditional_dealer_script(
         Vulnerability.ALL: "all",
     }[vulnerability]
     lines = [
-        f"generate {DEFAULT_GENERATE_LIMIT}",
+        f"generate {generate}",
         "produce 1",
         f"dealer {dealer.name.lower()}",
         f"vulnerable {vulnerability_name}",

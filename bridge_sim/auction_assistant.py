@@ -76,33 +76,16 @@ def generate_dealer_script(
         raise ValueError(
             "unconstrained_entries must contain valid auction entry indices."
         )
-    _validate_opposite_hcp_range(opposite_hcp_range)
-
-    partner_policy = _load_policy(partner_system)
-    opponent_policy = _load_policy(opponent_system)
-    constraints = _auction_conditions(
-        perspective,
-        auction,
-        dealer,
-        partner_policy,
-        opponent_policy,
-        vulnerability,
-        frozenset(unconstrained_entries),
+    constraints = build_dealer_constraints(
+        perspective=perspective,
+        auction=auction,
+        partner_system=partner_system,
+        opponent_system=opponent_system,
+        dealer=dealer,
+        vulnerability=vulnerability,
+        unconstrained_entries=unconstrained_entries,
+        opposite_hcp_range=opposite_hcp_range,
     )
-    if opposite_hcp_range is not None:
-        minimum_hcp, maximum_hcp = opposite_hcp_range
-        opposite_seat = perspective.next.next
-        constraints.append(
-            (
-                f"opposite hand has {minimum_hcp}-{maximum_hcp} HCP",
-                " && ".join(
-                    (
-                        f"(hcp({_SEAT_NAMES[opposite_seat]}) >= {minimum_hcp})",
-                        f"(hcp({_SEAT_NAMES[opposite_seat]}) <= {maximum_hcp})",
-                    )
-                ),
-            )
-        )
 
     predeal_cards = ", ".join(
         f"{suit}{cards}"
@@ -139,6 +122,45 @@ def generate_dealer_script(
         )
     lines.extend(("", "action printpbn", ""))
     return "\n".join(lines)
+
+
+def build_dealer_constraints(
+    *,
+    perspective: Seat,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | BiddingSystem,
+    opponent_system: str | Path | BiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    unconstrained_entries: Sequence[int] = (),
+    opposite_hcp_range: tuple[int, int] | None = None,
+) -> list[tuple[str, str]]:
+    """Return a (label, Dealer condition) pair for every constrained call."""
+    _validate_opposite_hcp_range(opposite_hcp_range)
+    constraints = _auction_conditions(
+        perspective,
+        auction,
+        dealer,
+        _load_policy(partner_system),
+        _load_policy(opponent_system),
+        vulnerability,
+        frozenset(unconstrained_entries),
+    )
+    if opposite_hcp_range is not None:
+        minimum_hcp, maximum_hcp = opposite_hcp_range
+        opposite_seat = perspective.next.next
+        constraints.append(
+            (
+                f"opposite hand has {minimum_hcp}-{maximum_hcp} HCP",
+                " && ".join(
+                    (
+                        f"(hcp({_SEAT_NAMES[opposite_seat]}) >= {minimum_hcp})",
+                        f"(hcp({_SEAT_NAMES[opposite_seat]}) <= {maximum_hcp})",
+                    )
+                ),
+            )
+        )
+    return constraints
 
 
 def _deduplicate_dealer_shapes(

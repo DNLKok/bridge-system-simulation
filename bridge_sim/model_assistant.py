@@ -16,6 +16,7 @@ from .auction_assistant import (
     _parse_auction,
     _parse_hand,
     _validate_opposite_hcp_range,
+    build_dealer_constraints,
     generate_dealer_script,
 )
 from .dds import TablesPBN4Solver
@@ -26,6 +27,7 @@ from .deals import (
     PBNBoard,
     Vulnerability,
 )
+from .feasibility import QUICK_GENERATE_LIMIT, verify_constraints_feasible
 from .imps import calculate_imps
 from .model import (
     AuctionEntry,
@@ -219,7 +221,11 @@ def rate_pass_blast_invite(
                     dealer_provider=provider, dds_solver=solver,
                     opposite_hcp_range=(endpoint, endpoint),
                 )
-            except (NoDealsGeneratedError, InsufficientDealsGeneratedError) as error:
+            except (
+                NoDealsGeneratedError,
+                InsufficientDealsGeneratedError,
+                TimeoutError,
+            ) as error:
                 warnings.warn(
                     f"Insufficient compatible deals at partner's {endpoint} HCP endpoint "
                     f"({error}); "
@@ -367,7 +373,11 @@ def _rate_grouped_endpoints(
                 continue
             try:
                 endpoint_boards = sample((endpoint, endpoint))
-            except (NoDealsGeneratedError, InsufficientDealsGeneratedError) as error:
+            except (
+                NoDealsGeneratedError,
+                InsufficientDealsGeneratedError,
+                TimeoutError,
+            ) as error:
                 warnings.warn(
                     f"Insufficient compatible deals at partner's {endpoint} HCP endpoint "
                     f"({error}); "
@@ -715,23 +725,52 @@ def _sample_auction_boards(
     tuple[PBNBoard, ...],
     tuple[TrickTable, ...],
 ]:
-    script = generate_dealer_script(
-        perspective=perspective,
-        hand=hand,
-        auction=auction,
-        partner_system=partner_system,
-        opponent_system=opponent_system,
-        dealer=dealer,
-        vulnerability=vulnerability,
-        produce=n,
-        generate=generate,
-        unconstrained_entries=unconstrained_entries,
-        opposite_hcp_range=opposite_hcp_range,
-    )
-    with tempfile.TemporaryDirectory(prefix="bridge-model-assistant-") as directory:
-        script_path = Path(directory) / "model-assistant.dealer"
-        script_path.write_text(script, encoding="utf-8")
-        boards = tuple(provider.generate(script_path, seed=seed))
+    def run_dealer(attempts: int) -> tuple[PBNBoard, ...]:
+        script = generate_dealer_script(
+            perspective=perspective,
+            hand=hand,
+            auction=auction,
+            partner_system=partner_system,
+            opponent_system=opponent_system,
+            dealer=dealer,
+            vulnerability=vulnerability,
+            produce=n,
+            generate=attempts,
+            unconstrained_entries=unconstrained_entries,
+            opposite_hcp_range=opposite_hcp_range,
+        )
+        with tempfile.TemporaryDirectory(prefix="bridge-model-assistant-") as directory:
+            script_path = Path(directory) / "model-assistant.dealer"
+            script_path.write_text(script, encoding="utf-8")
+            return tuple(provider.generate(script_path, seed=seed))
+
+    try:
+        boards = run_dealer(min(generate, QUICK_GENERATE_LIMIT))
+    except NoDealsGeneratedError:
+        if generate <= QUICK_GENERATE_LIMIT:
+            raise
+        boards = ()
+    if len(boards) < n and generate > QUICK_GENERATE_LIMIT:
+        # The quick search came up short: refuse to grind through the full attempt
+        # limit when the auction's calls cannot all hold on one deal.
+        verify_constraints_feasible(
+            [
+                condition
+                for _, condition in build_dealer_constraints(
+                    perspective=perspective,
+                    auction=auction,
+                    partner_system=partner_system,
+                    opponent_system=opponent_system,
+                    dealer=dealer,
+                    vulnerability=vulnerability,
+                    unconstrained_entries=unconstrained_entries,
+                    opposite_hcp_range=opposite_hcp_range,
+                )
+            ],
+            predeal=(perspective.name.lower(), hand),
+            executable=getattr(provider, "executable", "dealer"),
+        )
+        boards = run_dealer(generate)
 
     if not boards:
         raise NoDealsGeneratedError(

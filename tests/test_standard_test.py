@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from weasyprint import HTML
 
+from bridge_sim.feasibility import InfeasibleConstraintsError
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
     AuctionEntry,
@@ -37,6 +38,7 @@ from bridge_sim.standard_test import (
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
     _double_dummy_table_html,
+    _generate_conditional_deals,
     _load_report_deals,
     _matches_prefix_without_simulation,
     _render_pdf,
@@ -55,6 +57,7 @@ from bridge_sim.systems import CompositeBiddingSystem, load_module, load_system
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "simulation" / "standard-test.toml"
+DUTCH_DOUBLETON = ROOT / "systems" / "dutch-doubleton.toml"
 CONDITIONAL_CONFIG = ROOT / "simulation" / "conditional-test.toml"
 CONDITIONAL_ALTERNATIVES_CONFIG = ROOT / "simulation" / "2-1-gf-1d-report.toml"
 
@@ -530,6 +533,24 @@ class StandardTestReportTests(unittest.TestCase):
                 (Seat.SOUTH, "2S"),
             ),
         )
+
+    def test_conditional_rejects_dealer_passing_then_overcalling_1nt(self) -> None:
+        dealer = Seat.EAST
+        prefix = _conditional_prefix_for_dealer(
+            (
+                AuctionEntry(Seat.NORTH, Bid(1, Denomination.HEARTS)),
+                AuctionEntry(Seat.EAST, Bid(1, Denomination.NOTRUMP)),
+            ),
+            dealer,
+        )
+        system = load_system(DUTCH_DOUBLETON)
+        conditions = _conditional_dealer_conditions(
+            prefix, dealer, Vulnerability.NONE, system, system,
+        )
+        with self.assertRaisesRegex(InfeasibleConstraintsError, "east"):
+            _generate_conditional_deals(
+                DealerProvider(), dealer, Vulnerability.NONE, conditions, 1,
+            )
 
     def test_conditional_settings_reject_nonconsecutive_seats(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

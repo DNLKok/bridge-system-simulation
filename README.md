@@ -1025,6 +1025,12 @@ this does not change their public descriptions.
 To accept any one of several prefixes, use `auction_any` with an array of call
 arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata
 lists the alternatives with `OR`.
+When the quick Dealer search finds no deal, the runner checks whether the calls
+can hold together (each seat's possible HCP and suit lengths must be able to add
+up to 40 HCP and 13 cards per suit). Impossible alternatives, such as a dealer who
+passes and then overcalls 1NT, are skipped; the run stops with an explanation if
+none remain for a board. The same check lets simulation-based bids fall back to
+sampling instead of waiting for a Dealer timeout.
 
 Run the copied configuration with:
 
