@@ -4360,6 +4360,58 @@ class AuctionStateGenerator:
         )
 
 
+def _tighten_public_suit_lengths(
+    advertised_lengths: Mapping[Seat, Mapping[Denomination, SuitLengthRange]],
+) -> Mapping[Seat, Mapping[Denomination, SuitLengthRange]]:
+    unconstrained = SuitLengthRange()
+    if all(
+        bounds == unconstrained
+        for lengths in advertised_lengths.values() for bounds in lengths.values()
+    ):
+        return advertised_lengths
+    lengths = {seat: dict(advertised_lengths[seat]) for seat in Seat}
+    while True:
+        hand_minimums = {
+            seat: sum(bounds.minimum for bounds in hand.values())
+            for seat, hand in lengths.items()
+        }
+        hand_maximums = {
+            seat: sum(bounds.maximum for bounds in hand.values())
+            for seat, hand in lengths.items()
+        }
+        suit_minimums = {
+            suit: sum(hand[suit].minimum for hand in lengths.values())
+            for suit in _SUIT_ORDER
+        }
+        suit_maximums = {
+            suit: sum(hand[suit].maximum for hand in lengths.values())
+            for suit in _SUIT_ORDER
+        }
+        changed = False
+        for seat, hand in lengths.items():
+            for suit, current in hand.items():
+                minimum = max(
+                    current.minimum,
+                    13 - hand_maximums[seat] + current.maximum,
+                    13 - suit_maximums[suit] + current.maximum,
+                )
+                maximum = min(
+                    current.maximum,
+                    13 - hand_minimums[seat] + current.minimum,
+                    13 - suit_minimums[suit] + current.minimum,
+                )
+                if minimum > maximum:
+                    raise RuntimeError(
+                        f"Auction has inconsistent {suit.value} length constraints "
+                        f"for {seat.name}."
+                    )
+                if (minimum, maximum) != (current.minimum, current.maximum):
+                    hand[suit] = SuitLengthRange(minimum, maximum)
+                    changed = True
+        if not changed:
+            return lengths
+
+
 def _context_from_auction_state(
     context: DecisionContext,
     strengths: Mapping[int, AuctionStrength],
@@ -4372,6 +4424,7 @@ def _context_from_auction_state(
     *,
     preserve_explicit_game_reached: bool = False,
 ) -> DecisionContext:
+    advertised_lengths = _tighten_public_suit_lengths(advertised_lengths)
     partnership = _partnership_key(context.seat)
     partner = context.seat.next.next
     fit_states: dict[Denomination, SuitFitAssessment] = {}
@@ -4380,7 +4433,12 @@ def _context_from_auction_state(
         partner_range = advertised_lengths[partner][suit]
         public_fit = public_fit_updates[partnership].get(
             suit,
-            _derive_public_fit(own_range, partner_range),
+            _derive_public_fit(
+                own_range, partner_range,
+                tuple(advertised_lengths[seat][suit] for seat in (
+                    context.seat.next, partner.next,
+                )),
+            ),
         )
         own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
         if public_fit is PublicFitState.FIT_ESTABLISHED:
@@ -4427,10 +4485,16 @@ def _context_from_auction_state(
 def _derive_public_fit(
     own_range: SuitLengthRange,
     partner_range: SuitLengthRange,
+    opponent_ranges: Sequence[SuitLengthRange] = (),
 ) -> PublicFitState:
-    if own_range.minimum + partner_range.minimum >= 8:
+    minimum = own_range.minimum + partner_range.minimum
+    maximum = own_range.maximum + partner_range.maximum
+    if opponent_ranges:
+        minimum = max(minimum, 13 - sum(bounds.maximum for bounds in opponent_ranges))
+        maximum = min(maximum, 13 - sum(bounds.minimum for bounds in opponent_ranges))
+    if minimum >= 8:
         return PublicFitState.FIT_ESTABLISHED
-    if own_range.maximum + partner_range.maximum < 8:
+    if maximum < 8:
         return PublicFitState.FIT_REJECTED
     return PublicFitState.FIT_UNKNOWN
 

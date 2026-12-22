@@ -577,7 +577,10 @@ hand's HCP in that suit, 5+ suit HCP, or one of A/K/Q plus two of J/T/9. Six-car
 diamonds and majors open at the two level; clubs open 3C with six or seven
 cards. Seven-card diamonds and majors open at the three level, eight-card
 minors and eight-plus-card majors at the four level, and nine-plus-card minors
-at the five level. It chooses the longest qualifying suit and breaks ties in
+at the five level. Two-level preempts deny four or more cards in any unbid
+major; three-level and higher preempts deny five or more. These limits also
+apply to traditional preempts and their public hand descriptions and sampling
+constraints. It chooses the longest qualifying suit and breaks ties in
 S-H-D-C order. Standard one-level openings retain priority when both modules
 match. The previous [traditional preempts module](systems/modules/traditional-preempts.toml)
 remains available as a standalone legacy system.
@@ -1091,7 +1094,11 @@ the system fallback can also pass without one.
 
 Without a known major fit, a suit remains possible if the bidder's length plus
 partner's publicly advertised maximum reaches eight and the fit has not been
-rejected. If neither major is possible, the module compares PASS, 2NT and 3NT.
+rejected. Shared fit inference combines suit-length bounds from every player's
+auction calls, respecting thirteen cards per hand and per suit. Opponents'
+combined bounds can therefore establish or rule out a fit, including in suits
+not named by their bids. Private cards are not added to public bounds.
+If neither major is possible, the module compares PASS, 2NT and 3NT.
 Otherwise, on each sampled deal it compares the best of 3NT and the possible
 4M games against the best of PASS, 2NT and the possible 3M partscores. If game
 wins opposite the minimum, it bids a game-forcing 3NT. With a possible major,

@@ -12,6 +12,7 @@ from bridge_sim.model_assistant import (
     rate_pass_blast_notrump, run_model_assistant,
 )
 from bridge_sim.systems import (
+    AuctionStateGenerator,
     AuctionStrength,
     BiddingModule,
     BiddingRule,
@@ -171,6 +172,89 @@ class PassBlastInviteTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(decision.call, bid("2NT"))
         self.assertEqual(seen, [(S,)])
+
+    def test_opponents_preempt_removes_impossible_major_from_simulation(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        initial = replace(
+            context((bid("2H"), bid("2S"), P), (2, 3, 4, 4)),
+            hand=HandProfile(14, (2, 3, 4, 4)),
+        )
+        replayed = _context_with_public_signals(initial, system.modules, system.fallback)
+        self.assertIs(replayed.fit_states[H].public, PublicFitState.FIT_REJECTED)
+        self.assertIs(replayed.fit_states[H].private, PrivateFitState.NO_FIT)
+        self.assertIs(replayed.fit_states[S].private, PrivateFitState.NOT_YET_KNOWN)
+        seen = []
+
+        def evaluate(majors, hcp):
+            seen.append((majors, hcp))
+            return False, False
+
+        self.module.choose(replace(replayed, pass_blast_notrump_evaluator=evaluate))
+        self.assertEqual(seen[0][0], (S,))
+        generator = AuctionStateGenerator(system.modules, fallback=system.fallback)
+        for index, entry in enumerate(initial.auction):
+            generator.advance(entry, replace(initial, auction=initial.auction[:index], seat=entry.seat))
+        self.assertEqual(generator.context_for(initial).fit_states, replayed.fit_states)
+
+    def test_fit_uses_both_opponents_promises_not_just_their_bid_suit(self) -> None:
+        for hearts, expected in ((2, PrivateFitState.NOT_YET_KNOWN), (3, PrivateFitState.NO_FIT)):
+            with self.subTest(other_opponent_hearts=hearts):
+                signals = _parse_public_signals([
+                    {"after_opening_calls": [], "on_opening": True, "call": "1C",
+                     "suit_lengths": {"hearts": {"min": 3}}},
+                    {"opening_call": "1C", "after_opening_calls": ["1S"], "call": "2C",
+                     "suit_lengths": {"hearts": {"min": hearts}}},
+                ], {})
+                module = BiddingModule("info", "1", "info", (), public_signals=signals)
+                state = _context_with_public_signals(
+                    context((bid("1C"), bid("1S"), bid("2C")), (2, 3, 4, 4)), (module,), P,
+                )
+                self.assertIs(state.fit_states[H].private, expected)
+
+    def test_multiple_calls_propagate_suit_totals_without_publishing_private_cards(self) -> None:
+        signals = _parse_public_signals([
+            {"after_opening_calls": [], "on_opening": True, "call": "1S",
+             "suit_lengths": {"spades": {"min": 5}}},
+            {"opening_call": "1S", "after_opening_calls": ["PASS", "1NT", "PASS"], "call": "2D",
+             "suit_lengths": {"diamonds": {"min": 5}, "clubs": {"min": 2}}},
+        ], {})
+        module = BiddingModule("info", "1", "info", (), public_signals=signals)
+        initial = context((bid("1S"), P, bid("1NT"), P, bid("2D"), P), (2, 6, 3, 2))
+        state = _context_with_public_signals(initial, (module,), P)
+        self.assertEqual(state.fit_states[H].partner_length.maximum, 1)
+        self.assertIs(state.fit_states[H].public, PublicFitState.FIT_UNKNOWN)
+        self.assertIs(state.fit_states[H].private, PrivateFitState.NO_FIT)
+        generator = AuctionStateGenerator((module,), initial, fallback=P)
+        alternate = generator.context_for(replace(initial, hand=HandProfile(10, (2, 7, 2, 2))))
+        self.assertIs(alternate.fit_states[H].private, PrivateFitState.NOT_YET_KNOWN)
+        self.assertEqual(alternate.fit_states[H].public, state.fit_states[H].public)
+        self.assertEqual(alternate.fit_states[H].partner_length, state.fit_states[H].partner_length)
+        self.assertEqual(generator.context_for(initial).fit_states, state.fit_states)
+
+    def test_opponents_upper_bounds_can_establish_a_fit(self) -> None:
+        signals = _parse_public_signals([
+            {"after_opening_calls": [], "on_opening": True, "call": "1C",
+             "suit_lengths": {"spades": {"min": 4}, "diamonds": {"min": 4}, "clubs": {"min": 3}}},
+            {"opening_call": "1C", "after_opening_calls": ["1S"], "call": "2D",
+             "suit_lengths": {"hearts": {"max": 3}}},
+        ], {})
+        module = BiddingModule("info", "1", "info", (), public_signals=signals)
+        state = _context_with_public_signals(
+            context((bid("1C"), bid("1S"), bid("2D")), (2, 3, 4, 4)), (module,), P,
+        )
+        self.assertIs(state.fit_states[H].public, PublicFitState.FIT_ESTABLISHED)
+        self.assertIs(state.fit_states[H].private, PrivateFitState.FIT)
+
+    def test_inconsistent_public_suit_lengths_are_reported(self) -> None:
+        signals = _parse_public_signals([
+            {"after_opening_calls": [], "on_opening": True, "call": "1C",
+             "suit_lengths": {"hearts": {"min": 7}}},
+            {"opening_call": "1C", "after_opening_calls": [], "call": "1S",
+             "suit_lengths": {"hearts": {"min": 7}}},
+        ], {})
+        module = BiddingModule("info", "1", "info", (), public_signals=signals)
+        with self.assertRaisesRegex(RuntimeError, "inconsistent .* length constraints"):
+            _context_with_public_signals(context((bid("1C"), bid("1S"))), (module,), P)
 
     def test_notrump_invitation_responses(self) -> None:
         initial = replace(
