@@ -13,7 +13,7 @@ from bridge_sim import (
     Vulnerability,
 )
 from bridge_sim.auction import _legal_calls
-from bridge_sim.systems import load_module
+from bridge_sim.systems import load_module, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +54,24 @@ def _fourth_seat_context(
 
 
 class FourthSeatInterferenceTests(unittest.TestCase):
+    def test_dutch_doubleton_enables_fourth_seat_after_preempt_overcalls(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        takeout = HandProfile(12, (4, 2, 5, 2), (4, 0, 8, 0))
+        self.assertIs(
+            system.choose_call(_fourth_seat_context(takeout, "1C", "1H")),
+            DoubleCall.DOUBLE,
+        )
+
+        preempt = HandProfile(
+            8, (6, 3, 2, 2), (8, 0, 0, 0),
+            suit_honors=("AKJ", "", "", ""),
+            suit_intermediates=("T9", "", "", ""),
+        )
+        self.assertEqual(
+            system.choose_call(_fourth_seat_context(preempt, "1C", "1H")),
+            _bid("2S"),
+        )
+
     def test_two_level_new_suit_response_length_and_suit_hcp_alternatives(self) -> None:
         cases = (
             (

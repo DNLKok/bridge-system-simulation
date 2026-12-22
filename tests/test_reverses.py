@@ -41,6 +41,86 @@ class ReverseTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
 
+    def test_opener_rebids_after_responder_shows_a_five_card_major(self) -> None:
+        cases = (
+            (("1D", "1S", "2H", "2S"), 15, (3, 4, 5, 1), "3S"),
+            (("1D", "1S", "2H", "2S"), 18, (3, 4, 5, 1), "4S"),
+            (("1D", "1S", "2H", "2S"), 18, (1, 5, 6, 1), "3H"),
+            (("1D", "1S", "2H", "2S"), 16, (1, 4, 7, 1), "3D"),
+            (("1D", "1S", "2H", "2S"), 18, (1, 4, 7, 1), "3NT"),
+            (("1D", "1S", "2H", "2S"), 16, (0, 4, 5, 4), "2NT"),
+            (("1D", "1S", "2H", "2S"), 18, (0, 4, 5, 4), "3C"),
+            (("1D", "1S", "2H", "2S"), 16, (1, 4, 4, 4), "2NT"),
+            (("1D", "1S", "2H", "2S"), 18, (1, 4, 4, 4), "3C"),
+            (("1D", "1S", "2H", "2S"), 18, (2, 4, 5, 2), "3NT"),
+            (("1C", "1D", "2D", "2H"), 16, (1, 3, 4, 5), "3H"),
+            (("1C", "1D", "2D", "2H"), 18, (1, 3, 4, 5), "4H"),
+            (("1C", "1D", "2D", "2H"), 18, (4, 1, 4, 4), "3S"),
+            (("1C", "1D", "2D", "2H"), 18, (0, 2, 5, 6), "3D"),
+            (("1C", "1D", "2D", "2S"), 18, (1, 4, 4, 4), "3H"),
+            (("1C", "1D", "2D", "2S"), 16, (2, 1, 4, 6), "3C"),
+            (("1C", "1D", "2D", "2S"), 18, (2, 1, 4, 6), "3NT"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), 16, (0, 4, 4, 5), "2NT"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), 18, (0, 4, 4, 5), "3D"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), 18, (1, 4, 4, 4), "3D"),
+        )
+        for auction, hcp, shape, expected in cases:
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, HandProfile(hcp, shape))), bid(expected))
+
+    def test_opener_rebids_in_a_game_force(self) -> None:
+        module = next(module for module in self.system.modules if module.module_id == "reverses")
+        cases = (
+            (("1D", "1S", "2H", "2S"), 18, (3, 4, 5, 1), "3S"),
+            (("1D", "1S", "2H", "2S"), 18, (1, 5, 6, 1), "3H"),
+            (("1D", "1S", "2H", "2S"), 18, (1, 4, 7, 1), "3D"),
+            (("1D", "1S", "2H", "2S"), 16, (0, 4, 5, 4), "3C"),
+            (("1D", "1S", "2H", "2S"), 16, (1, 4, 4, 4), "3C"),
+            (("1D", "1S", "2H", "2S"), 18, (2, 4, 5, 2), "2NT"),
+            (("1C", "1D", "2D", "2H"), 16, (4, 1, 4, 4), "3S"),
+            (("1C", "1D", "2D", "2H"), 18, (0, 2, 5, 6), "3D"),
+            (("1C", "1D", "2D", "2S"), 16, (1, 4, 4, 4), "3H"),
+            (("1C", "1D", "2D", "2S"), 18, (2, 1, 4, 6), "3C"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), 16, (0, 4, 4, 5), "3D"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), 16, (1, 4, 4, 4), "3D"),
+        )
+        for auction, hcp, shape, expected in cases:
+            decision = module.choose(replace(
+                context(auction, HandProfile(hcp, shape)),
+                auction_strength=AuctionStrength.GAME_FORCING,
+            ))
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, bid(expected))
+
+    def test_opener_major_raises_publish_the_fit(self) -> None:
+        cases = (
+            (("1D", "1S", "2H", "2S"), "S"),
+            (("1C", "1D", "2D", "2H"), "H"),
+            (("1C", "1D", "2D", "2S"), "S"),
+            (("1C", "1D", "1H", "1S", "2H", "2S"), "S"),
+        )
+        for auction, suit in cases:
+            for level in (3, 4):
+                with self.subTest(auction=auction, level=level):
+                    state = _context_with_public_signals(
+                        context((*auction, f"{level}{suit}"), HandProfile(8, (5, 5, 2, 1))),
+                        self.system.modules, self.system.fallback,
+                    )
+                    self.assertEqual(state.fit_states[Denomination(suit)].public, PublicFitState.FIT_ESTABLISHED)
+                    if level == 3:
+                        forcing_state = _context_with_public_signals(
+                            replace(
+                                context((*auction, f"{level}{suit}"), HandProfile(8, (5, 5, 2, 1))),
+                                auction_strength=AuctionStrength.GAME_FORCING,
+                            ),
+                            self.system.modules, self.system.fallback,
+                        )
+                        self.assertGreaterEqual(forcing_state.partner_hcp_range[1], 18)
+                    else:
+                        self.assertGreaterEqual(state.partner_hcp_range[0], 18)
+
     def test_major_fit_simulation_and_public_claims(self) -> None:
         cases = (
             (("1D", "1S", "2H"), (4, 4, 3, 2), "H", 10),

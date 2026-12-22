@@ -71,6 +71,11 @@ version = "1.1.0"
 path = "modules/simple-overcalls.toml"
 
 [[modules]]
+id = "fourth-seat-interference"
+version = "1.0.0"
+path = "modules/fourth-seat-interference.toml"
+
+[[modules]]
 id = "strong-2c"
 version = "1.0.0"
 path = "modules/strong-2c.toml"

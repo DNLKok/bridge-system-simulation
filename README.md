@@ -342,6 +342,14 @@ with at least 25 HCP including opener's minimum, responder bids three of
 opener's first suit with three-card support, then three of opener's second
 suit with four-card support, or 3NT; with less, responder bids 2NT.
 
+After responder bids a major at the two level, opener raises with three-card
+support: to 3M in a game force or with 15-17 HCP, otherwise to 4M. Without
+support, a 6-5 or longer two-suiter bids three of the second suit. With
+5440 or 4441, a maximum or any game-forcing hand bids the fourth suit.
+Other game-forcing hands rebid the opening suit at the three level with six
+or more cards, or bid 2NT. Outside a game force, a minimum rebids a six-card
+opening suit at the three level or otherwise bids 2NT; a maximum bids 3NT.
+
 After 1D-1H; 1S, responder with four spades raises to 2S with 6-9 HCP or
 3S with 10-11, both invitational and establishing a spade fit. With 12+ and
 four spades, 4C is a game-forcing spade-fit splinter with at most one club
@@ -655,8 +663,8 @@ simple-overcalls system has no preempt source, so this behavior only activates
 when composed with a marked preempt module.
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
-not included in existing systems by default; compose it where this treatment
-is wanted. It also defines takeout doubles in the configured response auctions;
+included in Dutch Doubleton after simple overcalls, preserving the priority of
+systemic preemptive jump overcalls. It also defines takeout doubles in the configured response auctions;
 the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.
@@ -669,6 +677,8 @@ The [Multi-Landy module](systems/modules/multi-landy.toml) defends against
 opponent 1NT openings. It defines 2C as both majors, 2D as a one-major hand,
 and 2M as a major-minor two-suiter, with distinct fourth-seat actions after
 (1NT)-PASS-PASS. It also includes the specified responder continuations.
+After a direct 2D and a pass-or-correct 2H, 2S, 3H or 3S response,
+overcaller passes in their own major and otherwise bids it at the cheapest level.
 It is included in the Dutch Doubleton system, ahead of the simple overcalls;
 other system manifests do not include it by default.
 The [responding-after-double module](systems/modules/responding-after-double.toml)
