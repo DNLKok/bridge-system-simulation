@@ -623,6 +623,14 @@ compares publicly sampled hands with the actual hand using 3NT scores:
 the public sample freezes no hand and retains opener's auction constraints;
 the actual hand is separately sampled, its mean score is included in the
 ranking, and a score above the combined median is a maximum (ties are minimum).
+Later simulations enforce the full inquiry reply: shown shortages, denials of
+cheaper legal shortages, and any minimum/maximum implication. Sampled opener
+hands must reproduce that reply using the same public-only 3NT classification;
+responder's actual cards are never supplied to that classification. A shortage
+reply available to both minima and maxima does not restrict strength. Public
+reference scores and opener-hand classifications are cached within each sampling
+run. Rejected deals are replaced; exhausting the bounded refill attempts raises
+an explicit insufficient-deals error rather than accepting inconsistent hands.
 Responder then compares 3-of-opener's-suit, its game, 3NT and games in
 responder's five-plus-card suits, keeping an already-held 3-of-opener's-suit
 or 3NT by passing. Illegal bids are omitted. A winning responder suit is

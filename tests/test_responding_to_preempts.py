@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction import _legal_calls
+from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.model_assistant import _auction_state
@@ -330,6 +331,36 @@ class RespondingToPreemptsTests(unittest.TestCase):
                     self.assertTrue(all(
                         fit.partner_length.minimum >= 2 for fit in public.fit_states.values()
                     ))
+
+    def test_inquiry_replies_deny_only_cheaper_legal_shortages(self) -> None:
+        for opening, interference, answer, denied, shown in (
+            ("2D", "PASS", "3D", ("C",), None),
+            ("2H", "PASS", "3H", ("C", "D"), None),
+            ("2S", "PASS", "3S", ("C", "D", "H"), None),
+            ("2S", "PASS", "3D", ("C",), "D"),
+            ("2S", "PASS", "3H", ("C", "D"), "H"),
+            ("2D", "PASS", "3S", ("C", "H"), "S"),
+            ("2H", "3C", "3H", ("D",), None),
+        ):
+            with self.subTest(opening=opening, interference=interference, answer=answer):
+                context = two_level_context(opening, "PASS", "2NT", interference, answer, "PASS")
+                public = _context_with_public_signals(context, self.system.modules)
+                script = generate_dealer_script(
+                    perspective=context.seat, hand=None, auction=context.auction,
+                    partner_system=self.system, opponent_system=self.system,
+                    dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                    unconstrained_entries=(3,) if interference == "3C" else (),
+                )
+                for suit in denied:
+                    self.assertGreaterEqual(
+                        public.fit_states[Denomination(suit)].partner_length.minimum, 2,
+                    )
+                    name = {"C": "clubs", "D": "diamonds", "H": "hearts"}[suit]
+                    self.assertIn(f"{name}(north) >= 2", script)
+                if shown is not None:
+                    self.assertEqual(public.fit_states[Denomination(shown)].partner_length.maximum, 1)
+                if interference == "3C":
+                    self.assertEqual(public.fit_states[Denomination.CLUBS].partner_length.minimum, 0)
 
     def test_responder_after_inquiry_maps_new_games_and_preserves_legal_choices(self) -> None:
         for answer, winner, expected in (

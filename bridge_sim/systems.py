@@ -4592,7 +4592,7 @@ def _public_signal_dealer_condition(
     observed_call: Call,
 ) -> DealerCallCondition | None:
     matching_signals = [
-        signal
+        _preempt_reply_signal(signal, context, observed_call)
         for signal in signals
         if (
             signal.min_hcp is not None
@@ -4799,9 +4799,9 @@ def _infer_public_suit_lengths(
         if not _matches_module_opening(context, module):
             continue
         matching = [
-            signal
+            _preempt_reply_signal(signal, context, observed_call)
             for signal in module.public_signals
-            if signal.suit_lengths
+            if (signal.suit_lengths or signal.preempt_response_stage == "opener")
             and _public_signal_matches(context, observed_call, signal)
         ]
         if not matching:
@@ -5947,6 +5947,45 @@ def _preempt_game(suit: Denomination) -> Bid:
     return Bid(4 if suit in (Denomination.HEARTS, Denomination.SPADES) else 5, suit)
 
 
+def _preempt_reply_signal(
+    signal: PublicAuctionSignal, context: DecisionContext, observed_call: Call,
+) -> PublicAuctionSignal:
+    if signal.preempt_response_stage != "opener" or not isinstance(observed_call, Bid):
+        return signal
+    lengths = {suit: (minimum, maximum) for suit, minimum, maximum in signal.suit_lengths}
+    standing = next(entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid))
+    # Replay contexts may carry the final bidder's legal calls.
+    for suit in _SUIT_ORDER:
+        if any(
+            standing.order < Bid(level, suit).order < observed_call.order
+            for level in range(3, observed_call.level + 1)
+        ):
+            minimum, maximum = lengths.get(suit, (None, None))
+            lengths[suit] = (max(2, minimum or 0), maximum)
+    return replace(signal, suit_lengths=tuple(
+        (suit, minimum, maximum) for suit, (minimum, maximum) in lengths.items()
+    ))
+
+
+def _two_level_preempt_opener_reply(
+    context: DecisionContext, opening: Bid, maximum: bool,
+) -> Call:
+    ceiling = Bid(3, opening.denomination)
+    short_calls = sorted(
+        (
+            call for call in context.legal_calls
+            if isinstance(call, Bid) and call.denomination in _SUIT_ORDER
+            and context.hand.shape[_SUIT_ORDER.index(call.denomination)] <= 1
+            and (maximum or call.order <= ceiling.order)
+        ),
+        key=lambda call: call.order,
+    )
+    if short_calls:
+        return short_calls[0]
+    fallback = Bid(3, Denomination.NOTRUMP) if maximum else ceiling
+    return fallback if fallback in context.legal_calls else PassCall.PASS
+
+
 def _cheapest_suit_bid(context: DecisionContext, suit: Denomination) -> Bid:
     return min(
         (call for call in context.legal_calls if isinstance(call, Bid) and call.denomination is suit),
@@ -5966,21 +6005,7 @@ def _two_level_preempt_response(context: DecisionContext, rule_id: str) -> Call 
         maximum_evaluator = context.preempt_maximum_evaluator
         if maximum_evaluator is None:
             raise RuntimeError(f"Rule {rule_id!r} requires a public-hand strength evaluator.")
-        maximum = maximum_evaluator()
-        ceiling = Bid(3, opening.denomination)
-        short_calls = sorted(
-            (
-                call for call in context.legal_calls
-                if isinstance(call, Bid) and call.denomination in _SUIT_ORDER
-                and context.hand.shape[_SUIT_ORDER.index(call.denomination)] <= 1
-                and (maximum or call.order <= ceiling.order)
-            ),
-            key=lambda call: call.order,
-        )
-        if short_calls:
-            return short_calls[0]
-        fallback = Bid(3, Denomination.NOTRUMP) if maximum else ceiling
-        return fallback if fallback in context.legal_calls else PassCall.PASS
+        return _two_level_preempt_opener_reply(context, opening, maximum_evaluator())
 
     own_suits = tuple(
         suit for suit in _SUIT_ORDER
