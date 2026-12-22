@@ -581,6 +581,29 @@ at the five level. It chooses the longest qualifying suit and breaks ties in
 S-H-D-C order. Standard one-level openings retain priority when both modules
 match. The previous [traditional preempts module](systems/modules/traditional-preempts.toml)
 remains available as a standalone legacy system.
+
+Both preempt modules import
+[responses to our preempts](systems/modules/responding-to-preempts.toml).
+These first responses apply after a pass, double, or suit/notrump overcall:
+after 4H, 4S, 5C or 5D, responder always passes. After 4m, responder simulates
+pass, 5m, and 4H/4S with five or more cards in that major, choosing the best.
+After a three-level suit opening, responder simulates pass, 3NT, game in
+opener's suit, and game in every other suit containing five or more cards.
+Only legal contracts are evaluated. A winning pass or game in opener's suit
+is bid directly. Any other winning suit game is instead shown by the cheapest
+legal bid in that strain; 3NT is bid directly when it wins. These alternative
+strain responses are game-forcing and publicly promise 14+ HCP, even when the
+actual responder is weaker; new suits also promise five or more cards.
+Opener continues using the generic game-forcing module, also included in the
+standalone preempt systems. Two-level preempt responses remain unchanged.
+
+Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
+filter contract candidates without restricting the whole hand.
+`map_to_cheapest_legal = true` makes same-strain `simulated_call_map` entries
+select the cheapest legal bid after interference. Rules and public signals
+can use `after_opening_call_count` instead of exact intervening calls to
+describe responses that apply regardless of the opponent's action.
+
 The [responding after a major opening and 1NT overcall module](systems/modules/responding-after-1M-NT-overcall.toml)
 handles responder after partner opens 1H or 1S and RHO overcalls 1NT.
 Jump changes of suit are splinters; 2M/3M/4M are weak raises, 2NT shows

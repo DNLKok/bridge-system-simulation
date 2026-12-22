@@ -4,6 +4,11 @@ id = "six-card-preempts"
 version = "1.1.0"
 name = "Six-card preempts"
 
+[[imports]]
+id = "responding-to-preempts"
+version = "1.0.0"
+path = "responding-to-preempts.toml"
+
 [[rules]]
 id = "open-2d-six-card"
 call = "2D"

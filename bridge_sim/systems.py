@@ -167,6 +167,7 @@ class PublicAuctionSignal:
     add_tags: frozenset[str] = frozenset()
     remove_tags: frozenset[str] = frozenset()
     on_opening: bool = False
+    after_opening_call_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -217,6 +218,7 @@ class RuleCondition:
     invitation: bool | None = None
     pass_blast_invitation: bool | None = None
     required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
+    after_opening_call_count: int | None = None
 
     def matches(self, context: DecisionContext) -> bool:
         if not self.matches_public_context(context):
@@ -420,6 +422,7 @@ class RuleCondition:
         if (
             self.after_opening_calls is not None
             or self.after_opening_calls_any is not None
+            or self.after_opening_call_count is not None
         ):
             opening_index = next(
                 (
@@ -434,6 +437,8 @@ class RuleCondition:
             calls = tuple(
                 entry.call for entry in context.auction[opening_index + 1 :]
             )
+            if self.after_opening_call_count is not None and len(calls) != self.after_opening_call_count:
+                return False
             if (
                 self.after_opening_calls is not None
                 and calls != self.after_opening_calls
@@ -670,6 +675,36 @@ class BiddingRule:
     invitation_rebid_opening_major: bool = False
     preemptive_opening: bool = False
     systemic_preempt_overcall: bool = False
+    evaluate_suit_lengths: tuple[tuple[Denomination, int | None, int | None], ...] = ()
+    map_to_cheapest_legal: bool = False
+
+    def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
+        bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
+        candidates: list[Call] = []
+        for call in self.preferred_calls:
+            if call not in context.legal_calls:
+                continue
+            if isinstance(call, Bid) and call.denomination in bounds:
+                minimum, maximum = bounds[call.denomination]
+                length = context.hand.shape[_SUIT_ORDER.index(call.denomination)]
+                if (minimum is not None and length < minimum) or (maximum is not None and length > maximum):
+                    continue
+            candidates.append(call)
+        return tuple(candidates)
+
+    def _mapped_simulation_call(self, context: DecisionContext, call: Call) -> Call:
+        mapping = dict(self.simulated_call_map)
+        mapped = mapping.get(call, call)
+        if self.map_to_cheapest_legal and call in mapping:
+            assert isinstance(mapped, Bid)
+            return min(
+                (
+                    candidate for candidate in context.legal_calls
+                    if isinstance(candidate, Bid) and candidate.denomination is mapped.denomination
+                ),
+                key=lambda candidate: candidate.order,
+            )
+        return mapped
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         condition_matches = (
@@ -789,11 +824,7 @@ class BiddingRule:
             candidates = (
                 _invitation_response_calls(context)
                 if self.respond_to_invitation
-                else tuple(
-                    call
-                    for call in self.preferred_calls
-                    if call in context.legal_calls
-                )
+                else self._simulation_candidates(context)
             )
             if self.invitation_rebid_opening_major:
                 rebid = _opening_major_rebid(context, self.rule_id)
@@ -837,7 +868,7 @@ class BiddingRule:
                     f"Simulation for rule {self.rule_id!r} returned "
                     f"unconfigured call {call!s}."
                 )
-            call = dict(self.simulated_call_map).get(call, call)
+            call = self._mapped_simulation_call(context, call)
             if call not in context.legal_calls:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} mapped to illegal "
@@ -927,14 +958,9 @@ class BiddingRule:
         if self.simulated_call_map and not self.dealer_constraint_from_when:
             return DealerCallCondition()
         if self.evaluate_calls:
-            candidates = tuple(
-                call
-                for call in self.preferred_calls
-                if call in context.legal_calls
-            )
+            candidates = self._simulation_candidates(context)
             if self.simulated_call_map:
-                mapping = dict(self.simulated_call_map)
-                candidates = tuple(mapping.get(call, call) for call in candidates)
+                candidates = tuple(self._mapped_simulation_call(context, call) for call in candidates)
             if not self.dealer_constraint_from_when:
                 if observed_call in candidates:
                     return DealerCallCondition(selects_call=True)
@@ -2177,6 +2203,8 @@ def _parse_rule(
         "systemic_preempt_overcall",
         "opposite_hcp_range",
         "simulated_call_map",
+        "evaluate_suit_lengths",
+        "map_to_cheapest_legal",
         "simulate_partner_declarer",
         "dealer_constraint_from_when",
         "explanation",
@@ -2387,6 +2415,12 @@ def _parse_rule(
             "opening calls and one or more contract bids."
         )
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
+    evaluate_suit_lengths = _parse_suit_lengths(value.get("evaluate_suit_lengths"), index)
+    map_to_cheapest_legal = value.get("map_to_cheapest_legal", False)
+    if not isinstance(map_to_cheapest_legal, bool):
+        raise ValueError(f"Module rule {index} map_to_cheapest_legal must be a boolean.")
+    if evaluate_suit_lengths and not evaluate_calls:
+        raise ValueError(f"Module rule {index} evaluate_suit_lengths requires evaluate_calls.")
     if "simulated_call_map" in value:
         raw_map = value["simulated_call_map"]
         if not evaluate_calls or not isinstance(raw_map, dict) or not raw_map:
@@ -2406,6 +2440,16 @@ def _parse_rule(
                 f"Module rule {index} simulated_call_map keys must be unique "
                 "configured simulation calls."
             )
+    if map_to_cheapest_legal and (
+        not simulated_call_map or any(
+            not isinstance(source, Bid) or not isinstance(target, Bid)
+            or source.denomination is not target.denomination
+            for source, target in simulated_call_map
+        )
+    ):
+        raise ValueError(
+            f"Module rule {index} map_to_cheapest_legal requires a same-strain bid map."
+        )
     if condition.suit_opening_min_lengths:
         opening_suits = {
             call.denomination
@@ -2447,6 +2491,8 @@ def _parse_rule(
         invitation_rebid_opening_major,
         preemptive_opening,
         systemic_preempt_overcall,
+        evaluate_suit_lengths,
+        map_to_cheapest_legal,
     )
 
 
@@ -2483,6 +2529,7 @@ def _parse_public_signals(
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
         "min_hcp",
@@ -2513,9 +2560,10 @@ def _parse_public_signals(
                 f"Unknown fields in public signal {index}: "
                 f"{', '.join(sorted(unknown))}."
             )
-        if "after_opening_calls" not in signal:
+        if "after_opening_calls" not in signal and "after_opening_call_count" not in signal:
             raise ValueError(
-                f"Public signal {index} must define after_opening_calls."
+                f"Public signal {index} must define after_opening_calls "
+                "or after_opening_call_count."
             )
         unpassed_responder = signal.get("unpassed_responder")
         if (
@@ -2525,7 +2573,10 @@ def _parse_public_signals(
             raise ValueError(
                 f"Public signal {index} unpassed_responder must be a boolean."
             )
-        raw_calls = signal["after_opening_calls"]
+        after_opening_call_count = _parse_integer_condition(signal, "after_opening_call_count", 0, 318)
+        if after_opening_call_count is not None and "after_opening_calls" in signal:
+            raise ValueError("Public signals cannot combine exact calls with a call count.")
+        raw_calls = signal.get("after_opening_calls", [])
         if not isinstance(raw_calls, list):
             raise ValueError(
                 f"Public signal {index} after_opening_calls must be an array."
@@ -2717,6 +2768,7 @@ def _parse_public_signals(
                 add_tags,
                 remove_tags,
                 on_opening,
+                after_opening_call_count,
             )
         )
     return tuple(signals)
@@ -2761,6 +2813,7 @@ def _parse_condition(
         "suit_overcall_tiers",
         "after_opening_calls",
         "after_opening_calls_any",
+        "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
         "auction_strength",
@@ -3087,6 +3140,7 @@ def _parse_condition(
         invitation=invitation,
         pass_blast_invitation=pass_blast_invitation,
         required_tags=required_tags,
+        after_opening_call_count=_parse_integer_condition(value, "after_opening_call_count", 0, 318),
         **suit_length_values,
     )
 
@@ -4378,7 +4432,11 @@ def _public_signal_matches(
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
     )
-    if auction_after_opening != signal.after_opening_calls:
+    if (
+        len(auction_after_opening) != signal.after_opening_call_count
+        if signal.after_opening_call_count is not None
+        else auction_after_opening != signal.after_opening_calls
+    ):
         return False
     if signal.call is not None and observed_call != signal.call:
         return False
