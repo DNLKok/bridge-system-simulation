@@ -39,9 +39,12 @@ Analysis as of 2026-12-22. Board numbers refer to the
 10. **Competition after our 1NT opening or conventional response.** Review
     escapes after a double and interference during Stayman or transfers.
     Board 28 ended in 1NT doubled despite a nine-card heart fit.
-11. **Responses to our preemptive openings.** Review raises, new suits and
-    game decisions after 2D-5D openings. Board 14 stopped in 3H although 4H
-    makes double-dummy.
+11. **Responses to our preemptive openings — addressed.** Both preempt modules
+    share [three-level and higher responses](../systems/modules/responding-to-preempts.toml)
+    and [weak-two continuations](../systems/modules/responding-to-two-level-preempts.toml),
+    including minimum/maximum simulations, the 2NT shortness inquiry and
+    interference. Recheck board 14, which previously stopped in 3H despite
+    a double-dummy 4H game, in a future report.
 
 ## Uncontested and general bidding
 

@@ -595,7 +595,38 @@ legal bid in that strain; 3NT is bid directly when it wins. These alternative
 strain responses are game-forcing and publicly promise 14+ HCP, even when the
 actual responder is weaker; new suits also promise five or more cards.
 Opener continues using the generic game-forcing module, also included in the
-standalone preempt systems. Two-level preempt responses remain unchanged.
+standalone preempt systems.
+
+The shared [natural weak-two continuations](systems/modules/responding-to-two-level-preempts.toml)
+cover 2D/2H/2S, also in competition. Responder compares pass and the cheapest
+contracts in other five-plus-card suits against 3NT, game in opener's suit,
+and game in those other suits. The minimum/maximum sampling rule is the same
+as for pass-blast-invite: use exact HCP endpoints for ranges narrower than
+four HCP; otherwise split compatible deals into lower/upper strength halves,
+ranked by the best partscore. Game and partscore groups use the best result
+**per deal**, before averaging IMPs. If games win opposite a minimum, bid
+game in a privately known major fit (the best-scoring fitted major if several),
+otherwise 3NT without a five-card major, or 2NT with one. If partscores win
+opposite a maximum, bid the best individual partscore; opener passes a new
+suit. Other hands bid 2NT. If interference prevents 2NT, compare pass with
+the legal games directly; a winning new-suit game is shown at the cheapest
+legal level, game-forcing with five-plus cards.
+
+Both strong and invitational 2NT hands use the same shortness inquiry.
+Opener shows the cheapest singleton/void, but a minimum cannot bid above
+3-of-opener's-suit and rebids it when no shortage can be shown below it.
+A maximum may go higher, or bid 3NT without shortage. Opener's classification
+compares publicly sampled hands with the actual hand using 3NT scores:
+the public sample freezes no hand and retains opener's auction constraints;
+the actual hand is separately sampled, its mean score is included in the
+ranking, and a score above the combined median is a maximum (ties are minimum).
+Responder then compares 3-of-opener's-suit, its game, 3NT and games in
+responder's five-plus-card suits, keeping an already-held 3-of-opener's-suit
+or 3NT by passing. Illegal bids are omitted. A winning responder suit is
+bid at the cheapest legal level, showing five-plus cards and a game force.
+Opener's replies above 3-of-opener's-suit are also game-forcing; subsequent
+undefined continuations use the generic GF module. Unlike the three-level
+opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
 filter contract candidates without restricting the whole hand.

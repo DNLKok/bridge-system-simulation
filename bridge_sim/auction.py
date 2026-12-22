@@ -232,6 +232,43 @@ def run_auction(
                 partner_hcp_range=hcp_range, n=simulation_n, seed=resolved_simulation_seed,
             )
 
+        def evaluate_preempt_response(
+            partscores: Sequence[Call], games: Sequence[Call], preferred_games: Sequence[Call],
+            hcp_range: tuple[int, int] | None,
+        ) -> tuple[bool, bool, Call, Call]:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Simulation-based bidding requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Simulation-based bidding requires modular composite systems.")
+            from .model_assistant import rate_preempt_response
+
+            return rate_preempt_response(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, partscores=partscores, games=games,
+                preferred_games=preferred_games, partner_hcp_range=hcp_range,
+                n=simulation_n, seed=resolved_simulation_seed,
+            )
+
+        def evaluate_preempt_maximum() -> bool:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Simulation-based bidding requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Simulation-based bidding requires modular composite systems.")
+            from .model_assistant import rate_preempt_maximum
+
+            return rate_preempt_maximum(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system,
+                opponent_system=opponent_system, dealer=dealer,
+                vulnerability=vulnerability, n=simulation_n, seed=resolved_simulation_seed,
+            )
+
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
             auction=tuple(entries),
@@ -248,6 +285,8 @@ def run_auction(
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,
             xynt_major_evaluator=evaluate_xynt_majors,
+            preempt_response_evaluator=evaluate_preempt_response,
+            preempt_maximum_evaluator=evaluate_preempt_maximum,
             on_unresolved_forcing_pass=(
                 (lambda: on_unresolved_forcing_pass(len(entries)))
                 if on_unresolved_forcing_pass is not None

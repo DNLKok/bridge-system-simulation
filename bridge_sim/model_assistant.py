@@ -6,7 +6,7 @@ import tempfile
 import warnings
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from statistics import mean
+from statistics import mean, median
 from pathlib import Path
 from typing import Callable, Protocol, Sequence
 
@@ -462,6 +462,121 @@ def rate_xynt_majors(
     )
 
 
+def rate_preempt_response(
+    *,
+    perspective: Seat,
+    hand: CardHand,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    opponent_system: str | Path | CompositeBiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    partscores: Sequence[Call],
+    games: Sequence[Call],
+    preferred_games: Sequence[Call],
+    partner_hcp_range: tuple[int, int] | None,
+    n: int,
+    seed: int,
+    generate: int = DEFAULT_GENERATE_LIMIT,
+    dealer_provider: _BoardProvider | None = None,
+    dds_solver: _TrickTableSolver | None = None,
+    unconstrained_entries: Sequence[int] = (),
+) -> tuple[bool, bool, Call, Call]:
+    legal_calls, standing = _auction_state(auction, dealer, perspective)
+    if (
+        not partscores or not games or not preferred_games
+        or not set((*partscores, *games)) <= legal_calls
+        or not set(preferred_games) <= set(games)
+    ):
+        raise ValueError("Preempt simulation requires legal partscore and game candidates.")
+    _validate_opposite_hcp_range(partner_hcp_range)
+    provider = dealer_provider if dealer_provider is not None else DealerProvider()
+    solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
+    best: list[Call | None] = [None, None]
+
+    def sample(bounds: tuple[int, int] | None):
+        return _sample_auction_boards(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, n=n, seed=seed,
+            generate=generate, provider=provider, solver=solver,
+            unconstrained_entries=unconstrained_entries, opposite_hcp_range=bounds,
+        )
+
+    def score(call: Call, board: PBNBoard, table: TrickTable) -> int:
+        value = _score_call_ns(call, table, board.vulnerability, perspective, standing, auction)
+        return value if perspective in (Seat.NORTH, Seat.SOUTH) else -value
+
+    def evaluate(boards: Sequence[PBNBoard], tables: Sequence[TrickTable], minimum: bool) -> bool:
+        scores: dict[Call, list[int]] = {call: [] for call in (*partscores, *games)}
+        part_imps, game_imps = [], []
+        for board, table in zip(boards, tables, strict=True):
+            par = calculate_par_result(table, board.dealer, board.vulnerability).score_ns
+            par = par if perspective in (Seat.NORTH, Seat.SOUTH) else -par
+            for call, values in scores.items():
+                values.append(calculate_imps(score(call, board, table) - par))
+            part_imps.append(max(scores[call][-1] for call in partscores))
+            game_imps.append(max(scores[call][-1] for call in games))
+        choices = preferred_games if minimum else partscores
+        best[0 if minimum else 1] = max(choices, key=lambda call: mean(scores[call]))
+        game_wins = mean(game_imps) > mean(part_imps)
+        return game_wins if minimum else not game_wins
+
+    minimum_game, maximum_partscore = _rate_grouped_endpoints(
+        sample, evaluate,
+        lambda board, table: max(score(call, board, table) for call in partscores),
+        partner_hcp_range,
+    )
+    best_game, best_partscore = best
+    assert best_game is not None and best_partscore is not None
+    return minimum_game, maximum_partscore, best_game, best_partscore
+
+
+def rate_preempt_maximum(
+    *,
+    perspective: Seat,
+    hand: CardHand,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    opponent_system: str | Path | CompositeBiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    n: int,
+    seed: int,
+    generate: int = DEFAULT_GENERATE_LIMIT,
+    dealer_provider: _BoardProvider | None = None,
+    dds_solver: _TrickTableSolver | None = None,
+    unconstrained_entries: Sequence[int] = (),
+) -> bool:
+    """Rank the actual hand amongst public-only hands; tied ranks are minimum."""
+    _, standing = _auction_state(auction, dealer, perspective)
+    provider = dealer_provider if dealer_provider is not None else DealerProvider()
+    solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
+
+    def sample(known_hand: CardHand | None):
+        return _sample_auction_boards(
+            perspective=perspective, hand=known_hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, n=n, seed=seed,
+            generate=generate, provider=provider, solver=solver,
+            unconstrained_entries=unconstrained_entries,
+        )
+
+    def scores(boards: Sequence[PBNBoard], tables: Sequence[TrickTable]) -> list[int]:
+        values = [
+            _score_call_ns(
+                Bid(3, Denomination.NOTRUMP), table, board.vulnerability,
+                perspective, standing, auction,
+            )
+            for board, table in zip(boards, tables, strict=True)
+        ]
+        return values if perspective in (Seat.NORTH, Seat.SOUTH) else [-value for value in values]
+
+    public_scores = scores(*sample(None))
+    actual_score = mean(scores(*sample(hand)))
+    return actual_score > median([*public_scores, actual_score])
+
+
 def run_model_assistant(
     *,
     perspective: Seat,
@@ -609,6 +724,28 @@ def run_model_assistant(
             unconstrained_entries=unconstrained_entries,
         )
 
+    def evaluate_preempt_response(
+        partscores: Sequence[Call], games: Sequence[Call], preferred_games: Sequence[Call],
+        hcp_range: tuple[int, int] | None,
+    ) -> tuple[bool, bool, Call, Call]:
+        return rate_preempt_response(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, partscores=partscores,
+            games=games, preferred_games=preferred_games, partner_hcp_range=hcp_range,
+            n=n, seed=seed, generate=generate, dealer_provider=provider,
+            dds_solver=solver, unconstrained_entries=unconstrained_entries,
+        )
+
+    def evaluate_preempt_maximum() -> bool:
+        return rate_preempt_maximum(
+            perspective=perspective, hand=hand, auction=auction,
+            partner_system=partner_system, opponent_system=opponent_system,
+            dealer=dealer, vulnerability=vulnerability, n=n, seed=seed,
+            generate=generate, dealer_provider=provider, dds_solver=solver,
+            unconstrained_entries=unconstrained_entries,
+        )
+
     system_decision = system.choose_call(
         DecisionContext(
             hand=hand.profile,
@@ -626,6 +763,8 @@ def run_model_assistant(
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,
             xynt_major_evaluator=evaluate_xynt_majors,
+            preempt_response_evaluator=evaluate_preempt_response,
+            preempt_maximum_evaluator=evaluate_preempt_maximum,
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK
@@ -708,7 +847,7 @@ def run_model_assistant(
 def _sample_auction_boards(
     *,
     perspective: Seat,
-    hand: CardHand,
+    hand: CardHand | None,
     auction: Sequence[AuctionEntry],
     partner_system: str | Path | CompositeBiddingSystem,
     opponent_system: str | Path | CompositeBiddingSystem,
@@ -765,9 +904,10 @@ def _sample_auction_boards(
                     vulnerability=vulnerability,
                     unconstrained_entries=unconstrained_entries,
                     opposite_hcp_range=opposite_hcp_range,
+                    include_own_calls=hand is None,
                 )
             ],
-            predeal=(perspective.name.lower(), hand),
+            predeal=(perspective.name.lower(), hand) if hand is not None else None,
             executable=getattr(provider, "executable", "dealer"),
         )
         boards = run_dealer(generate)
@@ -811,7 +951,7 @@ def _validate_generated_boards(
     boards: Sequence[PBNBoard],
     *,
     perspective: Seat,
-    hand: CardHand,
+    hand: CardHand | None,
     dealer: Seat,
     vulnerability: Vulnerability,
 ) -> None:
@@ -826,7 +966,7 @@ def _validate_generated_boards(
                 f"Dealer returned board {board.board_number} with unexpected "
                 f"vulnerability {board.vulnerability.value}."
             )
-        if board.hands[perspective] != hand:
+        if hand is not None and board.hands[perspective] != hand:
             raise RuntimeError(
                 f"Dealer did not preserve the predealt hand for "
                 f"{perspective.value} on board {board.board_number}."

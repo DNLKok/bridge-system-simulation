@@ -39,6 +39,11 @@ public_signals = [
   { opening_call = "4D", after_opening_call_count = 1, call = "4S", establishes_game_force = true, suit_lengths = { spades = { min = 5 } } },
 ]
 
+[[imports]]
+id = "responding-to-two-level-preempts"
+version = "1.0.0"
+path = "responding-to-two-level-preempts.toml"
+
 [[rules]]
 id = "respond-to-three-clubs"
 evaluate_calls = ["PASS", "3NT", "5C", "5D", "4H", "4S"]

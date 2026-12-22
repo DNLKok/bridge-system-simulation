@@ -5,6 +5,7 @@ from pathlib import Path
 from bridge_sim.auction import _legal_calls
 from bridge_sim.deals import Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model_assistant import _auction_state
 from bridge_sim.systems import (
     AuctionStateGenerator,
     AuctionStrength,
@@ -37,6 +38,21 @@ def response_context(opening: str, interference: str = "PASS") -> DecisionContex
         seat=Seat.SOUTH,
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
+    )
+
+
+def two_level_context(*calls: str, shape=(3, 3, 3, 4)) -> DecisionContext:
+    auction = tuple(
+        AuctionEntry(
+            tuple(Seat)[index % 4],
+            PassCall.PASS if call == "PASS" else DoubleCall.DOUBLE if call == "X" else bid(call),
+        )
+        for index, call in enumerate(calls)
+    )
+    seat = tuple(Seat)[len(calls) % 4]
+    legal_calls, _ = _auction_state(auction, Seat.NORTH, seat)
+    return DecisionContext(
+        HandProfile(7, shape), auction, legal_calls, seat, Seat.NORTH, Vulnerability.NONE,
     )
 
 
@@ -207,13 +223,139 @@ class RespondingToPreemptsTests(unittest.TestCase):
         )
         self.assertIsNone(self.module.choose(later))
 
-    def test_both_preempt_modules_import_responses_and_two_level_is_unchanged(self) -> None:
+    def test_both_preempt_modules_import_high_and_two_level_responses(self) -> None:
+        def evaluate(parts, games, preferred, hcp):
+            self.assertTrue(set(preferred) <= set(games))
+            self.assertIsNone(hcp)
+            return False, True, preferred[0], parts[0]
+
         for name in ("six-card-preempts", "traditional-preempts"):
             module = load_module(ROOT / f"systems/modules/{name}.toml")
             result = module.choose(response_context("4H"))
             assert result is not None
             self.assertIs(result.call, PassCall.PASS)
-            self.assertIsNone(module.choose(response_context("2H")))
+            result = module.choose(replace(
+                response_context("2H"), preempt_response_evaluator=evaluate,
+            ))
+            assert result is not None
+            self.assertIs(result.call, PassCall.PASS)
+
+    def test_two_level_initial_minimum_maximum_branches(self) -> None:
+        cases = (
+            ((1, 2, 5, 5), True, False, "PASS", "4H"),
+            ((3, 1, 4, 5), True, False, "PASS", "3NT"),
+            ((5, 1, 4, 3), True, False, "PASS", "2NT"),
+            ((5, 1, 4, 3), False, True, "2S", "2S"),
+            ((5, 1, 4, 3), False, True, "PASS", "PASS"),
+            ((5, 1, 4, 3), False, False, "PASS", "2NT"),
+        )
+        for shape, minimum_game, maximum_partscore, best_partscore, expected in cases:
+            with self.subTest(shape=shape, expected=expected, minimum_game=minimum_game):
+                def evaluate(partscores, games, preferred, hcp_range):
+                    self.assertIn(PassCall.PASS, partscores)
+                    self.assertIn(bid("4H"), games)
+                    self.assertIn(bid("3NT"), games)
+                    self.assertEqual(hcp_range, (0, 11))
+                    return minimum_game, maximum_partscore, preferred[0], (
+                        PassCall.PASS if best_partscore == "PASS" else bid(best_partscore)
+                    )
+
+                selected = self.system.choose_call(replace(
+                    two_level_context("2H", "PASS", shape=shape),
+                    preempt_response_evaluator=evaluate,
+                ))
+                self.assertEqual(str(selected), expected)
+
+    def test_initial_partscore_change_of_suit_is_nonforcing_and_opener_passes(self) -> None:
+        for interference in ("PASS", "X", "2H"):
+            with self.subTest(interference=interference):
+                context = two_level_context("2D", interference, "2S", "PASS")
+                public = _context_with_public_signals(context, self.system.modules)
+                self.assertIsNot(public.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertEqual(public.fit_states[Denomination.SPADES].partner_length.minimum, 5)
+                self.assertIs(self.system.choose_call(context), PassCall.PASS)
+
+    def test_blocked_two_notrump_uses_direct_simulation_and_new_suit_game_force(self) -> None:
+        context = two_level_context("2D", "3C", shape=(5, 1, 3, 4))
+
+        def evaluate(candidates):
+            self.assertEqual(set(map(str, candidates)), {"PASS", "3NT", "5D", "4S"})
+            return bid("4S")
+
+        self.assertEqual(
+            self.system.choose_call(replace(context, simulation_evaluator=evaluate)), bid("3S"),
+        )
+        public = _context_with_public_signals(
+            two_level_context("2D", "3C", "3S", "PASS"), self.system.modules,
+        )
+        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(public.fit_states[Denomination.SPADES].partner_length.minimum, 5)
+        continuation = two_level_context(
+            "2D", "PASS", "2NT", "PASS", "3C", "PASS", "3S", "PASS",
+            shape=(3, 2, 6, 2),
+        )
+        self.assertEqual(self.system.choose_call(replace(
+            continuation, simulation_evaluator=lambda candidates: candidates[0],
+        )), bid("4S"))
+        assert public.partner_hcp_range is not None
+        self.assertEqual(public.partner_hcp_range[0], 0)
+
+    def test_opener_shortness_minimum_ceiling_and_maximum(self) -> None:
+        for opening, shape, maximum, expected in (
+            ("2S", (6, 1, 3, 3), False, "3H"),
+            ("2D", (3, 1, 6, 3), False, "3D"),
+            ("2D", (3, 1, 6, 3), True, "3H"),
+            ("2S", (6, 3, 2, 2), False, "3S"),
+            ("2S", (6, 3, 2, 2), True, "3NT"),
+            ("2S", (6, 1, 5, 1), True, "3C"),
+        ):
+            with self.subTest(opening=opening, maximum=maximum, expected=expected):
+                self.assertEqual(str(self.system.choose_call(replace(
+                    two_level_context(opening, "PASS", "2NT", "PASS", shape=shape),
+                    preempt_maximum_evaluator=lambda: maximum,
+                ))), expected)
+
+    def test_inquiry_public_shortness_and_game_force(self) -> None:
+        for opening, answer, forcing in (
+            ("2S", "3C", False), ("2D", "3D", False),
+            ("2D", "3H", True), ("2S", "3NT", True),
+        ):
+            with self.subTest(opening=opening, answer=answer):
+                context = two_level_context(opening, "PASS", "2NT", "PASS", answer, "PASS")
+                public = _context_with_public_signals(context, self.system.modules)
+                self.assertEqual(public.auction_strength is AuctionStrength.GAME_FORCING, forcing)
+                if answer == "3C":
+                    self.assertEqual(public.fit_states[Denomination.CLUBS].partner_length.maximum, 1)
+                if answer == "3NT":
+                    self.assertTrue(all(
+                        fit.partner_length.minimum >= 2 for fit in public.fit_states.values()
+                    ))
+
+    def test_responder_after_inquiry_maps_new_games_and_preserves_legal_choices(self) -> None:
+        for answer, winner, expected in (
+            ("3C", "4S", "3S"), ("3C", "3D", "3D"),
+            ("3C", "3NT", "3NT"), ("3C", "5D", "5D"),
+            ("3H", "4S", "3S"), ("3NT", "PASS", "PASS"),
+        ):
+            with self.subTest(answer=answer, winner=winner):
+                def evaluate(candidates):
+                    self.assertTrue(set(candidates) <= context.legal_calls)
+                    if answer == "3H":
+                        self.assertNotIn(PassCall.PASS, candidates)
+                        self.assertNotIn(bid("3D"), candidates)
+                    return PassCall.PASS if winner == "PASS" else bid(winner)
+
+                context = two_level_context(
+                    "2D", "PASS", "2NT", "PASS", answer, "PASS", shape=(5, 3, 2, 3),
+                )
+                chosen = self.system.choose_call(replace(context, simulation_evaluator=evaluate))
+                self.assertEqual(str(chosen), expected)
+        public = _context_with_public_signals(
+            two_level_context("2D", "PASS", "2NT", "PASS", "3C", "PASS", "3S", "PASS"),
+            self.system.modules,
+        )
+        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(public.fit_states[Denomination.SPADES].partner_length.minimum, 5)
 
 
 if __name__ == "__main__":
