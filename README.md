@@ -664,7 +664,9 @@ major suits (5+ cards, 11-18 HCP; (2S)-3H needs 12+ with 5 cards; 5-card suits
 at the four level need at most 2 cards in the opened suit); balanced 16+ doubles
 without a stopper (at the four level, with at most 3 cards in the opened suit;
 with 4+ pass); shortage doubles (4441/4432 with at most 2 cards in the opened
-suit, 11+ HCP); takeout doubles with both majors and the other minor, or with
+suit, 11+ HCP; over 3M/4M, also 5431 with a singleton in their major, exactly
+three cards in the other major and 13+ HCP); takeout doubles with both majors
+and the other minor, or with
 the other major; minors (5 cards and 13+ HCP or 6+ cards and 11+ HCP at the two
 and three level, 6+ cards and 13+ HCP higher); five-level doubles and bids.
 Partner's continuations are not yet defined.
