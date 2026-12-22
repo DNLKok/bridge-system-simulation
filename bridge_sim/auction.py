@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from . import model as _model
 from .deals import NoDealsGeneratedError, PBNBoard, Vulnerability
@@ -38,6 +38,7 @@ def run_auction(
     vulnerability: Vulnerability = Vulnerability.NONE,
     simulation_n: int = DEFAULT_SIMULATION_N,
     simulation_seed: int | None = None,
+    on_unresolved_forcing_pass: Callable[[int], None] | None = None,
 ) -> _model.AuctionResult:
     """Run an auction from an existing deal's HCP/shape profiles.
 
@@ -247,6 +248,11 @@ def run_auction(
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,
             xynt_major_evaluator=evaluate_xynt_majors,
+            on_unresolved_forcing_pass=(
+                (lambda: on_unresolved_forcing_pass(len(entries)))
+                if on_unresolved_forcing_pass is not None
+                else None
+            ),
         )
         if isinstance(system, CompositeBiddingSystem):
             call = system.choose_call_with_state(

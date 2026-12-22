@@ -144,6 +144,7 @@ class StandardTestSettings:
 class BoardAuction:
     board: PBNBoard
     auction: AuctionResult
+    unresolved_forcing_passes: tuple[int, ...] = ()
 
 
 _TrickTable = Mapping[Denomination, Mapping[Seat, int]]
@@ -417,6 +418,8 @@ def _run_standard_test(
             opening_statistics=opening_statistics,
         )
         _write_report_deals(results, output_path, settings)
+        if settings.pass_unresolved_forcing:
+            _write_forcing_passes(results, output_path)
         _render_pdf(document, output_path)
         return output_path
 
@@ -479,6 +482,8 @@ def _run_standard_test(
         opening_statistics=opening_statistics,
     )
     _write_report_deals(results, output_path, settings)
+    if settings.pass_unresolved_forcing:
+        _write_forcing_passes(results, output_path)
     _render_pdf(document, output_path)
     return output_path
 
@@ -493,6 +498,7 @@ def _run_board_auctions(
     total = len(boards)
     _report_progress(f"Starting auction processing (board count: {total}).")
     for index, board in enumerate(boards, start=1):
+        forcing_passes: list[int] = []
         auction = run_auction(
             board,
             north_south,
@@ -501,10 +507,33 @@ def _run_board_auctions(
             vulnerability=board.vulnerability,
             simulation_n=settings.decision_simulation_n,
             simulation_seed=settings.seed,
+            on_unresolved_forcing_pass=forcing_passes.append,
         )
-        results.append(BoardAuction(board, auction))
+        results.append(BoardAuction(board, auction, tuple(forcing_passes)))
+        if forcing_passes:
+            _report_progress(
+                f"Board {board.board_number}: {len(forcing_passes)} "
+                "unresolved one-round forcing pass(es)."
+            )
         _report_progress(f"Auction progress: {index}/{total} deals complete.")
     return tuple(results)
+
+
+def _write_forcing_passes(
+    results: Sequence[BoardAuction], output_path: Path
+) -> Path:
+    lines = ["Passes caused by unresolved one-round forcing continuations:"]
+    for result in results:
+        for index in result.unresolved_forcing_passes:
+            entries = result.auction.entries[: index + 1]
+            auction = " ".join(f"{entry.seat.value}:{entry.call}" for entry in entries)
+            lines.append(f"Board {result.board.board_number}: {auction}")
+    if len(lines) == 1:
+        lines.append("None.")
+    path = output_path.with_suffix(".forcing-passes.txt")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def _validate_predealt_boards(
@@ -813,6 +842,7 @@ def _run_conditional_auctions(
                 )
                 if prefix_matches is False:
                     continue
+                forcing_passes: list[int] = []
                 auction = run_auction(
                     candidate,
                     north_south,
@@ -821,7 +851,8 @@ def _run_conditional_auctions(
                     vulnerability=vulnerability,
                     simulation_n=settings.decision_simulation_n,
                     simulation_seed=settings.seed,
-                        )
+                    on_unresolved_forcing_pass=forcing_passes.append,
+                )
                 if (
                     tuple(auction.entries[: len(expected_prefix)])
                     != expected_prefix
@@ -829,7 +860,12 @@ def _run_conditional_auctions(
                     continue
 
                 seen_deals.add(fingerprint)
-                results.append(BoardAuction(candidate, auction))
+                results.append(BoardAuction(candidate, auction, tuple(forcing_passes)))
+                if forcing_passes:
+                    _report_progress(
+                        f"Board {board_number}: {len(forcing_passes)} "
+                        "unresolved one-round forcing pass(es)."
+                    )
                 dealer_seeds.append(generation_seed)
                 _report_progress(
                     f"Auction progress: {board_number}/{settings.deal_count} deals complete."

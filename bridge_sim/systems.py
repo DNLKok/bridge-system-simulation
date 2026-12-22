@@ -106,6 +106,7 @@ class DecisionContext:
         | None
     ) = None
     one_round_forcing: bool = False
+    on_unresolved_forcing_pass: Callable[[], None] | None = None
     responder_unpassed_override: bool | None = None
     public_tags: Mapping[Seat, frozenset[str]] = field(default_factory=dict)
     systemic_preempt_call: Bid | None = None
@@ -1496,6 +1497,8 @@ class CompositeBiddingSystem:
             return decision.call
         if context.one_round_forcing:
             if self.pass_unresolved_forcing:
+                if context.on_unresolved_forcing_pass is not None:
+                    context.on_unresolved_forcing_pass()
                 return PassCall.PASS
             raise RuntimeError("No continuation is configured for the one-round forcing bid.")
         if self.fallback is OutOfBookDecision.OUT_OF_BOOK:

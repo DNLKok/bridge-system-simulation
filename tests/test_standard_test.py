@@ -53,12 +53,19 @@ from bridge_sim.standard_test import (
     _standard_rotation,
     _validate_auction_prefix,
     _write_report_deals,
+    _write_forcing_passes,
     load_settings,
     main,
     summarize_auction_prefixes,
     _parse_auction_prefix,
 )
-from bridge_sim.systems import CompositeBiddingSystem, DecisionContext, load_module, load_system
+from bridge_sim.systems import (
+    AuctionStateGenerator,
+    CompositeBiddingSystem,
+    DecisionContext,
+    load_module,
+    load_system,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,6 +205,31 @@ class StandardTestReportTests(unittest.TestCase):
                 "[standard-test] Auction progress: 1/1 deals complete.",
             ],
         )
+
+    def test_unresolved_forcing_pass_is_recorded_with_auction_prefix(self) -> None:
+        settings = replace(load_settings(CONFIG), deal_count=1)
+        board = _statistics_board(1)
+        system = replace(
+            load_system(ROOT / "systems/always-pass.toml"),
+            pass_unresolved_forcing=True,
+        )
+
+        def context_for(_generator, context):
+            return replace(context, one_round_forcing=len(context.auction) == 1)
+
+        progress = StringIO()
+        with (
+            patch.object(AuctionStateGenerator, "context_for", autospec=True, side_effect=context_for),
+            redirect_stderr(progress),
+        ):
+            results = _run_board_auctions((board,), settings, system, system)
+
+        self.assertEqual(results[0].unresolved_forcing_passes, (1,))
+        self.assertIn("Board 1: 1 unresolved one-round forcing pass", progress.getvalue())
+        with tempfile.TemporaryDirectory() as directory:
+            path = _write_forcing_passes(results, Path(directory) / "report.pdf")
+            self.assertEqual(path.name, "report.forcing-passes.txt")
+            self.assertIn("Board 1: N:PASS E:PASS", path.read_text(encoding="utf-8"))
 
     def test_opening_threshold_interpolation_and_edge_cases(self) -> None:
         totals = [0] * 38

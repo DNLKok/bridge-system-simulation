@@ -89,6 +89,11 @@ python -m bridge_sim.standard_test \
   --replay-deals "reports/<previous-report-stem>.pbn"
 ```
 
+When `pass_unresolved_forcing = true`, the runner also writes a
+`.forcing-passes.txt` file beside the PDF. It lists each board and auction
+prefix where a one-round forcing continuation was missing and the system
+passed as a result.
+
 A fixed seed makes runs repeatable with the same Dealer, solver, systems, and
 simulation settings. Within the same workspace, the runner also caches deal
 sets by seed, board count, and auction prefix, so repeating those inputs reuses
