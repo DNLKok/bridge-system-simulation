@@ -180,6 +180,7 @@ class RuleCondition:
     passout_seat: bool | None = None
     no_contract_bid: bool | None = None
     opponent_opening_calls: frozenset[Bid] | None = None
+    opponent_opening_position: str = "direct"
     suit: Denomination | None = None
     min_suit_length: int | None = None
     max_suit_length: int | None = None
@@ -464,7 +465,9 @@ class RuleCondition:
             has_contract_bid = any(isinstance(entry.call, Bid) for entry in context.auction)
             if has_contract_bid is self.no_contract_bid:
                 return False
-        if not _matches_opponent_opening(context, self.opponent_opening_calls):
+        if not _matches_opponent_opening(
+            context, self.opponent_opening_calls, self.opponent_opening_position,
+        ):
             return False
         return True
 
@@ -1411,6 +1414,7 @@ class CompositeBiddingSystem:
     name: str
     modules: tuple[BiddingModule, ...]
     fallback: Call | OutOfBookDecision
+    pass_unresolved_forcing: bool = False
 
     def __post_init__(self) -> None:
         module_ids = [module.module_id for module in self.modules]
@@ -1476,6 +1480,8 @@ class CompositeBiddingSystem:
                 )
             return decision.call
         if context.one_round_forcing:
+            if self.pass_unresolved_forcing:
+                return PassCall.PASS
             raise RuntimeError("No continuation is configured for the one-round forcing bid.")
         if self.fallback is OutOfBookDecision.OUT_OF_BOOK:
             return self.fallback
@@ -1503,6 +1509,7 @@ class CompositeBiddingSystem:
             context,
             observed_call,
             self.name,
+            self.pass_unresolved_forcing,
         )
 
 
@@ -2714,6 +2721,7 @@ def _parse_condition(
         "passout_seat",
         "no_contract_bid",
         "opponent_opening_calls",
+        "opponent_opening_position",
         "suit",
         "min_suit_length",
         "max_suit_length",
@@ -2802,6 +2810,11 @@ def _parse_condition(
         if "opponent_opening_calls" in value
         else None
     )
+    opponent_opening_position = value.get("opponent_opening_position", "direct")
+    if opponent_opening_position not in {"direct", "balancing", "any"}:
+        raise ValueError(
+            f"Module rule {index} opponent_opening_position must be direct, balancing, or any."
+        )
     raw_suit = value.get("suit")
     suit: Denomination | None = None
     if raw_suit is not None:
@@ -3034,6 +3047,7 @@ def _parse_condition(
         passout_seat=passout_seat,
         no_contract_bid=no_contract_bid,
         opponent_opening_calls=opponent_opening_calls,
+        opponent_opening_position=opponent_opening_position,
         suit=suit,
         has_ace_or_king=has_ace_or_king,
         suit_tie_order=suit_tie_order,
@@ -3345,15 +3359,15 @@ def _parse_opponent_opening_calls(value: object) -> frozenset[Bid]:
     calls = tuple(_parse_call(call) for call in value)
     if any(not isinstance(call, Bid) for call in calls):
         raise ValueError(
-            "opponent_opening_calls must contain suit bids at the 1- or 2-level."
+            "opponent_opening_calls must contain suit bids at the 1- to 5-level."
         )
     opening_calls = tuple(call for call in calls if isinstance(call, Bid))
     if any(
-        call.level > 2 or call.denomination is Denomination.NOTRUMP
+        call.level > 5 or call.denomination is Denomination.NOTRUMP
         for call in opening_calls
     ):
         raise ValueError(
-            "opponent_opening_calls must contain suit bids at the 1- or 2-level."
+            "opponent_opening_calls must contain suit bids at the 1- to 5-level."
         )
     if len(set(calls)) != len(calls):
         raise ValueError("opponent_opening_calls must not repeat a bid.")
@@ -5836,11 +5850,29 @@ def _is_unpassed_responder(
 def _matches_opponent_opening(
     context: DecisionContext,
     opening_calls: frozenset[Bid] | None,
+    position: str = "direct",
 ) -> bool:
     if opening_calls is None:
         return True
     opening = _opponent_opening(context)
+    if opening is None and position != "direct":
+        opening = _balancing_opponent_opening(context)
     return opening is not None and opening in opening_calls
+
+
+def _balancing_opponent_opening(context: DecisionContext) -> Bid | None:
+    if len(context.auction) < 3:
+        return None
+    opening_entry, *passes = context.auction[-3:]
+    if (
+        not isinstance(opening_entry.call, Bid)
+        or any(entry.call is not PassCall.PASS for entry in passes)
+        or _same_partnership(opening_entry.seat, context.seat)
+    ):
+        return None
+    if sum(isinstance(entry.call, Bid) for entry in context.auction) != 1:
+        return None
+    return opening_entry.call
 
 
 def _opponent_opening(context: DecisionContext) -> Bid | None:
@@ -5979,8 +6011,13 @@ def _dealer_call_condition(
     context: DecisionContext,
     observed_call: Call,
     system_name: str,
+    pass_unresolved_forcing: bool = False,
 ) -> DealerCallCondition:
-    if context.one_round_forcing and observed_call is PassCall.PASS:
+    if (
+        context.one_round_forcing
+        and observed_call is PassCall.PASS
+        and not pass_unresolved_forcing
+    ):
         raise ValueError("A pass contradicts the one-round forcing bid.")
     expressions: list[str] = []
     continuation = _uncontested_continuation_context(context, modules)
@@ -6043,7 +6080,11 @@ def _dealer_call_condition(
         if condition.selects_call:
             return DealerCallCondition(tuple(expressions), selects_call=True)
 
-    if fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
+    if (
+        fallback is OutOfBookDecision.OUT_OF_BOOK
+        or fallback == observed_call
+        or (pass_unresolved_forcing and context.one_round_forcing)
+    ):
         return DealerCallCondition(tuple(expressions))
     raise ValueError(
         f"Call {observed_call!s} is inconsistent with the {system_name!r} system."

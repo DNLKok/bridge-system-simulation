@@ -56,6 +56,16 @@ version = "1.0.0"
 path = "modules/responding-after-1M-jump-overcall.toml"
 
 [[modules]]
+id = "bidding-over-preempts"
+version = "1.0.0"
+path = "modules/bidding-over-preempts.toml"
+
+[[modules]]
+id = "multi-landy"
+version = "1.0.0"
+path = "modules/multi-landy.toml"
+
+[[modules]]
 id = "simple-overcalls"
 version = "1.1.0"
 path = "modules/simple-overcalls.toml"

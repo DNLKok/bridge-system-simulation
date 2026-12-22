@@ -574,6 +574,17 @@ clubs); 3m (6-9 HCP, 4+ diamonds or 6+ clubs); otherwise pass. The one-level
 major, 2H, the double, the other minor, the cuebid and 2NT are forcing for one
 round, and opener always bids 3m over 2NT; other continuations are not yet
 defined.
+The [bidding over preempts module](systems/modules/bidding-over-preempts.toml)
+covers our call after an opposing 2D-5D opening, in the direct or balancing
+seat. Priority: 2NT/3NT (balanced 16-19 with a stopper); a double with 19+ HCP;
+major suits (5+ cards, 11-18 HCP; (2S)-3H needs 12+ with 5 cards; 5-card suits
+at the four level need at most 2 cards in the opened suit); balanced 16+ doubles
+without a stopper (at the four level, with at most 3 cards in the opened suit;
+with 4+ pass); shortage doubles (4441/4432 with at most 2 cards in the opened
+suit, 11+ HCP); takeout doubles with both majors and the other minor, or with
+the other major; minors (5 cards and 13+ HCP or 6+ cards and 11+ HCP at the two
+and three level, 6+ cards and 13+ HCP higher); five-level doubles and bids.
+Partner's continuations are not yet defined.
 The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
 handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
 major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
@@ -658,8 +669,8 @@ The [Multi-Landy module](systems/modules/multi-landy.toml) defends against
 opponent 1NT openings. It defines 2C as both majors, 2D as a one-major hand,
 and 2M as a major-minor two-suiter, with distinct fourth-seat actions after
 (1NT)-PASS-PASS. It also includes the specified responder continuations.
-It is a standalone module and is not included in existing system manifests by
-default; compose it into a system where this treatment is wanted.
+It is included in the Dutch Doubleton system, ahead of the simple overcalls;
+other system manifests do not include it by default.
 The [responding-after-double module](systems/modules/responding-after-double.toml)
 imports separate 1M, 1D, and 1C submodules. After 1M is doubled, responder
 raises to 3M with 0-5 HCP and exactly four-card support, or 4M with five or
@@ -1079,6 +1090,11 @@ systems, settings, and the per-board deal-generation seeds.
 Simulation-mapped responses are included as possible prefix matches during
 deal generation and checked against the actual simulated auction afterward;
 this does not change their public descriptions.
+
+Report configurations may set `pass_unresolved_forcing = true` under
+`[simulation]`. A one-round-forcing bid with no defined continuation then makes
+the next bidder pass instead of stopping with an error. It is meant for exploratory
+reports while continuations are still being defined.
 
 To accept any one of several prefixes, use `auction_any` with an array of call
 arrays, for example `auction_any = [["N:1D"], ["S:1D"]]`. The report metadata

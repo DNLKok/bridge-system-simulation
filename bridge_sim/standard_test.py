@@ -123,6 +123,7 @@ class StandardTestSettings:
     east_west_abbreviation: str
     output_directory: Path
     condition_label: str | None = None
+    pass_unresolved_forcing: bool = False
     auction_prefix: tuple[AuctionEntry, ...] = ()
     auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
 
@@ -194,7 +195,9 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
     simulation = config["simulation"]
     systems = config["systems"]
     condition = config.get("condition")
-    if not isinstance(simulation, dict) or set(simulation) != {
+    if not isinstance(simulation, dict) or set(simulation) - {
+        "pass_unresolved_forcing"
+    } != {
         "deal_count",
         "seed",
         "decision_simulation_n",
@@ -279,6 +282,9 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         seed = int(time.time())
     else:
         seed = _integer_setting(simulation, "seed", minimum=0)
+    simulate_unresolved = simulation.get("pass_unresolved_forcing", False)
+    if not isinstance(simulate_unresolved, bool):
+        raise ValueError("pass_unresolved_forcing must be a boolean.")
     advanced = simulation["advanced_out_of_book"]
     if not isinstance(advanced, bool):
         raise ValueError("advanced_out_of_book must be a boolean.")
@@ -317,6 +323,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         condition_label=condition_label,
         auction_prefix=auction_prefix,
         auction_prefix_alternatives=auction_prefix_alternatives,
+        pass_unresolved_forcing=simulate_unresolved,
     )
 
 
@@ -343,6 +350,9 @@ def _run_standard_test(
     generated_at = datetime.now().astimezone()
     north_south = load_system(settings.north_south_system)
     east_west = load_system(settings.east_west_system)
+    if settings.pass_unresolved_forcing:
+        north_south = replace(north_south, pass_unresolved_forcing=True)
+        east_west = replace(east_west, pass_unresolved_forcing=True)
     output_path = (
         Path(output).resolve()
         if output is not None
@@ -794,7 +804,7 @@ def _run_conditional_auctions(
                     vulnerability=vulnerability,
                     simulation_n=settings.decision_simulation_n,
                     simulation_seed=settings.seed,
-                )
+                        )
                 if (
                     tuple(auction.entries[: len(expected_prefix)])
                     != expected_prefix

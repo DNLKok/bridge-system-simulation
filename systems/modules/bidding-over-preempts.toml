@@ -1,0 +1,93 @@
+schema_version = 1
+kind = "module"
+id = "bidding-over-preempts"
+version = "1.0.0"
+name = "Bidding over opposing 2D-5D preempts"
+
+rules = [
+  { id = "nt-over-2d", call = "2NT", when = { opponent_opening_calls = ["2D"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "diamonds", has_stopper = true } },
+  { id = "nt-over-2h", call = "2NT", when = { opponent_opening_calls = ["2H"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "hearts", has_stopper = true } },
+  { id = "nt-over-2s", call = "2NT", when = { opponent_opening_calls = ["2S"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "spades", has_stopper = true } },
+  { id = "nt-over-3c", call = "3NT", when = { opponent_opening_calls = ["3C"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "clubs", has_stopper = true } },
+  { id = "nt-over-3d", call = "3NT", when = { opponent_opening_calls = ["3D"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "diamonds", has_stopper = true } },
+  { id = "nt-over-3h", call = "3NT", when = { opponent_opening_calls = ["3H"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "hearts", has_stopper = true } },
+  { id = "nt-over-3s", call = "3NT", when = { opponent_opening_calls = ["3S"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, max_hcp = 19, stopper_suit = "spades", has_stopper = true } },
+
+  { id = "strong-double-2-3-level", call = "DOUBLE", when = { opponent_opening_calls = ["2D", "2H", "2S", "3C", "3D", "3H", "3S"], opponent_opening_position = "any", min_hcp = 19 } },
+  { id = "strong-double-4-level", call = "DOUBLE", when = { opponent_opening_calls = ["4C", "4D", "4H", "4S"], opponent_opening_position = "any", min_hcp = 19, exclude_shapes = ["4333", "4432", "5332"] } },
+
+  { id = "2h-over-2d", call = "2H", when = { opponent_opening_calls = ["2D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "2s-over-2d", call = "2S", when = { opponent_opening_calls = ["2D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] } },
+  { id = "2s-over-2h", call = "2S", when = { opponent_opening_calls = ["2H"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5 } } } },
+  { id = "3h-over-2s-five-cards", call = "3H", when = { opponent_opening_calls = ["2S"], opponent_opening_position = "any", min_hcp = 12, max_hcp = 18, suit_lengths = { hearts = { min = 5, max = 5 } } } },
+  { id = "3h-over-2s-six-cards", call = "3H", when = { opponent_opening_calls = ["2S"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 6 } } } },
+  { id = "3h-over-3m", call = "3H", when = { opponent_opening_calls = ["3C", "3D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "3s-over-3m", call = "3S", when = { opponent_opening_calls = ["3C", "3D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] } },
+  { id = "3s-over-3h", call = "3S", when = { opponent_opening_calls = ["3H"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5 } } } },
+  { id = "4h-over-3s", call = "4H", when = { opponent_opening_calls = ["3S"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 5 } } } },
+  { id = "4h-over-4m-six-cards", call = "4H", when = { opponent_opening_calls = ["4C", "4D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 6 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "4h-over-4c-five-cards", call = "4H", when = { opponent_opening_calls = ["4C"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 5, max = 5 }, clubs = { max = 2 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "4h-over-4d-five-cards", call = "4H", when = { opponent_opening_calls = ["4D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { hearts = { min = 5, max = 5 }, diamonds = { max = 2 } }, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "4s-over-4m-six-cards", call = "4S", when = { opponent_opening_calls = ["4C", "4D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 6 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] } },
+  { id = "4s-over-4c-five-cards", call = "4S", when = { opponent_opening_calls = ["4C"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5, max = 5 }, clubs = { max = 2 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] } },
+  { id = "4s-over-4d-five-cards", call = "4S", when = { opponent_opening_calls = ["4D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5, max = 5 }, diamonds = { max = 2 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }] } },
+  { id = "4s-over-4h-six-cards", call = "4S", when = { opponent_opening_calls = ["4H"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 6 } } } },
+  { id = "4s-over-4h-five-cards", call = "4S", when = { opponent_opening_calls = ["4H"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { spades = { min = 5, max = 5 }, hearts = { max = 2 } } } },
+
+  { id = "balanced-double-over-d-no-stopper", call = "DOUBLE", when = { opponent_opening_calls = ["2D", "3D"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, stopper_suit = "diamonds", has_stopper = false } },
+  { id = "balanced-double-over-h-no-stopper", call = "DOUBLE", when = { opponent_opening_calls = ["2H", "3H"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, stopper_suit = "hearts", has_stopper = false } },
+  { id = "balanced-double-over-s-no-stopper", call = "DOUBLE", when = { opponent_opening_calls = ["2S", "3S"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, stopper_suit = "spades", has_stopper = false } },
+  { id = "balanced-double-over-3c-no-stopper", call = "DOUBLE", when = { opponent_opening_calls = ["3C"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, stopper_suit = "clubs", has_stopper = false } },
+  { id = "balanced-double-over-4c", call = "DOUBLE", when = { opponent_opening_calls = ["4C"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, suit_lengths = { clubs = { max = 3 } } } },
+  { id = "balanced-double-over-4d", call = "DOUBLE", when = { opponent_opening_calls = ["4D"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, suit_lengths = { diamonds = { max = 3 } } } },
+  { id = "balanced-double-over-4h", call = "DOUBLE", when = { opponent_opening_calls = ["4H"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, suit_lengths = { hearts = { max = 3 } } } },
+  { id = "balanced-double-over-4s", call = "DOUBLE", when = { opponent_opening_calls = ["4S"], opponent_opening_position = "any", shapes = ["4333", "4432", "5332"], min_hcp = 16, suit_lengths = { spades = { max = 3 } } } },
+
+  { id = "shortage-double-over-c", call = "DOUBLE", when = { opponent_opening_calls = ["3C", "4C"], opponent_opening_position = "any", shapes = ["4441", "4432"], min_hcp = 11, suit_lengths = { clubs = { max = 2 } } } },
+  { id = "shortage-double-over-d", call = "DOUBLE", when = { opponent_opening_calls = ["2D", "3D", "4D"], opponent_opening_position = "any", shapes = ["4441", "4432"], min_hcp = 11, suit_lengths = { diamonds = { max = 2 } } } },
+  { id = "shortage-double-over-h", call = "DOUBLE", when = { opponent_opening_calls = ["2H", "3H", "4H"], opponent_opening_position = "any", shapes = ["4441", "4432"], min_hcp = 11, suit_lengths = { hearts = { max = 2 } } } },
+  { id = "shortage-double-over-s", call = "DOUBLE", when = { opponent_opening_calls = ["2S", "3S", "4S"], opponent_opening_position = "any", shapes = ["4441", "4432"], min_hcp = 11, suit_lengths = { spades = { max = 2 } } } },
+
+  { id = "majors-and-clubs-double-over-d-spades", call = "DOUBLE", when = { opponent_opening_calls = ["2D", "3D", "4D"], opponent_opening_position = "any", min_hcp = 11, suit_lengths = { spades = { min = 4 }, hearts = { min = 3 }, clubs = { min = 5 } } } },
+  { id = "majors-and-clubs-double-over-d-hearts", call = "DOUBLE", when = { opponent_opening_calls = ["2D", "3D", "4D"], opponent_opening_position = "any", min_hcp = 11, suit_lengths = { hearts = { min = 4 }, spades = { min = 3 }, clubs = { min = 5 } } } },
+  { id = "majors-and-diamonds-double-over-c-spades", call = "DOUBLE", when = { opponent_opening_calls = ["3C", "4C"], opponent_opening_position = "any", min_hcp = 11, suit_lengths = { spades = { min = 4 }, hearts = { min = 3 }, diamonds = { min = 5 } } } },
+  { id = "majors-and-diamonds-double-over-c-hearts", call = "DOUBLE", when = { opponent_opening_calls = ["3C", "4C"], opponent_opening_position = "any", min_hcp = 11, suit_lengths = { hearts = { min = 4 }, spades = { min = 3 }, diamonds = { min = 5 } } } },
+  { id = "other-major-double-over-2h", call = "DOUBLE", when = { opponent_opening_calls = ["2H"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
+  { id = "other-major-double-over-2s", call = "DOUBLE", when = { opponent_opening_calls = ["2S"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
+  { id = "other-major-double-over-3h-4h", call = "DOUBLE", when = { opponent_opening_calls = ["3H", "4H"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 } } } },
+  { id = "other-major-double-over-3s-4s", call = "DOUBLE", when = { opponent_opening_calls = ["3S", "4S"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 } } } },
+
+  { id = "five-level-double-over-c-shortage", call = "DOUBLE", when = { opponent_opening_calls = ["5C"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { clubs = { max = 1 }, diamonds = { min = 3, max = 5 }, hearts = { min = 3, max = 5 }, spades = { min = 3, max = 5 } } } },
+  { id = "five-level-double-over-d-shortage", call = "DOUBLE", when = { opponent_opening_calls = ["5D"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { diamonds = { max = 1 }, clubs = { min = 3, max = 5 }, hearts = { min = 3, max = 5 }, spades = { min = 3, max = 5 } } } },
+  { id = "five-level-double-over-h-shortage", call = "DOUBLE", when = { opponent_opening_calls = ["5H"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { hearts = { max = 1 }, clubs = { min = 3, max = 5 }, diamonds = { min = 3, max = 5 }, spades = { min = 3, max = 5 } } } },
+  { id = "five-level-double-over-s-shortage", call = "DOUBLE", when = { opponent_opening_calls = ["5S"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { spades = { max = 1 }, clubs = { min = 3, max = 5 }, diamonds = { min = 3, max = 5 }, hearts = { min = 3, max = 5 } } } },
+  { id = "five-level-double-over-c-balanced", call = "DOUBLE", when = { opponent_opening_calls = ["5C"], opponent_opening_position = "any", min_hcp = 16, suit_lengths = { clubs = { min = 2, max = 2 }, diamonds = { min = 3 }, hearts = { min = 3 }, spades = { min = 3 } } } },
+  { id = "five-level-double-over-d-balanced", call = "DOUBLE", when = { opponent_opening_calls = ["5D"], opponent_opening_position = "any", min_hcp = 16, suit_lengths = { diamonds = { min = 2, max = 2 }, clubs = { min = 3 }, hearts = { min = 3 }, spades = { min = 3 } } } },
+  { id = "five-level-double-over-h-balanced", call = "DOUBLE", when = { opponent_opening_calls = ["5H"], opponent_opening_position = "any", min_hcp = 16, suit_lengths = { hearts = { min = 2, max = 2 }, clubs = { min = 3 }, diamonds = { min = 3 }, spades = { min = 3 } } } },
+  { id = "five-level-double-over-s-balanced", call = "DOUBLE", when = { opponent_opening_calls = ["5S"], opponent_opening_position = "any", min_hcp = 16, suit_lengths = { spades = { min = 2, max = 2 }, clubs = { min = 3 }, diamonds = { min = 3 }, hearts = { min = 3 } } } },
+
+  { id = "3c-over-2d-five-cards", call = "3C", when = { opponent_opening_calls = ["2D"], opponent_opening_position = "any", min_hcp = 13, max_hcp = 18, suit_lengths = { clubs = { min = 5, max = 5 } } } },
+  { id = "3c-over-2d-six-cards", call = "3C", when = { opponent_opening_calls = ["2D"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "3c-over-2m-five-cards", call = "3C", when = { opponent_opening_calls = ["2H", "2S"], opponent_opening_position = "any", min_hcp = 13, max_hcp = 18, suit_lengths = { clubs = { min = 5, max = 5 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }] } },
+  { id = "3c-over-2m-six-cards", call = "3C", when = { opponent_opening_calls = ["2H", "2S"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { clubs = { min = 6 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }] } },
+  { id = "3d-over-2m-five-cards", call = "3D", when = { opponent_opening_calls = ["2H", "2S"], opponent_opening_position = "any", min_hcp = 13, max_hcp = 18, suit_lengths = { diamonds = { min = 5, max = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "3d-over-2m-six-cards", call = "3D", when = { opponent_opening_calls = ["2H", "2S"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { diamonds = { min = 6 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "3d-over-3c-five-cards", call = "3D", when = { opponent_opening_calls = ["3C"], opponent_opening_position = "any", min_hcp = 13, max_hcp = 18, suit_lengths = { diamonds = { min = 5, max = 5 } } } },
+  { id = "3d-over-3c-six-cards", call = "3D", when = { opponent_opening_calls = ["3C"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { diamonds = { min = 6 } } } },
+  { id = "4c-over-3d", call = "4C", when = { opponent_opening_calls = ["3D"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "4c-over-3m", call = "4C", when = { opponent_opening_calls = ["3H", "3S"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { clubs = { min = 6 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }] } },
+  { id = "4d-over-3m", call = "4D", when = { opponent_opening_calls = ["3H", "3S"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { diamonds = { min = 6 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "4d-over-4c-five-cards", call = "4D", when = { opponent_opening_calls = ["4C"], opponent_opening_position = "any", min_hcp = 13, max_hcp = 18, suit_lengths = { diamonds = { min = 5, max = 5 }, clubs = { max = 2 } } } },
+  { id = "4d-over-4c-six-cards", call = "4D", when = { opponent_opening_calls = ["4C"], opponent_opening_position = "any", min_hcp = 11, max_hcp = 18, suit_lengths = { diamonds = { min = 6 } } } },
+  { id = "5c-over-4d", call = "5C", when = { opponent_opening_calls = ["4D"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "5c-over-4m", call = "5C", when = { opponent_opening_calls = ["4H", "4S"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { clubs = { min = 6 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">", other_suit = "diamonds" }] } },
+  { id = "5d-over-4m", call = "5D", when = { opponent_opening_calls = ["4H", "4S"], opponent_opening_position = "any", min_hcp = 13, suit_lengths = { diamonds = { min = 6 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+
+  { id = "5s-over-5-level", call = "5S", when = { opponent_opening_calls = ["5C", "5D", "5H"], opponent_opening_position = "any", min_hcp = 12, max_hcp = 20, suit_lengths = { spades = { min = 6 } } } },
+  { id = "5h-over-5-level", call = "5H", when = { opponent_opening_calls = ["5C", "5D"], opponent_opening_position = "any", min_hcp = 12, max_hcp = 20, suit_lengths = { hearts = { min = 6 } } } },
+  { id = "5d-over-5c", call = "5D", when = { opponent_opening_calls = ["5C"], opponent_opening_position = "any", min_hcp = 12, max_hcp = 20, suit_lengths = { diamonds = { min = 6 } } } },
+  { id = "6c-over-5d-seven-cards", call = "6C", when = { opponent_opening_calls = ["5D"], opponent_opening_position = "any", min_hcp = 12, suit_lengths = { clubs = { min = 7 } } } },
+  { id = "6c-over-5d-strong", call = "6C", when = { opponent_opening_calls = ["5D"], opponent_opening_position = "any", min_hcp = 18, suit_lengths = { clubs = { min = 6 } } } },
+
+  { id = "pass", call = "PASS", when = { opponent_opening_calls = ["2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S", "5C", "5D", "5H", "5S"], opponent_opening_position = "any" } },
+]
