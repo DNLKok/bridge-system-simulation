@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim import (
@@ -13,7 +15,9 @@ from bridge_sim import (
     Vulnerability,
 )
 from bridge_sim.auction import _legal_calls
-from bridge_sim.systems import load_module
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError
+from bridge_sim.standard_test import _conditional_dealer_script
+from bridge_sim.systems import PublicFitState, _context_with_public_signals, load_module, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,11 +129,159 @@ class MultiLandyTests(unittest.TestCase):
             with self.subTest(shape=hand.shape):
                 _expected_call(hand, auction, expected)
 
-    def test_two_major_minor_overcall_asks_only_with_minor_length_advantage(self) -> None:
-        auction = ("1NT", "2H", "PASS")
-        _expected_call(HandProfile(0, (2, 4, 1, 6)), auction, "3C")
-        _expected_call(HandProfile(0, (2, 4, 6, 1)), auction, "3C")
-        _expected_call(HandProfile(0, (2, 4, 4, 3)), auction, "PASS")
+    def test_two_diamonds_overcaller_corrects_to_own_major(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        hands = (
+            (HandProfile(10, (2, 6, 3, 2)), ("PASS", "3H", "PASS", "4H")),
+            (HandProfile(10, (6, 2, 3, 2)), ("2S", "PASS", "3S", "PASS")),
+        )
+        for hand, expected_calls in hands:
+            for response, expected in zip(("2H", "2S", "3H", "3S"), expected_calls):
+                with self.subTest(shape=hand.shape, response=response):
+                    auction = ("1NT", "2D", "PASS", response, "PASS")
+                    _expected_call(hand, auction, expected)
+                    self.assertEqual(system.choose_call(_context(hand, auction)), _call(expected))
+
+        self.assertIsNone(_choose(
+            HandProfile(10, (6, 2, 3, 2)), ("1NT", "2D", "PASS", "3H", "3S"),
+        ))
+        self.assertIsNone(_choose(
+            HandProfile(10, (2, 2, 6, 3)),
+            ("1NT", "PASS", "PASS", "2D", "PASS", "3H", "PASS"),
+        ))
+
+    def test_direct_major_fit_uses_pass_blast_invite(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for major, hand in (("H", HandProfile(8, (2, 3, 4, 4))), ("S", HandProfile(8, (3, 2, 4, 4)))):
+            for minimum, maximum, expected in (("PASS", "PASS", "PASS"), ("PASS", f"4{major}", f"3{major}"), (f"4{major}", f"4{major}", f"4{major}")):
+                calls_seen = []
+
+                def evaluate(calls, suit, hcp_range):
+                    calls_seen.append((tuple(calls), suit, hcp_range))
+                    return _call(minimum), _call(maximum)
+
+                initial = replace(
+                    _context(hand, ("1NT", f"2{major}", "PASS")),
+                    pass_blast_invite_evaluator=evaluate,
+                )
+                with self.subTest(major=major, minimum=minimum, maximum=maximum):
+                    self.assertEqual(system.choose_call(initial), _call(expected))
+                    self.assertEqual(calls_seen[0][:2], ((PassCall.PASS, _call(f"4{major}")), _SUITS[major]))
+                    if expected != "PASS":
+                        state = _context_with_public_signals(
+                            _context(HandProfile(8, (2, 5, 4, 2)), ("1NT", f"2{major}", "PASS", expected, "PASS")),
+                            system.modules, system.fallback,
+                        )
+                        self.assertEqual(state.fit_states[_SUITS[major]].public, PublicFitState.FIT_ESTABLISHED)
+                        self.assertEqual(state.invitation, expected.startswith("3"))
+
+            for winner in ("PASS", f"4{major}"):
+                seen = []
+
+                def evaluate_invitation(calls):
+                    seen.append(tuple(calls))
+                    return _call(winner)
+
+                initial = replace(
+                    _context(
+                        HandProfile(8, (2, 5, 4, 2) if major == "H" else (5, 2, 4, 2)),
+                        ("1NT", f"2{major}", "PASS", f"3{major}", "PASS"),
+                    ),
+                    simulation_evaluator=evaluate_invitation,
+                )
+                with self.subTest(major=major, invitation_winner=winner):
+                    self.assertEqual(system.choose_call(initial), _call(winner))
+                    self.assertEqual(seen, [(PassCall.PASS, _call(f"4{major}"))])
+
+    def test_direct_major_new_suits_simulate_against_pass(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cases = (
+            ("H", (5, 1, 6, 1), ("PASS", "2S", "3D")),
+            ("H", (5, 2, 3, 3), ("PASS", "2S")),
+            ("H", (2, 2, 6, 3), ("PASS", "3D")),
+            ("S", (1, 6, 6, 0), ("PASS", "3D", "3H")),
+            ("S", (2, 2, 6, 3), ("PASS", "3D")),
+            ("S", (2, 6, 2, 3), ("PASS", "3H")),
+        )
+        for major, shape, candidates in cases:
+            for winner in candidates:
+                seen = []
+
+                def evaluate(calls):
+                    seen.append(tuple(calls))
+                    return _call(winner)
+
+                initial = replace(
+                    _context(HandProfile(8, shape), ("1NT", f"2{major}", "PASS")),
+                    simulation_evaluator=evaluate,
+                )
+                with self.subTest(major=major, shape=shape, winner=winner):
+                    self.assertEqual(system.choose_call(initial), _call(winner))
+                    self.assertEqual(seen, [tuple(_call(call) for call in candidates)])
+
+    def test_direct_major_minor_enquiry_and_continuations(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for major, good_shape, bad_shape in (
+            ("H", (3, 2, 4, 4), (3, 2, 3, 5)),
+            ("S", (2, 3, 4, 4), (2, 3, 3, 5)),
+        ):
+            auction = ("1NT", f"2{major}", "PASS")
+            with self.subTest(major=major):
+                self.assertEqual(system.choose_call(_context(HandProfile(8, good_shape), auction)), _call("3C"))
+                self.assertEqual(system.choose_call(_context(HandProfile(8, bad_shape), auction)), PassCall.PASS)
+                for clubs, expected in ((4, "PASS"), (2, "3D")):
+                    shape = (2, 5, 2, 4) if major == "H" and clubs == 4 else (
+                        (2, 5, 4, 2) if major == "H" else
+                        (5, 2, 2, 4) if clubs == 4 else (5, 2, 4, 2)
+                    )
+                    continuation = (*auction, "3C", "PASS")
+                    self.assertEqual(system.choose_call(_context(HandProfile(8, shape), continuation)), _call(expected))
+                self.assertEqual(system.choose_call(_context(
+                    HandProfile(8, good_shape), (*auction, "3C", "PASS", "3D", "PASS"),
+                )), PassCall.PASS)
+
+        self.assertEqual(system.choose_call(_context(
+            HandProfile(8, (4, 1, 2, 6)), ("1NT", "2H", "PASS"),
+        )), PassCall.PASS)
+        self.assertEqual(system.choose_call(_context(
+            HandProfile(8, (2, 1, 4, 6)), ("1NT", "2H", "PASS"),
+        )), _call("3C"))
+
+        for major, natural in (("H", "2S"), ("H", "3D"), ("S", "3H"), ("S", "3D")):
+            with self.subTest(major=major, natural=natural):
+                initial = _context(
+                    HandProfile(8, (2, 5, 4, 2) if major == "H" else (5, 2, 4, 2)),
+                    ("1NT", f"2{major}", "PASS", natural, "PASS"),
+                )
+                self.assertEqual(system.choose_call(initial), PassCall.PASS)
+                state = _context_with_public_signals(initial, system.modules, system.fallback)
+                self.assertNotEqual(state.fit_states[_SUITS[natural[-1]]].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_direct_major_response_sampling_respects_priorities(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        initial = _context(HandProfile(8, (3, 2, 4, 4)), ("1NT", "2H", "PASS"))
+        cases = (
+            ("PASS", "S987, H987, D987, C9876", True),
+            ("3C", "S987, H98, D9876, C9876", True),
+            ("3C", "S987, H98, D987, C98765", False),
+            ("2S", "S98765, H98, D987, C987", True),
+            ("2S", "S9876, H98, D9876, C987", False),
+        )
+        for call, cards, accepted in cases:
+            condition = system.dealer_call_condition(initial, _call(call))
+            script = _conditional_dealer_script(
+                Seat.NORTH, Vulnerability.NONE, condition.expressions,
+            ).replace("generate 100000000", "generate 1000").replace(
+                "vulnerable none", f"vulnerable none\npredeal west {cards}",
+            )
+            with self.subTest(call=call, cards=cards), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "multi-landy.dealer"
+                path.write_text(script, encoding="utf-8")
+                if accepted:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_fourth_seat_calls_and_longest_suit_priority(self) -> None:
         fourth_seat = ("1NT", "PASS", "PASS")

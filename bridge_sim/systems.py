@@ -871,7 +871,22 @@ class BiddingRule:
                 return _pass_blast_response_dealer_condition(context, observed_call)
             if not _pass_blast_applies(context):
                 return DealerCallCondition()
+            required_majors = {
+                suit for suit, minimum, _ in self.condition.suit_lengths
+                if suit in (Denomination.HEARTS, Denomination.SPADES)
+                and minimum is not None and minimum > 0
+            }
+            if required_majors and isinstance(observed_call, Bid) and (
+                observed_call.denomination not in required_majors
+            ):
+                return DealerCallCondition()
             if observed_call is PassCall.PASS:
+                if required_majors and not _is_generic_pass_blast_rule(self):
+                    expression = self.condition.dealer_expression(context.seat)
+                    return DealerCallCondition(
+                        (expression,) if expression is not None else (),
+                        selects_call=True,
+                    )
                 return DealerCallCondition()
             if observed_call in (
                 Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP),
@@ -1466,7 +1481,7 @@ class CompositeBiddingSystem:
         context = continuation
         modules = _pass_blast_priority_modules(context, self.modules)
         for index, module in enumerate(modules):
-            if any(rule.pass_blast_invite for rule in module.rules) and (
+            if any(_is_generic_pass_blast_rule(rule) for rule in module.rules) and (
                 _earlier_auction_logic(context, modules[:index])
             ):
                 continue
@@ -4662,7 +4677,7 @@ def _infer_public_hcp_range(
     if fallback is None or fallback is OutOfBookDecision.OUT_OF_BOOK or fallback == observed_call:
         alternatives.append((0, 37))
     for index, module in enumerate(modules):
-        if any(rule.pass_blast_invite for rule in module.rules) and (
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules) and (
             _earlier_auction_logic(context, modules[:index])
         ):
             continue
@@ -4789,7 +4804,7 @@ def _two_hcp_call_is_limited(
     bounds = []
     ordered = _pass_blast_priority_modules(context, modules)
     for index, module in enumerate(ordered):
-        if any(rule.pass_blast_invite for rule in module.rules) and _earlier_auction_logic(
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules) and _earlier_auction_logic(
             context, ordered[:index],
         ):
             continue
@@ -4823,7 +4838,7 @@ def _unambiguous_public_tags(
     result = set(tags)
     ordered = _pass_blast_priority_modules(context, modules)
     for index, module in enumerate(ordered):
-        if any(rule.pass_blast_invite for rule in module.rules) and _earlier_auction_logic(context, ordered[:index]):
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules) and _earlier_auction_logic(context, ordered[:index]):
             continue
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
@@ -5116,6 +5131,15 @@ def _signal_defines_auction_logic(
     )
 
 
+def _is_generic_pass_blast_rule(rule: BiddingRule) -> bool:
+    return (
+        rule.pass_blast_invite
+        and rule.condition.opening_call is None
+        and rule.condition.after_opening_calls is None
+        and rule.condition.after_opening_calls_any is None
+    )
+
+
 def _pass_blast_priority_modules(
     context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> Sequence[BiddingModule]:
@@ -5136,14 +5160,14 @@ def _pass_blast_priority_modules(
         )
         ordinary_rules = tuple(
             rule for rule in module.rules
-            if not rule.pass_blast_invite and rule not in invitation_rules
+            if not _is_generic_pass_blast_rule(rule) and rule not in invitation_rules
         )
         limited_rules = tuple(
             rule for rule in ordinary_rules if rule.after_partner_limited
         )
         if limited_rules:
             ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)
-        pass_blast_rules = tuple(rule for rule in module.rules if rule.pass_blast_invite)
+        pass_blast_rules = tuple(rule for rule in module.rules if _is_generic_pass_blast_rule(rule))
         if not pass_blast_rules and not invitation_rules and not limited_rules:
             ordinary.append(module)
             continue
@@ -5239,11 +5263,11 @@ def _pass_blast_public_signal(
 ) -> bool:
     modules = _pass_blast_priority_modules(context, modules)
     for index, module in enumerate(modules):
-        if any(rule.pass_blast_invite for rule in module.rules):
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules):
             return (
                 _matches_module_opening(context, module)
                 and any(
-                    rule.pass_blast_invite and rule.condition.matches_public_context(context)
+                    _is_generic_pass_blast_rule(rule) and rule.condition.matches_public_context(context)
                     for rule in module.rules
                 )
                 and not _earlier_auction_logic(context, modules[:index])
@@ -5266,12 +5290,12 @@ def _pass_blast_notrump_signal(
     ):
         return False
     for index, module in enumerate(modules):
-        if any(rule.pass_blast_invite for rule in module.rules):
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules):
             return (
                 _matches_module_opening(context, module)
                 and not _earlier_auction_logic(context, modules[:index])
                 and any(
-                    rule.pass_blast_invite and rule.condition.matches_public_context(context)
+                    _is_generic_pass_blast_rule(rule) and rule.condition.matches_public_context(context)
                     for rule in module.rules
                 )
             )
@@ -5328,7 +5352,7 @@ def _pass_blast_response_applies(
     if not context.pass_blast_invitation:
         return False
     for index, module in enumerate(modules):
-        if any(rule.pass_blast_invite for rule in module.rules):
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules):
             return not _earlier_auction_logic(context, modules[:index])
     return False
 
@@ -6055,7 +6079,7 @@ def _dealer_call_condition(
         if constraint is not None:
             expressions.extend(constraint.expressions)
     for index, module in enumerate(modules):
-        if any(rule.pass_blast_invite for rule in module.rules) and (
+        if any(_is_generic_pass_blast_rule(rule) for rule in module.rules) and (
             _earlier_auction_logic(context, modules[:index])
         ):
             continue

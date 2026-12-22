@@ -26,10 +26,11 @@ Analysis as of 2026-12-22. Board numbers refer to the
    deferred `1S-(3D)-X`.
 8. **Responses to uncovered overcalls.** Define responses to jump overcalls
    over minor openings, and to the remaining high-level overcalls over majors.
-9. **Multi-Landy corrections.** Complete overcaller's continuations after
-   partner's response:
+9. **Multi-Landy continuations — partly addressed.** Direct-seat 2M responses
+   and overcaller's pass-or-correct continuations after 2D have been defined.
+   Review remaining continuations, including fourth-seat 2M responses:
    - Board 75: `(1NT)-2H-(Pass)-3C`; overcaller had diamonds but passed the
-     minor-suit enquiry.
+     minor-suit enquiry. The direct-seat 3C enquiry and correction are now defined.
    - Board 122: `(1NT)-2D-(Pass)-3H`; overcaller had six spades, yet the
      auction ended in a six-card heart fit. Overcaller's pass-or-correct
      continuations after 2D are now defined.

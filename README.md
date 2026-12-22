@@ -679,6 +679,14 @@ and 2M as a major-minor two-suiter, with distinct fourth-seat actions after
 (1NT)-PASS-PASS. It also includes the specified responder continuations.
 After a direct 2D and a pass-or-correct 2H, 2S, 3H or 3S response,
 overcaller passes in their own major and otherwise bids it at the cheapest level.
+After a direct 2M, responder with three-card support uses the generic
+pass/blast/invite simulation. Without support, responder compares passing
+against all eligible natural alternatives: 2S with five spades over 2H,
+or 3D/3H with six cards. Overcaller always passes these natural bids.
+If no natural alternative qualifies, responder bids 3C when each minor is
+at least two cards longer than the overcalled major, otherwise passes.
+Over 3C, overcaller passes with four clubs or bids 3D; responder passes.
+These responses do not apply to a fourth-seat 2M.
 It is included in the Dutch Doubleton system, ahead of the simple overcalls;
 other system manifests do not include it by default.
 The [responding-after-double module](systems/modules/responding-after-double.toml)
