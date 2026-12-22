@@ -25,6 +25,7 @@ from bridge_sim.model import (
 )
 from bridge_sim.standard_test import (
     BoardAuction,
+    _OpeningStatistics,
     _ReportStatistic,
     _ReportScoreSummary,
     _board_html,
@@ -43,9 +44,12 @@ from bridge_sim.standard_test import (
     _matches_prefix_without_simulation,
     _render_pdf,
     _report_html,
+    _report_opening_statistics,
     _output_filename,
+    _opening_hcp_threshold,
     _run_standard_test,
     _run_board_auctions,
+    _sample_opening_statistics,
     _standard_rotation,
     _validate_auction_prefix,
     _write_report_deals,
@@ -54,7 +58,7 @@ from bridge_sim.standard_test import (
     summarize_auction_prefixes,
     _parse_auction_prefix,
 )
-from bridge_sim.systems import CompositeBiddingSystem, load_module, load_system
+from bridge_sim.systems import CompositeBiddingSystem, DecisionContext, load_module, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +66,10 @@ CONFIG = ROOT / "simulation" / "standard-test.toml"
 DUTCH_DOUBLETON = ROOT / "systems" / "dutch-doubleton.toml"
 CONDITIONAL_CONFIG = ROOT / "simulation" / "conditional-test.toml"
 CONDITIONAL_ALTERNATIVES_CONFIG = ROOT / "simulation" / "2-1-gf-1d-report.toml"
+OPENING_STATS = (
+    _OpeningStatistics(45.0, 1.25, 11.5),
+    _OpeningStatistics(40.0, 1.0, ">15"),
+)
 
 
 def _statistics_board(board_number: int) -> PBNBoard:
@@ -137,6 +145,10 @@ class StandardTestReportTests(unittest.TestCase):
             with (
                 patch("bridge_sim.standard_test.DealerProvider") as dealer_provider,
                 patch(
+                    "bridge_sim.standard_test._sample_opening_statistics",
+                    return_value=OPENING_STATS,
+                ),
+                patch(
                     "bridge_sim.standard_test._calculate_report_trick_tables",
                     return_value={board.board_number: trick_table},
                 ),
@@ -186,6 +198,83 @@ class StandardTestReportTests(unittest.TestCase):
                 "[standard-test] Auction progress: 1/1 deals complete.",
             ],
         )
+
+    def test_opening_threshold_interpolation_and_edge_cases(self) -> None:
+        totals = [0] * 38
+        totals[9:16] = [10] * 7
+
+        def threshold(counts: list[int]) -> float | str:
+            opened = [0] * 38
+            opened[9:16] = counts
+            return _opening_hcp_threshold(totals, opened)
+
+        interpolated = threshold([1, 2, 4, 8, 7, 9, 10])
+        self.assertIsInstance(interpolated, float)
+        assert isinstance(interpolated, float)
+        self.assertAlmostEqual(interpolated, 11.25)
+        self.assertEqual(threshold([0, 5, 10, 0, 10, 10, 10]), 12.5)
+        self.assertEqual(threshold([0, 0, 5, 5, 8, 9, 10]), 11.5)
+        self.assertEqual(threshold([0, 0, 0, 0, 0, 5, 5]), 14.5)
+        self.assertEqual(threshold([6, 6, 6, 6, 6, 6, 6]), "<9")
+        self.assertEqual(threshold([4, 4, 4, 4, 4, 4, 4]), ">15")
+        self.assertEqual(threshold([9, 8, 7, 6, 4, 3, 2]), "unavailable")
+        totals[12] = 0
+        self.assertEqual(threshold([0, 0, 0, 0, 10, 10, 10]), "unavailable")
+
+    def test_opening_sample_evaluates_both_systems_in_first_seat(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 17))
+        contexts: list[DecisionContext] = []
+        first = load_system(ROOT / "systems/always-pass.toml")
+        second = load_system(ROOT / "systems/always-pass.toml")
+
+        def choose_opening(
+            system: CompositeBiddingSystem, context: DecisionContext
+        ) -> Call:
+            if system is second:
+                return Bid(2, Denomination.CLUBS)
+            contexts.append(context)
+            self.assertEqual(context.auction, ())
+            self.assertEqual(context.seat, context.dealer)
+            vulnerable = context.vulnerability in (
+                Vulnerability.ALL,
+                Vulnerability.NORTH_SOUTH
+                if context.seat in (Seat.NORTH, Seat.SOUTH)
+                else Vulnerability.EAST_WEST,
+            )
+            return Bid(1, Denomination.NOTRUMP) if vulnerable else PassCall.PASS
+
+        with (
+            patch("bridge_sim.standard_test._OPENING_SAMPLE_DEALS", 16),
+            patch("bridge_sim.standard_test.DealerProvider") as provider,
+            patch.object(
+                CompositeBiddingSystem, "choose_call",
+                autospec=True, side_effect=choose_opening,
+            ),
+        ):
+            provider.return_value.generate.return_value = iter(boards)
+            ns, ew = _sample_opening_statistics(first, second, dealer_timeout=12)
+
+        provider.assert_called_once_with(timeout=12)
+        self.assertEqual(provider.return_value.generate.call_args.kwargs["seed"], 917351)
+        self.assertEqual(len(contexts), 64)
+        self.assertEqual(ns.opening_percentage, 50.0)
+        self.assertEqual(ns.mean_call_index, 2.5)
+        self.assertEqual(ew.opening_percentage, 100.0)
+        self.assertEqual(ew.mean_call_index, 6.0)
+
+    def test_opening_sample_avoids_report_deal_seeds(self) -> None:
+        board = replace(_statistics_board(1), seed=917352)
+        result = BoardAuction(board, AuctionResult((), None))
+        system = load_system(ROOT / "systems/always-pass.toml")
+        with patch(
+            "bridge_sim.standard_test._sample_opening_statistics",
+            return_value=OPENING_STATS,
+        ) as sample, redirect_stderr(StringIO()):
+            actual = _report_opening_statistics(
+                system, system, (result,), 917351, 12
+            )
+        self.assertEqual(actual, OPENING_STATS)
+        self.assertEqual(sample.call_args.kwargs["seed"], 917353)
 
     def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
         output = ROOT / "reports" / "cli-test.pdf"
@@ -726,6 +815,7 @@ class StandardTestReportTests(unittest.TestCase):
             datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
             statistics=statistics,
             trick_tables=trick_tables,
+            opening_statistics=OPENING_STATS,
             score_summary=_ReportScoreSummary(12.5, -4.0, 29.0, 16),
         )
 
@@ -765,6 +855,13 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("PAR score (NS):</strong>\n    +400", html)
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
+        self.assertIn("First-seat opening estimates", html)
+        self.assertIn("16,384 random hands, half vulnerable", html)
+        self.assertIn("45.0%", html)
+        self.assertIn("11.50", html)
+        self.assertIn("&gt;15", html)
+        self.assertLess(html.index("East-West:</span>"), html.index("First-seat opening estimates"))
+        self.assertLess(html.index("50% opening HCP"), html.index("Outcome statistics"))
         self.assertIn("Test statistic", html)
         self.assertIn(
             "Average NS IMPs vs PAR:</strong> +12.5 IMPs per deal; "
@@ -796,6 +893,7 @@ class StandardTestReportTests(unittest.TestCase):
             datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
             statistics=statistics,
             trick_tables=trick_tables,
+            opening_statistics=OPENING_STATS,
             dealer_seeds=(20261128,),
         )
         self.assertIn("Condition label:</span> SJ-2S", conditional_html)
@@ -825,6 +923,7 @@ class StandardTestReportTests(unittest.TestCase):
             settings, system, system, (), datetime.now().astimezone(),
             statistics=statistics, trick_tables={},
             score_summary=_ReportScoreSummary(12.5, -4.0, 29.0, 512),
+            opening_statistics=OPENING_STATS,
         )
         self.assertEqual(len(HTML(string=html).render().pages), 1)
 
@@ -908,6 +1007,7 @@ class StandardTestReportTests(unittest.TestCase):
             html = _report_html(
                 settings, system, system, (result,) * 64, datetime.now().astimezone(),
                 statistics=statistics, trick_tables={1: trick_table}, dealer_seeds=seeds,
+                opening_statistics=OPENING_STATS,
             )
         self.assertIn("shown on each board and in the deal archive", html)
         self.assertEqual(len(HTML(string=html).render().pages), 1)

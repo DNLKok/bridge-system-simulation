@@ -18,7 +18,7 @@ from typing import Sequence
 
 from weasyprint import HTML
 
-from .auction import _partnership, run_auction
+from .auction import _legal_calls, _partnership, run_auction
 from .auction_assistant import DEFAULT_GENERATE_LIMIT, _deduplicate_dealer_shapes
 from .feasibility import (
     QUICK_GENERATE_LIMIT,
@@ -90,6 +90,8 @@ _GAME_LEVELS = {
 _RANK_ORDER = "AKQJT98765432"
 _DEALER_CYCLE = (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
 _CONDITIONAL_MAX_ATTEMPTS = 256
+_OPENING_SAMPLE_DEALS = 4096
+_OPENING_SAMPLE_SEED = 917351
 _VULNERABILITY_CYCLE = (
     Vulnerability.NONE,
     Vulnerability.NORTH_SOUTH,
@@ -168,6 +170,13 @@ class _ReportScoreSummary:
     confidence_low: float | None
     confidence_high: float | None
     deal_count: int
+
+
+@dataclass(frozen=True)
+class _OpeningStatistics:
+    opening_percentage: float
+    mean_call_index: float
+    fifty_percent_hcp: float | str
 
 
 @dataclass(frozen=True)
@@ -392,6 +401,9 @@ def _run_standard_test(
             trick_tables=trick_tables,
         )
         score_summary = _calculate_report_score_summary(results, trick_tables)
+        opening_statistics = _report_opening_statistics(
+            north_south, east_west, results, settings.seed, dealer_timeout
+        )
         document = _report_html(
             settings,
             north_south,
@@ -402,6 +414,7 @@ def _run_standard_test(
             trick_tables=trick_tables,
             dealer_seeds=dealer_seeds,
             score_summary=score_summary,
+            opening_statistics=opening_statistics,
         )
         _write_report_deals(results, output_path, settings)
         _render_pdf(document, output_path)
@@ -451,6 +464,9 @@ def _run_standard_test(
         trick_tables=trick_tables,
     )
     score_summary = _calculate_report_score_summary(results, trick_tables)
+    opening_statistics = _report_opening_statistics(
+        north_south, east_west, results, settings.seed, dealer_timeout
+    )
     document = _report_html(
         settings,
         north_south,
@@ -460,6 +476,7 @@ def _run_standard_test(
         statistics=statistics,
         trick_tables=trick_tables,
         score_summary=score_summary,
+        opening_statistics=opening_statistics,
     )
     _write_report_deals(results, output_path, settings)
     _render_pdf(document, output_path)
@@ -1453,6 +1470,128 @@ def _dealer_script(settings: StandardTestSettings) -> str:
     )
 
 
+def _opening_hcp_threshold(
+    totals: Sequence[int], opened: Sequence[int]
+) -> float | str:
+    if any(totals[hcp] == 0 for hcp in range(9, 16)):
+        return "unavailable"
+    rates = [opened[hcp] / totals[hcp] for hcp in range(9, 16)]
+    for index in range(5, -1, -1):
+        low, high = rates[index : index + 2]
+        if low <= 0.5 <= high:
+            if low == high:
+                return 9 + index + 0.5
+            if low == 0.5 and index > 0 and rates[index - 1] == 0.5:
+                return 9 + index - 0.5
+            return 9 + index + (0.5 - low) / (high - low)
+    if all(rate > 0.5 for rate in rates):
+        return "<9"
+    if all(rate < 0.5 for rate in rates):
+        return ">15"
+    return "unavailable"
+
+
+def _report_opening_statistics(
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+    results: Sequence[BoardAuction],
+    report_seed: int,
+    dealer_timeout: float | None,
+) -> tuple[_OpeningStatistics, _OpeningStatistics]:
+    excluded_seeds = {report_seed}
+    excluded_seeds.update(
+        result.board.seed for result in results if result.board.seed is not None
+    )
+    seed = _OPENING_SAMPLE_SEED
+    while seed in excluded_seeds:
+        seed += 1
+    _report_progress(
+        f"Estimating first-seat openings from {_OPENING_SAMPLE_DEALS * 4} hands."
+    )
+    statistics = _sample_opening_statistics(
+        north_south, east_west, dealer_timeout=dealer_timeout, seed=seed
+    )
+    _report_progress("First-seat opening estimates complete.")
+    return statistics
+
+
+def _sample_opening_statistics(
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+    *,
+    dealer_timeout: float | None,
+    seed: int = _OPENING_SAMPLE_SEED,
+) -> tuple[_OpeningStatistics, _OpeningStatistics]:
+    with tempfile.TemporaryDirectory(prefix="bridge-opening-sample-") as directory:
+        script = Path(directory) / "openings.dealer"
+        script.write_text(
+            "\n".join(
+                (
+                    f"generate {_OPENING_SAMPLE_DEALS}",
+                    f"produce {_OPENING_SAMPLE_DEALS}",
+                    "dealer north",
+                    "vulnerable none",
+                    "action printpbn",
+                    "",
+                )
+            ),
+            encoding="utf-8",
+        )
+        boards = tuple(
+            DealerProvider(timeout=dealer_timeout).generate(
+                script, seed=seed
+            )
+        )
+    if len(boards) != _OPENING_SAMPLE_DEALS:
+        raise RuntimeError(
+            f"Dealer produced {len(boards)} opening-sample boards; "
+            f"expected {_OPENING_SAMPLE_DEALS}."
+        )
+
+    systems = (north_south, east_west)
+    legal_calls = {seat: _legal_calls(None, None, 1, seat) for seat in Seat}
+    totals = [0] * 38
+    opened = [[0] * 38 for _ in systems]
+    open_counts = [0, 0]
+    call_indices = [0, 0]
+    for board in boards:
+        rotated = _apply_standard_rotation(board)
+        for seat in Seat:
+            hand = rotated.hand_for(seat)
+            totals[hand.hcp] += 1
+            context = DecisionContext(
+                hand=hand,
+                auction=(),
+                legal_calls=legal_calls[seat],
+                seat=seat,
+                dealer=seat,
+                vulnerability=rotated.vulnerability,
+            )
+            for index, system in enumerate(systems):
+                call = system.choose_call(context)
+                if call is PassCall.PASS:
+                    continue
+                if not isinstance(call, Bid) or call not in context.legal_calls:
+                    raise RuntimeError(
+                        f"System {system.name!r} did not select a legal "
+                        f"first-seat opening call: {call!s}."
+                    )
+                open_counts[index] += 1
+                opened[index][hand.hcp] += 1
+                call_indices[index] += (call.level - 1) * 5 + call.order[1] + 1
+
+    hand_count = len(boards) * 4
+    results = tuple(
+        _OpeningStatistics(
+            100 * open_counts[index] / hand_count,
+            call_indices[index] / hand_count,
+            _opening_hcp_threshold(totals, opened[index]),
+        )
+        for index in range(2)
+    )
+    return results[0], results[1]
+
+
 def _report_html(
     settings: StandardTestSettings,
     north_south: CompositeBiddingSystem,
@@ -1462,6 +1601,7 @@ def _report_html(
     *,
     statistics: Sequence[_ReportStatistic],
     trick_tables: _TrickTablesByBoard,
+    opening_statistics: tuple[_OpeningStatistics, _OpeningStatistics],
     score_summary: _ReportScoreSummary | None = None,
     dealer_seeds: Sequence[int] | None = None,
 ) -> str:
@@ -1509,6 +1649,11 @@ def _report_html(
         "</tr>"
         for statistic in statistics
     )
+    ns_openings, ew_openings = opening_statistics
+
+    def format_hcp(value: float | str) -> str:
+        return html.escape(value) if isinstance(value, str) else f"{value:.2f}"
+
     score_summary_html = ""
     if score_summary is not None:
         score_text = (
@@ -1581,6 +1726,7 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .statistics-table {{ border-collapse: collapse; margin-top: 2mm; width: 100%; }}
 .statistics-table th, .statistics-table td {{ border: 1px solid #aebdc7; padding: 1mm 1.5mm; text-align: left; }}
 .statistics-table thead th {{ background: #edf3f6; }}
+.statistics-table .table-heading th {{ background: #edf3f6; }}
 .statistics-table tbody tr {{ break-inside: avoid; page-break-inside: avoid; }}
 .statistics-table .number, .statistics-table .rate {{ text-align: right; white-space: nowrap; }}
 .score-summary {{ background: #edf5f9; border: 1px solid #a8c0cc; border-left: 4px solid #176b87; border-radius: 1.5mm; color: #123b5d; font-size: 10.5pt; font-weight: bold; margin: 2.5mm 0 0; padding: 2mm 3mm; }}
@@ -1631,13 +1777,17 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
     {system_details[1]}
   </div>
   <section class="statistics">
-    <h2>Outcome statistics</h2>
-    <p class="small">Percentages use the reference set shown. Passed-out deals are included in deal-based rates; declaring-side HCP rates use contracts only. A zero denominator gives 0%.</p>
+    <h2>Report statistics</h2>
+    <p class="small">First-seat opening estimates use {_OPENING_SAMPLE_DEALS * 4:,} random hands, half vulnerable, independent of the report deals. Deal-based rates include passed-out deals; HCP rates use contracts. A zero denominator gives 0%.</p>
     <table class="statistics-table">
-      <thead>
-        <tr><th>Statistic</th><th>Occurrences</th><th>Reference set</th><th>Percentage</th></tr>
-      </thead>
-      <tbody>{statistic_rows}</tbody>
+      <thead><tr><th>First-seat opening estimates</th><th>North-South</th><th>East-West</th><th>Reference set</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hands opened</th><td class="rate">{ns_openings.opening_percentage:.1f}%</td><td class="rate">{ew_openings.opening_percentage:.1f}%</td><td>Random hands</td></tr>
+        <tr><th scope="row">Mean opening-call index</th><td class="rate">{ns_openings.mean_call_index:.2f}</td><td class="rate">{ew_openings.mean_call_index:.2f}</td><td>Random hands</td></tr>
+        <tr><th scope="row">50% opening HCP</th><td class="rate">{format_hcp(ns_openings.fifty_percent_hcp)}</td><td class="rate">{format_hcp(ew_openings.fifty_percent_hcp)}</td><td>9–15 HCP</td></tr>
+        <tr class="table-heading"><th>Outcome statistics</th><th>Occurrences</th><th>Reference set</th><th>Percentage</th></tr>
+        {statistic_rows}
+      </tbody>
     </table>
     {score_summary_html}
   </section>

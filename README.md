@@ -58,6 +58,19 @@ per deal, with a 95% normal-approximation confidence interval. Score differences
 are converted to IMPs per deal; passed-out deals are included with an actual
 score of zero.
 
+For each system, the summary also estimates the first-seat opening percentage,
+mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
+the HCP at which 50% of hands open. These estimates use the same separate,
+fixed-seed sample of 16,384 random hands (4,096 deals), with each seat treated
+as dealer and half of the hands vulnerable. The sample seed changes if it
+matches a known report-deal seed. The sample is separate from the report deals,
+including for conditional and replayed reports. The HCP estimate uses
+the highest crossing between adjacent HCP values from 9 through 15 and linear
+interpolation; two adjacent 50% rates give their midpoint. If every rate is
+above or below 50%, the report shows <9 or >15 respectively. If the threshold
+otherwise cannot be determined, it shows unavailable. These are sample
+estimates, not exact system constants.
+
 The report command writes per-deal auction progress and double-dummy phase
 markers to stderr. Each Dealer process has a five-minute timeout by default;
 override it with `--dealer-timeout SECONDS`, or use `--dealer-timeout 0` to
