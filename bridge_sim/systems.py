@@ -1040,6 +1040,35 @@ class BiddingRule:
                 context, observed_call, self.condition.dealer_expression(context.seat)
             )
         if self.jump_to_game_in_gf:
+            # Simulation choices depend on public bounds, not the placeholder hand.
+            if (
+                observed_call is PassCall.PASS
+                and (context.game_reached or _is_defending_doubled_contract(context))
+            ):
+                return DealerCallCondition(selects_call=True)
+            if observed_call == Bid(3, Denomination.NOTRUMP) and not any(
+                context.fit_states.get(suit, SuitFitAssessment()).public
+                is PublicFitState.FIT_ESTABLISHED
+                for suit in (Denomination.HEARTS, Denomination.SPADES)
+            ):
+                return DealerCallCondition(selects_call=True)
+            if isinstance(observed_call, Bid) and observed_call in (
+                Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
+            ):
+                assessment = context.fit_states.get(observed_call.denomination, SuitFitAssessment())
+                if assessment.public is PublicFitState.FIT_ESTABLISHED:
+                    return DealerCallCondition(selects_call=True)
+                if assessment.public is PublicFitState.FIT_REJECTED:
+                    return DealerCallCondition()
+                minimum = max(
+                    0, 7 - assessment.partner_length.minimum,
+                    8 - assessment.partner_length.maximum,
+                )
+                expression = (
+                    f"({_SUIT_NAMES[observed_call.denomination]}"
+                    f"({_SEAT_NAMES[context.seat]}) >= {minimum})"
+                )
+                return DealerCallCondition((expression,), selects_call=True)
             private_fits = {
                 suit
                 for suit, assessment in context.fit_states.items()
@@ -6073,11 +6102,22 @@ def _jump_to_game_in_gf(
     major_fits = private_fits.intersection(
         {Denomination.HEARTS, Denomination.SPADES}
     )
+    possible_major_fits = set()
+    for suit in (Denomination.HEARTS, Denomination.SPADES):
+        assessment = context.fit_states.get(suit, SuitFitAssessment())
+        own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
+        if (
+            assessment.private is PrivateFitState.NOT_YET_KNOWN
+            and assessment.public is not PublicFitState.FIT_REJECTED
+            and own_length + assessment.partner_length.minimum >= 7
+            and own_length + assessment.partner_length.maximum >= 8
+        ):
+            possible_major_fits.add(suit)
     minor_fits = private_fits.intersection(
         {Denomination.CLUBS, Denomination.DIAMONDS}
     )
     major_game_candidates = sorted(
-        (game_calls_by_suit[suit] for suit in major_fits),
+        (game_calls_by_suit[suit] for suit in major_fits | possible_major_fits),
         key=lambda call: call.order,
     )
     if context.game_reached:
@@ -6100,7 +6140,10 @@ def _jump_to_game_in_gf(
             and current_contract.call.denomination in major_fits
         )
         if (
-            current_contract_is_known_major_fit
+            (
+                current_contract_is_known_major_fit
+                or any(call.denomination in possible_major_fits for call in legal_major_games)
+            )
             and PassCall.PASS in context.legal_calls
         ):
             simulation_candidates = [PassCall.PASS, *legal_major_games]
@@ -6120,11 +6163,12 @@ def _jump_to_game_in_gf(
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None
-    if major_game_candidates:
+    if major_fits:
         candidates = major_game_candidates
     elif minor_fits:
         candidates = [
             Bid(3, Denomination.NOTRUMP),
+            *major_game_candidates,
             *(
                 game_calls_by_suit[suit]
                 for suit in (Denomination.CLUBS, Denomination.DIAMONDS)
@@ -6132,7 +6176,7 @@ def _jump_to_game_in_gf(
             ),
         ]
     else:
-        candidates = [Bid(3, Denomination.NOTRUMP)]
+        candidates = [Bid(3, Denomination.NOTRUMP), *major_game_candidates]
     legal_candidates = [
         call for call in candidates if call in context.legal_calls
     ]
@@ -6168,7 +6212,7 @@ def _jump_to_game_in_gf(
                 f"unconfigured call {call!s}."
             )
         return call
-    if minor_fits and not major_fits and legal_candidates:
+    if ((minor_fits and not major_fits) or possible_major_fits) and legal_candidates:
         if len(legal_candidates) == 1:
             return legal_candidates[0]
         if context.simulation_evaluator is None:

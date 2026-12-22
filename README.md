@@ -932,16 +932,22 @@ reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), i
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a
 confirmed minor fit, it simulates 3NT against the minor-suit game and chooses
-the better-scoring option. Without a confirmed suit fit it bids 3NT. If the
-partnership has already reached game in a known major fit, it simulates passing
-to retain the current contract against any other legal major game. If no other
+the better-scoring option. Without a confirmed suit fit it normally bids 3NT.
+If the bidder's cards plus partner's public minimum guarantee at least seven cards
+in a major and their maximum still permits eight or more, that major's game
+also joins the simulation; this does not establish a fit. Once game is reached,
+these additional major games are simulated against passing to keep the current
+contract. If the partnership has already reached game in a known major fit, it
+simulates passing to retain the current contract against any other legal major
+game. If no other
 major game is legal, it passes; when the current contract is not in a known
 major fit, it corrects to a legal major game when available. When the
 partnership is defending a doubled or redoubled contract, pass joins the
 candidates and is simulated against the usual game choice, together with game
 in every unconfirmed, non-rejected suit that the opponents have not bid, where
 we hold 4+ cards and partner's advertised range could still supply an 8-card
-fit (partner needs at most 4 cards); otherwise pass is never considered.
+fit (partner needs at most 4 cards). Before game is reached, pass is otherwise
+never considered.
 Composite systems can set `game_force_activation_strengths` on a module
 reference to apply this behavior to selected auction strengths only within
 that module; other modules still see the original strength. The standard 2/1 GF
@@ -1104,7 +1110,8 @@ Otherwise, on each sampled deal it compares the best of 3NT and the possible
 wins opposite the minimum, it bids a game-forcing 3NT. With a possible major,
 it passes if the grouped partscore wins opposite the maximum; without one,
 it passes if PASS itself wins. Otherwise it invites with 2NT. Partner can
-correct 3NT to a privately known major fit through the game-force module.
+reconsider 3NT through the game-force module, including eligible seven-card
+major combinations.
 
 Over this 2NT, partner passes with a minimum and no known fit, bids 3M with a
 minimum and a known fit, bids 3NT with a maximum and no known fit, or bids 4M

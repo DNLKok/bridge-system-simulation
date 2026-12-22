@@ -1192,6 +1192,7 @@ class PassBlastInviteTests(unittest.TestCase):
         ), bid("3H"))
         self.assertEqual(system.choose_call(replace(
             context(after_two_diamonds + (bid("3H"), P)), hand=opener_hand,
+            simulation_evaluator=lambda candidates: bid("3NT"),
         )), bid("3NT"))
         state = _context_with_public_signals(
             context((bid("1NT"), P, bid("3NT"), P)), system.modules, P,

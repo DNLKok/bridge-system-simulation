@@ -125,6 +125,7 @@ class OneMajorOneResponseTests(unittest.TestCase):
                      AuctionEntry(Seat.EAST, PassCall.PASS)),
             seat=Seat.SOUTH,
             legal_calls=_legal_calls(bid("3S"), Seat.NORTH, 1, Seat.SOUTH),
+            simulation_evaluator=lambda candidates: bid("4S"),
         )
         state = _context_with_public_signals(responder, system.modules, system.fallback)
         self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
