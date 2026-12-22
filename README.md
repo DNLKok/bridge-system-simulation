@@ -678,6 +678,24 @@ and the other minor, or with
 the other major; minors (5 cards and 13+ HCP or 6+ cards and 11+ HCP at the two
 and three level, 6+ cards and 13+ HCP higher); five-level doubles and bids.
 Partner's continuations are not yet defined.
+The [responding after a 1C opening and jump overcall module](systems/modules/responding-after-1C-jump-overcall.toml)
+applies after 1C-(2D/2H/2S/3D/3H/3S/4D/4H), using the preempt-defence
+shapes, suit lengths and suit preferences with responder strengths.
+Natural suit bids show 9+ HCP and force one round at the two level, or
+12+ HCP and force to game at the three level or higher, including clubs.
+Over two-level overcalls, balanced stopped hands bid 2NT with 10-11 HCP
+(nonforcing and limited) or 3NT with 12+ HCP; over three-level overcalls,
+3NT shows 11+. These 3NT bids are game forcing, with game already reached.
+Priority is stopped balanced notrump, natural suits, strong doubles, then
+the other takeout doubles. Strong doubles show 12+ HCP, retaining the
+four-level exclusion of 4333/4432/5332. The former 16+ balanced doubles
+and 13+ 5431 doubles require 11+; the former 11+ and 12+ takeout doubles
+require 10+. Other hands pass. There are no upper HCP limits on natural
+suit bids or strong doubles. This module is included in Dutch Doubleton;
+the direct defence to preempts is unchanged. Opener's rebids after a
+one-round-forcing suit response or a double are not yet defined; game
+forces use the shared GF continuation. Responses after 1D jump overcalls
+and after overcalls of 4S or higher remain outside this module's scope.
 The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
 handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
 major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
