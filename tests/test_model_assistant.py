@@ -1,10 +1,14 @@
 import json
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Iterator, Sequence
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from bridge_sim.deals import PBNBoard, Vulnerability, parse_pbn
+from bridge_sim.auction_assistant import generate_dealer_script
+from bridge_sim.deals import CardHand, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
     AuctionEntry,
     Bid,
@@ -22,8 +26,12 @@ from bridge_sim.model_assistant import (
     ModelAssistantResult,
     _advanced_candidate_calls,
     _result_as_json,
+    _preempt_reply_filter,
+    _sample_auction_boards,
     _score_call_ns,
     rate_candidate_calls,
+    rate_preempt_maximum,
+    rate_preempt_response,
     run_model_assistant,
 )
 
@@ -91,6 +99,279 @@ class ModelAssistantTests(unittest.TestCase):
         with PBN_SAMPLE.open(encoding="utf-8") as sample:
             self.board = next(parse_pbn(sample))
         self.hand = self.board.hands[self.board.dealer]
+
+    def preempt_board(self, shape: tuple[int, int, int, int]) -> PBNBoard:
+        spades, hearts, diamonds, clubs = ("98765432"[:length] for length in shape)
+        opener = CardHand((spades, hearts, diamonds, clubs))
+        remaining = [
+            (suit, rank) for suit in range(4) for rank in "AKQJT98765432"
+            if rank not in opener.suits[suit]
+        ]
+        hands = {Seat.NORTH: opener}
+        for index, seat in enumerate((Seat.EAST, Seat.SOUTH, Seat.WEST)):
+            cards = remaining[index * 13:(index + 1) * 13]
+            spades, hearts, diamonds, clubs = (
+                "".join(rank for card_suit, rank in cards if card_suit == suit)
+                for suit in range(4)
+            )
+            hands[seat] = CardHand((spades, hearts, diamonds, clubs))
+        return PBNBoard(1, Seat.NORTH, Vulnerability.NONE, hands)
+
+    def test_inquiry_filter_checks_all_replies_with_openers_public_information(self) -> None:
+        system = ROOT / "systems/six-card-preempts.toml"
+        cases = (
+            ("2D", "3D", (2, 3, 6, 2), False, True),
+            ("2D", "3D", (2, 3, 6, 2), True, False),
+            ("2D", "3H", (3, 1, 6, 3), False, False),
+            ("2D", "3H", (3, 1, 6, 3), True, True),
+            ("2H", "3H", (1, 6, 3, 3), False, True),
+            ("2H", "3H", (1, 6, 3, 3), True, False),
+            ("2H", "3S", (1, 6, 3, 3), True, True),
+            ("2S", "3NT", (6, 3, 2, 2), True, True),
+            ("2S", "3NT", (6, 3, 2, 2), False, False),
+            ("2S", "3S", (6, 3, 2, 2), False, True),
+            ("2S", "3D", (6, 3, 1, 3), False, True),
+            ("2S", "3D", (6, 3, 1, 3), True, True),
+            ("2S", "3H", (6, 1, 5, 1), True, False),
+            ("2S", "3NT", (6, 3, 1, 3), True, False),
+        )
+        for opening, reply, shape, maximum, expected in cases:
+            with self.subTest(opening=opening, reply=reply, maximum=maximum, shape=shape):
+                board = self.preempt_board(shape)
+                auction = (
+                    AuctionEntry(Seat.NORTH, Bid(int(opening[0]), Denomination(opening[1:]))),
+                    AuctionEntry(Seat.EAST, PassCall.PASS),
+                    AuctionEntry(Seat.SOUTH, Bid(2, Denomination.NOTRUMP)),
+                    AuctionEntry(Seat.WEST, PassCall.PASS),
+                    AuctionEntry(Seat.NORTH, Bid(int(reply[0]), Denomination(reply[1:]))),
+                    AuctionEntry(Seat.EAST, PassCall.PASS),
+                )
+                with patch("bridge_sim.model_assistant.rate_preempt_maximum", return_value=maximum) as classify:
+                    accepts = _preempt_reply_filter(
+                        perspective=Seat.SOUTH, auction=auction,
+                        partner_system=system, opponent_system=PASSOUT_SYSTEM,
+                        dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=1, seed=7,
+                        generate=QUICK_GENERATE_LIMIT, provider=FakeDealerProvider((board,)),
+                        solver=FakeDDS(), unconstrained_entries=(),
+                    )
+                    assert accepts is not None
+                    self.assertIs(accepts(board), expected)
+                    self.assertIs(accepts(board), expected)
+                self.assertLessEqual(classify.call_count, 1)
+                if opening == "2S" and reply == "3D" and shape == (6, 3, 1, 3):
+                    self.assertFalse(classify.called)
+                if classify.called:
+                    self.assertIs(classify.call_args.kwargs["perspective"], Seat.NORTH)
+                    self.assertEqual(classify.call_args.kwargs["hand"], board.hands[Seat.NORTH])
+                    self.assertEqual(classify.call_args.kwargs["auction"], auction[:4])
+                    self.assertEqual(len(classify.call_args.kwargs["_public_scores"]), 1)
+
+    def test_unconstrained_inquiry_reply_is_not_filtered(self) -> None:
+        p = PassCall.PASS
+        accepts = _preempt_reply_filter(
+            perspective=Seat.SOUTH,
+            auction=(
+                AuctionEntry(Seat.NORTH, Bid(2, Denomination.HEARTS)),
+                AuctionEntry(Seat.EAST, p), AuctionEntry(Seat.SOUTH, Bid(2, Denomination.NOTRUMP)),
+                AuctionEntry(Seat.WEST, p), AuctionEntry(Seat.NORTH, Bid(3, Denomination.HEARTS)),
+                AuctionEntry(Seat.EAST, p),
+            ),
+            partner_system="unused", opponent_system="unused",
+            dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=1, seed=7,
+            generate=QUICK_GENERATE_LIMIT, provider=FakeDealerProvider((self.board,)),
+            solver=FakeDDS(), unconstrained_entries=(4,),
+        )
+        self.assertIsNone(accepts)
+
+    def test_inquiry_sampler_refills_and_caches_public_reference_and_classification(self) -> None:
+        minimum = self.preempt_board((2, 6, 2, 3))
+        maximum = self.preempt_board((3, 6, 2, 2))
+        provider = FakeDealerProvider((minimum, maximum))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.NOTRUMP)),
+            AuctionEntry(Seat.WEST, PassCall.PASS),
+            AuctionEntry(Seat.NORTH, Bid(3, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+        )
+        with patch("bridge_sim.model_assistant.rate_preempt_maximum",
+                   side_effect=lambda **kwargs: kwargs["hand"] == maximum.hands[Seat.NORTH]) as classify:
+            boards, tables = _sample_auction_boards(
+                perspective=Seat.SOUTH, hand=None, auction=auction,
+                partner_system=ROOT / "systems/six-card-preempts.toml", opponent_system=PASSOUT_SYSTEM,
+                dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=2, seed=7,
+                generate=QUICK_GENERATE_LIMIT, provider=provider, solver=FakeDDS(),
+                unconstrained_entries=(),
+            )
+        self.assertEqual(boards, (minimum, minimum))
+        self.assertEqual(len(tables), 2)
+        self.assertEqual(classify.call_count, 2)
+        self.assertEqual([seed for _, seed in provider.calls], [7, 7, 8])
+        self.assertTrue(all("predeal " not in script for script, _ in provider.calls))
+
+        with patch("bridge_sim.model_assistant.rate_preempt_maximum", return_value=True):
+            with self.assertRaisesRegex(InsufficientDealsGeneratedError, "matched the weak-two"):
+                _sample_auction_boards(
+                    perspective=Seat.SOUTH, hand=None, auction=auction,
+                    partner_system=ROOT / "systems/six-card-preempts.toml", opponent_system=PASSOUT_SYSTEM,
+                    dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=2, seed=7,
+                    generate=QUICK_GENERATE_LIMIT, provider=provider, solver=FakeDDS(),
+                    unconstrained_entries=(),
+                )
+
+    def test_preempt_endpoints_compare_best_games_per_deal_and_select_maximum_partscore(self) -> None:
+        p = PassCall.PASS
+        h, s, nt = Bid(4, Denomination.HEARTS), Bid(2, Denomination.SPADES), Bid(3, Denomination.NOTRUMP)
+        minimum = (
+            {"PASS": 7, "2S": 6, "4H": 12, "3NT": 0},
+            {"PASS": 7, "2S": 6, "4H": 0, "3NT": 12},
+        )
+        maximum = ({"PASS": 1, "2S": 11, "4H": 6, "3NT": 6},) * 2
+        boards = (self.board,) * 2
+        auction = (AuctionEntry(Seat.NORTH, Bid(2, Denomination.HEARTS)), AuctionEntry(Seat.EAST, p))
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   side_effect=((boards, minimum), (boards, maximum))) as sample, \
+             patch("bridge_sim.model_assistant._score_call_ns",
+                   side_effect=lambda *args: args[1][str(args[0])]), \
+             patch("bridge_sim.model_assistant.calculate_par_result",
+                   return_value=SimpleNamespace(score_ns=0)), \
+             patch("bridge_sim.model_assistant.calculate_imps", side_effect=lambda value: value):
+            result = rate_preempt_response(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, partscores=(p, s), games=(h, nt),
+                preferred_games=(h,), partner_hcp_range=(7, 10), n=2, seed=7,
+            )
+        self.assertEqual(result, (True, True, h, s))
+        self.assertEqual(
+            [call.kwargs["opposite_hcp_range"] for call in sample.call_args_list],
+            [(7, 7), (10, 10)],
+        )
+
+    def test_preempt_wide_range_uses_strength_halves(self) -> None:
+        p, h = PassCall.PASS, Bid(4, Denomination.HEARTS)
+        auction = (AuctionEntry(Seat.NORTH, Bid(2, Denomination.HEARTS)), AuctionEntry(Seat.EAST, p))
+        tables = tuple({"PASS": score, "4H": 25} for score in (40, 10, 30, 20))
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   return_value=((self.board,) * 4, tables)) as sample, \
+             patch("bridge_sim.model_assistant._score_call_ns",
+                   side_effect=lambda *args: args[1][str(args[0])]), \
+             patch("bridge_sim.model_assistant.calculate_par_result",
+                   return_value=SimpleNamespace(score_ns=0)), \
+             patch("bridge_sim.model_assistant.calculate_imps", side_effect=lambda value: value):
+            result = rate_preempt_response(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH], auction=auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, partscores=(p,), games=(h,),
+                preferred_games=(h,), partner_hcp_range=(0, 11), n=4, seed=7,
+            )
+        self.assertEqual(result, (True, True, h, p))
+        self.assertEqual(sample.call_count, 1)
+        self.assertIsNone(sample.call_args.kwargs["opposite_hcp_range"])
+
+    def test_preempt_maximum_ranks_actual_hand_against_public_three_notrump_scores(self) -> None:
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.NOTRUMP)),
+            AuctionEntry(Seat.WEST, PassCall.PASS),
+        )
+        for actual, expected in ((35, True), (10, False), (20, False)):
+            with self.subTest(actual=actual):
+                samples = (
+                    ((self.board,) * 3, (10, 30, 20)),
+                    ((self.board,) * 3, (actual,) * 3),
+                )
+                def score(call, table, *args):
+                    self.assertEqual(call, Bid(3, Denomination.NOTRUMP))
+                    self.assertIs(args[1], Seat.NORTH)
+                    return table
+
+                with patch("bridge_sim.model_assistant._sample_auction_boards",
+                           side_effect=samples) as sample, \
+                     patch("bridge_sim.model_assistant._score_call_ns", side_effect=score):
+                    maximum = rate_preempt_maximum(
+                        perspective=Seat.NORTH, hand=self.board.hands[Seat.NORTH], auction=auction,
+                        partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                        vulnerability=Vulnerability.NONE, n=3, seed=7,
+                    )
+                self.assertEqual(maximum, expected)
+                self.assertEqual(
+                    [call.kwargs["hand"] for call in sample.call_args_list],
+                    [None, self.board.hands[Seat.NORTH]],
+                )
+
+        script = generate_dealer_script(
+            perspective=Seat.NORTH, hand=None, auction=auction,
+            partner_system=ROOT / "systems/six-card-preempts.toml",
+            opponent_system=PASSOUT_SYSTEM, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+        )
+        self.assertNotIn("predeal ", script)
+        self.assertIn("// north 2H:", script)
+        self.assertIn("hearts(north)", script)
+
+    def test_two_level_preempt_simulations_are_wired_into_both_entry_points(self) -> None:
+        from bridge_sim.auction import run_auction
+        from bridge_sim.model_assistant import CallRating
+        from bridge_sim.systems import (
+            BiddingModule, BiddingRule, CompositeBiddingSystem, RuleCondition, load_module,
+        )
+
+        p, opening_bid, game = PassCall.PASS, Bid(2, Denomination.DIAMONDS), Bid(5, Denomination.DIAMONDS)
+        opening = BiddingModule("opening", "1", "opening", (
+            BiddingRule("open", RuleCondition(no_contract_bid=True), (opening_bid,)),
+        ))
+        responses = load_module(ROOT / "systems/modules/responding-to-two-level-preempts.toml")
+        system = CompositeBiddingSystem("test", "1", "test", (opening, responses), p)
+        opponents = CompositeBiddingSystem("pass", "1", "pass", (), p)
+        board = replace(self.board, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE)
+        ratings = (CallRating(game, 1),)
+
+        def rate_candidates(**kwargs):
+            return tuple(CallRating(call, int(call == game)) for call in kwargs["candidates"])
+
+        with patch("bridge_sim.model_assistant.rate_preempt_response",
+                   return_value=(False, False, game, p)) as responder, \
+             patch("bridge_sim.model_assistant.rate_preempt_maximum",
+                   return_value=False) as opener, \
+             patch("bridge_sim.model_assistant.rate_candidate_calls", side_effect=rate_candidates):
+            auction = run_auction(
+                board, system, opponents, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                simulation_n=1, simulation_seed=7,
+            )
+        self.assertEqual(auction.entries[2].call, Bid(2, Denomination.NOTRUMP))
+        self.assertEqual(auction.entries[6].call, game)
+        self.assertEqual(responder.call_args.kwargs["hand"], board.hands[Seat.SOUTH])
+        self.assertEqual(opener.call_args.kwargs["hand"], board.hands[Seat.NORTH])
+        self.assertNotIn("unconstrained_entries", responder.call_args.kwargs)
+
+        initial_auction = (
+            AuctionEntry(Seat.NORTH, opening_bid), AuctionEntry(Seat.EAST, p),
+        )
+        with patch("bridge_sim.model_assistant._sample_auction_boards",
+                   return_value=((board,), ({},))), \
+             patch("bridge_sim.model_assistant._rate_calls", return_value=ratings), \
+             patch("bridge_sim.model_assistant.rate_preempt_response",
+                   return_value=(False, False, game, p)) as responder, \
+             patch("bridge_sim.model_assistant.rate_preempt_maximum",
+                   return_value=False) as opener:
+            response = run_model_assistant(
+                perspective=Seat.SOUTH, hand=board.hands[Seat.SOUTH], auction=initial_auction,
+                partner_system=system, opponent_system=opponents, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, n=1, seed=7,
+            )
+            reply = run_model_assistant(
+                perspective=Seat.NORTH, hand=board.hands[Seat.NORTH],
+                auction=(*initial_auction, AuctionEntry(Seat.SOUTH, Bid(2, Denomination.NOTRUMP)),
+                         AuctionEntry(Seat.WEST, p)),
+                partner_system=system, opponent_system=opponents, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, n=1, seed=7,
+            )
+        self.assertEqual(response.system_call, Bid(2, Denomination.NOTRUMP))
+        self.assertIsNotNone(reply.system_call)
+        self.assertEqual(responder.call_args.kwargs["hand"], board.hands[Seat.SOUTH])
+        self.assertEqual(opener.call_args.kwargs["hand"], board.hands[Seat.NORTH])
 
     def _run(
         self,

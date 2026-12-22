@@ -43,7 +43,7 @@ def act(
             hcp, shape, suit_honors=honors, suit_intermediates=("", "", "", ""),
         ),
         auction=auction,
-        legal_calls=_legal_calls(bid(opening), Seat.WEST, len(auction), seat),
+        legal_calls=_legal_calls(bid(opening), Seat.WEST, 1, seat),
         seat=seat,
         dealer=Seat.WEST,
         vulnerability=Vulnerability.NONE,
@@ -107,6 +107,38 @@ class BiddingOverPreemptsTests(unittest.TestCase):
     def test_balancing_seat_uses_same_rules(self) -> None:
         self.assertEqual(self.call("2H", 12, (5, 2, 3, 3), balancing=True), "2S")
         self.assertEqual(self.call("2H", 8, (5, 2, 3, 3), balancing=True), "PASS")
+
+    def test_three_four_major_takeout_double_allows_5431_with_three_other_major(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for major, shapes in (
+            ("H", ((3, 1, 5, 4), (3, 1, 4, 5))),
+            ("S", ((1, 3, 5, 4), (1, 3, 4, 5))),
+        ):
+            for level in (3, 4):
+                for shape in shapes:
+                    for balancing in (False, True):
+                        for hcp, expected in ((12, "PASS"), (13, "X"), (15, "X")):
+                            with self.subTest(major=major, level=level, shape=shape, balancing=balancing, hcp=hcp):
+                                initial = act(f"{level}{major}", hcp, shape, balancing=balancing)
+                                decision = self.module.choose(initial)
+                                self.assertIsNotNone(decision)
+                                assert decision is not None
+                                self.assertEqual(str(decision.call), expected)
+                                self.assertEqual(str(system.choose_call(initial)), expected)
+
+    def test_new_5431_double_keeps_other_shapes_and_two_level_rules_unchanged(self) -> None:
+        for opening, hcp, shape, expected in (
+            ("2H", 13, (3, 1, 5, 4), "3D"),
+            ("2S", 13, (1, 3, 5, 4), "3D"),
+            ("3H", 13, (1, 3, 5, 4), "PASS"),
+            ("3S", 13, (3, 1, 5, 4), "PASS"),
+            ("3H", 13, (2, 1, 5, 5), "PASS"),
+            ("3S", 13, (1, 2, 5, 5), "PASS"),
+            ("3H", 11, (4, 1, 4, 4), "X"),
+            ("4S", 11, (1, 4, 4, 4), "X"),
+        ):
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                self.assertEqual(self.call(opening, hcp, shape), expected)
 
     def test_nonjump_major_overcall_advertises_fit_to_advancer(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")

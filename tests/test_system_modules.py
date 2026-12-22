@@ -882,17 +882,67 @@ modules = []
                     expected,
                 )
 
+    def test_preempt_openings_limit_unbid_majors_by_opening_level(self) -> None:
+        suits = (
+            Denomination.SPADES, Denomination.HEARTS,
+            Denomination.DIAMONDS, Denomination.CLUBS,
+        )
+        openings = (
+            (2, Denomination.DIAMONDS, 6), (2, Denomination.HEARTS, 6),
+            (2, Denomination.SPADES, 6), (3, Denomination.CLUBS, 7),
+            (3, Denomination.DIAMONDS, 7), (3, Denomination.HEARTS, 7),
+            (3, Denomination.SPADES, 7), (4, Denomination.CLUBS, 8),
+            (4, Denomination.DIAMONDS, 8), (4, Denomination.HEARTS, 8),
+            (4, Denomination.SPADES, 8), (5, Denomination.CLUBS, 9),
+            (5, Denomination.DIAMONDS, 9),
+        )
+        for system_path in (SIX_CARD_PREEMPT_SYSTEM, PREEMPT_SYSTEM):
+            system = load_system(system_path)
+            for level, suit, length in openings:
+                opening = Bid(level, suit)
+                maximum = 3 if level == 2 else 4
+                for major in (Denomination.SPADES, Denomination.HEARTS):
+                    if major is suit:
+                        continue
+                    for outside_length in (maximum, maximum + 1):
+                        if length + outside_length > 13:
+                            continue
+                        with self.subTest(
+                            system=system_path.stem, opening=str(opening),
+                            major=major, outside_length=outside_length,
+                        ):
+                            cards = ["", "", "", ""]
+                            cards[suits.index(suit)] = "KJ9876543"[:length]
+                            cards[suits.index(major)] = "T9876"[:outside_length]
+                            filler = (
+                                Denomination.DIAMONDS if suit is Denomination.CLUBS
+                                else Denomination.CLUBS
+                            )
+                            cards[suits.index(filler)] = "98765432"[:13 - length - outside_length]
+                            hand = _profile_from_suits((cards[0], cards[1], cards[2], cards[3]))
+                            initial = context(hand, (), _preempt_legal_calls(), Seat.NORTH)
+                            expected = opening if outside_length == maximum else PassCall.PASS
+                            self.assertEqual(system.choose_call(initial), expected)
+                            if expected is PassCall.PASS:
+                                continue
+                            inferred = _infer_public_suit_lengths(initial, system.modules, opening)
+                            self.assertLessEqual(inferred[major].maximum, maximum)
+                            expression = " ".join(
+                                system.dealer_call_condition(initial, opening).expressions
+                            )
+                            self.assertIn(f"{major.name.lower()}(north) <= {maximum}", expression)
+
     def test_six_card_preempts_choose_longest_then_keep_suit_tie_order(self) -> None:
         system = load_system(SIX_CARD_PREEMPT_SYSTEM)
         legal_calls = _preempt_legal_calls()
         cases = (
             (
                 ("T98765", "T987654", "", ""),
-                Bid(3, Denomination.HEARTS),
+                PassCall.PASS,
             ),
             (
                 ("T98765", "T98765", "2", ""),
-                Bid(2, Denomination.SPADES),
+                PassCall.PASS,
             ),
             (
                 ("", "2", "T98765", "T98765"),

@@ -111,6 +111,13 @@ class DecisionContext:
     public_tags: Mapping[Seat, frozenset[str]] = field(default_factory=dict)
     systemic_preempt_call: Bid | None = None
     systemic_preempt_call_conditions: tuple[tuple[Bid, str], ...] = ()
+    preempt_response_evaluator: (
+        Callable[
+            [Sequence[Call], Sequence[Call], Sequence[Call], tuple[int, int] | None],
+            tuple[bool, bool, Call, Call],
+        ] | None
+    ) = None
+    preempt_maximum_evaluator: Callable[[], bool] | None = None
 
     def has_tag(self, seat: Seat, tag: str) -> bool:
         return tag in self.public_tags.get(seat, frozenset())
@@ -167,6 +174,8 @@ class PublicAuctionSignal:
     add_tags: frozenset[str] = frozenset()
     remove_tags: frozenset[str] = frozenset()
     on_opening: bool = False
+    after_opening_call_count: int | None = None
+    preempt_response_stage: str | None = None
 
 
 @dataclass(frozen=True)
@@ -217,6 +226,8 @@ class RuleCondition:
     invitation: bool | None = None
     pass_blast_invitation: bool | None = None
     required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
+    after_opening_call_count: int | None = None
+    two_level_preempt_response: bool = False
 
     def matches(self, context: DecisionContext) -> bool:
         if not self.matches_public_context(context):
@@ -396,6 +407,8 @@ class RuleCondition:
         return True
 
     def matches_public_context(self, context: DecisionContext) -> bool:
+        if self.two_level_preempt_response and _two_level_preempt_stage(context) is None:
+            return False
         if self.disabled_strengths:
             return False
         if (
@@ -420,6 +433,7 @@ class RuleCondition:
         if (
             self.after_opening_calls is not None
             or self.after_opening_calls_any is not None
+            or self.after_opening_call_count is not None
         ):
             opening_index = next(
                 (
@@ -434,6 +448,8 @@ class RuleCondition:
             calls = tuple(
                 entry.call for entry in context.auction[opening_index + 1 :]
             )
+            if self.after_opening_call_count is not None and len(calls) != self.after_opening_call_count:
+                return False
             if (
                 self.after_opening_calls is not None
                 and calls != self.after_opening_calls
@@ -670,6 +686,37 @@ class BiddingRule:
     invitation_rebid_opening_major: bool = False
     preemptive_opening: bool = False
     systemic_preempt_overcall: bool = False
+    evaluate_suit_lengths: tuple[tuple[Denomination, int | None, int | None], ...] = ()
+    map_to_cheapest_legal: bool = False
+    two_level_preempt_response: bool = False
+
+    def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
+        bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
+        candidates: list[Call] = []
+        for call in self.preferred_calls:
+            if call not in context.legal_calls:
+                continue
+            if isinstance(call, Bid) and call.denomination in bounds:
+                minimum, maximum = bounds[call.denomination]
+                length = context.hand.shape[_SUIT_ORDER.index(call.denomination)]
+                if (minimum is not None and length < minimum) or (maximum is not None and length > maximum):
+                    continue
+            candidates.append(call)
+        return tuple(candidates)
+
+    def _mapped_simulation_call(self, context: DecisionContext, call: Call) -> Call:
+        mapping = dict(self.simulated_call_map)
+        mapped = mapping.get(call, call)
+        if self.map_to_cheapest_legal and call in mapping:
+            assert isinstance(mapped, Bid)
+            return min(
+                (
+                    candidate for candidate in context.legal_calls
+                    if isinstance(candidate, Bid) and candidate.denomination is mapped.denomination
+                ),
+                key=lambda candidate: candidate.order,
+            )
+        return mapped
 
     def decide(self, context: DecisionContext, module_id: str) -> ModuleDecision | None:
         condition_matches = (
@@ -679,7 +726,11 @@ class BiddingRule:
         )
         if not condition_matches:
             return None
-        if self.xynt_major_simulation:
+        if self.two_level_preempt_response:
+            call = _two_level_preempt_response(context, self.rule_id)
+            if call is not None and call not in context.legal_calls:
+                raise RuntimeError(f"Rule {self.rule_id!r} selected illegal call {call!s}.")
+        elif self.xynt_major_simulation:
             response = context.auction[-4].call
             spades, hearts = context.hand.shape[:2]
             both_majors = response == Bid(1, Denomination.SPADES) and spades >= 5 and hearts >= 5
@@ -789,11 +840,7 @@ class BiddingRule:
             candidates = (
                 _invitation_response_calls(context)
                 if self.respond_to_invitation
-                else tuple(
-                    call
-                    for call in self.preferred_calls
-                    if call in context.legal_calls
-                )
+                else self._simulation_candidates(context)
             )
             if self.invitation_rebid_opening_major:
                 rebid = _opening_major_rebid(context, self.rule_id)
@@ -837,7 +884,7 @@ class BiddingRule:
                     f"Simulation for rule {self.rule_id!r} returned "
                     f"unconfigured call {call!s}."
                 )
-            call = dict(self.simulated_call_map).get(call, call)
+            call = self._mapped_simulation_call(context, call)
             if call not in context.legal_calls:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} mapped to illegal "
@@ -927,14 +974,9 @@ class BiddingRule:
         if self.simulated_call_map and not self.dealer_constraint_from_when:
             return DealerCallCondition()
         if self.evaluate_calls:
-            candidates = tuple(
-                call
-                for call in self.preferred_calls
-                if call in context.legal_calls
-            )
+            candidates = self._simulation_candidates(context)
             if self.simulated_call_map:
-                mapping = dict(self.simulated_call_map)
-                candidates = tuple(mapping.get(call, call) for call in candidates)
+                candidates = tuple(self._mapped_simulation_call(context, call) for call in candidates)
             if not self.dealer_constraint_from_when:
                 if observed_call in candidates:
                     return DealerCallCondition(selects_call=True)
@@ -998,6 +1040,35 @@ class BiddingRule:
                 context, observed_call, self.condition.dealer_expression(context.seat)
             )
         if self.jump_to_game_in_gf:
+            # Simulation choices depend on public bounds, not the placeholder hand.
+            if (
+                observed_call is PassCall.PASS
+                and (context.game_reached or _is_defending_doubled_contract(context))
+            ):
+                return DealerCallCondition(selects_call=True)
+            if observed_call == Bid(3, Denomination.NOTRUMP) and not any(
+                context.fit_states.get(suit, SuitFitAssessment()).public
+                is PublicFitState.FIT_ESTABLISHED
+                for suit in (Denomination.HEARTS, Denomination.SPADES)
+            ):
+                return DealerCallCondition(selects_call=True)
+            if isinstance(observed_call, Bid) and observed_call in (
+                Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
+            ):
+                assessment = context.fit_states.get(observed_call.denomination, SuitFitAssessment())
+                if assessment.public is PublicFitState.FIT_ESTABLISHED:
+                    return DealerCallCondition(selects_call=True)
+                if assessment.public is PublicFitState.FIT_REJECTED:
+                    return DealerCallCondition()
+                minimum = max(
+                    0, 7 - assessment.partner_length.minimum,
+                    8 - assessment.partner_length.maximum,
+                )
+                expression = (
+                    f"({_SUIT_NAMES[observed_call.denomination]}"
+                    f"({_SEAT_NAMES[context.seat]}) >= {minimum})"
+                )
+                return DealerCallCondition((expression,), selects_call=True)
             private_fits = {
                 suit
                 for suit, assessment in context.fit_states.items()
@@ -1635,6 +1706,11 @@ def _load_module(
         _parse_rule(rule, index, strength_ranges)
         for index, rule in enumerate(raw_rules)
     )
+    for rule in rules:
+        if rule.two_level_preempt_response:
+            opening = rule.condition.opening_call
+            assert opening is not None
+            public_signals.extend(_two_level_preempt_signals(opening))
     raw_imports = config.get("imports", [])
     if not isinstance(raw_imports, list):
         raise ValueError("Module imports must be an array of tables.")
@@ -2177,6 +2253,9 @@ def _parse_rule(
         "systemic_preempt_overcall",
         "opposite_hcp_range",
         "simulated_call_map",
+        "evaluate_suit_lengths",
+        "map_to_cheapest_legal",
+        "two_level_preempt_response",
         "simulate_partner_declarer",
         "dealer_constraint_from_when",
         "explanation",
@@ -2222,6 +2301,11 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} private simulation flags must be booleans.")
     if xynt_major_simulation and not private_only:
         raise ValueError(f"Module rule {index} XYNT simulation must be private_only.")
+    two_level_preempt_response = value.get("two_level_preempt_response", False)
+    if not isinstance(two_level_preempt_response, bool):
+        raise ValueError(f"Module rule {index} two_level_preempt_response must be a boolean.")
+    if two_level_preempt_response and not private_only:
+        raise ValueError(f"Module rule {index} preempt response simulation must be private_only.")
     invitation_rebid_opening_major = value.get("invitation_rebid_opening_major", False)
     if not isinstance(invitation_rebid_opening_major, bool):
         raise ValueError(f"Module rule {index} invitation_rebid_opening_major must be a boolean.")
@@ -2245,13 +2329,14 @@ def _parse_rule(
         + int(after_partner_limited)
         + int(pass_blast_invite)
         + int(xynt_major_simulation)
+        + int(two_level_preempt_response)
     )
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
             "show_extra_suit_length, maas_1m_2nt_continuation, after_partner_limited, "
-            "pass_blast_invite, or xynt_major_simulation."
+            "pass_blast_invite, xynt_major_simulation, or two_level_preempt_response."
         )
     evaluate_calls = "evaluate_calls" in value
     dealer_constraint_from_when = value.get("dealer_constraint_from_when", False)
@@ -2286,6 +2371,13 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} id must be a non-empty string.")
     raw_condition = value["when"]
     condition = _parse_condition(raw_condition, index, strength_ranges)
+    if two_level_preempt_response and condition.opening_call not in (
+        Bid(2, Denomination.DIAMONDS), Bid(2, Denomination.HEARTS),
+        Bid(2, Denomination.SPADES),
+    ):
+        raise ValueError(f"Module rule {index} preempt responses require a 2D/2H/2S opening.")
+    if two_level_preempt_response:
+        condition = replace(condition, two_level_preempt_response=True)
     if xynt_major_simulation:
         expected = {
             (PassCall.PASS, Bid(1, major), PassCall.PASS,
@@ -2347,6 +2439,7 @@ def _parse_rule(
         or after_partner_limited
         or pass_blast_invite
         or xynt_major_simulation
+        or two_level_preempt_response
     ):
         preferred_calls = ()
     elif "call" in value:
@@ -2387,6 +2480,12 @@ def _parse_rule(
             "opening calls and one or more contract bids."
         )
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
+    evaluate_suit_lengths = _parse_suit_lengths(value.get("evaluate_suit_lengths"), index)
+    map_to_cheapest_legal = value.get("map_to_cheapest_legal", False)
+    if not isinstance(map_to_cheapest_legal, bool):
+        raise ValueError(f"Module rule {index} map_to_cheapest_legal must be a boolean.")
+    if evaluate_suit_lengths and not evaluate_calls:
+        raise ValueError(f"Module rule {index} evaluate_suit_lengths requires evaluate_calls.")
     if "simulated_call_map" in value:
         raw_map = value["simulated_call_map"]
         if not evaluate_calls or not isinstance(raw_map, dict) or not raw_map:
@@ -2406,6 +2505,16 @@ def _parse_rule(
                 f"Module rule {index} simulated_call_map keys must be unique "
                 "configured simulation calls."
             )
+    if map_to_cheapest_legal and (
+        not simulated_call_map or any(
+            not isinstance(source, Bid) or not isinstance(target, Bid)
+            or source.denomination is not target.denomination
+            for source, target in simulated_call_map
+        )
+    ):
+        raise ValueError(
+            f"Module rule {index} map_to_cheapest_legal requires a same-strain bid map."
+        )
     if condition.suit_opening_min_lengths:
         opening_suits = {
             call.denomination
@@ -2447,6 +2556,9 @@ def _parse_rule(
         invitation_rebid_opening_major,
         preemptive_opening,
         systemic_preempt_overcall,
+        evaluate_suit_lengths,
+        map_to_cheapest_legal,
+        two_level_preempt_response,
     )
 
 
@@ -2483,6 +2595,7 @@ def _parse_public_signals(
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
         "min_hcp",
@@ -2513,9 +2626,10 @@ def _parse_public_signals(
                 f"Unknown fields in public signal {index}: "
                 f"{', '.join(sorted(unknown))}."
             )
-        if "after_opening_calls" not in signal:
+        if "after_opening_calls" not in signal and "after_opening_call_count" not in signal:
             raise ValueError(
-                f"Public signal {index} must define after_opening_calls."
+                f"Public signal {index} must define after_opening_calls "
+                "or after_opening_call_count."
             )
         unpassed_responder = signal.get("unpassed_responder")
         if (
@@ -2525,7 +2639,10 @@ def _parse_public_signals(
             raise ValueError(
                 f"Public signal {index} unpassed_responder must be a boolean."
             )
-        raw_calls = signal["after_opening_calls"]
+        after_opening_call_count = _parse_integer_condition(signal, "after_opening_call_count", 0, 318)
+        if after_opening_call_count is not None and "after_opening_calls" in signal:
+            raise ValueError("Public signals cannot combine exact calls with a call count.")
+        raw_calls = signal.get("after_opening_calls", [])
         if not isinstance(raw_calls, list):
             raise ValueError(
                 f"Public signal {index} after_opening_calls must be an array."
@@ -2717,6 +2834,7 @@ def _parse_public_signals(
                 add_tags,
                 remove_tags,
                 on_opening,
+                after_opening_call_count,
             )
         )
     return tuple(signals)
@@ -2761,6 +2879,7 @@ def _parse_condition(
         "suit_overcall_tiers",
         "after_opening_calls",
         "after_opening_calls_any",
+        "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
         "auction_strength",
@@ -3087,6 +3206,8 @@ def _parse_condition(
         invitation=invitation,
         pass_blast_invitation=pass_blast_invitation,
         required_tags=required_tags,
+        after_opening_call_count=_parse_integer_condition(value, "after_opening_call_count", 0, 318),
+        two_level_preempt_response=False,
         **suit_length_values,
     )
 
@@ -4268,6 +4389,58 @@ class AuctionStateGenerator:
         )
 
 
+def _tighten_public_suit_lengths(
+    advertised_lengths: Mapping[Seat, Mapping[Denomination, SuitLengthRange]],
+) -> Mapping[Seat, Mapping[Denomination, SuitLengthRange]]:
+    unconstrained = SuitLengthRange()
+    if all(
+        bounds == unconstrained
+        for lengths in advertised_lengths.values() for bounds in lengths.values()
+    ):
+        return advertised_lengths
+    lengths = {seat: dict(advertised_lengths[seat]) for seat in Seat}
+    while True:
+        hand_minimums = {
+            seat: sum(bounds.minimum for bounds in hand.values())
+            for seat, hand in lengths.items()
+        }
+        hand_maximums = {
+            seat: sum(bounds.maximum for bounds in hand.values())
+            for seat, hand in lengths.items()
+        }
+        suit_minimums = {
+            suit: sum(hand[suit].minimum for hand in lengths.values())
+            for suit in _SUIT_ORDER
+        }
+        suit_maximums = {
+            suit: sum(hand[suit].maximum for hand in lengths.values())
+            for suit in _SUIT_ORDER
+        }
+        changed = False
+        for seat, hand in lengths.items():
+            for suit, current in hand.items():
+                minimum = max(
+                    current.minimum,
+                    13 - hand_maximums[seat] + current.maximum,
+                    13 - suit_maximums[suit] + current.maximum,
+                )
+                maximum = min(
+                    current.maximum,
+                    13 - hand_minimums[seat] + current.minimum,
+                    13 - suit_minimums[suit] + current.minimum,
+                )
+                if minimum > maximum:
+                    raise RuntimeError(
+                        f"Auction has inconsistent {suit.value} length constraints "
+                        f"for {seat.name}."
+                    )
+                if (minimum, maximum) != (current.minimum, current.maximum):
+                    hand[suit] = SuitLengthRange(minimum, maximum)
+                    changed = True
+        if not changed:
+            return lengths
+
+
 def _context_from_auction_state(
     context: DecisionContext,
     strengths: Mapping[int, AuctionStrength],
@@ -4280,6 +4453,7 @@ def _context_from_auction_state(
     *,
     preserve_explicit_game_reached: bool = False,
 ) -> DecisionContext:
+    advertised_lengths = _tighten_public_suit_lengths(advertised_lengths)
     partnership = _partnership_key(context.seat)
     partner = context.seat.next.next
     fit_states: dict[Denomination, SuitFitAssessment] = {}
@@ -4288,7 +4462,12 @@ def _context_from_auction_state(
         partner_range = advertised_lengths[partner][suit]
         public_fit = public_fit_updates[partnership].get(
             suit,
-            _derive_public_fit(own_range, partner_range),
+            _derive_public_fit(
+                own_range, partner_range,
+                tuple(advertised_lengths[seat][suit] for seat in (
+                    context.seat.next, partner.next,
+                )),
+            ),
         )
         own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
         if public_fit is PublicFitState.FIT_ESTABLISHED:
@@ -4335,10 +4514,16 @@ def _context_from_auction_state(
 def _derive_public_fit(
     own_range: SuitLengthRange,
     partner_range: SuitLengthRange,
+    opponent_ranges: Sequence[SuitLengthRange] = (),
 ) -> PublicFitState:
-    if own_range.minimum + partner_range.minimum >= 8:
+    minimum = own_range.minimum + partner_range.minimum
+    maximum = own_range.maximum + partner_range.maximum
+    if opponent_ranges:
+        minimum = max(minimum, 13 - sum(bounds.maximum for bounds in opponent_ranges))
+        maximum = min(maximum, 13 - sum(bounds.minimum for bounds in opponent_ranges))
+    if minimum >= 8:
         return PublicFitState.FIT_ESTABLISHED
-    if own_range.maximum + partner_range.maximum < 8:
+    if maximum < 8:
         return PublicFitState.FIT_REJECTED
     return PublicFitState.FIT_UNKNOWN
 
@@ -4348,6 +4533,13 @@ def _public_signal_matches(
     observed_call: Call,
     signal: PublicAuctionSignal,
 ) -> bool:
+    if signal.preempt_response_stage is not None:
+        stage = _two_level_preempt_stage(context)
+        if signal.preempt_response_stage == "blocked_initial":
+            if stage != "initial" or Bid(2, Denomination.NOTRUMP) in context.legal_calls:
+                return False
+        elif stage != signal.preempt_response_stage:
+            return False
     opening_index = next(
         (
             index
@@ -4378,7 +4570,11 @@ def _public_signal_matches(
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
     )
-    if auction_after_opening != signal.after_opening_calls:
+    if (
+        len(auction_after_opening) != signal.after_opening_call_count
+        if signal.after_opening_call_count is not None
+        else auction_after_opening != signal.after_opening_calls
+    ):
         return False
     if signal.call is not None and observed_call != signal.call:
         return False
@@ -4396,13 +4592,14 @@ def _public_signal_dealer_condition(
     observed_call: Call,
 ) -> DealerCallCondition | None:
     matching_signals = [
-        signal
+        _preempt_reply_signal(signal, context, observed_call)
         for signal in signals
         if (
             signal.min_hcp is not None
             or signal.max_hcp is not None
             or signal.suit_lengths
             or signal.sets_auction_strength is AuctionStrength.SLAM_INTEREST
+            or signal.preempt_response_stage is not None
         )
         and _public_signal_matches(context, observed_call, signal)
     ]
@@ -4602,9 +4799,9 @@ def _infer_public_suit_lengths(
         if not _matches_module_opening(context, module):
             continue
         matching = [
-            signal
+            _preempt_reply_signal(signal, context, observed_call)
             for signal in module.public_signals
-            if signal.suit_lengths
+            if (signal.suit_lengths or signal.preempt_response_stage == "opener")
             and _public_signal_matches(context, observed_call, signal)
         ]
         if not matching:
@@ -5663,6 +5860,218 @@ def _opening_major_rebid(context: DecisionContext, rule_id: str) -> Bid:
     return rebid
 
 
+def _two_level_preempt_stage(context: DecisionContext) -> str | None:
+    calls = tuple(entry.call for entry in context.auction)
+    opening_index = next((i for i, call in enumerate(calls) if call is not PassCall.PASS), None)
+    if opening_index is None:
+        return None
+    opening = calls[opening_index]
+    if not isinstance(opening, Bid) or opening.level != 2 or opening.denomination not in (
+        Denomination.DIAMONDS, Denomination.HEARTS, Denomination.SPADES,
+    ):
+        return None
+    following = calls[opening_index + 1:]
+    if len(following) == 1:
+        return "initial"
+    if len(following) in (3, 5) and following[1] == Bid(2, Denomination.NOTRUMP):
+        return "opener" if len(following) == 3 else "responder"
+    if (
+        len(following) == 3 and isinstance(following[1], Bid)
+        and following[1].denomination not in (opening.denomination, Denomination.NOTRUMP)
+        and not _is_game_bid(following[1])
+        and context.auction_strength is not AuctionStrength.GAME_FORCING
+    ):
+        return "signoff"
+    return None
+
+
+def _two_level_preempt_signals(opening: Bid) -> tuple[PublicAuctionSignal, ...]:
+    base = PublicAuctionSignal((), None, None, None, None, None, False, opening_call=opening)
+    signals = [replace(
+        base, call=Bid(2, Denomination.NOTRUMP),
+        after_opening_call_count=1, preempt_response_stage="initial",
+        establishes_one_round_force=True,
+    )]
+    for stage, count, calls in (
+        ("initial", 1, (Bid(3, Denomination.NOTRUMP), _preempt_game(opening.denomination))),
+        ("opener", 3, (Bid(3, opening.denomination),)),
+        ("responder", 5, (
+            Bid(3, opening.denomination), _preempt_game(opening.denomination),
+            Bid(3, Denomination.NOTRUMP),
+        )),
+    ):
+        signals.extend(
+            replace(base, call=call, after_opening_call_count=count, preempt_response_stage=stage)
+            for call in calls
+        )
+    for level in range(2, 8):
+        for suit in _SUIT_ORDER:
+            if suit is opening.denomination:
+                continue
+            call = Bid(level, suit)
+            if call.order <= opening.order:
+                continue
+            if level <= (4 if suit in (Denomination.HEARTS, Denomination.SPADES) else 5):
+                signals.append(replace(
+                    base, call=call, after_opening_call_count=1,
+                    preempt_response_stage="initial", suit_lengths=((suit, 5, None),),
+                ))
+            for stage, count in (("blocked_initial", 1), ("responder", 5)):
+                if level <= (4 if suit in (Denomination.HEARTS, Denomination.SPADES) else 5):
+                    signals.append(replace(
+                        base, call=call,
+                        after_opening_call_count=count, preempt_response_stage=stage,
+                        sets_auction_strength=AuctionStrength.GAME_FORCING,
+                        suit_lengths=((suit, 5, None),),
+                    ))
+            if level >= 3:
+                signals.append(replace(
+                    base, call=call,
+                    after_opening_call_count=3, preempt_response_stage="opener",
+                    sets_auction_strength=(
+                        AuctionStrength.GAME_FORCING
+                        if call.order > Bid(3, opening.denomination).order else None
+                    ),
+                    suit_lengths=((suit, None, 1),),
+                ))
+    signals.append(replace(
+        base, call=Bid(3, Denomination.NOTRUMP),
+        after_opening_call_count=3, preempt_response_stage="opener",
+        sets_auction_strength=AuctionStrength.GAME_FORCING,
+        suit_lengths=tuple((suit, 2, None) for suit in _SUIT_ORDER),
+    ))
+    return tuple(signals)
+
+
+def _preempt_game(suit: Denomination) -> Bid:
+    return Bid(4 if suit in (Denomination.HEARTS, Denomination.SPADES) else 5, suit)
+
+
+def _preempt_reply_signal(
+    signal: PublicAuctionSignal, context: DecisionContext, observed_call: Call,
+) -> PublicAuctionSignal:
+    if signal.preempt_response_stage != "opener" or not isinstance(observed_call, Bid):
+        return signal
+    lengths = {suit: (minimum, maximum) for suit, minimum, maximum in signal.suit_lengths}
+    standing = next(entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid))
+    # Replay contexts may carry the final bidder's legal calls.
+    for suit in _SUIT_ORDER:
+        if any(
+            standing.order < Bid(level, suit).order < observed_call.order
+            for level in range(3, observed_call.level + 1)
+        ):
+            minimum, maximum = lengths.get(suit, (None, None))
+            lengths[suit] = (max(2, minimum or 0), maximum)
+    return replace(signal, suit_lengths=tuple(
+        (suit, minimum, maximum) for suit, (minimum, maximum) in lengths.items()
+    ))
+
+
+def _two_level_preempt_opener_reply(
+    context: DecisionContext, opening: Bid, maximum: bool,
+) -> Call:
+    ceiling = Bid(3, opening.denomination)
+    short_calls = sorted(
+        (
+            call for call in context.legal_calls
+            if isinstance(call, Bid) and call.denomination in _SUIT_ORDER
+            and context.hand.shape[_SUIT_ORDER.index(call.denomination)] <= 1
+            and (maximum or call.order <= ceiling.order)
+        ),
+        key=lambda call: call.order,
+    )
+    if short_calls:
+        return short_calls[0]
+    fallback = Bid(3, Denomination.NOTRUMP) if maximum else ceiling
+    return fallback if fallback in context.legal_calls else PassCall.PASS
+
+
+def _cheapest_suit_bid(context: DecisionContext, suit: Denomination) -> Bid:
+    return min(
+        (call for call in context.legal_calls if isinstance(call, Bid) and call.denomination is suit),
+        key=lambda call: call.order,
+    )
+
+
+def _two_level_preempt_response(context: DecisionContext, rule_id: str) -> Call | None:
+    stage = _two_level_preempt_stage(context)
+    if stage is None:
+        return None
+    opening = next(entry.call for entry in context.auction if isinstance(entry.call, Bid))
+    assert isinstance(opening, Bid)
+    if stage == "signoff":
+        return PassCall.PASS
+    if stage == "opener":
+        maximum_evaluator = context.preempt_maximum_evaluator
+        if maximum_evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a public-hand strength evaluator.")
+        return _two_level_preempt_opener_reply(context, opening, maximum_evaluator())
+
+    own_suits = tuple(
+        suit for suit in _SUIT_ORDER
+        if suit is not opening.denomination
+        and context.hand.shape[_SUIT_ORDER.index(suit)] >= 5
+    )
+    games: tuple[Call, ...] = tuple(
+        call for call in (
+            Bid(3, Denomination.NOTRUMP), _preempt_game(opening.denomination),
+            *(_preempt_game(suit) for suit in own_suits),
+        ) if call in context.legal_calls
+    )
+    two_nt = Bid(2, Denomination.NOTRUMP)
+    if stage == "initial" and two_nt in context.legal_calls:
+        partscores: tuple[Call, ...] = (
+            PassCall.PASS, *(_cheapest_suit_bid(context, suit) for suit in own_suits),
+        )
+        fitted_games = tuple(
+            call for call in games
+            if isinstance(call, Bid) and call.denomination in (Denomination.HEARTS, Denomination.SPADES)
+            and context.fit_states[call.denomination].private is PrivateFitState.FIT
+        )
+        evaluator = context.preempt_response_evaluator
+        if evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a minimum/maximum preempt evaluator.")
+        minimum_game, maximum_partscore, best_game, best_partscore = evaluator(
+            partscores, games, fitted_games or games, context.partner_hcp_range,
+        )
+        if best_game not in (fitted_games or games) or best_partscore not in partscores:
+            raise RuntimeError(f"Simulation for rule {rule_id!r} returned unconfigured calls.")
+        if minimum_game:
+            if fitted_games:
+                return best_game
+            return two_nt if any(
+                context.hand.shape[_SUIT_ORDER.index(suit)] >= 5
+                for suit in (Denomination.HEARTS, Denomination.SPADES)
+            ) else Bid(3, Denomination.NOTRUMP)
+        return best_partscore if maximum_partscore else two_nt
+
+    if stage == "initial":
+        candidates = (PassCall.PASS, *games)
+    else:
+        partscore = Bid(3, opening.denomination)
+        standing = next(entry for entry in reversed(context.auction) if isinstance(entry.call, Bid))
+        keep_contract = (
+            _same_partnership(standing.seat, context.seat)
+            and standing.call in (partscore, Bid(3, Denomination.NOTRUMP))
+        )
+        candidates = (
+            *((partscore,) if partscore in context.legal_calls else ()),
+            *((PassCall.PASS,) if keep_contract else ()),
+            *games,
+        )
+        if not candidates:
+            return PassCall.PASS
+    direct_evaluator = context.simulation_evaluator
+    if direct_evaluator is None:
+        raise RuntimeError(f"Rule {rule_id!r} requires a simulation evaluator.")
+    winner = direct_evaluator(candidates)
+    if winner not in candidates:
+        raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
+    if isinstance(winner, Bid) and winner.denomination in own_suits:
+        return _cheapest_suit_bid(context, winner.denomination)
+    return winner
+
+
 def _invitation_response_calls(context: DecisionContext) -> tuple[Call, ...]:
     major_games = {
         Denomination.HEARTS: Bid(4, Denomination.HEARTS),
@@ -5718,11 +6127,22 @@ def _jump_to_game_in_gf(
     major_fits = private_fits.intersection(
         {Denomination.HEARTS, Denomination.SPADES}
     )
+    possible_major_fits = set()
+    for suit in (Denomination.HEARTS, Denomination.SPADES):
+        assessment = context.fit_states.get(suit, SuitFitAssessment())
+        own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
+        if (
+            assessment.private is PrivateFitState.NOT_YET_KNOWN
+            and assessment.public is not PublicFitState.FIT_REJECTED
+            and own_length + assessment.partner_length.minimum >= 7
+            and own_length + assessment.partner_length.maximum >= 8
+        ):
+            possible_major_fits.add(suit)
     minor_fits = private_fits.intersection(
         {Denomination.CLUBS, Denomination.DIAMONDS}
     )
     major_game_candidates = sorted(
-        (game_calls_by_suit[suit] for suit in major_fits),
+        (game_calls_by_suit[suit] for suit in major_fits | possible_major_fits),
         key=lambda call: call.order,
     )
     if context.game_reached:
@@ -5745,7 +6165,10 @@ def _jump_to_game_in_gf(
             and current_contract.call.denomination in major_fits
         )
         if (
-            current_contract_is_known_major_fit
+            (
+                current_contract_is_known_major_fit
+                or any(call.denomination in possible_major_fits for call in legal_major_games)
+            )
             and PassCall.PASS in context.legal_calls
         ):
             simulation_candidates = [PassCall.PASS, *legal_major_games]
@@ -5765,11 +6188,12 @@ def _jump_to_game_in_gf(
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None
-    if major_game_candidates:
+    if major_fits:
         candidates = major_game_candidates
     elif minor_fits:
         candidates = [
             Bid(3, Denomination.NOTRUMP),
+            *major_game_candidates,
             *(
                 game_calls_by_suit[suit]
                 for suit in (Denomination.CLUBS, Denomination.DIAMONDS)
@@ -5777,7 +6201,7 @@ def _jump_to_game_in_gf(
             ),
         ]
     else:
-        candidates = [Bid(3, Denomination.NOTRUMP)]
+        candidates = [Bid(3, Denomination.NOTRUMP), *major_game_candidates]
     legal_candidates = [
         call for call in candidates if call in context.legal_calls
     ]
@@ -5813,7 +6237,7 @@ def _jump_to_game_in_gf(
                 f"unconfigured call {call!s}."
             )
         return call
-    if minor_fits and not major_fits and legal_candidates:
+    if ((minor_fits and not major_fits) or possible_major_fits) and legal_candidates:
         if len(legal_candidates) == 1:
             return legal_candidates[0]
         if context.simulation_evaluator is None:

@@ -9,3 +9,8 @@ on_no_match = "PASS"
 id = "traditional-preempts"
 version = "1.1.0"
 path = "modules/traditional-preempts.toml"
+
+[[modules]]
+id = "jump-to-game-in-GF"
+version = "1.0.0"
+path = "modules/jump-to-game-in-GF.toml"

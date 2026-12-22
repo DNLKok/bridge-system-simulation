@@ -577,10 +577,75 @@ hand's HCP in that suit, 5+ suit HCP, or one of A/K/Q plus two of J/T/9. Six-car
 diamonds and majors open at the two level; clubs open 3C with six or seven
 cards. Seven-card diamonds and majors open at the three level, eight-card
 minors and eight-plus-card majors at the four level, and nine-plus-card minors
-at the five level. It chooses the longest qualifying suit and breaks ties in
+at the five level. Two-level preempts deny four or more cards in any unbid
+major; three-level and higher preempts deny five or more. These limits also
+apply to traditional preempts and their public hand descriptions and sampling
+constraints. It chooses the longest qualifying suit and breaks ties in
 S-H-D-C order. Standard one-level openings retain priority when both modules
 match. The previous [traditional preempts module](systems/modules/traditional-preempts.toml)
 remains available as a standalone legacy system.
+
+Both preempt modules import
+[responses to our preempts](systems/modules/responding-to-preempts.toml).
+These first responses apply after a pass, double, or suit/notrump overcall:
+after 4H, 4S, 5C or 5D, responder always passes. After 4m, responder simulates
+pass, 5m, and 4H/4S with five or more cards in that major, choosing the best.
+After a three-level suit opening, responder simulates pass, 3NT, game in
+opener's suit, and game in every other suit containing five or more cards.
+Only legal contracts are evaluated. A winning pass or game in opener's suit
+is bid directly. Any other winning suit game is instead shown by the cheapest
+legal bid in that strain; 3NT is bid directly when it wins. These alternative
+strain responses are game-forcing and publicly promise 14+ HCP, even when the
+actual responder is weaker; new suits also promise five or more cards.
+Opener continues using the generic game-forcing module, also included in the
+standalone preempt systems.
+
+The shared [natural weak-two continuations](systems/modules/responding-to-two-level-preempts.toml)
+cover 2D/2H/2S, also in competition. Responder compares pass and the cheapest
+contracts in other five-plus-card suits against 3NT, game in opener's suit,
+and game in those other suits. The minimum/maximum sampling rule is the same
+as for pass-blast-invite: use exact HCP endpoints for ranges narrower than
+four HCP; otherwise split compatible deals into lower/upper strength halves,
+ranked by the best partscore. Game and partscore groups use the best result
+**per deal**, before averaging IMPs. If games win opposite a minimum, bid
+game in a privately known major fit (the best-scoring fitted major if several),
+otherwise 3NT without a five-card major, or 2NT with one. If partscores win
+opposite a maximum, bid the best individual partscore; opener passes a new
+suit. Other hands bid 2NT. If interference prevents 2NT, compare pass with
+the legal games directly; a winning new-suit game is shown at the cheapest
+legal level, game-forcing with five-plus cards.
+
+Both strong and invitational 2NT hands use the same shortness inquiry.
+Opener shows the cheapest singleton/void, but a minimum cannot bid above
+3-of-opener's-suit and rebids it when no shortage can be shown below it.
+A maximum may go higher, or bid 3NT without shortage. Opener's classification
+compares publicly sampled hands with the actual hand using 3NT scores:
+the public sample freezes no hand and retains opener's auction constraints;
+the actual hand is separately sampled, its mean score is included in the
+ranking, and a score above the combined median is a maximum (ties are minimum).
+Later simulations enforce the full inquiry reply: shown shortages, denials of
+cheaper legal shortages, and any minimum/maximum implication. Sampled opener
+hands must reproduce that reply using the same public-only 3NT classification;
+responder's actual cards are never supplied to that classification. A shortage
+reply available to both minima and maxima does not restrict strength. Public
+reference scores and opener-hand classifications are cached within each sampling
+run. Rejected deals are replaced; exhausting the bounded refill attempts raises
+an explicit insufficient-deals error rather than accepting inconsistent hands.
+Responder then compares 3-of-opener's-suit, its game, 3NT and games in
+responder's five-plus-card suits, keeping an already-held 3-of-opener's-suit
+or 3NT by passing. Illegal bids are omitted. A winning responder suit is
+bid at the cheapest legal level, showing five-plus cards and a game force.
+Opener's replies above 3-of-opener's-suit are also game-forcing; subsequent
+undefined continuations use the generic GF module. Unlike the three-level
+opening responses, these weak-two bids do not promise 14 HCP.
+
+Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
+filter contract candidates without restricting the whole hand.
+`map_to_cheapest_legal = true` makes same-strain `simulated_call_map` entries
+select the cheapest legal bid after interference. Rules and public signals
+can use `after_opening_call_count` instead of exact intervening calls to
+describe responses that apply regardless of the opponent's action.
+
 The [responding after a major opening and 1NT overcall module](systems/modules/responding-after-1M-NT-overcall.toml)
 handles responder after partner opens 1H or 1S and RHO overcalls 1NT.
 Jump changes of suit are splinters; 2M/3M/4M are weak raises, 2NT shows
@@ -607,7 +672,9 @@ major suits (5+ cards, 11-18 HCP; (2S)-3H needs 12+ with 5 cards; 5-card suits
 at the four level need at most 2 cards in the opened suit); balanced 16+ doubles
 without a stopper (at the four level, with at most 3 cards in the opened suit;
 with 4+ pass); shortage doubles (4441/4432 with at most 2 cards in the opened
-suit, 11+ HCP); takeout doubles with both majors and the other minor, or with
+suit, 11+ HCP; over 3M/4M, also 5431 with a singleton in their major, exactly
+three cards in the other major and 13+ HCP); takeout doubles with both majors
+and the other minor, or with
 the other major; minors (5 cards and 13+ HCP or 6+ cards and 11+ HCP at the two
 and three level, 6+ cards and 13+ HCP higher); five-level doubles and bids.
 Partner's continuations are not yet defined.
@@ -875,16 +942,22 @@ reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), i
 in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
 to a public game force by bidding the game in a confirmed major fit. For a
 confirmed minor fit, it simulates 3NT against the minor-suit game and chooses
-the better-scoring option. Without a confirmed suit fit it bids 3NT. If the
-partnership has already reached game in a known major fit, it simulates passing
-to retain the current contract against any other legal major game. If no other
+the better-scoring option. Without a confirmed suit fit it normally bids 3NT.
+If the bidder's cards plus partner's public minimum guarantee at least seven cards
+in a major and their maximum still permits eight or more, that major's game
+also joins the simulation; this does not establish a fit. Once game is reached,
+these additional major games are simulated against passing to keep the current
+contract. If the partnership has already reached game in a known major fit, it
+simulates passing to retain the current contract against any other legal major
+game. If no other
 major game is legal, it passes; when the current contract is not in a known
 major fit, it corrects to a legal major game when available. When the
 partnership is defending a doubled or redoubled contract, pass joins the
 candidates and is simulated against the usual game choice, together with game
 in every unconfirmed, non-rejected suit that the opponents have not bid, where
 we hold 4+ cards and partner's advertised range could still supply an 8-card
-fit (partner needs at most 4 cards); otherwise pass is never considered.
+fit (partner needs at most 4 cards). Before game is reached, pass is otherwise
+never considered.
 Composite systems can set `game_force_activation_strengths` on a module
 reference to apply this behavior to selected auction strengths only within
 that module; other modules still see the original strength. The standard 2/1 GF
@@ -1037,13 +1110,18 @@ the system fallback can also pass without one.
 
 Without a known major fit, a suit remains possible if the bidder's length plus
 partner's publicly advertised maximum reaches eight and the fit has not been
-rejected. If neither major is possible, the module compares PASS, 2NT and 3NT.
+rejected. Shared fit inference combines suit-length bounds from every player's
+auction calls, respecting thirteen cards per hand and per suit. Opponents'
+combined bounds can therefore establish or rule out a fit, including in suits
+not named by their bids. Private cards are not added to public bounds.
+If neither major is possible, the module compares PASS, 2NT and 3NT.
 Otherwise, on each sampled deal it compares the best of 3NT and the possible
 4M games against the best of PASS, 2NT and the possible 3M partscores. If game
 wins opposite the minimum, it bids a game-forcing 3NT. With a possible major,
 it passes if the grouped partscore wins opposite the maximum; without one,
 it passes if PASS itself wins. Otherwise it invites with 2NT. Partner can
-correct 3NT to a privately known major fit through the game-force module.
+reconsider 3NT through the game-force module, including eligible seven-card
+major combinations.
 
 Over this 2NT, partner passes with a minimum and no known fit, bids 3M with a
 minimum and a known fit, bids 3NT with a maximum and no known fit, or bids 4M

@@ -21,6 +21,7 @@ from bridge_sim.model import (
     Seat,
 )
 from bridge_sim.auction import _legal_calls, run_auction
+from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.model_assistant import CallRating
 from bridge_sim.systems import (
     AuctionStateGenerator,
@@ -681,6 +682,93 @@ class StaymanJacobyTests(unittest.TestCase):
             _selected_call(decision),
             Bid(4, Denomination.HEARTS),
         )
+
+    def test_generic_game_force_simulates_possible_eight_plus_major_fits(self) -> None:
+        module = load_module(GAME_FORCE_MODULE_PATH)
+        cases = (
+            (Denomination.SPADES, (7, 3, 2, 1), SuitLengthRange(0, 1), True),
+            (Denomination.SPADES, (4, 3, 5, 1), SuitLengthRange(3, 6), True),
+            (Denomination.SPADES, (7, 3, 2, 1), SuitLengthRange(2, 4), True),
+            (Denomination.HEARTS, (3, 7, 2, 1), SuitLengthRange(0, 2), True),
+            (Denomination.SPADES, (4, 3, 5, 1), SuitLengthRange(2, 6), False),
+            (Denomination.SPADES, (7, 3, 2, 1), SuitLengthRange(0, 0), False),
+        )
+        for suit, shape, bounds, possible in cases:
+            for game_reached in (False, True):
+                baseline = PassCall.PASS if game_reached else Bid(3, Denomination.NOTRUMP)
+                major_game = Bid(4, suit)
+                for winner in ((baseline, major_game) if possible else (baseline,)):
+                    with self.subTest(suit=suit, bounds=bounds, game=game_reached, winner=winner):
+                        seen: list[Call] = []
+
+                        def evaluate(candidates: Sequence[Call]) -> Call:
+                            seen.extend(candidates)
+                            return winner
+
+                        standing = Bid(3, Denomination.NOTRUMP if game_reached else Denomination.CLUBS)
+                        context = DecisionContext(
+                            hand=HandProfile(17, shape),
+                            auction=(AuctionEntry(Seat.NORTH, standing), AuctionEntry(Seat.EAST, PassCall.PASS)),
+                            legal_calls=_legal_calls(standing, Seat.NORTH, 1, Seat.SOUTH),
+                            seat=Seat.SOUTH, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                            auction_strength=AuctionStrength.GAME_FORCING, game_reached=game_reached,
+                            fit_states={suit: SuitFitAssessment(partner_length=bounds)},
+                            simulation_evaluator=evaluate,
+                        )
+                        self.assertEqual(_selected_call(module.choose(context)), winner)
+                        self.assertEqual(seen, [baseline, major_game] if possible else [])
+                        self.assertIs(context.fit_states[suit].private, PrivateFitState.NOT_YET_KNOWN)
+
+    def test_generic_game_force_does_not_simulate_rejected_major_fits(self) -> None:
+        module = load_module(GAME_FORCE_MODULE_PATH)
+        for public, private in (
+            (PublicFitState.FIT_REJECTED, PrivateFitState.NOT_YET_KNOWN),
+            (PublicFitState.FIT_UNKNOWN, PrivateFitState.NO_FIT),
+        ):
+            with self.subTest(public=public, private=private):
+                context = DecisionContext(
+                    hand=HandProfile(17, (7, 3, 2, 1)), auction=(),
+                    legal_calls=LEGAL_CALLS, seat=Seat.NORTH, dealer=Seat.NORTH,
+                    vulnerability=Vulnerability.NONE,
+                    auction_strength=AuctionStrength.GAME_FORCING, game_reached=True,
+                    fit_states={Denomination.SPADES: SuitFitAssessment(public, private)},
+                )
+                self.assertIs(_selected_call(module.choose(context)), PassCall.PASS)
+
+    def test_preempt_game_correction_keeps_public_sampling_valid(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        auction = (
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.CLUBS)),
+            AuctionEntry(Seat.NORTH, PassCall.PASS),
+            AuctionEntry(Seat.EAST, Bid(3, Denomination.SPADES)),
+            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.NOTRUMP)),
+            AuctionEntry(Seat.NORTH, PassCall.PASS),
+        )
+        script = generate_dealer_script(
+            perspective=Seat.EAST, hand=CardHand(("AKQJT43", "KQ8", "98", "Q")),
+            auction=auction, partner_system=system, opponent_system=system,
+            dealer=Seat.WEST, vulnerability=Vulnerability.EAST_WEST,
+        )
+        self.assertIn("predeal east", script)
+        after_correction = auction + (
+            AuctionEntry(Seat.EAST, Bid(4, Denomination.SPADES)),
+            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+        )
+        script = generate_dealer_script(
+            perspective=Seat.WEST, hand=CardHand(("5", "J54", "73", "A986432")),
+            auction=after_correction, partner_system=system, opponent_system=system,
+            dealer=Seat.WEST, vulnerability=Vulnerability.EAST_WEST,
+        )
+        self.assertIn("(spades(east) >= 7)", script)
+        state = _context_with_public_signals(
+            DecisionContext(
+                hand=HandProfile(5, (1, 3, 2, 7)), auction=after_correction,
+                legal_calls=_legal_calls(Bid(4, Denomination.SPADES), Seat.EAST, 1, Seat.WEST),
+                seat=Seat.WEST, dealer=Seat.WEST, vulnerability=Vulnerability.EAST_WEST,
+            ), system.modules, system.fallback,
+        )
+        self.assertIs(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_UNKNOWN)
 
     def test_generic_game_force_simulates_minor_game_against_three_notrump(self) -> None:
         module = load_module(GAME_FORCE_MODULE_PATH)

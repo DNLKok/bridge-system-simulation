@@ -4,6 +4,11 @@ id = "six-card-preempts"
 version = "1.1.0"
 name = "Six-card preempts"
 
+[[imports]]
+id = "responding-to-preempts"
+version = "1.0.0"
+path = "responding-to-preempts.toml"
+
 [[rules]]
 id = "open-2d-six-card"
 call = "2D"
@@ -15,6 +20,7 @@ no_contract_bid = true
 suit = "diamonds"
 min_suit_length = 6
 max_suit_length = 6
+max_outside_major_length = 3
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -29,6 +35,7 @@ no_contract_bid = true
 suit = "hearts"
 min_suit_length = 6
 max_suit_length = 6
+max_outside_major_length = 3
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -43,6 +50,7 @@ no_contract_bid = true
 suit = "spades"
 min_suit_length = 6
 max_suit_length = 6
+max_outside_major_length = 3
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -57,6 +65,7 @@ no_contract_bid = true
 suit = "clubs"
 min_suit_length = 6
 max_suit_length = 7
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -71,6 +80,7 @@ no_contract_bid = true
 suit = "diamonds"
 min_suit_length = 7
 max_suit_length = 7
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -85,6 +95,7 @@ no_contract_bid = true
 suit = "hearts"
 min_suit_length = 7
 max_suit_length = 7
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -99,6 +110,7 @@ no_contract_bid = true
 suit = "spades"
 min_suit_length = 7
 max_suit_length = 7
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -113,6 +125,7 @@ no_contract_bid = true
 suit = "clubs"
 min_suit_length = 8
 max_suit_length = 8
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -127,6 +140,7 @@ no_contract_bid = true
 suit = "diamonds"
 min_suit_length = 8
 max_suit_length = 8
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -140,6 +154,7 @@ max_hcp = 11
 no_contract_bid = true
 suit = "hearts"
 min_suit_length = 8
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -153,6 +168,7 @@ max_hcp = 11
 no_contract_bid = true
 suit = "spades"
 min_suit_length = 8
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -166,6 +182,7 @@ max_hcp = 11
 no_contract_bid = true
 suit = "clubs"
 min_suit_length = 9
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
 
@@ -179,5 +196,6 @@ max_hcp = 11
 no_contract_bid = true
 suit = "diamonds"
 min_suit_length = 9
+max_outside_major_length = 4
 longest_preempt_suit = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]

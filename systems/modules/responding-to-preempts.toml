@@ -1,0 +1,109 @@
+schema_version = 1
+kind = "module"
+id = "responding-to-preempts"
+version = "1.0.0"
+name = "Responding to our three-level and higher preempts"
+
+public_signals = [
+  { opening_call = "3C", after_opening_call_count = 1, call = "3D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "4D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "5D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "3H", establishes_game_force = true, min_hcp = 14, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "4H", establishes_game_force = true, min_hcp = 14, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "3S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "4S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3C", after_opening_call_count = 1, call = "3NT", establishes_game_force = true, min_hcp = 14 },
+  { opening_call = "3D", after_opening_call_count = 1, call = "4C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "5C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "3H", establishes_game_force = true, min_hcp = 14, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "4H", establishes_game_force = true, min_hcp = 14, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "3S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "4S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3D", after_opening_call_count = 1, call = "3NT", establishes_game_force = true, min_hcp = 14 },
+  { opening_call = "3H", after_opening_call_count = 1, call = "4C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "5C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "4D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "5D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "3S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "4S", establishes_game_force = true, min_hcp = 14, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "3H", after_opening_call_count = 1, call = "3NT", establishes_game_force = true, min_hcp = 14 },
+  { opening_call = "3S", after_opening_call_count = 1, call = "4C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3S", after_opening_call_count = 1, call = "5C", establishes_game_force = true, min_hcp = 14, suit_lengths = { clubs = { min = 5 } } },
+  { opening_call = "3S", after_opening_call_count = 1, call = "4D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3S", after_opening_call_count = 1, call = "5D", establishes_game_force = true, min_hcp = 14, suit_lengths = { diamonds = { min = 5 } } },
+  { opening_call = "3S", after_opening_call_count = 1, call = "4H", establishes_game_force = true, min_hcp = 14, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "3S", after_opening_call_count = 1, call = "3NT", establishes_game_force = true, min_hcp = 14 },
+  { opening_call = "4C", after_opening_call_count = 1, call = "4H", establishes_game_force = true, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "4C", after_opening_call_count = 1, call = "4S", establishes_game_force = true, suit_lengths = { spades = { min = 5 } } },
+  { opening_call = "4D", after_opening_call_count = 1, call = "4H", establishes_game_force = true, suit_lengths = { hearts = { min = 5 } } },
+  { opening_call = "4D", after_opening_call_count = 1, call = "4S", establishes_game_force = true, suit_lengths = { spades = { min = 5 } } },
+]
+
+[[imports]]
+id = "responding-to-two-level-preempts"
+version = "1.0.0"
+path = "responding-to-two-level-preempts.toml"
+
+[[rules]]
+id = "respond-to-three-clubs"
+evaluate_calls = ["PASS", "3NT", "5C", "5D", "4H", "4S"]
+evaluate_suit_lengths = { diamonds = { min = 5 }, hearts = { min = 5 }, spades = { min = 5 } }
+simulated_call_map = { "5D" = "3D", "4H" = "3H", "4S" = "3S" }
+map_to_cheapest_legal = true
+when = { opening_call = "3C", after_opening_call_count = 1 }
+
+[[rules]]
+id = "respond-to-three-diamonds"
+evaluate_calls = ["PASS", "3NT", "5D", "5C", "4H", "4S"]
+evaluate_suit_lengths = { clubs = { min = 5 }, hearts = { min = 5 }, spades = { min = 5 } }
+simulated_call_map = { "5C" = "4C", "4H" = "3H", "4S" = "3S" }
+map_to_cheapest_legal = true
+when = { opening_call = "3D", after_opening_call_count = 1 }
+
+[[rules]]
+id = "respond-to-three-hearts"
+evaluate_calls = ["PASS", "3NT", "4H", "5C", "5D", "4S"]
+evaluate_suit_lengths = { clubs = { min = 5 }, diamonds = { min = 5 }, spades = { min = 5 } }
+simulated_call_map = { "5C" = "4C", "5D" = "4D", "4S" = "3S" }
+map_to_cheapest_legal = true
+when = { opening_call = "3H", after_opening_call_count = 1 }
+
+[[rules]]
+id = "respond-to-three-spades"
+evaluate_calls = ["PASS", "3NT", "4S", "5C", "5D", "4H"]
+evaluate_suit_lengths = { clubs = { min = 5 }, diamonds = { min = 5 }, hearts = { min = 5 } }
+simulated_call_map = { "5C" = "4C", "5D" = "4D", "4H" = "4H" }
+map_to_cheapest_legal = true
+when = { opening_call = "3S", after_opening_call_count = 1 }
+
+[[rules]]
+id = "respond-to-four-clubs"
+evaluate_calls = ["PASS", "5C", "4H", "4S"]
+evaluate_suit_lengths = { hearts = { min = 5 }, spades = { min = 5 } }
+when = { opening_call = "4C", after_opening_call_count = 1 }
+
+[[rules]]
+id = "respond-to-four-diamonds"
+evaluate_calls = ["PASS", "5D", "4H", "4S"]
+evaluate_suit_lengths = { hearts = { min = 5 }, spades = { min = 5 } }
+when = { opening_call = "4D", after_opening_call_count = 1 }
+
+[[rules]]
+id = "pass-four-hearts-opening"
+call = "PASS"
+when = { opening_call = "4H", after_opening_call_count = 1 }
+
+[[rules]]
+id = "pass-four-spades-opening"
+call = "PASS"
+when = { opening_call = "4S", after_opening_call_count = 1 }
+
+[[rules]]
+id = "pass-five-clubs-opening"
+call = "PASS"
+when = { opening_call = "5C", after_opening_call_count = 1 }
+
+[[rules]]
+id = "pass-five-diamonds-opening"
+call = "PASS"
+when = { opening_call = "5D", after_opening_call_count = 1 }

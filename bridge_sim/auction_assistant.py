@@ -45,7 +45,7 @@ DEFAULT_GENERATE_LIMIT = 100_000_000
 def generate_dealer_script(
     *,
     perspective: Seat,
-    hand: CardHand,
+    hand: CardHand | None,
     auction: Sequence[AuctionEntry],
     partner_system: str | Path | BiddingSystem,
     opponent_system: str | Path | BiddingSystem,
@@ -56,11 +56,11 @@ def generate_dealer_script(
     unconstrained_entries: Sequence[int] = (),
     opposite_hcp_range: tuple[int, int] | None = None,
 ) -> str:
-    """Generate a Dealer script, optionally skipping hypothetical call constraints."""
+    """Generate a Dealer script; hand=None samples all hands from public constraints."""
     if not isinstance(perspective, Seat):
         raise TypeError("perspective must be a Seat.")
-    if not isinstance(hand, CardHand):
-        raise TypeError("hand must be a CardHand.")
+    if hand is not None and not isinstance(hand, CardHand):
+        raise TypeError("hand must be a CardHand or None.")
     if not isinstance(dealer, Seat):
         raise TypeError("dealer must be a Seat.")
     if not isinstance(vulnerability, Vulnerability):
@@ -85,20 +85,22 @@ def generate_dealer_script(
         vulnerability=vulnerability,
         unconstrained_entries=unconstrained_entries,
         opposite_hcp_range=opposite_hcp_range,
+        include_own_calls=hand is None,
     )
 
-    predeal_cards = ", ".join(
-        f"{suit}{cards}"
-        for suit, cards in zip(("S", "H", "D", "C"), hand.suits, strict=True)
-        if cards
-    )
     lines = [
         f"generate {generate}",
         f"produce {produce}",
         f"vulnerable {_VULNERABILITY_NAMES[vulnerability]}",
         f"dealer {_SEAT_NAMES[dealer]}",
-        f"predeal {_SEAT_NAMES[perspective]} {predeal_cards}",
     ]
+    if hand is not None:
+        predeal_cards = ", ".join(
+            f"{suit}{cards}"
+            for suit, cards in zip(("S", "H", "D", "C"), hand.suits, strict=True)
+            if cards
+        )
+        lines.append(f"predeal {_SEAT_NAMES[perspective]} {predeal_cards}")
     if constraints:
         lines.extend(
             (
@@ -134,6 +136,7 @@ def build_dealer_constraints(
     vulnerability: Vulnerability,
     unconstrained_entries: Sequence[int] = (),
     opposite_hcp_range: tuple[int, int] | None = None,
+    include_own_calls: bool = False,
 ) -> list[tuple[str, str]]:
     """Return a (label, Dealer condition) pair for every constrained call."""
     _validate_opposite_hcp_range(opposite_hcp_range)
@@ -145,6 +148,7 @@ def build_dealer_constraints(
         _load_policy(opponent_system),
         vulnerability,
         frozenset(unconstrained_entries),
+        include_own_calls,
     )
     if opposite_hcp_range is not None:
         minimum_hcp, maximum_hcp = opposite_hcp_range
@@ -190,6 +194,7 @@ def _auction_conditions(
     opponent_system: _SupportedSystem,
     vulnerability: Vulnerability,
     unconstrained_entries: frozenset[int],
+    include_own_calls: bool = False,
 ) -> list[tuple[str, str]]:
     conditions: list[tuple[str, str]] = []
     current_seat = dealer
@@ -224,7 +229,7 @@ def _auction_conditions(
             raise ValueError("The auction already ended before its final call.")
 
         if (
-            entry.seat is not perspective
+            (include_own_calls or entry.seat is not perspective)
             and entry_index not in unconstrained_entries
         ):
             policy = (

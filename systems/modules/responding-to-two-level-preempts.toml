@@ -1,0 +1,23 @@
+schema_version = 1
+kind = "module"
+id = "responding-to-two-level-preempts"
+version = "1.0.0"
+name = "Responses and shortness inquiry after natural weak twos"
+
+[[rules]]
+id = "respond-to-weak-two-diamonds"
+two_level_preempt_response = true
+private_only = true
+when = { opening_call = "2D" }
+
+[[rules]]
+id = "respond-to-weak-two-hearts"
+two_level_preempt_response = true
+private_only = true
+when = { opening_call = "2H" }
+
+[[rules]]
+id = "respond-to-weak-two-spades"
+two_level_preempt_response = true
+private_only = true
+when = { opening_call = "2S" }
