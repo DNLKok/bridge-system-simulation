@@ -4769,12 +4769,15 @@ def _infer_public_suit_lengths(
                     }
                 )
                 continue
-            if (
-                rule.jump_to_game_in_gf
-                or rule.respond_to_invitation
-                or rule.simulated_call_map
-                or observed_call not in rule.preferred_calls
-            ):
+            if rule.jump_to_game_in_gf or rule.respond_to_invitation:
+                continue
+            public_calls = rule.preferred_calls
+            if rule.simulated_call_map:
+                if not rule.dealer_constraint_from_when:
+                    continue
+                mapping = dict(rule.simulated_call_map)
+                public_calls = tuple(mapping.get(call, call) for call in public_calls)
+            if observed_call not in public_calls:
                 continue
             sources = (
                 _systemic_preempt_public_sources(context, modules, observed_call)
