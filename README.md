@@ -641,6 +641,8 @@ opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
 filter contract candidates without restricting the whole hand.
+Mapped simulation rules with `dealer_constraint_from_when = true` also
+advertise their `when` suit-length bounds for each possible mapped bid.
 `map_to_cheapest_legal = true` makes same-strain `simulated_call_map` entries
 select the cheapest legal bid after interference. Rules and public signals
 can use `after_opening_call_count` instead of exact intervening calls to
@@ -694,8 +696,28 @@ require 10+. Other hands pass. There are no upper HCP limits on natural
 suit bids or strong doubles. This module is included in Dutch Doubleton;
 the direct defence to preempts is unchanged. Opener's rebids after a
 one-round-forcing suit response or a double are not yet defined; game
-forces use the shared GF continuation. Responses after 1D jump overcalls
-and after overcalls of 4S or higher remain outside this module's scope.
+forces use the shared GF continuation. Responses after overcalls of 4S or
+higher remain outside this module's scope.
+The [responding after a 1D opening and jump overcall module](systems/modules/responding-after-1D-jump-overcall.toml)
+handles 1D-(2H/2S/3C/3H/3S/4C/4H), prioritizing major bids and shape-based
+takeout doubles before diamond raises, notrump and clubs. It retains the
+1C module's major and club requirements and takeout shapes; the 12+ strong
+double remains a fallback after the other responses. Over 2M, 3D shows
+6-9 HCP and 3+ diamonds; over 3C, it shows 7-10 and 3+ diamonds. Both are
+nonforcing diamond raises. Over 2M, balanced 2NT shows 10-11, nonforcing
+and limited, and balanced 3NT shows 12+; over 3C, balanced 3NT shows 11+.
+These notrump responses require a stopper; otherwise the hand doubles.
+With 3+ diamonds, a qualifying 3NT hand over 2M or 3C instead compares
+3NT with 5D, bidding 4D if 5D wins and 3NT otherwise. With fewer diamonds,
+it bids 3NT directly. Over 3M, an 11+ hand with 3+ diamonds and no
+higher-priority major bid or shape-based double makes the same comparison,
+without requiring a balanced hand or a stopper. Ties favor 3NT. Both
+outcomes establish a game force, but only 4D establishes the diamond fit.
+Over 4C, 4D shows 11+ and 3+ diamonds, game forcing; over 4H the equivalent
+raise is 5D. Club bids retain their 12+ game-forcing meanings. The module
+is included in Dutch Doubleton; 1D-(2C) and 4S+ overcalls are unchanged.
+Opener's one-round forcing and takeout-double continuations are not yet
+defined; game forces use the shared GF continuation.
 The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
 handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
 major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
