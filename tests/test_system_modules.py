@@ -1249,6 +1249,11 @@ path = "{ROOT / 'systems/modules/traditional-preempts.toml'}"
 id = "simple-overcalls"
 version = "1.1.0"
 path = "{ROOT / 'systems/modules/simple-overcalls.toml'}"
+
+[[modules]]
+id = "pass-blast-invite"
+version = "1.0.0"
+path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
 """
         with tempfile.TemporaryDirectory() as directory:
             system_path = Path(directory) / "system.toml"
@@ -1262,6 +1267,19 @@ path = "{ROOT / 'systems/modules/simple-overcalls.toml'}"
             ),
             Bid(2, Denomination.SPADES),
         )
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.CLUBS)),
+            AuctionEntry(Seat.EAST, Bid(2, Denomination.SPADES)),
+            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+        )
+        advancer = context(
+            HandProfile(8, (3, 3, 5, 2)), auction,
+            _legal_calls(Bid(2, Denomination.SPADES), Seat.EAST, 1, Seat.WEST),
+            Seat.WEST,
+        )
+        state = _context_with_public_signals(advancer, system.modules, system.fallback)
+        self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 6)
+        self.assertEqual(state.partner_hcp_range, (4, 10))
 
     def test_systemic_preempt_must_be_a_jump_in_a_new_suit(self) -> None:
         system = load_system(ROOT / "systems/standard-test.toml")

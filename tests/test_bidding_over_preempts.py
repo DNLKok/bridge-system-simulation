@@ -1,10 +1,14 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction import _legal_calls
 from bridge_sim.deals import Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, HandProfile, PassCall, Seat
-from bridge_sim.systems import DecisionContext, load_module, load_system
+from bridge_sim.systems import (
+    AuctionStateGenerator, DecisionContext, PrivateFitState, _context_with_public_signals,
+    load_module, load_system,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,6 +107,118 @@ class BiddingOverPreemptsTests(unittest.TestCase):
     def test_balancing_seat_uses_same_rules(self) -> None:
         self.assertEqual(self.call("2H", 12, (5, 2, 3, 3), balancing=True), "2S")
         self.assertEqual(self.call("2H", 8, (5, 2, 3, 3), balancing=True), "PASS")
+
+    def test_nonjump_major_overcall_advertises_fit_to_advancer(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for opening, overcall, shape in (
+            ("2H", "2S", (3, 3, 5, 2)),
+            ("2D", "2H", (3, 3, 2, 5)),
+            ("2D", "2S", (3, 3, 2, 5)),
+            ("1C", "1S", (3, 3, 2, 5)),
+            ("1D", "1H", (3, 3, 2, 5)),
+        ):
+            auction = (
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, bid(opening)),
+                AuctionEntry(Seat.EAST, bid(overcall)),
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            )
+            major = bid(overcall).denomination
+            seen = []
+
+            def evaluate(candidates, suit, hcp_range):
+                seen.append((tuple(candidates), suit, hcp_range))
+                return bid(f"4{major.value}"), bid(f"4{major.value}")
+
+            decision = DecisionContext(
+                hand=HandProfile(8, shape), auction=auction, seat=Seat.WEST,
+                dealer=Seat.SOUTH, vulnerability=Vulnerability.NONE,
+                legal_calls=_legal_calls(bid(overcall), Seat.EAST, 1, Seat.WEST),
+                pass_blast_invite_evaluator=evaluate,
+            )
+            with self.subTest(opening=opening, overcall=overcall):
+                state = _context_with_public_signals(decision, system.modules, system.fallback)
+                self.assertGreaterEqual(state.fit_states[major].partner_length.minimum, 5)
+                self.assertIs(state.fit_states[major].private, PrivateFitState.FIT)
+                self.assertLessEqual(state.partner_hcp_range[1], 18 if opening.startswith("2") else 17)
+                self.assertEqual(system.choose_call(decision), bid(f"4{major.value}"))
+                partscore = PassCall.PASS if overcall.startswith("2") else bid(f"2{major.value}")
+                self.assertEqual(seen[0][:2], ((partscore, bid(f"4{major.value}")), major))
+
+                generator = AuctionStateGenerator(system.modules, fallback=system.fallback)
+                for index, entry in enumerate(auction):
+                    previous_bid = next(
+                        (item for item in reversed(auction[:index]) if isinstance(item.call, Bid)),
+                        None,
+                    )
+                    generator.advance(entry, replace(
+                        decision, auction=auction[:index], seat=entry.seat,
+                        legal_calls=_legal_calls(
+                            previous_bid.call if previous_bid else None,
+                            previous_bid.seat if previous_bid else None,
+                            1, entry.seat,
+                        ),
+                    ))
+                live = generator.context_for(decision)
+                self.assertEqual(live.fit_states[major], state.fit_states[major])
+                self.assertEqual(live.partner_hcp_range, state.partner_hcp_range)
+
+    def test_all_direct_nonjump_suit_overcalls_show_five_cards(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        suits = (
+            Denomination.CLUBS, Denomination.DIAMONDS,
+            Denomination.HEARTS, Denomination.SPADES,
+        )
+        for level in (1, 2):
+            for opening_suit in suits:
+                opening = Bid(level, opening_suit)
+                for suit in suits:
+                    if suit is opening_suit:
+                        continue
+                    overcall = next(
+                        Bid(bid_level, suit) for bid_level in range(level, 4)
+                        if Bid(bid_level, suit).order > opening.order
+                    )
+                    auction = (
+                        AuctionEntry(Seat.NORTH, opening),
+                        AuctionEntry(Seat.EAST, overcall),
+                        AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                    )
+                    decision = DecisionContext(
+                        hand=HandProfile(8, (4, 3, 3, 3)), auction=auction,
+                        seat=Seat.WEST, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                        legal_calls=_legal_calls(overcall, Seat.EAST, 1, Seat.WEST),
+                    )
+                    with self.subTest(opening=opening, overcall=overcall):
+                        state = _context_with_public_signals(decision, system.modules, system.fallback)
+                        self.assertGreaterEqual(state.fit_states[suit].partner_length.minimum, 5)
+
+    def test_genuine_jump_overcall_remains_a_possible_preempt(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        auctions = (
+            (
+                (AuctionEntry(Seat.NORTH, bid("1C")), AuctionEntry(Seat.EAST, bid("2S")),
+                 AuctionEntry(Seat.SOUTH, PassCall.PASS)),
+                Seat.WEST, Seat.EAST,
+            ),
+            (
+                (AuctionEntry(Seat.NORTH, bid("1C")), AuctionEntry(Seat.EAST, PassCall.PASS),
+                 AuctionEntry(Seat.SOUTH, bid("1H")), AuctionEntry(Seat.WEST, bid("2S")),
+                 AuctionEntry(Seat.NORTH, PassCall.PASS)),
+                Seat.EAST, Seat.WEST,
+            ),
+        )
+        for auction, seat, overcaller in auctions:
+            with self.subTest(seat=seat):
+                decision = DecisionContext(
+                    hand=HandProfile(8, (3, 3, 5, 2)), auction=auction, seat=seat,
+                    dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                    legal_calls=_legal_calls(bid("2S"), overcaller, 1, seat),
+                )
+                state = _context_with_public_signals(decision, system.modules, system.fallback)
+                self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 6)
+                self.assertLessEqual(state.partner_hcp_range[1], 11)
 
     def test_other_openings_do_not_activate(self) -> None:
         self.assertEqual(self.call("1H", 12, (5, 2, 3, 3)), "NONE")

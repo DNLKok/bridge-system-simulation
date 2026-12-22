@@ -3622,6 +3622,68 @@ def _is_jump_new_suit_overcall(
     return cheapest_in_suit is not None and call.order > cheapest_in_suit.order
 
 
+def _context_for_observed_suit_call(
+    context: DecisionContext,
+    call: Call,
+) -> DecisionContext | None:
+    if not isinstance(call, Bid) or call.denomination is Denomination.NOTRUMP:
+        return None
+    standing = next(
+        (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+        None,
+    )
+    if standing is None:
+        return None
+    legal_calls = frozenset(
+        candidate
+        for level in range(1, 8)
+        if (candidate := Bid(level, call.denomination)).order > standing.order
+    )
+    return replace(context, legal_calls=legal_calls)
+
+
+def _public_overcall_matches(
+    context: DecisionContext,
+    rule: BiddingRule,
+    call: Call,
+) -> bool:
+    if not rule.systemic_preempt_overcall and not rule.condition.nonjump_new_suit_overcall:
+        return rule.condition.matches_public_context(context)
+    observed_context = _context_for_observed_suit_call(context, call)
+    if observed_context is None:
+        return False
+    if rule.systemic_preempt_overcall:
+        return (
+            _systemic_preempt_overcall_public_context_matches(context, rule.condition)
+            and isinstance(call, Bid)
+            and _is_jump_new_suit_overcall(observed_context, call)
+        )
+    return (
+        rule.condition.matches_public_context(context)
+        and _call_matches_rule(observed_context, call, rule.condition)
+    )
+
+
+def _systemic_preempt_public_sources(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    call: Call,
+) -> tuple[BiddingRule, ...]:
+    opening_context = _preempt_opening_context(context)
+    sources = []
+    for module in modules:
+        module_context = module._context_for_activation(opening_context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        sources.extend(
+            rule for rule in module.rules
+            if rule.preemptive_opening
+            and call in rule.preferred_calls
+            and rule.condition.matches_public_context(module_context)
+        )
+    return tuple(sources)
+
+
 def _systemic_preempt_overcall_call(
     context: DecisionContext,
     preferred_calls: Sequence[Call],
@@ -4478,6 +4540,8 @@ def _infer_public_suit_lengths(
         for rule in module.rules:
             if rule.private_only:
                 continue
+            if not _public_overcall_matches(context, rule, observed_call):
+                continue
             if (
                 rule.after_partner_limited
                 and rule.condition.matches_public_context(context)
@@ -4510,12 +4574,20 @@ def _infer_public_suit_lengths(
                 or rule.respond_to_invitation
                 or rule.simulated_call_map
                 or observed_call not in rule.preferred_calls
-                or not rule.condition.matches_public_context(context)
             ):
                 continue
-            ranges = _rule_suit_length_ranges(rule.condition, observed_call)
-            if ranges is not None:
-                alternatives.append(ranges)
+            sources = (
+                _systemic_preempt_public_sources(context, modules, observed_call)
+                if rule.systemic_preempt_overcall else (rule,)
+            )
+            for source in sources:
+                ranges = (
+                    {suit: SuitLengthRange() for suit in _SUIT_ORDER}
+                    if source.private_only
+                    else _rule_suit_length_ranges(source.condition, observed_call)
+                )
+                if ranges is not None:
+                    alternatives.append(ranges)
     inferred = {
         suit: SuitLengthRange(
             min(option[suit].minimum for option in alternatives),
@@ -4687,7 +4759,7 @@ def _infer_public_hcp_range(
         for rule in module.rules:
             if rule.private_only and not include_private_rules:
                 continue
-            if not rule.condition.matches_public_context(module_context):
+            if not _public_overcall_matches(module_context, rule, observed_call):
                 continue
             if rule.pass_blast_invite:
                 possible = (
@@ -4726,17 +4798,25 @@ def _infer_public_hcp_range(
                 )
             if not possible:
                 continue
-            condition = rule.condition
-            for minimum, maximum in condition.hcp_ranges or ((None, None),):
-                low = max(condition.min_hcp or 0, minimum or 0)
-                if condition.min_rule_of_20 is not None:
-                    low = max(low, min(12, condition.min_rule_of_20 - 13))
-                high = min(
-                    condition.max_hcp if condition.max_hcp is not None else 37,
-                    maximum if maximum is not None else 37,
-                )
-                if low <= high:
-                    alternatives.append((low, high))
+            sources = (
+                _systemic_preempt_public_sources(module_context, modules, observed_call)
+                if rule.systemic_preempt_overcall else (rule,)
+            )
+            for source in sources:
+                if source.private_only and not include_private_rules:
+                    alternatives.append((0, 37))
+                    continue
+                condition = source.condition
+                for minimum, maximum in condition.hcp_ranges or ((None, None),):
+                    low = max(condition.min_hcp or 0, minimum or 0)
+                    if condition.min_rule_of_20 is not None:
+                        low = max(low, min(12, condition.min_rule_of_20 - 13))
+                    high = min(
+                        condition.max_hcp if condition.max_hcp is not None else 37,
+                        maximum if maximum is not None else 37,
+                    )
+                    if low <= high:
+                        alternatives.append((low, high))
     bounds = (
         (min(low for low, _ in alternatives), max(high for _, high in alternatives))
         if alternatives else (0, 37)

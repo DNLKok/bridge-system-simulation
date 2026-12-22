@@ -660,7 +660,9 @@ direct second seat and fourth seat after two passes or after partner passes
 and the opponents make a contract response; it takes priority over non-jump
 suit overcalls. The response may be a suit or notrump bid. The standalone
 simple-overcalls system has no preempt source, so this behavior only activates
-when composed with a marked preempt module.
+when composed with a marked preempt module. Public suit-length and HCP
+inference distinguishes jumps from non-jumps and uses the marked opening
+rules to interpret systemic preemptive jump overcalls.
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of
