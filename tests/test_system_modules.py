@@ -503,6 +503,37 @@ when = { min_hcp = 5 }
                     ),
                     expected,
                 )
+        wildcard_condition = _parse_condition(
+            {
+                "opening_call": "1S",
+                "after_opening_calls_any": [["PASS", "2C", "ANY_BID"]],
+            },
+            0,
+            {},
+        )
+        for final_call, expected in (
+            (Bid(2, Denomination.DIAMONDS), True),
+            (PassCall.PASS, False),
+            (DoubleCall.DOUBLE, False),
+        ):
+            auction = (
+                AuctionEntry(Seat.NORTH, Bid(1, Denomination.SPADES)),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, Bid(2, Denomination.CLUBS)),
+                AuctionEntry(Seat.WEST, final_call),
+            )
+            with self.subTest(final_call=final_call):
+                self.assertEqual(
+                    wildcard_condition.matches_public_context(
+                        context(
+                            HandProfile(12, (4, 3, 3, 3)),
+                            auction,
+                            frozenset({PassCall.PASS}),
+                            Seat.NORTH,
+                        )
+                    ),
+                    expected,
+                )
         for value in ([], ["PASS"], [1], None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 _parse_condition({"after_opening_calls_any": value}, 0, {})
@@ -1467,7 +1498,11 @@ path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
             self.assertEqual(system.choose_call(response(smolen, 10, (5, 4, 1, 3))),
                              Bid(3, Denomination.HEARTS))
             smolen += (Bid(3, Denomination.HEARTS), p)
-            self.assertEqual(system.choose_call(response(smolen, 15, (2, 3, 4, 4))),
+            context_with_evaluator = replace(
+                response(smolen, 15, (2, 3, 4, 4)),
+                simulation_evaluator=lambda candidates: Bid(3, Denomination.NOTRUMP),
+            )
+            self.assertEqual(system.choose_call(context_with_evaluator),
                              Bid(3, Denomination.NOTRUMP))
 
         transfer = prefix + (Bid(2, Denomination.HEARTS), p)

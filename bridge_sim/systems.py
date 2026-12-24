@@ -32,6 +32,13 @@ class AuctionStrength(str, Enum):
     GAME_NO_LONGER_POSSIBLE = "game_no_longer_possible"
 
 
+class AuctionPatternToken(str, Enum):
+    ANY_BID = "ANY_BID"
+
+
+AuctionPatternCall = Call | AuctionPatternToken
+
+
 class PublicFitState(str, Enum):
     FIT_ESTABLISHED = "fit_established"
     FIT_UNKNOWN = "fit_unknown"
@@ -89,6 +96,7 @@ class DecisionContext:
         Callable[[Sequence[Call], tuple[int, int]], Call] | None
     ) = None
     partner_declarer_simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None
+    hypothetical_contract_evaluator: Callable[[Sequence[Call]], Call] | None = None
     partner_hcp_range: tuple[int, int] | None = None
     pass_blast_invite_evaluator: (
         Callable[[Sequence[Call], Denomination, tuple[int, int] | None], tuple[Call, Call]]
@@ -176,6 +184,7 @@ class PublicAuctionSignal:
     on_opening: bool = False
     after_opening_call_count: int | None = None
     preempt_response_stage: str | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -219,7 +228,7 @@ class RuleCondition:
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int, int | None], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
-    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     opening_call: Bid | None = None
     unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
@@ -457,7 +466,10 @@ class RuleCondition:
                 return False
             if (
                 self.after_opening_calls_any is not None
-                and calls not in self.after_opening_calls_any
+                and not any(
+                    _auction_call_pattern_matches(pattern, calls)
+                    for pattern in self.after_opening_calls_any
+                )
             ):
                 return False
         if self.opening_call is not None:
@@ -689,12 +701,13 @@ class BiddingRule:
     evaluate_suit_lengths: tuple[tuple[Denomination, int | None, int | None], ...] = ()
     map_to_cheapest_legal: bool = False
     two_level_preempt_response: bool = False
+    simulate_hypothetical_contracts: bool = False
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
         bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
         candidates: list[Call] = []
         for call in self.preferred_calls:
-            if call not in context.legal_calls:
+            if not self.simulate_hypothetical_contracts and call not in context.legal_calls:
                 continue
             if isinstance(call, Bid) and call.denomination in bounds:
                 minimum, maximum = bounds[call.denomination]
@@ -772,9 +785,16 @@ class BiddingRule:
             if not _pass_blast_applies(context):
                 return None
             known_fits = [
-                suit for suit in (Denomination.HEARTS, Denomination.SPADES)
+                suit for suit in (
+                    Denomination.HEARTS, Denomination.SPADES,
+                )
                 if context.fit_states[suit].private is PrivateFitState.FIT
             ]
+            if (
+                _pass_blast_diamond_context(context)
+                and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
+            ):
+                known_fits.append(Denomination.DIAMONDS)
             if not known_fits:
                 possible = tuple(
                     suit for suit in (Denomination.HEARTS, Denomination.SPADES)
@@ -792,26 +812,36 @@ class BiddingRule:
                     Bid(2, Denomination.NOTRUMP)
                 )
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
-            major = _pass_blast_major(context)
-            if major is None:
+            fit_suit = _pass_blast_fit_suit(context)
+            if fit_suit is None:
                 return None
-            partscore = Bid(2, major)
-            if partscore not in context.legal_calls:
+            if fit_suit is Denomination.DIAMONDS:
                 partscore = PassCall.PASS
-            game = Bid(4, major)
-            candidates = (partscore, game)
+                game_calls = (
+                    Bid(3, Denomination.NOTRUMP),
+                    Bid(5, Denomination.DIAMONDS),
+                )
+                invitation = Bid(3, Denomination.DIAMONDS)
+                candidates = (partscore, *game_calls)
+            else:
+                partscore = Bid(2, fit_suit)
+                if partscore not in context.legal_calls:
+                    partscore = PassCall.PASS
+                game_calls = (Bid(4, fit_suit),)
+                invitation = Bid(3, fit_suit)
+                candidates = (partscore, *game_calls)
             evaluator = context.pass_blast_invite_evaluator
             if evaluator is None:
                 raise RuntimeError(
                     f"Rule {self.rule_id!r} requires a pass-blast-invite simulation evaluator."
                 )
-            minimum, maximum = evaluator(candidates, major, context.partner_hcp_range)
+            minimum, maximum = evaluator(candidates, fit_suit, context.partner_hcp_range)
             if minimum not in candidates or maximum not in candidates:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned an unconfigured call."
                 )
-            call = game if minimum == game else (
-                partscore if maximum == partscore else Bid(3, major)
+            call = minimum if minimum in game_calls else (
+                partscore if maximum == partscore else invitation
             )
         elif self.after_partner_limited:
             if not _partner_limited_applies(context):
@@ -853,7 +883,14 @@ class BiddingRule:
                 candidates = (*candidates[:1], *extra_calls, *candidates[1:])
             if not candidates:
                 return None
-            if self.simulate_partner_declarer:
+            if self.simulate_hypothetical_contracts:
+                evaluator = context.hypothetical_contract_evaluator
+                if evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires a hypothetical contract evaluator."
+                    )
+                call = evaluator(candidates)
+            elif self.simulate_partner_declarer:
                 evaluator = context.partner_declarer_simulation_evaluator
                 if evaluator is None:
                     raise RuntimeError(
@@ -876,7 +913,7 @@ class BiddingRule:
                     )
                 call = context.simulation_evaluator(candidates)
             if call not in candidates and (
-                self.simulated_call_map
+                (self.simulated_call_map and not self.simulate_hypothetical_contracts)
                 or call is not PassCall.PASS
                 or call not in context.legal_calls
             ):
@@ -1396,9 +1433,10 @@ class BiddingModule:
     stop_after_major_fit: bool = False
     game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
     allow_opening: bool = False
-    enabled_auctions: tuple[tuple[Call, ...], ...] | None = None
+    enabled_auctions: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
     enabled_by_tags: tuple[tuple[str, frozenset[str]], ...] = ()
+    activation_prefixes: frozenset[tuple[Call, ...]] = frozenset()
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -1650,6 +1688,7 @@ def _load_module(
         "allow_opening",
         "imports",
         "rule_order",
+        "advance_over_preempts",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1715,6 +1754,19 @@ def _load_module(
     if not isinstance(raw_imports, list):
         raise ValueError("Module imports must be an array of tables.")
     imported_ids: set[tuple[str, str]] = set()
+    activation_prefixes: set[tuple[Call, ...]] = set()
+    all_rules_imported_with_prefixes = not rules and not public_signals
+    if "advance_over_preempts" in config:
+        preempts = _parse_partner_opening_calls(config["advance_over_preempts"])
+        if not preempts or any(
+            call.denomination is Denomination.NOTRUMP or not 2 <= call.level <= 4
+            for call in preempts
+        ):
+            raise ValueError("advance_over_preempts requires two- to four-level suit openings.")
+        added_rules, added_signals, prefixes = _advances_over_preempts(preempts)
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        activation_prefixes.update(prefixes)
     for index, reference in enumerate(raw_imports):
         imported = _load_module_reference(
             reference, module_path, f"Module import {index}", loading_paths,
@@ -1744,6 +1796,8 @@ def _load_module(
         rules.extend(imported.rules)
         public_signals.extend(imported.public_signals)
         imported_ids.add(import_key)
+        activation_prefixes.update(imported.activation_prefixes)
+        all_rules_imported_with_prefixes &= bool(imported.activation_prefixes)
     if not rules and not public_signals and config.get("rules") != []:
         raise ValueError("A module must define at least one rule or public signal.")
     rule_ids = [rule.rule_id for rule in rules]
@@ -1774,7 +1828,441 @@ def _load_module(
         tuple(public_signals),
         stop_after_major_fit,
         allow_opening=allow_opening,
+        activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
     )
+
+
+def _advances_over_preempts(
+    preempts: frozenset[Bid],
+) -> tuple[list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]]:
+    nt = Denomination.NOTRUMP
+    majors = (Denomination.SPADES, Denomination.HEARTS)
+    two_nt, three_nt = Bid(2, nt), Bid(3, nt)
+    passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
+    bids = tuple(Bid(level, suit) for level in range(2, 8) for suit in Denomination)
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+    prefixes: set[tuple[Call, ...]] = set()
+
+    for opening in sorted(preempts, key=lambda call: call.order):
+        opening_suit = opening.denomination
+        for overcall in bids:
+            trump = overcall.denomination
+            if trump in (opening_suit, nt) or overcall.order > Bid(4, Denomination.DIAMONDS).order:
+                continue
+            game = Bid(4 if trump in majors else 5, trump)
+            partscore = Bid(3 if trump in majors else 4, trump)
+            cue = next((call for call in bids if (
+                call.denomination == opening_suit and overcall.order < call.order < game.order
+            )), None)
+            fit = ((trump, 3, None),)
+            no_fit = ((trump, None, 2),)
+            two_level = overcall.level == 2
+            minor = trump not in majors
+            by_response_suit: dict[Denomination | None, list[tuple[Call, ...]]] = {}
+            for response in (passed, *(call for call in bids if opening.order < call.order < overcall.order)):
+                last = opening if response is passed else response
+                assert isinstance(last, Bid)
+                response_suit = response.denomination if isinstance(response, Bid) else None
+                if (
+                    overcall.order <= last.order or trump == response_suit
+                    or Bid(overcall.level - 1, trump).order > last.order
+                ):
+                    continue
+                fourth = (passed, response, overcall)
+                prefixes.add((opening, *fourth))
+                by_response_suit.setdefault(response_suit, []).append(fourth)
+                if response is passed:
+                    prefixes.add((opening, overcall))
+                    by_response_suit[None].append((overcall,))
+
+            for response_suit, starts in by_response_suit.items():
+                stem = f"{opening}-{overcall}-{response_suit or 'no-response-suit'}"
+                opponents = (passed, doubled, *(call for call in bids if call.order > overcall.order))
+                cue_rebids: list[tuple[AuctionPatternCall, ...]] = []
+                for opponent in opponents:
+                    last_bid = opponent if isinstance(opponent, Bid) else overcall
+                    opponents_suits = (opening_suit, response_suit, (
+                        opponent.denomination if isinstance(opponent, Bid) else None
+                    ))
+                    patterns = tuple(start + (opponent,) for start in starts)
+
+                    def add(
+                        name: str, call: Call, *, minimum: int | None = None,
+                        maximum: int | None = None,
+                        lengths: tuple[tuple[Denomination, int | None, int | None], ...] = (),
+                        stopper: bool = False, shows_fit: bool = False,
+                        forcing: bool = False, gf: bool = False, signal_only: bool = False,
+                    ) -> None:
+                        rule_id = f"{stem}-{opponent}-{name}"
+                        if not signal_only:
+                            rules.append(BiddingRule(rule_id, RuleCondition(
+                                opening_call=opening, after_opening_calls_any=patterns,
+                                min_hcp=minimum, max_hcp=maximum, suit_lengths=lengths,
+                                stopper_suit=opening_suit if stopper else None,
+                                has_stopper=True if stopper else None,
+                            ), (call,)))
+                        if call is not passed:
+                            signals.append(PublicAuctionSignal(
+                                (), call, None, trump if shows_fit else None, None,
+                                AuctionStrength.GAME_FORCING if gf else None, False,
+                                opening_call=opening, after_opening_calls_any=patterns,
+                                min_hcp=minimum, max_hcp=maximum, suit_lengths=lengths,
+                                establishes_one_round_force=forcing,
+                            ))
+
+                    available_cue = cue if cue is not None and cue.order > last_bid.order else None
+                    advances = tuple(
+                        call for call in bids if call.level <= 3 and call.order > last_bid.order
+                        and call.denomination not in (*opponents_suits, nt, trump)
+                        and (call.level == 3 or call.denomination in majors)
+                    )
+
+                    def natural_suits() -> None:
+                        for call in advances:
+                            add(f"natural-{call}", call, minimum=8 if call.level == 2 else 12,
+                                forcing=call.level == 2, gf=call.level == 3, lengths=(
+                                ((call.denomination, 5, None),) if minor
+                                else (*no_fit, (call.denomination, 5, None))
+                            ))
+
+                    if minor:
+                        natural_suits()
+                    if available_cue is not None and (minor or two_level):
+                        add("strong-raise", available_cue, minimum=10, lengths=fit, shows_fit=True, forcing=True)
+                        cue_rebids.extend(
+                            (*pattern, available_cue, reply)
+                            for pattern in patterns
+                            for reply in (passed, doubled, AuctionPatternToken.ANY_BID)
+                        )
+                    if two_level and partscore.order > last_bid.order:
+                        add("simple-raise", partscore, minimum=6, maximum=9, lengths=fit, shows_fit=True)
+                    if not minor and not two_level and game.order > last_bid.order:
+                        game_advance = available_cue or game
+                        rules.append(BiddingRule(
+                            f"{stem}-{opponent}-major-game-choice",
+                            RuleCondition(opening_call=opening, after_opening_calls_any=patterns, suit_lengths=fit),
+                            (partscore, game), evaluate_calls=True, simulate_hypothetical_contracts=True,
+                            simulated_call_map=((partscore, passed), (game, game_advance)),
+                        ))
+                        add("major-game-signal", game_advance, minimum=10 if available_cue else None,
+                            lengths=fit, shows_fit=True, gf=available_cue is not None, signal_only=True)
+                    if not minor:
+                        natural_suits()
+                    if two_level and two_nt.order > last_bid.order:
+                        add("natural-two-notrump", two_nt, minimum=10, maximum=11, lengths=no_fit, stopper=True)
+                    if three_nt.order > last_bid.order:
+                        add("natural-three-notrump", three_nt, minimum=13 if minor else 12, lengths=no_fit, gf=True)
+                    other_majors = tuple(suit for suit in majors if suit not in (*opponents_suits, trump))
+                    candidates = tuple(
+                        call for call in (three_nt, game, *(Bid(4, suit) for suit in other_majors))
+                        if call.order > last_bid.order
+                    )
+                    if candidates and (not two_level or available_cue is None or partscore.order <= last_bid.order):
+                        rules.append(BiddingRule(
+                            f"{stem}-{opponent}-competitive-games",
+                            RuleCondition(
+                                opening_call=opening, after_opening_calls_any=patterns,
+                                min_hcp=(
+                                    10 if two_level and partscore.order > last_bid.order
+                                    else None
+                                ),
+                                suit_lengths=fit if two_level and partscore.order > last_bid.order else (),
+                            ),
+                            (passed, *candidates), evaluate_calls=True,
+                            evaluate_suit_lengths=tuple((suit, 5, None) for suit in other_majors),
+                        ))
+                    add("pass", passed)
+
+                if cue_rebids:
+                    candidates = (three_nt, partscore, game) if minor else (partscore, game)
+                    rules.append(BiddingRule(
+                        f"{stem}-after-strong-cue",
+                        RuleCondition(opening_call=opening, after_opening_calls_any=tuple(cue_rebids)),
+                        candidates, evaluate_calls=True,
+                    ))
+                    rules.append(BiddingRule(
+                        f"{stem}-after-blocked-strong-cue",
+                        RuleCondition(
+                            opening_call=opening,
+                            after_opening_calls_any=tuple(
+                                pattern for pattern in cue_rebids if pattern[-1] is AuctionPatternToken.ANY_BID
+                            ),
+                        ),
+                        (passed,),
+                    ))
+    return rules, signals, prefixes
+
+
+def _fourth_seat_advances(module: BiddingModule) -> BiddingModule:
+    clubs, diamonds, hearts, spades, nt = (
+        Denomination.CLUBS, Denomination.DIAMONDS, Denomination.HEARTS,
+        Denomination.SPADES, Denomination.NOTRUMP,
+    )
+    bids = tuple(sorted(
+        (Bid(level, suit) for level in range(1, 8) for suit in (*_SUIT_ORDER, nt)),
+        key=lambda call: call.order,
+    ))
+    passed = PassCall.PASS
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+    activation_prefixes: set[tuple[Call, ...]] = set()
+
+    for opening_suit in (clubs, diamonds, hearts, spades):
+        opening = Bid(1, opening_suit)
+        responses = (passed, *(call for call in bids if call.level <= 2 and call.order > opening.order))
+        for overcall in bids:
+            suit = overcall.denomination
+            if suit in (opening_suit, nt) or overcall.level > 2:
+                continue
+            major = suit in (hearts, spades)
+            if overcall.level == 1:
+                family = "advancing-1M-overcall" if major else "advancing-1C-1D-overcall"
+            else:
+                family = "advancing-1S-2H-overcall" if major else "advancing-2m-overcall"
+            if family != module.module_id:
+                continue
+
+            for response in responses:
+                last_bid = response if isinstance(response, Bid) else opening
+                if overcall.order <= last_bid.order or (
+                    overcall.level > 1 and Bid(overcall.level - 1, suit).order > last_bid.order
+                ):
+                    continue
+                response_suit = response.denomination if isinstance(response, Bid) else None
+                if response_suit == suit:
+                    continue
+                prefix = (passed, response)
+                rule_prefix = f"{opening}-{response}-{overcall}-"
+                activation_prefixes.add((opening, *prefix, overcall))
+                if major and overcall.level == 2 and (opening, overcall) != (Bid(1, spades), Bid(2, hearts)):
+                    extra_rules, extra_signals = _fourth_seat_two_level_major(
+                        opening, response_suit, overcall, prefix, rule_prefix, bids,
+                    )
+                    rules.extend(extra_rules)
+                    signals.extend(extra_signals)
+                    continue
+
+                higher_club_cue = opening_suit == clubs and overcall == Bid(2, diamonds)
+                source_opening = Bid(1, spades) if higher_club_cue else opening
+                source_cue = Bid(2, spades)
+                club_cue = Bid(3, clubs)
+
+                def mapped_call(call: Call, natural_spades: bool = False) -> Call:
+                    return club_cue if higher_club_cue and not natural_spades and call == source_cue else call
+
+                def project(patterns: Sequence[tuple[AuctionPatternCall, ...]]) -> tuple[
+                    tuple[AuctionPatternCall, ...], ...
+                ]:
+                    # The added pair preserves partnership and turn order in every continuation.
+                    result: list[tuple[AuctionPatternCall, ...]] = []
+                    for pattern in patterns:
+                        if len(pattern) < 2 or pattern[0] != overcall:
+                            continue
+                        opponent = pattern[1]
+                        if higher_club_cue and isinstance(opponent, Bid) and opponent.order < club_cue.order:
+                            continue
+                        tail = tuple(
+                            mapped_call(call) if isinstance(call, Bid) and i % 2 == 0 else call
+                            for i, call in enumerate(pattern[2:])
+                        )
+                        opponents = (
+                            (passed, Bid(2, hearts), Bid(2, spades), Bid(2, nt))
+                            if higher_club_cue and opponent is passed else (opponent,)
+                        )
+                        result.extend(prefix + (overcall, call) + tail for call in opponents)
+                    return tuple(result)
+
+                def allowed(call: Call) -> bool:
+                    return not isinstance(call, Bid) or (
+                        call.denomination != response_suit
+                        or call.denomination in (opening_suit, nt)
+                    )
+
+                if higher_club_cue:
+                    for opponent in bids:
+                        if opponent.order < Bid(3, diamonds).order:
+                            continue
+                        majors = tuple(
+                            major for major in (hearts, spades)
+                            if major not in (response_suit, opponent.denomination)
+                        )
+                        rules.append(BiddingRule(
+                            rule_prefix + f"competitive-diamond-game-{opponent}",
+                            RuleCondition(
+                                opening_call=opening,
+                                after_opening_calls=prefix + (overcall, opponent),
+                            ),
+                            (passed, Bid(5, diamonds), *(Bid(4, major) for major in majors)),
+                            evaluate_calls=True,
+                            evaluate_suit_lengths=tuple((major, 5, None) for major in majors),
+                        ))
+
+                spade_source = Bid(1, hearts)
+                for rule in module.rules:
+                    when = rule.condition
+                    natural_spades = (
+                        higher_club_cue and when.opening_call == spade_source
+                        and rule.preferred_calls == (source_cue,)
+                    )
+                    if not natural_spades and when.opening_call not in (None, source_opening):
+                        continue
+                    patterns = project(
+                        (when.after_opening_calls,) if when.after_opening_calls is not None
+                        else when.after_opening_calls_any or (),
+                    )
+                    if not patterns:
+                        continue
+                    if higher_club_cue and rule.evaluate_calls and rule.preferred_calls[:2] == (
+                        passed, Bid(5, diamonds),
+                    ):
+                        continue
+                    candidates = tuple(
+                        mapped_call(call, natural_spades) for call in rule.preferred_calls
+                        if allowed(mapped_call(call, natural_spades))
+                    )
+                    if rule.preferred_calls and not candidates:
+                        continue
+                    rules.append(replace(
+                        rule, rule_id=rule_prefix + rule.rule_id, preferred_calls=candidates,
+                        condition=replace(
+                            when, opening_call=opening, after_opening_calls=None,
+                            after_opening_calls_any=patterns,
+                            stopper_suit=opening_suit if higher_club_cue and when.stopper_suit else when.stopper_suit,
+                        ),
+                    ))
+                for signal in module.public_signals:
+                    natural_spades = (
+                        higher_club_cue and signal.opening_call == spade_source
+                        and signal.call == source_cue
+                    )
+                    if not natural_spades and signal.opening_call not in (None, source_opening):
+                        continue
+                    call = mapped_call(signal.call, natural_spades) if signal.call is not None else None
+                    if call is not None and not allowed(call):
+                        continue
+                    patterns = project(
+                        (signal.after_opening_calls,) if signal.after_opening_calls
+                        else signal.after_opening_calls_any or (),
+                    )
+                    if patterns:
+                        signals.append(replace(
+                            signal, opening_call=opening, call=call,
+                            after_opening_calls=(), after_opening_calls_any=patterns,
+                        ))
+    if not rules and not signals:
+        raise ValueError(f"Module {module.module_id!r} does not support fourth-seat advances.")
+    return replace(
+        module, rules=tuple(rules), public_signals=tuple(signals),
+        activation_prefixes=frozenset(activation_prefixes),
+    )
+
+
+def _fourth_seat_two_level_major(
+    opening: Bid,
+    response_suit: Denomination | None,
+    overcall: Bid,
+    prefix: tuple[Call, Call],
+    rule_prefix: str,
+    bids: Sequence[Bid],
+) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
+    suit = overcall.denomination
+    partscore, game = Bid(3, suit), Bid(4, suit)
+    cue = Bid(3, opening.denomination)
+    two_nt, three_nt = Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP)
+    passed = PassCall.PASS
+    quiet = (passed, DoubleCall.DOUBLE)
+    competitive = tuple(call for call in bids if call.order >= two_nt.order)
+    start = prefix + (overcall,)
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+
+    def add(
+        name: str, patterns: tuple[tuple[Call, ...], ...], call: Call,
+        *, minimum: int | None = None, maximum: int | None = None,
+        lengths: tuple[tuple[Denomination, int | None, int | None], ...] = (),
+        fit: bool = False, forcing: bool = False, gf: bool = False,
+    ) -> None:
+        rules.append(BiddingRule(rule_prefix + name, RuleCondition(
+            opening_call=opening, after_opening_calls_any=patterns,
+            min_hcp=minimum, max_hcp=maximum, suit_lengths=lengths,
+        ), (call,)))
+        if call is not passed:
+            signals.append(PublicAuctionSignal(
+                (), call, None, suit if fit else None, None,
+                AuctionStrength.GAME_FORCING if gf else None, False,
+                opening_call=opening, after_opening_calls_any=patterns,
+                min_hcp=minimum, max_hcp=maximum, suit_lengths=lengths,
+                establishes_one_round_force=forcing,
+            ))
+
+    def compare(
+        name: str, patterns: tuple[tuple[Call, ...], ...], low: Call, high: Call,
+        *, show_fit: bool = False,
+    ) -> None:
+        if low is passed and high is passed:
+            add(name, patterns, passed, lengths=((suit, 3, None),) if show_fit else ())
+            return
+        rules.append(BiddingRule(
+            rule_prefix + name,
+            RuleCondition(
+                opening_call=opening, after_opening_calls_any=patterns,
+                suit_lengths=((suit, 3, None),) if show_fit else (),
+            ),
+            (partscore, game), evaluate_calls=True, simulate_hypothetical_contracts=True,
+            simulated_call_map=((partscore, low), (game, high)),
+        ))
+        if show_fit:
+            for call in (low, high):
+                if call is not passed:
+                    signals.append(PublicAuctionSignal(
+                        (), call, None, suit, None,
+                        AuctionStrength.GAME_FORCING if call == cue else None, False,
+                        opening_call=opening, after_opening_calls_any=patterns,
+                        suit_lengths=((suit, 3, None),),
+                    ))
+
+    low_interference = (
+        *quiet, *(call for call in bids if overcall.order < call.order < two_nt.order),
+    )
+    quiet_patterns = tuple(start + (call,) for call in low_interference)
+    add("three-card-strong-raise", quiet_patterns, cue, minimum=10,
+        lengths=((suit, 3, 3),), fit=True, forcing=True)
+    add("four-card-strong-raise", quiet_patterns, two_nt, minimum=10,
+        lengths=((suit, 4, None),), fit=True, forcing=True)
+    add("simple-raise", quiet_patterns, partscore, minimum=6, maximum=9,
+        lengths=((suit, 3, None),), fit=True)
+    comparisons: dict[tuple[Call, Call], list[tuple[Call, ...]]] = {}
+    for opponent in competitive:
+        low = partscore if partscore.order > opponent.order else passed
+        high = next((call for call in (cue, game) if call.order > opponent.order), passed)
+        comparisons.setdefault((low, high), []).append(start + (opponent,))
+    for (low, high), patterns in comparisons.items():
+        compare(f"competitive-{low}-{high}", tuple(patterns), low, high, show_fit=True)
+    no_fit = ((suit, None, 2),)
+    for minor in (Denomination.CLUBS, Denomination.DIAMONDS):
+        if minor in (opening.denomination, response_suit):
+            continue
+        call = Bid(3, minor)
+        add(f"natural-{call}", quiet_patterns + tuple(
+            start + (opponent,) for opponent in competitive if opponent.order < call.order
+        ), call, minimum=12, lengths=(*no_fit, (minor, 5, None)), gf=True)
+    add("natural-notrump", quiet_patterns + tuple(
+        start + (opponent,) for opponent in competitive if opponent.order < three_nt.order
+    ), three_nt, minimum=12, lengths=no_fit, gf=True)
+    add("pass-without-advance", quiet_patterns + tuple(start + (call,) for call in competitive), passed)
+    comparisons.clear()
+    for raise_call in (cue, two_nt):
+        for opponent in (*quiet, *(call for call in competitive if call.order > raise_call.order)):
+            low = partscore if not isinstance(opponent, Bid) or partscore.order > opponent.order else passed
+            high = game if not isinstance(opponent, Bid) or game.order > opponent.order else passed
+            for initial in low_interference:
+                comparisons.setdefault((low, high), []).append(
+                    start + (initial, raise_call, opponent),
+                )
+    for (low, high), patterns in comparisons.items():
+        compare(f"after-strong-raise-{low}-{high}", tuple(patterns), low, high)
+    return rules, signals
 
 
 def _load_module_reference(
@@ -1795,6 +2283,7 @@ def _load_module_reference(
                 "strength_ranges", "after_opening_prefix",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
                 "exclude_rule_ids", "rule_call_overrides", "after_opponent_opening_overcall",
+                "fourth_seat_advances",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -1913,11 +2402,20 @@ def _load_module_reference(
         include_descendants = remap.get("include_descendants", False)
         include_unscoped = remap.get("include_unscoped", False)
 
-        def matches_source(calls: tuple[Call, ...] | None) -> bool:
-            return calls is not None and (
-                calls[:len(source_calls)] == source_calls
-                if include_descendants else calls == source_calls
-            )
+        def matches_source(
+            calls: Sequence[AuctionPatternCall] | None,
+        ) -> bool:
+            if calls is None:
+                return False
+            if include_descendants:
+                return (
+                    len(calls) >= len(source_calls)
+                    and _auction_call_pattern_matches(
+                        calls[:len(source_calls)],
+                        source_calls,
+                    )
+                )
+            return _auction_call_pattern_matches(calls, source_calls)
 
         selected_rules = tuple(
             rule for rule in module.rules
@@ -1925,7 +2423,8 @@ def _load_module_reference(
                 or (include_unscoped and rule.condition.opening_call is None))
             and (matches_source(rule.condition.after_opening_calls)
                  or (include_unscoped and any(
-                     matches_source(calls) for calls in rule.condition.after_opening_calls_any or ()
+                     matches_source(calls)
+                     for calls in rule.condition.after_opening_calls_any or ()
                  )))
         )
         excluded_signals = remap.get("exclude_signal_calls", [])
@@ -1935,7 +2434,13 @@ def _load_module_reference(
         selected_signals = tuple(
             signal for signal in module.public_signals
             if (signal.opening_call == opening or (include_unscoped and signal.opening_call is None))
-            and matches_source(signal.after_opening_calls)
+            and (
+                matches_source(signal.after_opening_calls)
+                or any(
+                    matches_source(calls)
+                    for calls in signal.after_opening_calls_any or ()
+                )
+            )
             and signal.call not in excluded_calls
         )
         if not selected_rules:
@@ -1959,9 +2464,21 @@ def _load_module_reference(
                 for rule in selected_rules
             ),
             public_signals=tuple(
-                replace(signal, opening_call=opening, after_opening_calls=(
-                    target_calls + signal.after_opening_calls[len(source_calls):]
-                )) for signal in selected_signals
+                replace(
+                    signal,
+                    opening_call=opening,
+                    after_opening_calls=(
+                        target_calls + signal.after_opening_calls[len(source_calls):]
+                        if matches_source(signal.after_opening_calls)
+                        else ()
+                    ),
+                    after_opening_calls_any=tuple(
+                        target_calls + calls[len(source_calls):]
+                        for calls in signal.after_opening_calls_any or ()
+                        if matches_source(calls)
+                    ) or None,
+                )
+                for signal in selected_signals
             ),
         )
     if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
@@ -2005,7 +2522,18 @@ def _load_module_reference(
                 for rule in module.rules
             ),
             public_signals=tuple(
-                replace(signal, after_opening_calls=(overcall,) + signal.after_opening_calls)
+                replace(
+                    signal,
+                    after_opening_calls=(
+                        (overcall,) + signal.after_opening_calls
+                        if signal.after_opening_calls_any is None
+                        else signal.after_opening_calls
+                    ),
+                    after_opening_calls_any=(
+                        tuple((overcall,) + calls for calls in signal.after_opening_calls_any)
+                        if signal.after_opening_calls_any is not None else None
+                    ),
+                )
                 for signal in module.public_signals
             ),
         )
@@ -2049,10 +2577,25 @@ def _load_module_reference(
                 for rule in module.rules
             ),
             public_signals=tuple(
-                replace(signal, after_opening_calls=prefix + signal.after_opening_calls)
+                replace(
+                    signal,
+                    after_opening_calls=(
+                        prefix + signal.after_opening_calls
+                        if signal.after_opening_calls_any is None
+                        else signal.after_opening_calls
+                    ),
+                    after_opening_calls_any=(
+                        tuple(prefix + calls for calls in signal.after_opening_calls_any)
+                        if signal.after_opening_calls_any is not None else None
+                    ),
+                )
                 for signal in module.public_signals
             ),
         )
+    if "fourth_seat_advances" in reference:
+        if reference["fourth_seat_advances"] is not True:
+            raise ValueError(f"{label} fourth_seat_advances must be true.")
+        module = _fourth_seat_advances(module)
     if "rule_id_prefix" in reference:
         rule_id_prefix = reference["rule_id_prefix"]
         if not isinstance(rule_id_prefix, str) or not rule_id_prefix.strip():
@@ -2088,8 +2631,14 @@ def _load_module_reference(
             not isinstance(auction, list) or not auction for auction in raw_auctions
         ):
             raise ValueError(f"{label} {auctions_key} must be an array of non-empty call arrays.")
-        auctions = tuple(tuple(_parse_call(call) for call in auction) for auction in raw_auctions)
-        if any(not isinstance(auction[0], Bid) for auction in auctions):
+        auctions = tuple(
+            tuple(_parse_auction_pattern_call(call) for call in auction)
+            for auction in raw_auctions
+        )
+        if any(
+            not isinstance(auction[0], Bid)
+            for auction in auctions
+        ):
             raise ValueError(f"{label} {auctions_key} must start with an opening bid.")
         if len(set(auctions)) != len(auctions):
             raise ValueError(f"{label} {auctions_key} cannot contain duplicates.")
@@ -2257,6 +2806,7 @@ def _parse_rule(
         "map_to_cheapest_legal",
         "two_level_preempt_response",
         "simulate_partner_declarer",
+        "simulate_hypothetical_contracts",
         "dealer_constraint_from_when",
         "explanation",
     }
@@ -2515,6 +3065,21 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} map_to_cheapest_legal requires a same-strain bid map."
         )
+    simulate_hypothetical_contracts = value.get("simulate_hypothetical_contracts", False)
+    if not isinstance(simulate_hypothetical_contracts, bool):
+        raise ValueError(f"Module rule {index} simulate_hypothetical_contracts must be a boolean.")
+    if simulate_hypothetical_contracts and (
+        not simulated_call_map
+        or {source for source, _ in simulated_call_map} != set(preferred_calls)
+        or any(not isinstance(call, Bid) for call in preferred_calls)
+        or simulate_partner_declarer
+        or opposite_hcp_range is not None
+        or map_to_cheapest_legal
+    ):
+        raise ValueError(
+            f"Module rule {index} simulate_hypothetical_contracts requires a fixed "
+            "call mapping for every candidate contract and cannot use other simulation modes."
+        )
     if condition.suit_opening_min_lengths:
         opening_suits = {
             call.denomination
@@ -2559,6 +3124,7 @@ def _parse_rule(
         evaluate_suit_lengths,
         map_to_cheapest_legal,
         two_level_preempt_response,
+        simulate_hypothetical_contracts,
     )
 
 
@@ -2595,6 +3161,7 @@ def _parse_public_signals(
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "after_opening_calls_any",
         "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
@@ -2626,10 +3193,16 @@ def _parse_public_signals(
                 f"Unknown fields in public signal {index}: "
                 f"{', '.join(sorted(unknown))}."
             )
-        if "after_opening_calls" not in signal and "after_opening_call_count" not in signal:
+        if not any(
+            key in signal
+            for key in (
+                "after_opening_calls",
+                "after_opening_calls_any",
+                "after_opening_call_count",
+            )
+        ):
             raise ValueError(
-                f"Public signal {index} must define after_opening_calls "
-                "or after_opening_call_count."
+                f"Public signal {index} must define an auction pattern or call count."
             )
         unpassed_responder = signal.get("unpassed_responder")
         if (
@@ -2640,14 +3213,42 @@ def _parse_public_signals(
                 f"Public signal {index} unpassed_responder must be a boolean."
             )
         after_opening_call_count = _parse_integer_condition(signal, "after_opening_call_count", 0, 318)
-        if after_opening_call_count is not None and "after_opening_calls" in signal:
-            raise ValueError("Public signals cannot combine exact calls with a call count.")
+        if sum(
+            key in signal
+            for key in (
+                "after_opening_calls",
+                "after_opening_calls_any",
+                "after_opening_call_count",
+            )
+        ) != 1:
+            raise ValueError(
+                "Public signals must define exactly one of exact calls, "
+                "alternative patterns, or a call count."
+            )
         raw_calls = signal.get("after_opening_calls", [])
         if not isinstance(raw_calls, list):
             raise ValueError(
                 f"Public signal {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+        after_opening_calls_any: tuple[
+            tuple[AuctionPatternCall, ...], ...
+        ] | None = None
+        if "after_opening_calls_any" in signal:
+            raw_alternatives = signal["after_opening_calls_any"]
+            if (
+                not isinstance(raw_alternatives, list)
+                or not raw_alternatives
+                or any(not isinstance(calls, list) or not calls for calls in raw_alternatives)
+            ):
+                raise ValueError(
+                    f"Public signal {index} after_opening_calls_any must be a "
+                    "non-empty array of non-empty call arrays."
+                )
+            after_opening_calls_any = tuple(
+                tuple(_parse_auction_pattern_call(call) for call in calls)
+                for calls in raw_alternatives
+            )
         opening_call: Bid | None = None
         if "opening_call" in signal:
             parsed_opening_call = _parse_call(signal["opening_call"])
@@ -2676,7 +3277,8 @@ def _parse_public_signals(
         if not isinstance(on_opening, bool):
             raise ValueError(f"Public signal {index} on_opening must be a boolean.")
         if on_opening and (
-            after_opening_calls or opening_call is not None
+            after_opening_calls or after_opening_calls_any is not None
+            or after_opening_call_count is not None or opening_call is not None
             or unpassed_responder is not None or not isinstance(call, Bid)
         ):
             raise ValueError(f"Public signal {index} on_opening requires a bid and empty after_opening_calls.")
@@ -2740,6 +3342,8 @@ def _parse_public_signals(
             raise ValueError(f"Public signal {index} continuation flags must be booleans.")
         if uncontested_continuation and (
             opening_call is None
+            or after_opening_calls_any is not None
+            or after_opening_call_count is not None
             or not (
                 after_opening_calls == (DoubleCall.DOUBLE,)
                 or (
@@ -2835,6 +3439,7 @@ def _parse_public_signals(
                 remove_tags,
                 on_opening,
                 after_opening_call_count,
+                after_opening_calls_any=after_opening_calls_any,
             )
         )
     return tuple(signals)
@@ -3038,7 +3643,7 @@ def _parse_condition(
         index,
     )
     after_opening_calls: tuple[Call, ...] | None = None
-    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     if "after_opening_calls" in value and "after_opening_calls_any" in value:
         raise ValueError(
             f"Module rule {index} cannot combine after_opening_calls "
@@ -3063,7 +3668,7 @@ def _parse_condition(
                 "non-empty array of call arrays."
             )
         after_opening_calls_any = tuple(
-            tuple(_parse_call(call) for call in calls)
+            tuple(_parse_auction_pattern_call(call) for call in calls)
             for calls in raw_alternatives
         )
     opening_call: Bid | None = None
@@ -3997,7 +4602,13 @@ def _matches_enabled_auction(context: DecisionContext, module: BiddingModule) ->
     return (
         module.enabled_auctions is not None
         and first_call is not None
-        and tuple(entry.call for entry in context.auction[first_call:]) in module.enabled_auctions
+        and any(
+            _auction_call_pattern_matches(
+                pattern,
+                tuple(entry.call for entry in context.auction[first_call:]),
+            )
+            for pattern in module.enabled_auctions
+        )
     )
 
 
@@ -4005,6 +4616,14 @@ def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
+    if module.activation_prefixes:
+        start = next(
+            (i for i, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+            len(context.auction),
+        )
+        prefix = tuple(entry.call for entry in context.auction[start:start + 4])
+        if prefix not in module.activation_prefixes and prefix[:2] not in module.activation_prefixes:
+            return False
     if module.enabled_auctions is not None or module.enabled_by_tags:
         if not _matches_enabled_auction(context, module) and not (
             module.enabled_by_tags and _matches_required_tags(context, module.enabled_by_tags)
@@ -4570,11 +5189,16 @@ def _public_signal_matches(
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
     )
-    if (
-        len(auction_after_opening) != signal.after_opening_call_count
-        if signal.after_opening_call_count is not None
-        else auction_after_opening != signal.after_opening_calls
-    ):
+    if signal.after_opening_call_count is not None:
+        if len(auction_after_opening) != signal.after_opening_call_count:
+            return False
+    elif signal.after_opening_calls_any is not None:
+        if not any(
+            _auction_call_pattern_matches(pattern, auction_after_opening)
+            for pattern in signal.after_opening_calls_any
+        ):
+            return False
+    elif auction_after_opening != signal.after_opening_calls:
         return False
     if signal.call is not None and observed_call != signal.call:
         return False
@@ -5207,8 +5831,15 @@ def _pass_blast_applies(context: DecisionContext) -> bool:
 
 def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
     if not isinstance(call, Bid) or call.denomination not in (
-        Denomination.HEARTS, Denomination.SPADES,
-    ) or call.level not in (2, 3, 4):
+        Denomination.DIAMONDS, Denomination.HEARTS, Denomination.SPADES,
+    ):
+        return False
+    if call.denomination is Denomination.DIAMONDS:
+        if call.level not in (3, 5):
+            return False
+        if not _pass_blast_diamond_context(context):
+            return False
+    elif call.level not in (2, 3, 4):
         return False
     partscore = Bid(2, call.denomination)
     standing = next(
@@ -5228,16 +5859,22 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
     )
 
 
-def _pass_blast_major(context: DecisionContext) -> Denomination | None:
+def _pass_blast_fit_suit(context: DecisionContext) -> Denomination | None:
     if not _pass_blast_applies(context):
         return None
     fits = [
         suit for suit in (Denomination.HEARTS, Denomination.SPADES)
         if context.fit_states[suit].private is PrivateFitState.FIT
     ]
+    if (
+        not fits
+        and _pass_blast_diamond_context(context)
+        and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
+    ):
+        fits.append(Denomination.DIAMONDS)
     if not fits:
         return None
-    major = max(
+    fit_suit = max(
         fits,
         key=lambda suit: (
             max(
@@ -5250,9 +5887,64 @@ def _pass_blast_major(context: DecisionContext) -> Denomination | None:
     standing = next(
         entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)
     )
-    if Bid(2, major) not in context.legal_calls and standing != Bid(2, major):
+    if fit_suit is Denomination.DIAMONDS:
+        if not {
+            Bid(3, Denomination.DIAMONDS),
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.DIAMONDS),
+        } <= context.legal_calls:
+            return None
+    elif Bid(2, fit_suit) not in context.legal_calls and standing != Bid(2, fit_suit):
         return None
-    return major
+    return fit_suit
+
+
+def _pass_blast_diamond_context(context: DecisionContext) -> bool:
+    calls = tuple(entry.call for entry in context.auction)
+    opening_index = next(
+        (index for index, call in enumerate(calls) if isinstance(call, Bid)),
+        None,
+    )
+    after_opening = (
+        calls[opening_index + 1:] if opening_index is not None else ()
+    )
+    if (
+        opening_index is None
+        or calls[opening_index] != Bid(1, Denomination.CLUBS)
+    ):
+        return False
+    if after_opening in (
+        (
+            Bid(1, Denomination.DIAMONDS),
+            PassCall.PASS,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        ),
+        (
+            Bid(1, Denomination.DIAMONDS),
+            DoubleCall.DOUBLE,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        ),
+    ):
+        return True
+    return (
+        len(after_opening) == 6
+        and after_opening[0] == Bid(1, Denomination.DIAMONDS)
+        and after_opening[1] in (
+            PassCall.PASS,
+            DoubleCall.DOUBLE,
+            Bid(1, Denomination.NOTRUMP),
+            Bid(1, Denomination.HEARTS),
+            Bid(1, Denomination.SPADES),
+        )
+        and after_opening[2:] == (
+            Bid(2, Denomination.CLUBS),
+            PassCall.PASS,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        )
+    )
 
 
 def _pass_blast_invitation_response(context: DecisionContext, rule_id: str) -> Call:
@@ -6647,6 +7339,24 @@ def _parse_call(value: object) -> Call:
         return Bid(int(normalized[0]), Denomination(normalized[1:]))
     except ValueError as error:
         raise ValueError(f"Invalid auction call: {value!r}.") from error
+
+
+def _parse_auction_pattern_call(value: object) -> AuctionPatternCall:
+    if isinstance(value, str) and value.strip().upper() == "ANY_BID":
+        return AuctionPatternToken.ANY_BID
+    return _parse_call(value)
+
+
+def _auction_call_pattern_matches(
+    pattern: Sequence[AuctionPatternCall],
+    calls: Sequence[Call],
+) -> bool:
+    return len(pattern) == len(calls) and all(
+        isinstance(call, Bid)
+        if expected is AuctionPatternToken.ANY_BID
+        else call == expected
+        for expected, call in zip(pattern, calls, strict=True)
+    )
 
 
 def _out_of_book_mode(config: dict[str, object]) -> str:

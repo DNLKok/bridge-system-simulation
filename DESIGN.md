@@ -125,7 +125,10 @@ threshold still applies to that suit's actual, unadjusted length.
 
 Simulation rules can map hypothetical evaluated calls to actual bids with
 `simulated_call_map` and use `simulate_partner_declarer = true` to evaluate
-contract bids from partner's seat. Mapped simulation rules do not change public
+contract bids from partner's seat. Setting `simulate_hypothetical_contracts = true` lets a mapped rule compare
+contract bids that are no longer legal. Every candidate must map to a
+configured call, and the selected call must still be legal.
+Mapped simulation rules do not change public
 call declarations; separately declared rules remain responsible for them.
 Unmapped simulation rules may opt in to `dealer_constraint_from_when = true`
 to constrain simulated calls and exclude their conditions from lower-priority
@@ -141,9 +144,11 @@ The strong-2C module uses two such imports for the 22-23 and 24+ balanced
 rebids. Its suit continuations use explicit auction-scoped fit and
 longest-suit rules before handing off to the generic game-force module.
 
-Rules may use `after_opening_calls_any` to match any of several exact
-post-opening call sequences instead of a single `after_opening_calls` sequence.
-The two conditions cannot be combined. A module may set
+Rules may use `after_opening_calls_any` to match any of several post-opening
+call sequences instead of a single `after_opening_calls` sequence; the two
+conditions cannot be combined. The reserved `ANY_BID` token in a pattern
+matches any contract bid at that position. The same pattern syntax is supported
+by public signals and module auction allowlists. A module may set
 `stop_after_major_fit = true` to stop applying once its partnership has a
 publicly established heart or spade fit.
 The `show_extra_suit_length` action rebids the cheapest eligible previously

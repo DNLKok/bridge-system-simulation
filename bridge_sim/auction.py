@@ -92,6 +92,8 @@ def run_auction(
             candidates: Sequence[Call],
             opposite_hcp_range: tuple[int, int] | None,
             bid_declarer: Seat | None = None,
+            *,
+            allow_hypothetical_contracts: bool = False,
         ) -> Call:
             if not isinstance(deal, PBNBoard):
                 raise RuntimeError(
@@ -131,6 +133,7 @@ def run_auction(
                     unconstrained_entries=unconstrained_entries,
                     opposite_hcp_range=opposite_hcp_range,
                     bid_declarer=bid_declarer,
+                    allow_hypothetical_contracts=allow_hypothetical_contracts,
                 )
             except NoDealsGeneratedError:
                 _warn_no_compatible_deals()
@@ -149,8 +152,13 @@ def run_auction(
         def evaluate_candidates_for_partner(candidates: Sequence[Call]) -> Call:
             return evaluate_candidate_calls(candidates, None, current_seat.next.next)
 
+        def evaluate_hypothetical_contracts(candidates: Sequence[Call]) -> Call:
+            return evaluate_candidate_calls(
+                candidates, None, allow_hypothetical_contracts=True,
+            )
+
         def evaluate_pass_blast_invite(
-            candidates: Sequence[Call], major: Denomination,
+            candidates: Sequence[Call], fit_suit: Denomination,
             hcp_range: tuple[int, int] | None,
         ) -> tuple[Call, Call]:
             if not isinstance(deal, PBNBoard):
@@ -170,7 +178,7 @@ def run_auction(
                 perspective=current_seat, hand=deal.hands[current_seat],
                 auction=auction, partner_system=system,
                 opponent_system=opponent_system, dealer=dealer,
-                vulnerability=vulnerability, candidates=candidates, major=major,
+                vulnerability=vulnerability, candidates=candidates, fit_suit=fit_suit,
                 partner_hcp_range=hcp_range, n=simulation_n,
                 seed=resolved_simulation_seed,
             )
@@ -281,6 +289,7 @@ def run_auction(
                 evaluate_candidates_with_opposite_hcp
             ),
             partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
+            hypothetical_contract_evaluator=evaluate_hypothetical_contracts,
             pass_blast_invite_evaluator=evaluate_pass_blast_invite,
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,

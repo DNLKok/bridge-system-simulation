@@ -131,8 +131,9 @@ def rate_candidate_calls(
     unconstrained_entries: Sequence[int] = (),
     opposite_hcp_range: tuple[int, int] | None = None,
     bid_declarer: Seat | None = None,
+    allow_hypothetical_contracts: bool = False,
 ) -> tuple[CallRating, ...]:
-    """Rate only the supplied legal calls against par on a sampled auction."""
+    """Rate supplied calls against par; opt in to scoring unavailable contracts."""
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ValueError("seed must be a non-negative integer.")
     if not candidates or len(set(candidates)) != len(candidates):
@@ -147,7 +148,11 @@ def rate_candidate_calls(
         dealer,
         perspective,
     )
-    illegal_candidates = set(candidates) - legal_calls
+    illegal_candidates = {
+        call for call in candidates
+        if call not in legal_calls
+        and not (allow_hypothetical_contracts and isinstance(call, Bid))
+    }
     if illegal_candidates:
         raise ValueError(
             "Cannot simulate illegal call(s): "
@@ -193,7 +198,7 @@ def rate_pass_blast_invite(
     dealer: Seat,
     vulnerability: Vulnerability,
     candidates: Sequence[Call],
-    major: Denomination,
+    fit_suit: Denomination,
     partner_hcp_range: tuple[int, int] | None,
     n: int,
     seed: int,
@@ -203,10 +208,21 @@ def rate_pass_blast_invite(
     unconstrained_entries: Sequence[int] = (),
 ) -> tuple[Call, Call]:
     legal_calls, standing_contract = _auction_state(auction, dealer, perspective)
-    if len(candidates) != 2 or not set(candidates) <= legal_calls:
-        raise ValueError("Pass-blast-invite requires two legal candidate calls.")
-    if major not in (Denomination.HEARTS, Denomination.SPADES):
-        raise ValueError("Pass-blast-invite requires a major suit.")
+    if fit_suit in (Denomination.HEARTS, Denomination.SPADES):
+        expected_candidates = {
+            Bid(2, fit_suit),
+            Bid(4, fit_suit),
+        }
+    elif fit_suit is Denomination.DIAMONDS:
+        expected_candidates = {
+            PassCall.PASS,
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.DIAMONDS),
+        }
+    else:
+        raise ValueError("Pass-blast-invite requires a major or diamond fit.")
+    if set(candidates) != expected_candidates or not set(candidates) <= legal_calls:
+        raise ValueError("Pass-blast-invite candidate calls must be legal for the fit.")
     _validate_opposite_hcp_range(partner_hcp_range)
     provider = dealer_provider if dealer_provider is not None else DealerProvider()
     solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
@@ -255,13 +271,13 @@ def rate_pass_blast_invite(
                 entry.seat for entry in auction
                 if (entry.seat in (Seat.NORTH, Seat.SOUTH)) is declaring_side
                 and isinstance(entry.call, Bid)
-                and entry.call.denomination is major
+                and entry.call.denomination is fit_suit
             ),
             perspective,
         )
         ordered = sorted(
             zip(boards, tables, strict=True),
-            key=lambda item: item[1][major][declarer],
+            key=lambda item: item[1][fit_suit][declarer],
         )
         half = (len(ordered) + 1) // 2
         groups = (ordered[:half], ordered[-half:])
@@ -659,6 +675,8 @@ def run_model_assistant(
         candidates: Sequence[Call],
         opposite_hcp_range: tuple[int, int] | None,
         bid_declarer: Seat | None = None,
+        *,
+        allow_hypothetical_contracts: bool = False,
     ) -> Call:
         try:
             ratings = rate_candidate_calls(
@@ -678,6 +696,7 @@ def run_model_assistant(
                 unconstrained_entries=unconstrained_entries,
                 opposite_hcp_range=opposite_hcp_range,
                 bid_declarer=bid_declarer,
+                allow_hypothetical_contracts=allow_hypothetical_contracts,
             )
         except NoDealsGeneratedError:
             _warn_no_compatible_deals()
@@ -689,15 +708,20 @@ def run_model_assistant(
             candidates, None, perspective.next.next
         )
 
+    def evaluate_hypothetical_contracts(candidates: Sequence[Call]) -> Call:
+        return evaluate_candidates_with_opposite_hcp(
+            candidates, None, allow_hypothetical_contracts=True,
+        )
+
     def evaluate_pass_blast_invite(
-        candidates: Sequence[Call], major: Denomination,
+        candidates: Sequence[Call], fit_suit: Denomination,
         hcp_range: tuple[int, int] | None,
     ) -> tuple[Call, Call]:
         return rate_pass_blast_invite(
             perspective=perspective, hand=hand, auction=auction,
             partner_system=partner_system, opponent_system=opponent_system,
             dealer=dealer, vulnerability=vulnerability, candidates=candidates,
-            major=major, partner_hcp_range=hcp_range, n=n, seed=seed,
+            fit_suit=fit_suit, partner_hcp_range=hcp_range, n=n, seed=seed,
             generate=generate, dealer_provider=provider, dds_solver=solver,
             unconstrained_entries=unconstrained_entries,
         )
@@ -772,6 +796,7 @@ def run_model_assistant(
                 evaluate_candidates_with_opposite_hcp
             ),
             partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
+            hypothetical_contract_evaluator=evaluate_hypothetical_contracts,
             pass_blast_invite_evaluator=evaluate_pass_blast_invite,
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,

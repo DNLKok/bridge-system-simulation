@@ -41,6 +41,36 @@ version = "1.0.0"
 path = "modules/responding-after-1C-1D-overcall.toml"
 
 [[modules]]
+id = "advancing-1C-1D-overcall"
+version = "1.0.0"
+path = "modules/advancing-1C-1D-overcall.toml"
+
+[[modules]]
+id = "advancing-1M-overcall"
+version = "1.0.0"
+path = "modules/advancing-1M-overcall.toml"
+
+[[modules]]
+id = "advancing-2m-overcall"
+version = "1.0.0"
+path = "modules/advancing-2m-overcall.toml"
+
+[[modules]]
+id = "advancing-1S-2H-overcall"
+version = "1.0.0"
+path = "modules/advancing-1S-2H-overcall.toml"
+
+[[modules]]
+id = "advancing-fourth-seat-overcalls"
+version = "1.0.0"
+path = "modules/advancing-fourth-seat-overcalls.toml"
+
+[[modules]]
+id = "advancing-over-preempts"
+version = "1.0.0"
+path = "modules/advancing-over-preempts.toml"
+
+[[modules]]
 id = "responding-after-1m-NT-overcall"
 version = "1.0.0"
 path = "modules/responding-after-1m-NT-overcall.toml"
@@ -314,6 +344,20 @@ after_partner_limited_the_hand_auctions = [
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1C", "1D", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "DOUBLE", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1NT", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "3D", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "3D", "PASS"],
+  ["1C", "1D", "PASS", "2C", "ANY_BID", "2NT", "PASS"],
+  ["1C", "1D", "DOUBLE", "2C", "ANY_BID", "2NT", "PASS"],
+  ["1C", "1D", "1NT", "2C", "ANY_BID", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "ANY_BID", "2NT", "PASS"],
+  ["1C", "1D", "1S", "2C", "ANY_BID", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "ANY_BID", "3D", "PASS"],
+  ["1C", "1D", "1S", "2C", "ANY_BID", "3D", "PASS"],
 ]
 
 [[modules]]

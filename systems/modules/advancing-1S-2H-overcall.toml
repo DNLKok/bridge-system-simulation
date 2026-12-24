@@ -1,0 +1,37 @@
+schema_version = 1
+kind = "module"
+id = "advancing-1S-2H-overcall"
+version = "1.0.0"
+name = "Advancing partner's 2H overcall of 1S"
+
+public_signals = [
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"]], call = "2S", min_hcp = 10, suit_lengths = { hearts = { min = 3, max = 3 } }, establishes_fit = "hearts", establishes_one_round_force = true },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"]], call = "2NT", min_hcp = 10, suit_lengths = { hearts = { min = 4 } }, establishes_fit = "hearts", establishes_one_round_force = true },
+  { opening_call = "1S", after_opening_calls = ["2H", "2S"], call = "2NT", min_hcp = 10, suit_lengths = { hearts = { min = 3 } }, establishes_fit = "hearts", establishes_one_round_force = true },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"]], call = "3H", min_hcp = 6, max_hcp = 9, suit_lengths = { hearts = { min = 3 } }, establishes_fit = "hearts" },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "2NT"], ["2H", "3C"], ["2H", "3D"]], call = "3H", suit_lengths = { hearts = { min = 3 } }, establishes_fit = "hearts" },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "2NT"], ["2H", "3C"], ["2H", "3D"], ["2H", "3H"]], call = "3S", suit_lengths = { hearts = { min = 3 } }, establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "3S"], ["2H", "3NT"], ["2H", "4C"], ["2H", "4D"]], call = "4H", suit_lengths = { hearts = { min = 3 } }, establishes_fit = "hearts" },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"], ["2H", "2NT"]], call = "3C", min_hcp = 12, suit_lengths = { hearts = { max = 2 }, clubs = { min = 5 } }, establishes_game_force = true },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"], ["2H", "2NT"], ["2H", "3C"]], call = "3D", min_hcp = 12, suit_lengths = { hearts = { max = 2 }, diamonds = { min = 5 } }, establishes_game_force = true },
+  { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"], ["2H", "2NT"], ["2H", "3C"], ["2H", "3D"], ["2H", "3H"], ["2H", "3S"]], call = "3NT", min_hcp = 12, suit_lengths = { hearts = { max = 2 } }, establishes_game_force = true },
+]
+
+rules = [
+  { id = "strong-three-card-heart-cue", call = "2S", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"]], min_hcp = 10, suit_lengths = { hearts = { min = 3, max = 3 } } } },
+  { id = "strong-four-card-heart-raise", call = "2NT", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"]], min_hcp = 10, suit_lengths = { hearts = { min = 4 } } } },
+  { id = "strong-heart-raise-over-responder-spades", call = "2NT", when = { opening_call = "1S", after_opening_calls = ["2H", "2S"], min_hcp = 10, suit_lengths = { hearts = { min = 3 } } } },
+  { id = "simple-heart-raise", call = "3H", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"]], min_hcp = 6, max_hcp = 9, suit_lengths = { hearts = { min = 3 } } } },
+  { id = "compare-heart-contracts-with-three-hearts-available", evaluate_calls = ["3H", "4H"], simulate_hypothetical_contracts = true, simulated_call_map = { "3H" = "3H", "4H" = "3S" }, when = { opening_call = "1S", after_opening_calls_any = [["2H", "2NT"], ["2H", "3C"], ["2H", "3D"]], suit_lengths = { hearts = { min = 3 } } } },
+  { id = "compare-heart-contracts-with-partscore-blocked", evaluate_calls = ["3H", "4H"], simulate_hypothetical_contracts = true, simulated_call_map = { "3H" = "PASS", "4H" = "3S" }, when = { opening_call = "1S", after_opening_calls = ["2H", "3H"], suit_lengths = { hearts = { min = 3 } } } },
+  { id = "compare-heart-contracts-with-cue-and-partscore-blocked", evaluate_calls = ["3H", "4H"], simulate_hypothetical_contracts = true, simulated_call_map = { "3H" = "PASS", "4H" = "4H" }, when = { opening_call = "1S", after_opening_calls_any = [["2H", "3S"], ["2H", "3NT"], ["2H", "4C"], ["2H", "4D"]], suit_lengths = { hearts = { min = 3 } } } },
+  { id = "game-forcing-clubs", call = "3C", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"], ["2H", "2NT"]], min_hcp = 12, suit_lengths = { hearts = { max = 2 }, clubs = { min = 5 } } } },
+  { id = "game-forcing-diamonds", call = "3D", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "2S"], ["2H", "2NT"], ["2H", "3C"]], min_hcp = 12, suit_lengths = { hearts = { max = 2 }, diamonds = { min = 5 } } } },
+  { id = "game-forcing-notrump", call = "3NT", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "ANY_BID"]], min_hcp = 12, suit_lengths = { hearts = { max = 2 } } } },
+  { id = "pass-without-advance", call = "PASS", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS"], ["2H", "DOUBLE"], ["2H", "ANY_BID"]] } },
+
+  { id = "overcaller-compares-hearts-after-strong-raise", evaluate_calls = ["3H", "4H"], when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS", "2S", "PASS"], ["2H", "DOUBLE", "2S", "PASS"], ["2H", "PASS", "2NT", "PASS"], ["2H", "DOUBLE", "2NT", "PASS"], ["2H", "2S", "2NT", "PASS"], ["2H", "PASS", "2S", "DOUBLE"], ["2H", "DOUBLE", "2S", "DOUBLE"], ["2H", "PASS", "2NT", "DOUBLE"], ["2H", "DOUBLE", "2NT", "DOUBLE"], ["2H", "2S", "2NT", "DOUBLE"]] } },
+  { id = "overcaller-compares-hearts-after-contested-raise", evaluate_calls = ["3H", "4H"], simulate_hypothetical_contracts = true, simulated_call_map = { "3H" = "PASS", "4H" = "4H" }, when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS", "2S", "3H"], ["2H", "DOUBLE", "2S", "3H"], ["2H", "PASS", "2NT", "3H"], ["2H", "DOUBLE", "2NT", "3H"], ["2H", "2S", "2NT", "3H"], ["2H", "PASS", "2S", "3S"], ["2H", "DOUBLE", "2S", "3S"], ["2H", "PASS", "2NT", "3S"], ["2H", "DOUBLE", "2NT", "3S"], ["2H", "2S", "2NT", "3S"], ["2H", "PASS", "2S", "3NT"], ["2H", "DOUBLE", "2S", "3NT"], ["2H", "PASS", "2NT", "3NT"], ["2H", "DOUBLE", "2NT", "3NT"], ["2H", "2S", "2NT", "3NT"], ["2H", "PASS", "2S", "4C"], ["2H", "DOUBLE", "2S", "4C"], ["2H", "PASS", "2NT", "4C"], ["2H", "DOUBLE", "2NT", "4C"], ["2H", "2S", "2NT", "4C"], ["2H", "PASS", "2S", "4D"], ["2H", "DOUBLE", "2S", "4D"], ["2H", "PASS", "2NT", "4D"], ["2H", "DOUBLE", "2NT", "4D"], ["2H", "2S", "2NT", "4D"]] } },
+  { id = "overcaller-compares-available-hearts-after-strong-raise", evaluate_calls = ["3H", "4H"], when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS", "2S", "ANY_BID"], ["2H", "DOUBLE", "2S", "ANY_BID"], ["2H", "PASS", "2NT", "ANY_BID"], ["2H", "DOUBLE", "2NT", "ANY_BID"], ["2H", "2S", "2NT", "ANY_BID"]] } },
+  { id = "pass-with-both-heart-contracts-blocked", call = "PASS", when = { opening_call = "1S", after_opening_calls_any = [["2H", "PASS", "2S", "ANY_BID"], ["2H", "DOUBLE", "2S", "ANY_BID"], ["2H", "PASS", "2NT", "ANY_BID"], ["2H", "DOUBLE", "2NT", "ANY_BID"], ["2H", "2S", "2NT", "ANY_BID"]] } },
+]
