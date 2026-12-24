@@ -1973,18 +1973,26 @@ def _load_module(
     )
 
 
+@dataclass(frozen=True)
+class _CompetitiveNewSuitAuction:
+    opening: Bid
+    prefix: tuple[Call, ...]
+    own_suit: Denomination
+    cue_suit: Denomination
+    unbid_suit: Denomination | None
+    response: Bid
+    responder_min_hcp: int
+    support_length: int
+
+
 def _competitive_new_suit_rebids(
     config: object,
 ) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
     source = "competitive_new_suit_rebids"
     if not isinstance(config, list) or not config:
         raise ValueError(f"{source} requires a non-empty array of auctions.")
-    rules: list[BiddingRule] = []
-    signals: list[PublicAuctionSignal] = []
+    auctions = []
     nt = Denomination.NOTRUMP
-    majors = (Denomination.HEARTS, Denomination.SPADES)
-    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
-    passed = PassCall.PASS
     for row in config:
         if not isinstance(row, dict):
             raise ValueError(f"{source} entries must be tables.")
@@ -2003,11 +2011,99 @@ def _competitive_new_suit_rebids(
             raise ValueError(f"{source} requires ascending bids in three different suits.")
         responder_min = _parse_integer_condition(row, "responder_min_hcp", 0, 37)
         assert responder_min is not None
-        opening_suit, enemy_suit, response_suit = (
+        own_suit, cue_suit, response_suit = (
             opening.denomination, overcall.denomination, response.denomination,
         )
-        prefix = (overcall, response, passed)
-        stem = f"{opening}-{overcall}-{response}"
+        unbid = next(suit for suit in _SUIT_ORDER if suit not in (own_suit, cue_suit, response_suit))
+        auctions.append(_CompetitiveNewSuitAuction(
+            opening, (overcall, response, PassCall.PASS), own_suit, cue_suit,
+            unbid, response, responder_min, 3,
+        ))
+    return _new_suit_rebid_rules(auctions)
+
+
+def _overcaller_new_suit_rebids(module: BiddingModule) -> BiddingModule:
+    auctions: dict[tuple[Bid, tuple[Call, ...]], _CompetitiveNewSuitAuction] = {}
+    for signal in module.public_signals:
+        advance = signal.call
+        if (
+            not signal.establishes_one_round_force or signal.establishes_fit is not None
+            or not isinstance(advance, Bid) or advance.level > 2
+            or signal.min_hcp is None
+        ):
+            continue
+        length = next((
+            minimum for suit, minimum, _ in signal.suit_lengths
+            if suit is advance.denomination and minimum is not None
+        ), 0)
+        if length < 4:
+            continue
+        openings = (signal.opening_call,) if signal.opening_call is not None else tuple(
+            Bid(1, suit) for suit in _SUIT_ORDER
+        )
+        patterns = signal.after_opening_calls_any or (signal.after_opening_calls,)
+        for raw_pattern in patterns:
+            pattern = tuple(call for call in raw_pattern if isinstance(call, (Bid, PassCall, DoubleCall)))
+            if len(pattern) != len(raw_pattern):
+                continue
+            if len(pattern) == 2:
+                overcall, interference = pattern
+                opponents = (interference,)
+            elif len(pattern) == 4 and pattern[0] is PassCall.PASS:
+                _, first_response, overcall, interference = pattern
+                opponents = (first_response, interference)
+            else:
+                continue
+            if not isinstance(overcall, Bid) or overcall.denomination is Denomination.NOTRUMP:
+                continue
+            for opening in openings:
+                enemy_suits = {
+                    opening.denomination,
+                    *(call.denomination for call in opponents if isinstance(call, Bid)),
+                }
+                if (
+                    opening.order >= overcall.order or advance.order <= overcall.order
+                    or advance.denomination in enemy_suits | {overcall.denomination, Denomination.NOTRUMP}
+                    or any(isinstance(call, Bid) and call.order >= advance.order for call in opponents)
+                ):
+                    continue
+                unbid = next((
+                    suit for suit in _SUIT_ORDER
+                    if suit not in enemy_suits | {overcall.denomination, advance.denomination}
+                ), None)
+                prefix = (*pattern, advance, PassCall.PASS)
+                key = (opening, prefix)
+                existing = auctions.get(key)
+                auctions[key] = _CompetitiveNewSuitAuction(
+                    opening, prefix, overcall.denomination, opening.denomination, unbid, advance,
+                    min(existing.responder_min_hcp, signal.min_hcp) if existing else signal.min_hcp,
+                    max(existing.support_length, 8 - length) if existing else 8 - length,
+                )
+    if not auctions:
+        raise ValueError(f"Module {module.module_id!r} has no natural forcing new-suit advances.")
+    rules, signals = _new_suit_rebid_rules(
+        list(auctions.values()),
+        overcaller=True,
+    )
+    return replace(module, rules=(*module.rules, *rules), public_signals=(*module.public_signals, *signals))
+
+
+def _new_suit_rebid_rules(
+    auctions: Sequence[_CompetitiveNewSuitAuction],
+    *,
+    overcaller: bool = False,
+) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+    nt = Denomination.NOTRUMP
+    majors = (Denomination.HEARTS, Denomination.SPADES)
+    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
+    passed = PassCall.PASS
+    simple_raise_max = 12 if overcaller else 14
+    for auction in auctions:
+        opening, prefix, response = auction.opening, auction.prefix, auction.response
+        own_suit, cue_suit, response_suit = auction.own_suit, auction.cue_suit, response.denomination
+        stem = "-".join(map(str, (opening, *prefix[:-1])))
         base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
 
         def cheapest(suit: Denomination) -> Bid:
@@ -2015,10 +2111,10 @@ def _competitive_new_suit_rebids(
             return bid if bid.order > response.order else Bid(response.level + 1, suit)
 
         cheapest_nt = cheapest(nt)
-        rebid = cheapest(opening_suit)
+        rebid = cheapest(own_suit)
         raise_bid = cheapest(response_suit)
-        cue = cheapest(enemy_suit)
-        support = ((response_suit, 3, None),)
+        cue = cheapest(cue_suit)
+        support = ((response_suit, auction.support_length, None),)
 
         def add(name: str, call: Bid, condition: RuleCondition) -> None:
             rules.append(BiddingRule(f"{stem}-{name}", condition, (call,)))
@@ -2037,17 +2133,18 @@ def _competitive_new_suit_rebids(
             ))
 
         if response_suit in majors:
-            add("simple-raise", raise_bid, replace(base, max_hcp=14, suit_lengths=support))
+            add("simple-raise", raise_bid, replace(base, max_hcp=simple_raise_max, suit_lengths=support))
             limited_raise = cue.order < raise_bid.order or raise_bid.level < 3
             describe(
-                raise_bid, maximum=14 if limited_raise else None,
+                raise_bid, maximum=simple_raise_max if limited_raise else None,
                 lengths=support, fit=True, limited=limited_raise,
             )
-            strong_fit = replace(base, min_hcp=15, suit_lengths=support)
+            strong_fit_min = simple_raise_max + 1
+            strong_fit = replace(base, min_hcp=strong_fit_min, suit_lengths=support)
             game = Bid(4, response_suit)
             if cue.order < raise_bid.order:
                 add("fit-cue", cue, strong_fit)
-                describe(cue, minimum=15, lengths=support, fit=True, forcing=True)
+                describe(cue, minimum=strong_fit_min, lengths=support, fit=True, forcing=True)
                 rules.append(BiddingRule(
                     f"{stem}-reply-to-fit-cue",
                     replace(base, after_opening_calls=(*prefix, cue, passed)),
@@ -2058,39 +2155,53 @@ def _competitive_new_suit_rebids(
                     f"{stem}-strong-fit-game-choice", strong_fit, (raise_bid, game),
                     evaluate_calls=True, dealer_constraint_from_when=True,
                 ))
-                describe(game, minimum=15, lengths=support, fit=True)
+                describe(game, minimum=strong_fit_min, lengths=support, fit=True)
             else:
                 jump = Bid(raise_bid.level + 1, response_suit)
                 add("jump-raise", jump, strong_fit)
-                describe(jump, minimum=15, lengths=support, fit=True)
+                describe(jump, minimum=strong_fit_min, lengths=support, fit=True)
 
         add("minimum-notrump", cheapest_nt, replace(base, min_hcp=12, max_hcp=14, shapes=balanced))
         describe(cheapest_nt, minimum=12, maximum=14)
         three_nt = Bid(3, nt)
-        add("strong-notrump", three_nt, replace(base, min_hcp=18, max_hcp=19, shapes=balanced))
+        if not overcaller:
+            add("strong-notrump", three_nt, replace(base, min_hcp=18, max_hcp=19, shapes=balanced))
 
-        unbid = next(suit for suit in _SUIT_ORDER if suit not in (opening_suit, enemy_suit, response_suit))
-        natural = cheapest(unbid)
-        lengths = ((unbid, 4, None),)
-        cheap = natural.order < min(cheapest_nt.order, rebid.order, raise_bid.order)
-        unbalanced = replace(base, excluded_shapes=balanced, suit_lengths=lengths)
-        if cheap:
-            add("cheap-major" if unbid in majors else "cheap-second-suit", natural, unbalanced)
-            describe(natural, lengths=lengths)
-        elif unbid in majors:
-            gf_min = 24 - responder_min
-            three_of_ours = min(Bid(3, opening_suit).order, Bid(3, response_suit).order)
-            minimum = 15 if natural.order < three_of_ours else gf_min
-            add("costly-new-major", natural, replace(unbalanced, min_hcp=minimum))
-            describe(natural, minimum=minimum, lengths=lengths, gf=minimum >= gf_min)
+        if (unbid := auction.unbid_suit) is not None:
+            natural = cheapest(unbid)
+            lengths = ((unbid, 4, None),)
+            # For overcallers, an NT rebid unavailable on shape does not block a new suit.
+            cheap = natural.order < min(rebid.order, raise_bid.order) and (
+                overcaller or natural.order < cheapest_nt.order
+            )
+            unbalanced = replace(base, excluded_shapes=balanced, suit_lengths=lengths)
+            if cheap:
+                add("cheap-major" if unbid in majors else "cheap-second-suit", natural, unbalanced)
+                describe(natural, lengths=lengths)
+            elif unbid in majors:
+                gf_min = 24 - auction.responder_min_hcp
+                three_of_ours = min(Bid(3, own_suit).order, Bid(3, response_suit).order)
+                minimum = 15 if natural.order < three_of_ours else gf_min
+                add("costly-new-major", natural, replace(unbalanced, min_hcp=minimum))
+                describe(natural, minimum=minimum, lengths=lengths, gf=minimum >= gf_min)
 
-        add("minimum-opening-suit", rebid, replace(base, max_hcp=14))
-        describe(rebid, maximum=14)
+        if not overcaller:
+            add("minimum-opening-suit", rebid, replace(base, max_hcp=14))
+            describe(rebid, maximum=14)
         if response_suit not in majors and cue.order < raise_bid.order:
-            add("strong-minor-raise", cue, replace(base, min_hcp=15, suit_lengths=support))
-            describe(cue, minimum=15, lengths=support, fit=True, gf=True)
-        add("extras-notrump", three_nt, replace(base, min_hcp=15))
-        describe(three_nt, minimum=15)
+            minimum = simple_raise_max + 1
+            add("strong-minor-raise", cue, replace(base, min_hcp=minimum, suit_lengths=support))
+            describe(cue, minimum=minimum, lengths=support, fit=True, forcing=overcaller, gf=not overcaller)
+            if overcaller:
+                add(
+                    "reply-to-minor-cue", raise_bid,
+                    replace(base, after_opening_calls=(*prefix, cue, passed)),
+                )
+        if overcaller:
+            add("repeat-overcall", rebid, base)
+        else:
+            add("extras-notrump", three_nt, replace(base, min_hcp=15))
+            describe(three_nt, minimum=15)
     return rules, signals
 
 
@@ -2558,6 +2669,8 @@ def _load_module_reference(
         reference_keys.add("enabled_by_tags")
     if allow_game_force_activation and "after_partner_limited_the_hand_auctions" in reference:
         reference_keys.add("after_partner_limited_the_hand_auctions")
+    if allow_game_force_activation and "overcaller_new_suit_rebids" in reference:
+        reference_keys.add("overcaller_new_suit_rebids")
     _require_keys(reference, reference_keys, label)
     module_id = reference["id"]
     module_version = reference["version"]
@@ -2894,6 +3007,10 @@ def _load_module_reference(
         if reference["fourth_seat_advances"] is not True:
             raise ValueError(f"{label} fourth_seat_advances must be true.")
         module = _fourth_seat_advances(module)
+    if "overcaller_new_suit_rebids" in reference:
+        if reference["overcaller_new_suit_rebids"] is not True:
+            raise ValueError(f"{label} overcaller_new_suit_rebids must be true.")
+        module = _overcaller_new_suit_rebids(module)
     if "rule_id_prefix" in reference:
         rule_id_prefix = reference["rule_id_prefix"]
         if not isinstance(rule_id_prefix, str) or not rule_id_prefix.strip():

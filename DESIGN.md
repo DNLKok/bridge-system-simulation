@@ -126,6 +126,10 @@ For forcing two-level new suits, `competitive_new_suit_rebids` lists the
 opening, overcall, response, and responder's announced HCP minimum. The loader
 expands each auction (with fourth seat passing) into ordered rules and public
 signals, using bid rank to find the cheapest rebids and available cues.
+Dutch Doubleton enables `overcaller_new_suit_rebids` on its advancing module
+references. The loader derives those auctions from the modules' natural
+one-round forcing advances (after any fourth-seat adaptation), reusing the
+opener rule builder with overcaller-specific strength and support requirements.
 
 The runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock
 
 from bridge_sim.auction import _legal_calls
-from bridge_sim.deals import Vulnerability
+from bridge_sim.deals import CardHand, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.systems import (
     AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals, load_system,
@@ -188,3 +188,40 @@ class CompetitiveOpenerTests(unittest.TestCase):
         evaluate = Mock(return_value=call("5D"))
         self.assertEqual(self.system.choose_call(replace(cue, simulation_evaluator=evaluate)), call("5D"))
         evaluate.assert_called_once_with([call("3NT"), call("5D")])
+
+    def test_overcaller_rebids_on_previously_unresolved_boards(self):
+        for board, auction, cards, expected in (
+            (122, "P P 1D 1H P 1S P", ("9", "A9872", "QJ4", "QJ32"), "2C"),
+            (442, "P 1C 1H X 1S P", ("A3", "JT432", "532", "AK5"), "1NT"),
+            (472, "P P 1C 1H P 1S P", ("AJ94", "AKJT75", "4", "A5"), "2C"),
+            (487, "1C 1S P 2D P", ("KJ654", "Q986", "6", "Q96"), "2H"),
+        ):
+            with self.subTest(board=board):
+                hand = CardHand(cards).profile
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_overcaller_fit_threshold_and_last_resort(self):
+        for auction, hcp, shape, expected in (
+            ("1D 1H P 1S P", 12, (4, 5, 1, 3), "2S"),
+            ("1D 1H P 1S P", 13, (4, 5, 1, 3), "2D"),
+            ("1D 1H P 1S P", 13, (3, 5, 2, 3), "1NT"),
+            ("1C 1S P 2D P", 13, (6, 2, 2, 3), "2S"),
+            ("1D P 1NT 2C P 2H P", 12, (2, 3, 3, 5), "3H"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+
+    def test_overcaller_minor_cue_is_forcing_only_to_three_of_the_minor(self):
+        auction = "1C 1S P 2D P"
+        self.assertEqual(self.system.choose_call(context(auction, 13, (5, 2, 4, 2))), call("3C"))
+        reply = context(auction + " 3C P", 8, (1, 3, 5, 4))
+        state = _context_with_public_signals(reply, self.system.modules, self.system.fallback)
+        self.assertTrue(state.one_round_forcing)
+        self.assertIsNot(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(state.fit_states[Denomination.DIAMONDS].public, PublicFitState.FIT_ESTABLISHED)
+        self.assertEqual(self.system.choose_call(reply), call("3D"))
+        after_reply = context(auction + " 3C P 3D P", 13, (5, 2, 4, 2))
+        self.assertFalse(
+            _context_with_public_signals(after_reply, self.system.modules, self.system.fallback).one_round_forcing
+        )

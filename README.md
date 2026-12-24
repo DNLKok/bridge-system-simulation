@@ -838,8 +838,8 @@ spades if hearts are unavailable and both majors are held), followed by an
 eligible 2NT or 3D, then a simulation of only legal 3NT/5D contracts. If no
 defined bid is available, the overcaller passes. After 2M, advancer's existing
 fit, signoff, and simulation responses also apply when the original responder
-passes; after 2NT or 3D, the limited-hand logic applies. Rebids after a forcing
-1M response remain to be defined. After RHO doubles,
+passes; after 2NT or 3D, the limited-hand logic applies. A forcing natural 1M
+advance uses the shared overcaller rebids below. After RHO doubles,
 the pass system applies unchanged. After RHO bids 1NT, 2M shows 5+ cards and
 4+ HCP, non-forcing. Over RHO's 1M, double shows exactly 4 cards in the other
 major and 8+ HCP, forcing; bidding that major at its cheapest level shows 5+
@@ -908,8 +908,8 @@ shows six or more cards and 6+ HCP, nonforcing. Over the strong 3X cue,
 partner rebids 3M with up to 11 HCP when legal, otherwise comparing legal
 3NT and 4M. Over responder's 3C or higher, advancer compares pass, 4M in
 partner's major, and game in any other unbid suit with five or more cards,
-excluding unavailable contracts. Continuations after forcing natural
-new-suit advances or further interference by responder are not yet defined.
+excluding unavailable contracts. When the next opponent passes over a
+forcing natural new-suit advance, use the shared overcaller rebids below.
 
 The Dutch Doubleton [minor-overcall advancing module](systems/modules/advancing-2m-overcall.toml)
 covers `(1D)-2C` and `(1M)-2C/2D` when the overcall is non-jump. An unbid
@@ -925,8 +925,23 @@ game in each unbid major where advancer has 5+ cards, using only legal calls.
 After the strong cue, the overcaller prefers 2NT with 11-13 HCP and a stopper
 in opener's suit, otherwise rebids 3m with up to 11 HCP or compares 3NT and
 5m with more. Skip rebids blocked by opener; pass if none applies. Limited
-2NT and 3m calls use the limited-hand simulations. The overcaller's rebids
-after forcing natural major advances are not yet defined.
+2NT and 3m calls use the limited-hand simulations.
+
+After a natural, one-round-forcing new-suit advance and a pass by the next
+opponent, the overcaller uses the same priorities as opener, with these
+differences. A known major fit takes priority and is raised one level through
+12 HCP; with 13+, cue below the simple raise if available, otherwise jump
+or simulate 3M versus 4M if the simple raise is already at the three level.
+Confirm eight combined cards from the advance's minimum length: four-card
+support for a four-card promise, or three for a five-card promise. Without a
+major fit, cheapest NT shows 12-14 balanced and needs no stopper. On an
+unbalanced hand, show an unbid four-card suit cheaply if it doesn't bypass
+either partnership suit; an unavailable NT rebid does not count as a cutoff.
+Costlier new majors use the opener's tests with advancer's promised HCP
+minimum. With 13+ and support for advancer's minor, a cue below 3m forces
+only to 3m. Otherwise rebid the overcalled suit at the cheapest level, even
+with extras. These rules also apply to the corresponding fourth-seat
+advances; the existing cue-raise and forcing 2NT advances are unchanged.
 
 The Dutch Doubleton [2H-over-1S advancing module](systems/modules/advancing-1S-2H-overcall.toml)
 gives raises priority after `(1S)-2H`. After responder passes or doubles,
