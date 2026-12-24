@@ -546,8 +546,8 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
                     context, self.system.modules,
                 ).one_round_forcing)
 
-    def test_strong_club_continuations_match_passed_responder(self) -> None:
-        for rebid in ("2H", "2S", "2NT", "3C"):
+    def test_strong_club_continuations_keep_passed_hand_force_and_describe_length(self) -> None:
+        for rebid, description in (("2H", "2S"), ("2S", "3H"), ("2NT", "3H"), ("3C", "3H")):
             doubled = self.auction_context(
                 (bid("1D"), DoubleCall.DOUBLE, bid("2C"), PassCall.PASS,
                  bid(rebid), PassCall.PASS),
@@ -559,7 +559,7 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
                 doubled.hand,
             )
             with self.subTest(rebid=rebid):
-                self.assertEqual(self.system.choose_call(doubled), self.base.choose_call(quiet))
+                self.assertEqual(self.system.choose_call(doubled), bid(description))
                 actual = _context_with_public_signals(doubled, self.system.modules)
                 expected = _context_with_public_signals(quiet, self.base.modules)
                 self.assertEqual(actual.auction_strength, expected.auction_strength)

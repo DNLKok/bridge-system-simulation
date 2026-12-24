@@ -367,15 +367,10 @@ class StaymanJacobyTests(unittest.TestCase):
                 PassCall.PASS,
             ),
             Seat.NORTH,
-            simulation_evaluator=lambda candidates: (
-                Bid(5, Denomination.CLUBS)
-                if Bid(5, Denomination.CLUBS) in candidates
-                else candidates[0]
-            ),
         )
         self.assertEqual(
             system.choose_call(game_force_context),
-            Bid(5, Denomination.CLUBS),
+            Bid(3, Denomination.DIAMONDS),
         )
 
         slam_interest_context = _auction_context(
@@ -452,7 +447,7 @@ class StaymanJacobyTests(unittest.TestCase):
         )
         self.assertEqual(
             system.choose_call(no_major_fit_invitation),
-            Bid(3, Denomination.NOTRUMP),
+            Bid(3, Denomination.CLUBS),
         )
 
     def test_strength_tier_boundaries(self) -> None:
@@ -545,7 +540,7 @@ class StaymanJacobyTests(unittest.TestCase):
         )
         self.assertEqual(_selected_call(responder), PassCall.PASS)
 
-    def test_public_game_force_and_fit_annotations_drive_game_bids(self) -> None:
+    def test_public_game_force_and_fit_annotations_drive_continuations(self) -> None:
         system = load_system(SYSTEM_PATH)
         cases = (
             (
@@ -556,7 +551,7 @@ class StaymanJacobyTests(unittest.TestCase):
                     PassCall.PASS,
                 ),
                 Seat.NORTH,
-                Bid(3, Denomination.NOTRUMP),
+                Bid(3, Denomination.SPADES),
             ),
             (
                 (
@@ -604,7 +599,7 @@ class StaymanJacobyTests(unittest.TestCase):
                     PassCall.PASS,
                 ),
                 Seat.NORTH,
-                Bid(5, Denomination.DIAMONDS),
+                Bid(3, Denomination.SPADES),
             ),
         )
         for calls, seat, expected in cases:
@@ -627,12 +622,11 @@ class StaymanJacobyTests(unittest.TestCase):
                     )
                 )
                 self.assertEqual(decision, expected)
-                if expected in (
-                    Bid(5, Denomination.CLUBS),
-                    Bid(5, Denomination.DIAMONDS),
-                ):
+                if expected == Bid(5, Denomination.CLUBS):
                     self.assertIn(Bid(3, Denomination.NOTRUMP), seen_candidates)
                     self.assertIn(expected, seen_candidates)
+                elif expected == Bid(3, Denomination.SPADES):
+                    self.assertEqual(seen_candidates, [])
 
     def test_game_force_corrects_three_notrump_to_a_known_major_fit(self) -> None:
         system = load_system(SYSTEM_PATH)
@@ -683,7 +677,7 @@ class StaymanJacobyTests(unittest.TestCase):
             Bid(4, Denomination.HEARTS),
         )
 
-    def test_generic_game_force_simulates_possible_eight_plus_major_fits(self) -> None:
+    def test_generic_game_force_simulates_possible_major_fits_when_no_description_is_available(self) -> None:
         module = load_module(GAME_FORCE_MODULE_PATH)
         cases = (
             (Denomination.SPADES, (7, 3, 2, 1), SuitLengthRange(0, 1), True),
@@ -705,7 +699,7 @@ class StaymanJacobyTests(unittest.TestCase):
                             seen.extend(candidates)
                             return winner
 
-                        standing = Bid(3, Denomination.NOTRUMP if game_reached else Denomination.CLUBS)
+                        standing = Bid(3, Denomination.NOTRUMP if game_reached else Denomination.SPADES)
                         context = DecisionContext(
                             hand=HandProfile(17, shape),
                             auction=(AuctionEntry(Seat.NORTH, standing), AuctionEntry(Seat.EAST, PassCall.PASS)),
@@ -1294,7 +1288,7 @@ passout_seat = true
         )
         self.assertEqual(
             system.choose_call(after_fit_raise),
-            Bid(4, Denomination.HEARTS),
+            Bid(3, Denomination.SPADES),
         )
 
         after_spade_fit_raise = _auction_context(
@@ -1318,7 +1312,7 @@ passout_seat = true
             Bid(4, Denomination.SPADES),
         )
 
-    def test_nt_signoffs_after_jacoby_transfers_are_simulated_with_fit(self) -> None:
+    def test_nt_continuations_after_jacoby_transfers_compare_games_with_a_fit(self) -> None:
         system = load_system(SYSTEM_PATH)
         cases = (
             (
@@ -1333,6 +1327,7 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.HEARTS),
+                Bid(3, Denomination.CLUBS),
                 [PassCall.PASS, Bid(3, Denomination.NOTRUMP),
                  Bid(4, Denomination.HEARTS), Bid(3, Denomination.HEARTS)],
             ),
@@ -1348,6 +1343,7 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.HEARTS),
+                Bid(4, Denomination.HEARTS),
                 [PassCall.PASS, Bid(4, Denomination.HEARTS)],
             ),
             (
@@ -1362,6 +1358,7 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.SPADES),
+                Bid(3, Denomination.CLUBS),
                 [PassCall.PASS, Bid(3, Denomination.NOTRUMP),
                  Bid(4, Denomination.SPADES), Bid(3, Denomination.SPADES)],
             ),
@@ -1377,16 +1374,17 @@ passout_seat = true
                     PassCall.PASS,
                 ),
                 Bid(4, Denomination.SPADES),
+                Bid(4, Denomination.SPADES),
                 [PassCall.PASS, Bid(4, Denomination.SPADES)],
             ),
         )
-        for auction, selected_call, expected_candidates in cases:
+        for auction, winner, expected_call, expected_candidates in cases:
             with self.subTest(auction=auction):
                 seen_candidates: list[Call] = []
 
                 def evaluate(candidates: Sequence[Call]) -> Call:
                     seen_candidates.extend(candidates)
-                    return selected_call
+                    return winner
 
                 standing = auction[-2]
                 assert isinstance(standing, Bid)
@@ -1400,7 +1398,7 @@ passout_seat = true
                         legal_calls=_legal_calls(standing, Seat.SOUTH, 1, Seat.NORTH),
                     )
                 )
-                self.assertEqual(decision, selected_call)
+                self.assertEqual(decision, expected_call)
                 self.assertEqual(seen_candidates, expected_candidates)
 
         gf_context_base = _auction_context(
