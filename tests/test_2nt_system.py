@@ -858,7 +858,7 @@ strength_ranges = {{ weak = {{ disabled = true }}, game_forcing = {{ min_hcp = 0
              HandProfile(7, (4, 3, 5, 1)), ("2NT", "3C", "3H", "4H"),
              Denomination.HEARTS),
             (HandProfile(20, (4, 3, 4, 2)),
-             HandProfile(7, (4, 3, 5, 1)), ("2NT", "3C", "3D", "3H", "4S"),
+             HandProfile(7, (4, 3, 5, 1)), ("2NT", "3C", "3D", "3H", "3S", "4S"),
              None),
             (HandProfile(20, (3, 4, 4, 2)),
              HandProfile(7, (3, 4, 5, 1)), ("2NT", "3C", "3D", "3S", "4H"),
@@ -873,7 +873,21 @@ strength_ranges = {{ weak = {{ disabled = true }}, game_forcing = {{ min_hcp = 0
                 other = HandProfile(3, (3, 3, 3, 4))
                 deal = Deal({Seat.NORTH: opener, Seat.SOUTH: responder,
                              Seat.EAST: other, Seat.WEST: other})
-                result = run_auction(deal, system, opponents)
+                choose = CompositeBiddingSystem._choose_call_from_context
+
+                def choose_with_simulation(owner: CompositeBiddingSystem, context: DecisionContext) -> Call:
+                    def simulate(candidates: Sequence[Call]) -> Call:
+                        self.assertEqual(tuple(map(str, candidates)), (
+                            ("3NT", "4S") if expected_bids[-1] == "4S" else ("3NT", "4H")
+                        ))
+                        return next(call for call in candidates if str(call) == expected_bids[-1])
+
+                    decision = choose(owner, replace(context, simulation_evaluator=simulate))
+                    assert isinstance(decision, (Bid, PassCall, DoubleCall))
+                    return decision
+
+                with patch.object(CompositeBiddingSystem, "_choose_call_from_context", choose_with_simulation):
+                    result = run_auction(deal, system, opponents)
                 bids = tuple(str(entry.call) for entry in result.entries
                              if isinstance(entry.call, Bid))
                 self.assertEqual(bids, expected_bids)

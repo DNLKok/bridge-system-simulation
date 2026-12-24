@@ -20,11 +20,15 @@ from bridge_sim.model_assistant import _auction_state
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
+    BiddingModule,
+    CompositeBiddingSystem,
     DealerCallCondition,
     DecisionContext,
     PrivateFitState,
     PublicFitState,
+    PublicAuctionSignal,
     SuitFitAssessment,
+    SuitLengthRange,
     _context_with_public_signals,
     load_module,
     load_system,
@@ -74,6 +78,79 @@ def _bid(value: str) -> Bid:
         if denomination.value == value[1:]
     )
     return Bid(int(value[0]), denomination)
+
+
+class GenericGameForceDescriptionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.module = load_module(ROOT / "systems/modules/jump-to-game-in-GF.toml")
+        self.prefix = (_bid("1C"), PassCall.PASS, _bid("2NT"), PassCall.PASS)
+
+    def context(self, calls: tuple[Call, ...], shape: tuple[int, int, int, int]) -> DecisionContext:
+        context = _context(calls, HandProfile(14, shape))
+        legal_calls, _ = _auction_state(context.auction, context.dealer, context.seat)
+        return replace(context, legal_calls=legal_calls, auction_strength=AuctionStrength.GAME_FORCING)
+
+    def test_cheapest_description_uses_unbid_suit_or_adds_to_previous_minimum(self) -> None:
+        clubs, diamonds = Denomination.CLUBS, Denomination.DIAMONDS
+        for shape, expected in (((1, 2, 4, 6), "3C"), ((1, 3, 4, 5), "3D"), ((2, 3, 3, 5), "3NT")):
+            with self.subTest(shape=shape):
+                context = self.context(self.prefix, shape)
+                announced = {**context.own_suit_lengths, clubs: SuitLengthRange(5)}
+                context = replace(
+                    context, announced_suit_lengths=announced,
+                    own_suit_lengths={**announced, diamonds: SuitLengthRange(0, 8)},
+                )
+                decision = self.module.choose(context)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+        condition = self.module.dealer_call_condition(replace(
+            context, auction_strength=AuctionStrength.GAME_FORCING,
+        ), _bid("3D"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("diamonds(north) >= 4", " ".join(condition.expressions))
+        self.assertIn("!((", " ".join(condition.expressions))
+        self.assertIn("clubs(north) >= 6", " ".join(condition.expressions))
+
+    def test_max_only_description_publishes_exact_length(self) -> None:
+        clubs = Denomination.CLUBS
+        cap = PublicAuctionSignal(
+            (), _bid("1C"), None, None, None, None, False,
+            on_opening=True, suit_lengths=((clubs, None, 3),),
+        )
+        fixture = BiddingModule("cap", "1", "Club cap", (), public_signals=(cap,))
+        system = CompositeBiddingSystem("gf-test", "1", "GF test", (fixture, self.module), PassCall.PASS)
+        context = self.context(self.prefix, (3, 3, 4, 3))
+        self.assertEqual(system.choose_call(context), _bid("3C"))
+        condition = system.dealer_call_condition(context, _bid("3C"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("clubs(north) == 3", " ".join(condition.expressions))
+        partner = self.context(self.prefix + (_bid("3C"), PassCall.PASS), (3, 3, 3, 4))
+        public = _context_with_public_signals(partner, system.modules)
+        self.assertEqual(public.fit_states[clubs].partner_length, SuitLengthRange(3, 3))
+
+    def test_enemy_suits_and_calls_past_three_notrump_are_not_descriptive(self) -> None:
+        for calls, expected in (
+            ((_bid("1C"), _bid("1H"), _bid("2NT"), PassCall.PASS), "3NT"),
+            ((_bid("1C"), PassCall.PASS, _bid("2NT"), _bid("3S")), "3NT"),
+        ):
+            with self.subTest(calls=calls):
+                context = self.context(calls, (1, 6, 3, 3))
+                decision = self.module.choose(context)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_penalty_simulation_takes_priority_over_description(self) -> None:
+        calls = (_bid("1C"), PassCall.PASS, _bid("2NT"), _bid("3D"), DoubleCall.DOUBLE, PassCall.PASS)
+        context = self.context(calls, (1, 6, 3, 3))
+
+        def simulate(candidates: Sequence[Call]) -> Call:
+            self.assertIn(PassCall.PASS, candidates)
+            self.assertIn(_bid("3NT"), candidates)
+            return PassCall.PASS
+
+        decision = self.module.choose(replace(context, simulation_evaluator=simulate))
+        assert decision is not None
+        self.assertIs(decision.call, PassCall.PASS)
 
 
 class SchulerShiftTests(unittest.TestCase):
@@ -282,7 +359,7 @@ class SchulerShiftTests(unittest.TestCase):
 
     def test_confirmed_opening_major_fit_uses_default_continuation(self) -> None:
         for opening, response, rebid, fit_bid, hand, expected in (
-            ("1H", "2D", "2S", "3H", HandProfile(12, (5, 6, 2, 0)), "4H"),
+            ("1H", "2D", "2S", "3H", HandProfile(12, (5, 6, 2, 0)), "3S"),
             ("1H", "2D", "2NT", "3H", HandProfile(14, (1, 7, 4, 1)), "4H"),
             ("1S", "2C", "2D", "2S", HandProfile(14, (5, 1, 4, 3)), "4S"),
         ):
@@ -347,7 +424,7 @@ class SchulerShiftTests(unittest.TestCase):
             ("1S", "2D", "2S", "2NT", 14, (5, 2, 3, 3), "3D"),
             ("1S", "2D", "2S", "2NT", 14, (5, 3, 2, 3), "3NT"),
             # A confirmed major fit leaves the auction to the default continuation.
-            ("1S", "2C", "2H", "3H", 15, (6, 4, 1, 2), "4H"),
+            ("1S", "2C", "2H", "3H", 15, (6, 4, 1, 2), "3S"),
             # Four-card support is also eligible.
             ("1S", "2C", "3C", "3D", 15, (5, 1, 3, 4), "4C"),
             # A new suit at 4C is not below 3NT.
