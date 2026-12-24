@@ -685,7 +685,7 @@ class BiddingRule:
     explanation: str | None = None
     evaluate_calls: bool = False
     jump_to_game_in_gf: bool = False
-    respond_to_invitation: bool = False
+    respond_to_one_round_force: bool = False
     show_extra_suit_length: bool = False
     maas_1m_2nt_continuation: bool = False
     opposite_hcp_range: tuple[int, int] | None = None
@@ -696,7 +696,6 @@ class BiddingRule:
     pass_blast_invite: bool = False
     xynt_major_simulation: bool = False
     private_only: bool = False
-    invitation_rebid_opening_major: bool = False
     preemptive_opening: bool = False
     systemic_preempt_overcall: bool = False
     evaluate_suit_lengths: tuple[tuple[Denomination, int | None, int | None], ...] = ()
@@ -850,7 +849,7 @@ class BiddingRule:
         elif self.after_partner_limited:
             if not _partner_limited_applies(context):
                 return None
-            candidates = _limited_hand_response_calls(context)
+            candidates = _limited_hand_response_calls(context, self.preferred_calls)
             if not candidates:
                 raise RuntimeError(f"Rule {self.rule_id!r} has no legal simulation candidates.")
             evaluator = context.opposite_hcp_simulation_evaluator
@@ -875,21 +874,14 @@ class BiddingRule:
             call = _extra_length_call(context, game_force=self.game_force_extra_length)
         elif self.maas_1m_2nt_continuation:
             call = _maas_1m_2nt_continuation(context, self.rule_id)
-        elif self.evaluate_calls or self.respond_to_invitation:
+        elif self.evaluate_calls or self.respond_to_one_round_force:
+            if self.respond_to_one_round_force and not _one_round_force_response_applies(context):
+                return None
             candidates = (
-                _invitation_response_calls(context)
-                if self.respond_to_invitation
+                _one_round_force_response_calls(context, self.rule_id)
+                if self.respond_to_one_round_force
                 else self._simulation_candidates(context)
             )
-            if self.invitation_rebid_opening_major:
-                rebid = _opening_major_rebid(context, self.rule_id)
-                candidates = (rebid, *(call for call in candidates if call is not PassCall.PASS))
-            if self.respond_to_invitation and self.preferred_calls:
-                extra_calls = tuple(
-                    call for call in self.preferred_calls
-                    if call in context.legal_calls and call not in candidates
-                )
-                candidates = (*candidates[:1], *extra_calls, *candidates[1:])
             if not candidates:
                 return None
             if self.simulate_hypothetical_contracts:
@@ -922,7 +914,8 @@ class BiddingRule:
                     )
                 call = context.simulation_evaluator(candidates)
             if call not in candidates and (
-                (self.simulated_call_map and not self.simulate_hypothetical_contracts)
+                self.respond_to_one_round_force
+                or (self.simulated_call_map and not self.simulate_hypothetical_contracts)
                 or call is not PassCall.PASS
                 or call not in context.legal_calls
             ):
@@ -1017,7 +1010,21 @@ class BiddingRule:
                 return _description_dealer_condition(
                     context, observed_call, descriptions, self.condition.dealer_expression(context.seat),
                 )
-            candidates = _limited_hand_response_calls(context, all_possible_fits=True)
+            candidates = _limited_hand_response_calls(
+                context, self.preferred_calls, all_possible_fits=True,
+            )
+            if (
+                self.condition.invitation is True and observed_call in candidates
+                and observed_call not in self.preferred_calls
+                and isinstance(observed_call, Bid)
+                and observed_call.denomination is not Denomination.NOTRUMP
+            ):
+                assessment = context.fit_states[observed_call.denomination]
+                if assessment.public is not PublicFitState.FIT_ESTABLISHED:
+                    suit = _SUIT_NAMES[observed_call.denomination]
+                    seat = _SEAT_NAMES[context.seat]
+                    minimum = 8 - assessment.partner_length.minimum
+                    return DealerCallCondition((f"({suit}({seat}) >= {minimum})",), selects_call=True)
             return DealerCallCondition(
                 selects_call=observed_call in candidates,
                 impossible=observed_call not in candidates,
@@ -1047,43 +1054,12 @@ class BiddingRule:
             if expression is not None:
                 return DealerCallCondition((f"!({expression})",))
             return DealerCallCondition(impossible=True)
-        if self.respond_to_invitation:
-            if self.invitation_rebid_opening_major:
-                if observed_call == _opening_major_rebid(context, self.rule_id):
-                    return DealerCallCondition(selects_call=True)
-                if observed_call not in (
-                    Bid(3, Denomination.NOTRUMP), Bid(4, Denomination.HEARTS),
-                    Bid(4, Denomination.SPADES), Bid(5, Denomination.CLUBS),
-                    Bid(5, Denomination.DIAMONDS),
-                ) or observed_call not in context.legal_calls:
-                    return DealerCallCondition(impossible=True)
-                assert isinstance(observed_call, Bid)
-                majors = (Denomination.HEARTS, Denomination.SPADES)
-                fit_expressions: list[str] = []
-                if observed_call.denomination not in majors:
-                    for suit in majors:
-                        assessment = context.fit_states[suit]
-                        if assessment.public is PublicFitState.FIT_ESTABLISHED:
-                            return DealerCallCondition(impossible=True)
-                        if assessment.public is not PublicFitState.FIT_REJECTED:
-                            fit_expressions.append(
-                                f"({_SUIT_NAMES[suit]}({_SEAT_NAMES[context.seat]})"
-                                f" < {8 - assessment.partner_length.minimum})"
-                            )
-                if observed_call.denomination is not Denomination.NOTRUMP:
-                    assessment = context.fit_states[observed_call.denomination]
-                    if assessment.public is PublicFitState.FIT_REJECTED:
-                        return DealerCallCondition(impossible=True)
-                    if assessment.public is PublicFitState.FIT_ESTABLISHED:
-                        return DealerCallCondition(tuple(fit_expressions), selects_call=True)
-                    fit_expressions.append(
-                        f"({_SUIT_NAMES[observed_call.denomination]}({_SEAT_NAMES[context.seat]})"
-                        f" >= {8 - assessment.partner_length.minimum})"
-                    )
-                return DealerCallCondition(tuple(fit_expressions), selects_call=True)
-            return _invitation_response_dealer_condition(
-                context, observed_call, self.preferred_calls,
-            )
+        if self.respond_to_one_round_force:
+            if not _one_round_force_response_applies(context):
+                return DealerCallCondition()
+            if observed_call == _opening_major_rebid(context, self.rule_id):
+                return DealerCallCondition(selects_call=True)
+            return _one_round_force_game_dealer_condition(context, observed_call)
         if self.maas_1m_2nt_continuation:
             return DealerCallCondition()
         if self.show_extra_suit_length:
@@ -2806,8 +2782,8 @@ def _parse_rule(
         "try_calls",
         "evaluate_calls",
         "jump_to_game_in_gf",
-        "respond_to_invitation",
-        "additional_invitation_calls",
+        "respond_to_one_round_force",
+        "additional_limited_calls",
         "show_extra_suit_length",
         "game_force_extra_length",
         "maas_1m_2nt_continuation",
@@ -2816,7 +2792,6 @@ def _parse_rule(
         "pass_blast_invite",
         "xynt_major_simulation",
         "private_only",
-        "invitation_rebid_opening_major",
         "preemptive_opening",
         "systemic_preempt_overcall",
         "opposite_hcp_range",
@@ -2843,10 +2818,10 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} jump_to_game_in_gf must be a boolean."
         )
-    respond_to_invitation = value.get("respond_to_invitation", False)
-    if not isinstance(respond_to_invitation, bool):
+    respond_to_one_round_force = value.get("respond_to_one_round_force", False)
+    if not isinstance(respond_to_one_round_force, bool):
         raise ValueError(
-            f"Module rule {index} respond_to_invitation must be a boolean."
+            f"Module rule {index} respond_to_one_round_force must be a boolean."
         )
     show_extra_suit_length = value.get("show_extra_suit_length", False)
     if not isinstance(show_extra_suit_length, bool):
@@ -2881,11 +2856,6 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} two_level_preempt_response must be a boolean.")
     if two_level_preempt_response and not private_only:
         raise ValueError(f"Module rule {index} preempt response simulation must be private_only.")
-    invitation_rebid_opening_major = value.get("invitation_rebid_opening_major", False)
-    if not isinstance(invitation_rebid_opening_major, bool):
-        raise ValueError(f"Module rule {index} invitation_rebid_opening_major must be a boolean.")
-    if invitation_rebid_opening_major and not respond_to_invitation:
-        raise ValueError(f"Module rule {index} invitation_rebid_opening_major requires respond_to_invitation.")
     preemptive_opening = value.get("preemptive_opening", False)
     systemic_preempt_overcall = value.get("systemic_preempt_overcall", False)
     if not isinstance(preemptive_opening, bool) or not isinstance(
@@ -2898,7 +2868,7 @@ def _parse_rule(
     call_modes = (
         sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
         + int(jump_to_game_in_gf)
-        + int(respond_to_invitation)
+        + int(respond_to_one_round_force)
         + int(show_extra_suit_length)
         + int(maas_1m_2nt_continuation)
         + int(after_partner_limited)
@@ -2909,7 +2879,7 @@ def _parse_rule(
     if call_modes != 1:
         raise ValueError(
             f"Module rule {index} must define exactly one of call, try_calls, "
-            "evaluate_calls, respond_to_invitation, jump_to_game_in_gf, or "
+            "evaluate_calls, respond_to_one_round_force, jump_to_game_in_gf, or "
             "show_extra_suit_length, maas_1m_2nt_continuation, after_partner_limited, "
             "pass_blast_invite, xynt_major_simulation, or two_level_preempt_response."
         )
@@ -2980,17 +2950,9 @@ def _parse_rule(
             f"Module rule {index} game_force_extra_length requires "
             "show_extra_suit_length = true and auction_strength = 'game_forcing'."
         )
-    if (
-        respond_to_invitation
-        and not invitation_rebid_opening_major
-        and condition.invitation is not True
-    ):
+    if "additional_limited_calls" in value and not after_partner_limited:
         raise ValueError(
-            f"Module rule {index} respond_to_invitation requires invitation = true."
-        )
-    if "additional_invitation_calls" in value and not respond_to_invitation:
-        raise ValueError(
-            f"Module rule {index} additional_invitation_calls requires respond_to_invitation."
+            f"Module rule {index} additional_limited_calls requires after_partner_limited."
         )
     if maas_1m_2nt_continuation and (
         condition.opening_call not in (
@@ -3004,18 +2966,18 @@ def _parse_rule(
             f"Module rule {index} maas_1m_2nt_continuation requires an "
             "uncontested 1M-PASS-2NT-PASS auction."
         )
-    if respond_to_invitation and "additional_invitation_calls" in value:
-        raw_calls = value["additional_invitation_calls"]
+    if "additional_limited_calls" in value:
+        raw_calls = value["additional_limited_calls"]
         if not isinstance(raw_calls, list) or not raw_calls:
             raise ValueError(
-                f"Module rule {index} additional_invitation_calls must be a non-empty array."
+                f"Module rule {index} additional_limited_calls must be a non-empty array."
             )
         preferred_calls = tuple(_parse_call(call) for call in raw_calls)
         if len(set(preferred_calls)) != len(preferred_calls):
-            raise ValueError(f"Module rule {index} has duplicate additional_invitation_calls.")
+            raise ValueError(f"Module rule {index} has duplicate additional_limited_calls.")
     elif (
         jump_to_game_in_gf
-        or respond_to_invitation
+        or respond_to_one_round_force
         or show_extra_suit_length
         or maas_1m_2nt_continuation
         or after_partner_limited
@@ -3139,7 +3101,7 @@ def _parse_rule(
         explanation,
         evaluate_calls,
         jump_to_game_in_gf,
-        respond_to_invitation,
+        respond_to_one_round_force,
         show_extra_suit_length,
         maas_1m_2nt_continuation,
         opposite_hcp_range,
@@ -3150,7 +3112,6 @@ def _parse_rule(
         pass_blast_invite,
         xynt_major_simulation,
         private_only,
-        invitation_rebid_opening_major,
         preemptive_opening,
         systemic_preempt_overcall,
         evaluate_suit_lengths,
@@ -5449,7 +5410,9 @@ def _infer_public_suit_lengths(
             if rule.after_partner_limited:
                 if rule.condition.matches_public_context(context) and _partner_limited_applies(context):
                     descriptions = _limited_game_descriptions(context, rule, require_legal=False)
-                    if observed_call in descriptions or _limited_hand_may_select(context, observed_call):
+                    if observed_call in descriptions or _limited_hand_may_select(
+                        context, observed_call, rule.preferred_calls,
+                    ):
                         alternatives.append({
                             suit: descriptions.get(observed_call, SuitLengthRange())
                             if suit is observed_call.denomination else SuitLengthRange()
@@ -5468,7 +5431,7 @@ def _infer_public_suit_lengths(
                             for suit in _SUIT_ORDER
                         })
                 continue
-            if rule.jump_to_game_in_gf or rule.respond_to_invitation:
+            if rule.jump_to_game_in_gf or rule.respond_to_one_round_force:
                 continue
             public_calls = rule.preferred_calls
             if rule.simulated_call_map:
@@ -5585,7 +5548,7 @@ def _opening_call_shapes(
                 continue
             if not rule.condition.matches_public_context(module_context):
                 continue
-            if rule.jump_to_game_in_gf or rule.respond_to_invitation or rule.simulated_call_map:
+            if rule.jump_to_game_in_gf or rule.respond_to_one_round_force or rule.simulated_call_map:
                 return None
             if observed_call not in rule.preferred_calls:
                 continue
@@ -5680,11 +5643,12 @@ def _infer_public_hcp_range(
             elif rule.after_partner_limited:
                 possible = (
                     _partner_limited_applies(module_context)
-                    and _limited_hand_may_select(module_context, observed_call)
+                    and _limited_hand_may_select(module_context, observed_call, rule.preferred_calls)
                 )
+            elif rule.respond_to_one_round_force:
+                possible = _one_round_force_response_applies(module_context)
             elif (
                 rule.jump_to_game_in_gf
-                or rule.respond_to_invitation
                 or rule.show_extra_suit_length
                 or rule.maas_1m_2nt_continuation
                 or (include_private_rules and rule.xynt_major_simulation)
@@ -5855,9 +5819,13 @@ def _rule_may_select_public_call(
             )
         )
     if rule.after_partner_limited:
-        return _partner_limited_applies(context) and _limited_hand_may_select(context, observed_call)
+        return _partner_limited_applies(context) and _limited_hand_may_select(
+            context, observed_call, rule.preferred_calls,
+        )
+    if rule.respond_to_one_round_force:
+        return _one_round_force_response_applies(context)
     if (
-        rule.jump_to_game_in_gf or rule.respond_to_invitation
+        rule.jump_to_game_in_gf
         or rule.show_extra_suit_length or rule.maas_1m_2nt_continuation
         or rule.xynt_major_simulation
     ):
@@ -5883,6 +5851,10 @@ def _partner_limited_applies(context: DecisionContext) -> bool:
             AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST,
         )
     )
+
+
+def _one_round_force_response_applies(context: DecisionContext) -> bool:
+    return context.one_round_forcing and _partner_limited_applies(context)
 
 
 def _pass_blast_applies(context: DecisionContext) -> bool:
@@ -6097,19 +6069,15 @@ def _pass_blast_response_dealer_condition(
     return DealerCallCondition(tuple(expressions), selects_call=True)
 
 
-def _invitation_response_dealer_condition(
-    context: DecisionContext, observed_call: Call, extra_calls: Sequence[Call],
+def _one_round_force_game_dealer_condition(
+    context: DecisionContext, observed_call: Call,
 ) -> DealerCallCondition:
-    if observed_call not in context.legal_calls:
-        return DealerCallCondition()
-    if observed_call is PassCall.PASS or observed_call in extra_calls:
-        return DealerCallCondition(selects_call=True)
-    if not isinstance(observed_call, Bid) or observed_call not in (
+    if observed_call not in context.legal_calls or not isinstance(observed_call, Bid) or observed_call not in (
         Bid(3, Denomination.NOTRUMP), Bid(4, Denomination.HEARTS),
         Bid(4, Denomination.SPADES), Bid(5, Denomination.CLUBS),
         Bid(5, Denomination.DIAMONDS),
     ):
-        return DealerCallCondition()
+        return DealerCallCondition(impossible=True)
     expressions: list[str] = []
     seat = _SEAT_NAMES[context.seat]
     major_suits = (Denomination.HEARTS, Denomination.SPADES)
@@ -6117,7 +6085,7 @@ def _invitation_response_dealer_condition(
         for suit in major_suits:
             assessment = context.fit_states[suit]
             if assessment.public is PublicFitState.FIT_ESTABLISHED:
-                return DealerCallCondition()
+                return DealerCallCondition(impossible=True)
             if assessment.public is not PublicFitState.FIT_REJECTED:
                 expressions.append(
                     f"({_SUIT_NAMES[suit]}({seat}) < {8 - assessment.partner_length.minimum})"
@@ -6126,7 +6094,7 @@ def _invitation_response_dealer_condition(
         suit = observed_call.denomination
         assessment = context.fit_states[suit]
         if assessment.public is PublicFitState.FIT_REJECTED:
-            return DealerCallCondition()
+            return DealerCallCondition(impossible=True)
         if assessment.public is not PublicFitState.FIT_ESTABLISHED:
             expressions.append(
                 f"({_SUIT_NAMES[suit]}({seat}) >= {8 - assessment.partner_length.minimum})"
@@ -6154,6 +6122,8 @@ def _earlier_auction_logic(
             if not rule.condition.matches_public_context(module_context):
                 continue
             if rule.after_partner_limited and not _partner_limited_applies(module_context):
+                continue
+            if rule.respond_to_one_round_force and not _one_round_force_response_applies(module_context):
                 continue
             if rule.show_extra_suit_length and not _extra_length_candidates(
                 module_context, require_legal=False, game_force=rule.game_force_extra_length,
@@ -6232,19 +6202,18 @@ def _pass_blast_priority_modules(
     for module in modules:
         invitation_rules = tuple(
             rule for rule in module.rules
-            if rule.respond_to_invitation
+            if rule.after_partner_limited and rule.condition.invitation is True
             and rule.condition.opening_call is None
             and rule.condition.after_opening_calls is None
             and rule.condition.after_opening_calls_any is None
-            and not rule.preferred_calls
-            and not rule.invitation_rebid_opening_major
         )
         ordinary_rules = tuple(
             rule for rule in module.rules
             if not _is_generic_pass_blast_rule(rule) and rule not in invitation_rules
         )
         limited_rules = tuple(
-            rule for rule in ordinary_rules if rule.after_partner_limited
+            rule for rule in ordinary_rules
+            if rule.after_partner_limited and rule.condition.invitation is not True
         )
         if limited_rules:
             ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)
@@ -6341,7 +6310,7 @@ def _earlier_call_possible(
             if not rule.condition.matches_public_context(module_context):
                 continue
             if (
-                rule.jump_to_game_in_gf or rule.respond_to_invitation
+                rule.jump_to_game_in_gf or rule.respond_to_one_round_force
                 or rule.show_extra_suit_length or rule.maas_1m_2nt_continuation
                 or rule.after_partner_limited or rule.pass_blast_invite
                 or rule.xynt_major_simulation
@@ -6456,6 +6425,7 @@ def _pass_blast_response_applies(
 
 def _limited_hand_response_calls(
     context: DecisionContext,
+    extra_calls: Sequence[Call] = (),
     *,
     all_possible_fits: bool = False,
 ) -> tuple[Call, ...]:
@@ -6471,7 +6441,7 @@ def _limited_hand_response_calls(
             else context.fit_states[suit].private is PrivateFitState.FIT
         )
     )
-    candidates: list[Call] = [PassCall.PASS, Bid(3, Denomination.NOTRUMP)]
+    candidates: list[Call] = [PassCall.PASS, *extra_calls, Bid(3, Denomination.NOTRUMP)]
     candidates.extend(Bid(4, suit) for suit in fits if suit in suits[:2])
     standing = next(
         (entry for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
@@ -6497,8 +6467,8 @@ def _limited_hand_response_calls(
     return tuple(dict.fromkeys(call for call in candidates if call in context.legal_calls))
 
 
-def _limited_hand_may_select(context: DecisionContext, call: Call) -> bool:
-    if call is PassCall.PASS or call == Bid(3, Denomination.NOTRUMP):
+def _limited_hand_may_select(context: DecisionContext, call: Call, extra_calls: Sequence[Call]) -> bool:
+    if call in extra_calls or call is PassCall.PASS or call == Bid(3, Denomination.NOTRUMP):
         return True
     return (
         isinstance(call, Bid)
@@ -6532,7 +6502,7 @@ def _limited_game_descriptions(
                 and context.own_suit_lengths[suit].maximum + fit.partner_length.minimum >= 8
             )
         )
-        if call not in rule.reserved_descriptions and not could_be_partscore:
+        if call not in rule.preferred_calls and call not in rule.reserved_descriptions and not could_be_partscore:
             descriptions[call] = bounds
     return descriptions
 
@@ -6919,7 +6889,7 @@ def _two_level_preempt_response(context: DecisionContext, rule_id: str) -> Call 
     return winner
 
 
-def _invitation_response_calls(context: DecisionContext) -> tuple[Call, ...]:
+def _one_round_force_response_calls(context: DecisionContext, rule_id: str) -> tuple[Call, ...]:
     major_games = {
         Denomination.HEARTS: Bid(4, Denomination.HEARTS),
         Denomination.SPADES: Bid(4, Denomination.SPADES),
@@ -6934,7 +6904,7 @@ def _invitation_response_calls(context: DecisionContext) -> tuple[Call, ...]:
         if context.fit_states[suit].private is PrivateFitState.FIT
     ]
     if major_fits:
-        candidates = [PassCall.PASS, *major_fits]
+        candidates = major_fits
     else:
         minor_fits = [
             minor_games[suit]
@@ -6942,11 +6912,12 @@ def _invitation_response_calls(context: DecisionContext) -> tuple[Call, ...]:
             if context.fit_states[suit].private is PrivateFitState.FIT
         ]
         candidates = [
-            PassCall.PASS,
             *minor_fits,
             Bid(3, Denomination.NOTRUMP),
         ]
-    return tuple(call for call in candidates if call in context.legal_calls)
+    return (_opening_major_rebid(context, rule_id), *(
+        call for call in candidates if call in context.legal_calls
+    ))
 
 
 def _jump_to_game_in_gf(

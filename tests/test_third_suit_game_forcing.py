@@ -393,6 +393,7 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                              AuctionEntry(Seat.WEST, PassCall.PASS)),
                     legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
                     simulation_evaluator=evaluate,
+                    opposite_hcp_simulation_evaluator=lambda candidates, _bounds: evaluate(candidates),
                 )
                 state = _context_with_public_signals(opener, self.system.modules, self.system.fallback)
                 self.assertEqual(state.invitation, is_invitation)
@@ -471,6 +472,7 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                                  AuctionEntry(Seat.WEST, PassCall.PASS)),
                         legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
                         simulation_evaluator=evaluate,
+                        opposite_hcp_simulation_evaluator=lambda candidates, _bounds: evaluate(candidates),
                     )
                     state = _context_with_public_signals(opener, system.modules, system.fallback)
                     self.assertEqual(state.invitation, is_invitation)
@@ -497,14 +499,15 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
             ))
             for shape, expected in (
                 ((2, 2, 4, 5), ("PASS", "2S", "3C", "3NT")),
-                ((3, 2, 3, 5), ("PASS", "2S", "3C", "4S")),
-                ((2, 4, 2, 5), ("PASS", "2S", "3C", "4H")),
+                ((3, 2, 3, 5), ("PASS", "2S", "3C", "3NT", "4S")),
+                ((2, 4, 2, 5), ("PASS", "2S", "3C", "3NT", "4H")),
             ):
                 for selected in expected:
                     with self.subTest(system=system_name, shape=shape, selected=selected):
                         seen: list[tuple[str, ...]] = []
 
-                        def evaluate(candidates: Sequence[Call]) -> Call:
+                        def evaluate(candidates: Sequence[Call], bounds: tuple[int, int]) -> Call:
+                            self.assertEqual(bounds, (8, 11))
                             seen.append(tuple(map(str, candidates)))
                             return PassCall.PASS if selected == "PASS" else bid(selected)
 
@@ -513,7 +516,7 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                             auction=(*initial.auction, AuctionEntry(Seat.SOUTH, bid("2H")),
                                      AuctionEntry(Seat.WEST, PassCall.PASS)),
                             legal_calls=_legal_calls(bid("2H"), Seat.SOUTH, 1, Seat.NORTH),
-                            simulation_evaluator=evaluate,
+                            opposite_hcp_simulation_evaluator=evaluate,
                         )
                         self.assertEqual(str(system.choose_call(opener)), selected)
                         self.assertEqual(seen, [expected])

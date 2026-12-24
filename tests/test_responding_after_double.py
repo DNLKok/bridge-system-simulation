@@ -56,7 +56,7 @@ class RespondingAfterDoubleTests(unittest.TestCase):
             with self.subTest(opening=opening):
                 self.assertEqual(system.choose_call(response_context(opening, 8, hand)), bid(expected))
 
-    def test_limited_jump_rebids_after_double_simulate_invitation(self) -> None:
+    def test_limited_jump_rebids_after_double_use_limited_hand_simulation(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         for opening, response, rebid in (
             ("1H", "1S", "3H"), ("1C", "1D", "3C"), ("1C", "1D", "3D"),
@@ -78,12 +78,13 @@ class RespondingAfterDoubleTests(unittest.TestCase):
                 self.assertEqual(state.partner_hcp_range, (15, 17))
                 seen = []
 
-                def evaluate(candidates):
+                def evaluate(candidates, bounds):
+                    self.assertEqual(bounds, (15, 17))
                     seen.append(tuple(candidates))
                     return PassCall.PASS
 
                 self.assertEqual(system.choose_call(replace(
-                    responder, simulation_evaluator=evaluate,
+                    responder, opposite_hcp_simulation_evaluator=evaluate,
                 )), PassCall.PASS)
                 self.assertIn(bid("4H") if rebid == "3H" else bid("3NT"), seen[0])
 

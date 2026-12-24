@@ -202,7 +202,8 @@ when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "1D", "PASS"], mi
 
 [[rules]]
 id = "diamond-response-simulate-after-invitational-jump"
-respond_to_invitation = true
+after_partner_limited = true
+describe_limited_game = true
 when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1D", "PASS", "3C", "PASS"], ["DOUBLE", "1D", "PASS", "3D", "PASS"]], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[rules]]

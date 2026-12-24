@@ -2,7 +2,7 @@ schema_version = 1
 kind = "module"
 id = "respond-to-invitational-only"
 version = "1.0.0"
-name = "Respond to exactly invitational calls"
+name = "Invitation signals and limited-hand replies"
 
 [[public_signals]]
 opening_call = "1C"
@@ -48,13 +48,15 @@ add_tags = ["limited_hand"]
 
 [[rules]]
 id = "one-club-spades-hearts-invitation-with-partscore-choices"
-respond_to_invitation = true
-additional_invitation_calls = ["2S", "3C"]
+after_partner_limited = true
+describe_limited_game = true
+additional_limited_calls = ["2S", "3C"]
 when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "PASS", "2C", "PASS", "2H", "PASS"], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[rules]]
-id = "simulate-pass-or-game-after-invitation"
-respond_to_invitation = true
+id = "limited-hand-continuation-after-invitation"
+after_partner_limited = true
+describe_limited_game = true
 
 [rules.when]
 invitation = true

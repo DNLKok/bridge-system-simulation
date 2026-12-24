@@ -170,6 +170,13 @@ The generic limited-hand rule uses `describe_limited_game = true` on
 an eligible description only for a game winner. A description establishes
 a public game force; a call that may already be the winning partscore or
 have an earlier agreed meaning cannot be reused.
+Public limited invitations use this same action directly. Auction-specific
+rules can keep explicit partscore choices with `additional_limited_calls`;
+these are not available as forcing descriptions. Pass/blast/invite retains
+its own replies. The former invitation-response simulation survives as
+`respond_to_one_round_force` only for configured unlimited one-round forces
+below game force. It compares a legal rebid of opener's major with the
+applicable games, never with pass.
 
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses

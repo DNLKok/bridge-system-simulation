@@ -1511,14 +1511,16 @@ path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
 
         invite = prefix + (Bid(2, Denomination.NOTRUMP), p)
         for hcp in (15, 16, 17, 18):
-            for expected in (p, Bid(3, Denomination.NOTRUMP)):
+            for winner, expected in (
+                (p, p), (Bid(3, Denomination.NOTRUMP), Bid(3, Denomination.DIAMONDS)),
+            ):
                 seen: list[tuple[Call, ...]] = []
 
-                def evaluate(candidates: Sequence[Call]) -> Call:
+                def evaluate(candidates: Sequence[Call], _bounds: tuple[int, int]) -> Call:
                     seen.append(tuple(candidates))
-                    return expected
+                    return winner
 
-                ctx = replace(response(invite, hcp, (3, 3, 3, 4)), simulation_evaluator=evaluate)
+                ctx = replace(response(invite, hcp, (3, 3, 3, 4)), opposite_hcp_simulation_evaluator=evaluate)
                 self.assertEqual(system.choose_call(ctx), expected)
                 self.assertEqual(seen, [(p, Bid(3, Denomination.NOTRUMP))])
 

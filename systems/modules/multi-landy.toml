@@ -504,7 +504,8 @@ when = { opening_call = "1NT", after_opening_calls_any = [["2H", "PASS", "3C", "
 
 [[rules]]
 id = "overcaller-responds-to-major-invitation"
-respond_to_invitation = true
+after_partner_limited = true
+describe_limited_game = true
 when = { opening_call = "1NT", after_opening_calls_any = [["2H", "PASS", "3H", "PASS"], ["2S", "PASS", "3S", "PASS"]], invitation = true }
 
 [[public_signals]]

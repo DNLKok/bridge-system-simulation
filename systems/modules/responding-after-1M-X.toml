@@ -28,7 +28,8 @@ auction_remap = { opening_call = "1S", from = ["PASS", "2NT", "PASS"], to = ["DO
 
 [[rules]]
 id = "simulate-after-invitational-heart-rebid"
-respond_to_invitation = true
+after_partner_limited = true
+describe_limited_game = true
 when = { opening_call = "1H", after_opening_calls = ["DOUBLE", "1S", "PASS", "3H", "PASS"], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[public_signals]]
@@ -219,30 +220,25 @@ when = { opening_call = "1S", after_opening_calls = ["DOUBLE"], max_hcp = 7 }
 
 [[rules]]
 id = "heart-opener-responds-to-forcing-two-clubs"
-respond_to_invitation = true
-invitation_rebid_opening_major = true
+respond_to_one_round_force = true
 when = { opening_call = "1H", after_opening_calls = ["DOUBLE", "2C", "PASS"] }
 
 [[rules]]
 id = "heart-opener-responds-to-forcing-two-diamonds"
-respond_to_invitation = true
-invitation_rebid_opening_major = true
+respond_to_one_round_force = true
 when = { opening_call = "1H", after_opening_calls = ["DOUBLE", "2D", "PASS"] }
 
 [[rules]]
 id = "spade-opener-responds-to-forcing-two-clubs"
-respond_to_invitation = true
-invitation_rebid_opening_major = true
+respond_to_one_round_force = true
 when = { opening_call = "1S", after_opening_calls = ["DOUBLE", "2C", "PASS"] }
 
 [[rules]]
 id = "spade-opener-responds-to-forcing-two-diamonds"
-respond_to_invitation = true
-invitation_rebid_opening_major = true
+respond_to_one_round_force = true
 when = { opening_call = "1S", after_opening_calls = ["DOUBLE", "2D", "PASS"] }
 
 [[rules]]
 id = "spade-opener-responds-to-forcing-two-hearts"
-respond_to_invitation = true
-invitation_rebid_opening_major = true
+respond_to_one_round_force = true
 when = { opening_call = "1S", after_opening_calls = ["DOUBLE", "2H", "PASS"] }

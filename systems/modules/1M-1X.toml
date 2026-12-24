@@ -195,12 +195,14 @@ when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "PASS"], min_
 
 [[rules]]
 id = "simulate-after-invitational-heart-rebid"
-respond_to_invitation = true
+after_partner_limited = true
+describe_limited_game = true
 when = { opening_call = "1H", after_opening_calls_any = [["PASS", "1S", "PASS", "3H", "PASS"], ["PASS", "1NT", "PASS", "3H", "PASS"]], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[rules]]
 id = "simulate-after-invitational-spade-rebid"
-respond_to_invitation = true
+after_partner_limited = true
+describe_limited_game = true
 when = { opening_call = "1S", after_opening_calls = ["PASS", "1NT", "PASS", "3S", "PASS"], invitation = true, auction_strength = "game_might_still_be_possible" }
 
 [[rules]]

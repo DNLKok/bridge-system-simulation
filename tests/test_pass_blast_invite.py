@@ -1100,7 +1100,7 @@ class PassBlastInviteTests(unittest.TestCase):
         calls = (bid("1C"), bid("1S"), P, bid("2S"), P, bid("3S"), P)
         initial = context(calls, (3, 3, 3, 4))
         chosen = system.choose_call(replace(
-            initial, simulation_evaluator=lambda options: bid("4S"),
+            initial, opposite_hcp_simulation_evaluator=lambda options, _bounds: bid("4S"),
         ))
         self.assertEqual(chosen, bid("4S"))
         assert isinstance(chosen, Bid)
@@ -1130,15 +1130,15 @@ class PassBlastInviteTests(unittest.TestCase):
         initial = context((bid("1C"), P, bid("2C"), P))
         seen: list[tuple] = []
 
-        def evaluate(options):
+        def evaluate(options, _bounds):
             seen.append(tuple(options))
             return bid("3NT")
 
         generic = CompositeBiddingSystem("test", "1", "test", (source, invitation), P)
-        self.assertEqual(generic.choose_call(replace(initial, simulation_evaluator=evaluate)), bid("3NT"))
+        self.assertEqual(generic.choose_call(replace(initial, opposite_hcp_simulation_evaluator=evaluate)), bid("3NT"))
         blocked = replace(generic, modules=(source, invitation, specific))
         seen.clear()
-        self.assertEqual(blocked.choose_call(replace(initial, simulation_evaluator=evaluate)), P)
+        self.assertEqual(blocked.choose_call(replace(initial, opposite_hcp_simulation_evaluator=evaluate)), P)
         self.assertEqual(seen, [])
         with self.assertRaises(ValueError):
             blocked.dealer_call_condition(initial, bid("3NT"))

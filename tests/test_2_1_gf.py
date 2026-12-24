@@ -1258,7 +1258,7 @@ class TwoOverOneGFTests(unittest.TestCase):
         )
         self.assertIsNone(self.module.choose(contested))
 
-    def test_direct_responses_use_invitation_simulation(self) -> None:
+    def test_direct_responses_use_limited_hand_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
         system = replace(system, modules=tuple(
             module for module in system.modules if module.module_id != "pass-blast-invite"
@@ -1285,7 +1285,7 @@ class TwoOverOneGFTests(unittest.TestCase):
                     HandProfile(*responder),
                 )
                 self.assertEqual(str(system.choose_call(responder_context)), response)
-                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                expected = tuple(dict.fromkeys((PassCall.PASS, _bid("3NT"), *(_bid(game) for game in games))))
                 for selected in expected:
                     with self.subTest(passed=bool(prefix), opening=opening,
                                       response=response, selected=selected):
@@ -1298,12 +1298,12 @@ class TwoOverOneGFTests(unittest.TestCase):
                         )
                         seen: list[tuple[Call, ...]] = []
 
-                        def evaluate(options: Sequence[Call]) -> Call:
+                        def evaluate(options: Sequence[Call], _bounds: tuple[int, int]) -> Call:
                             seen.append(tuple(options))
                             return selected
 
                         context = replace(
-                            context, legal_calls=legal_calls, simulation_evaluator=evaluate,
+                            context, legal_calls=legal_calls, opposite_hcp_simulation_evaluator=evaluate,
                         )
                         state = _context_with_public_signals(
                             context, system.modules, system.fallback,
@@ -1766,7 +1766,7 @@ class TwoOverOneGFTests(unittest.TestCase):
                     expected,
                 )
 
-    def test_passed_hand_major_two_over_one_uses_invitation_simulation(self) -> None:
+    def test_passed_hand_major_two_over_one_uses_limited_hand_simulation(self) -> None:
         cases = (
             ("1H", "2C", (2, 2, 4, 5), (2, 5, 3, 3), ("5C", "3NT")),
             ("1H", "2D", (2, 2, 5, 4), (2, 5, 3, 3), ("5D", "3NT")),
@@ -1780,7 +1780,7 @@ class TwoOverOneGFTests(unittest.TestCase):
                 module for module in system.modules if module.module_id != "pass-blast-invite"
             ))
             for opening, response, responder_shape, opener_shape, games in cases:
-                expected = (PassCall.PASS, *(_bid(game) for game in games))
+                expected = tuple(dict.fromkeys((PassCall.PASS, _bid("3NT"), *(_bid(game) for game in games))))
                 for prefix in (
                     (PassCall.PASS, PassCall.PASS),
                     (PassCall.PASS, PassCall.PASS, PassCall.PASS),
@@ -1800,11 +1800,12 @@ class TwoOverOneGFTests(unittest.TestCase):
                             legal_calls, _ = _auction_state(opener.auction, opener.dealer, opener.seat)
                             seen: list[tuple[Call, ...]] = []
 
-                            def evaluate(candidates: Sequence[Call]) -> Call:
+                            def evaluate(candidates: Sequence[Call], bounds: tuple[int, int]) -> Call:
+                                self.assertEqual(bounds, (10, 11))
                                 seen.append(tuple(candidates))
                                 return selected
 
-                            opener = replace(opener, legal_calls=legal_calls, simulation_evaluator=evaluate)
+                            opener = replace(opener, legal_calls=legal_calls, opposite_hcp_simulation_evaluator=evaluate)
                             state = _context_with_public_signals(opener, system.modules, system.fallback)
                             self.assertTrue(state.invitation)
                             self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)

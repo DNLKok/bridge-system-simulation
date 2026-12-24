@@ -1101,7 +1101,7 @@ passout_seat = true
                 AuctionStrength.GAME_NO_LONGER_POSSIBLE,
             )
 
-    def test_invitational_responses_simulate_only_known_game_options(self) -> None:
+    def test_invitational_responses_use_limited_hand_simulation(self) -> None:
         system = load_system(SYSTEM_PATH)
         cases = (
             (
@@ -1114,6 +1114,7 @@ passout_seat = true
                 HandProfile(16, (4, 3, 3, 3)),
                 [PassCall.PASS, Bid(3, Denomination.NOTRUMP)],
                 Bid(3, Denomination.NOTRUMP),
+                Bid(3, Denomination.CLUBS),
             ),
             (
                 (
@@ -1125,29 +1126,30 @@ passout_seat = true
                 HandProfile(16, (4, 3, 2, 4)),
                 [
                     PassCall.PASS,
-                    Bid(5, Denomination.DIAMONDS),
                     Bid(3, Denomination.NOTRUMP),
+                    Bid(5, Denomination.DIAMONDS),
                 ],
                 Bid(5, Denomination.DIAMONDS),
+                Bid(3, Denomination.HEARTS),
             ),
         )
-        for auction, hand, expected_candidates, selected_call in cases:
+        for auction, hand, expected_candidates, winner, expected_call in cases:
             with self.subTest(auction=auction):
                 seen_candidates: list[Call] = []
 
-                def evaluate(candidates: Sequence[Call]) -> Call:
+                def evaluate(candidates: Sequence[Call], _bounds: tuple[int, int]) -> Call:
                     seen_candidates.extend(candidates)
-                    return selected_call
+                    return winner
 
                 decision = system.choose_call(
                     _auction_context(
                         hand,
                         auction,
                         Seat.NORTH,
-                        simulation_evaluator=evaluate,
+                        opposite_hcp_simulation_evaluator=evaluate,
                     )
                 )
-                self.assertEqual(decision, selected_call)
+                self.assertEqual(decision, expected_call)
                 self.assertEqual(seen_candidates, expected_candidates)
 
     def test_special_five_four_invitation_keeps_its_custom_simulation(self) -> None:
@@ -1588,19 +1590,22 @@ passout_seat = true
         )
         system = load_system(SYSTEM_PATH)
         for hcp in (15, 16, 17):
-            for selected in (PassCall.PASS, Bid(3, Denomination.NOTRUMP)):
-                with self.subTest(hcp=hcp, selected=selected):
+            for winner, expected in (
+                (PassCall.PASS, PassCall.PASS),
+                (Bid(3, Denomination.NOTRUMP), Bid(3, Denomination.CLUBS)),
+            ):
+                with self.subTest(hcp=hcp, winner=winner):
                     seen: list[tuple[Call, ...]] = []
 
-                    def evaluate(candidates: Sequence[Call]) -> Call:
+                    def evaluate(candidates: Sequence[Call], _bounds: tuple[int, int]) -> Call:
                         seen.append(tuple(candidates))
-                        return selected
+                        return winner
 
                     decision = system.choose_call(_auction_context(
                         HandProfile(hcp, (4, 3, 3, 3)), auction, Seat.NORTH,
-                        simulation_evaluator=evaluate,
+                        opposite_hcp_simulation_evaluator=evaluate,
                     ))
-                    self.assertEqual(decision, selected)
+                    self.assertEqual(decision, expected)
                     self.assertEqual(seen, [(PassCall.PASS, Bid(3, Denomination.NOTRUMP))])
 
     def test_three_club_diamond_relay_responder_actions(self) -> None:
@@ -2200,7 +2205,7 @@ passout_seat = true
                 )
                 self.assertEqual(seen_candidates, expected_candidates)
 
-    def test_run_auction_executes_simulation_for_pbn_deals(self) -> None:
+    def test_run_auction_describes_a_limited_invitation_game_winner(self) -> None:
         system = CompositeBiddingSystem(
             "stayman-test",
             "1.0.0",
@@ -2240,13 +2245,22 @@ passout_seat = true
                 simulation_seed=12345,
             )
 
-        self.assertIn(AuctionEntry(Seat.NORTH, expected_call), result.entries)
+        description = Bid(3, Denomination.HEARTS)
+        self.assertEqual(result.entries[4], AuctionEntry(Seat.NORTH, description))
+        responder = _auction_context(
+            HandProfile(8, (2, 3, 6, 2)),
+            tuple(entry.call for entry in result.entries[:6]),
+            Seat.SOUTH,
+        )
+        state = _context_with_public_signals(responder, system.modules, system.fallback)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 3)
         rate_calls.assert_called_once()
         self.assertEqual(rate_calls.call_args.kwargs["n"], 1)
         self.assertEqual(rate_calls.call_args.kwargs["seed"], 12345)
         self.assertEqual(
             rate_calls.call_args.kwargs["candidates"],
-            (PassCall.PASS, Bid(5, Denomination.DIAMONDS), expected_call),
+            (PassCall.PASS, expected_call, Bid(5, Denomination.DIAMONDS)),
         )
 
         with patch(
