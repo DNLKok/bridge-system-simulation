@@ -503,6 +503,37 @@ when = { min_hcp = 5 }
                     ),
                     expected,
                 )
+        wildcard_condition = _parse_condition(
+            {
+                "opening_call": "1S",
+                "after_opening_calls_any": [["PASS", "2C", "ANY_BID"]],
+            },
+            0,
+            {},
+        )
+        for final_call, expected in (
+            (Bid(2, Denomination.DIAMONDS), True),
+            (PassCall.PASS, False),
+            (DoubleCall.DOUBLE, False),
+        ):
+            auction = (
+                AuctionEntry(Seat.NORTH, Bid(1, Denomination.SPADES)),
+                AuctionEntry(Seat.EAST, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, Bid(2, Denomination.CLUBS)),
+                AuctionEntry(Seat.WEST, final_call),
+            )
+            with self.subTest(final_call=final_call):
+                self.assertEqual(
+                    wildcard_condition.matches_public_context(
+                        context(
+                            HandProfile(12, (4, 3, 3, 3)),
+                            auction,
+                            frozenset({PassCall.PASS}),
+                            Seat.NORTH,
+                        )
+                    ),
+                    expected,
+                )
         for value in ([], ["PASS"], [1], None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 _parse_condition({"after_opening_calls_any": value}, 0, {})

@@ -12,6 +12,7 @@ from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, DoubleCall, 
 from bridge_sim.model_assistant import CallRating
 from bridge_sim.systems import (
     AuctionStrength,
+    AuctionPatternToken,
     CompositeBiddingSystem,
     DecisionContext,
     OutOfBookDecision,
@@ -418,6 +419,30 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                 )
                 for response in ("1H", "1S")
             ),
+            *(
+                (
+                    bid("1C"),
+                    bid("1D"),
+                    response_call(response),
+                    bid("2C"),
+                    AuctionPatternToken.ANY_BID,
+                    bid("2NT"),
+                    PassCall.PASS,
+                )
+                for response in ("PASS", "X", "1NT", "1H", "1S")
+            ),
+            *(
+                (
+                    bid("1C"),
+                    bid("1D"),
+                    bid(response),
+                    bid("2C"),
+                    AuctionPatternToken.ANY_BID,
+                    bid("3D"),
+                    PassCall.PASS,
+                )
+                for response in ("1H", "1S")
+            ),
         }
         lower_suit_rebids = {
             auction(opening, response, rebid, call)
@@ -449,6 +474,8 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             )
             self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
             for calls in expected - adapted_notrump - direct_notrump - reverse_relay:
+                if AuctionPatternToken.ANY_BID in calls:
+                    continue
                 seen: list[tuple[int, int]] = []
 
                 def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:

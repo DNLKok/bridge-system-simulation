@@ -141,9 +141,11 @@ The strong-2C module uses two such imports for the 22-23 and 24+ balanced
 rebids. Its suit continuations use explicit auction-scoped fit and
 longest-suit rules before handing off to the generic game-force module.
 
-Rules may use `after_opening_calls_any` to match any of several exact
-post-opening call sequences instead of a single `after_opening_calls` sequence.
-The two conditions cannot be combined. A module may set
+Rules may use `after_opening_calls_any` to match any of several post-opening
+call sequences instead of a single `after_opening_calls` sequence; the two
+conditions cannot be combined. The reserved `ANY_BID` token in a pattern
+matches any contract bid at that position. The same pattern syntax is supported
+by public signals and module auction allowlists. A module may set
 `stop_after_major_fit = true` to stop applying once its partnership has a
 publicly established heart or spade fit.
 The `show_extra_suit_length` action rebids the cheapest eligible previously

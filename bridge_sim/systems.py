@@ -32,6 +32,13 @@ class AuctionStrength(str, Enum):
     GAME_NO_LONGER_POSSIBLE = "game_no_longer_possible"
 
 
+class AuctionPatternToken(str, Enum):
+    ANY_BID = "ANY_BID"
+
+
+AuctionPatternCall = Call | AuctionPatternToken
+
+
 class PublicFitState(str, Enum):
     FIT_ESTABLISHED = "fit_established"
     FIT_UNKNOWN = "fit_unknown"
@@ -176,6 +183,7 @@ class PublicAuctionSignal:
     on_opening: bool = False
     after_opening_call_count: int | None = None
     preempt_response_stage: str | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -219,7 +227,7 @@ class RuleCondition:
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int, int | None], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
-    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     opening_call: Bid | None = None
     unpassed_responder: bool | None = None
     auction_strength: AuctionStrength | None = None
@@ -457,7 +465,10 @@ class RuleCondition:
                 return False
             if (
                 self.after_opening_calls_any is not None
-                and calls not in self.after_opening_calls_any
+                and not any(
+                    _auction_call_pattern_matches(pattern, calls)
+                    for pattern in self.after_opening_calls_any
+                )
             ):
                 return False
         if self.opening_call is not None:
@@ -1413,7 +1424,7 @@ class BiddingModule:
     stop_after_major_fit: bool = False
     game_force_activation_strengths: frozenset[AuctionStrength] = frozenset()
     allow_opening: bool = False
-    enabled_auctions: tuple[tuple[Call, ...], ...] | None = None
+    enabled_auctions: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
     enabled_by_tags: tuple[tuple[str, frozenset[str]], ...] = ()
 
@@ -1930,11 +1941,20 @@ def _load_module_reference(
         include_descendants = remap.get("include_descendants", False)
         include_unscoped = remap.get("include_unscoped", False)
 
-        def matches_source(calls: tuple[Call, ...] | None) -> bool:
-            return calls is not None and (
-                calls[:len(source_calls)] == source_calls
-                if include_descendants else calls == source_calls
-            )
+        def matches_source(
+            calls: Sequence[AuctionPatternCall] | None,
+        ) -> bool:
+            if calls is None:
+                return False
+            if include_descendants:
+                return (
+                    len(calls) >= len(source_calls)
+                    and _auction_call_pattern_matches(
+                        calls[:len(source_calls)],
+                        source_calls,
+                    )
+                )
+            return _auction_call_pattern_matches(calls, source_calls)
 
         selected_rules = tuple(
             rule for rule in module.rules
@@ -1942,7 +1962,8 @@ def _load_module_reference(
                 or (include_unscoped and rule.condition.opening_call is None))
             and (matches_source(rule.condition.after_opening_calls)
                  or (include_unscoped and any(
-                     matches_source(calls) for calls in rule.condition.after_opening_calls_any or ()
+                     matches_source(calls)
+                     for calls in rule.condition.after_opening_calls_any or ()
                  )))
         )
         excluded_signals = remap.get("exclude_signal_calls", [])
@@ -1952,7 +1973,13 @@ def _load_module_reference(
         selected_signals = tuple(
             signal for signal in module.public_signals
             if (signal.opening_call == opening or (include_unscoped and signal.opening_call is None))
-            and matches_source(signal.after_opening_calls)
+            and (
+                matches_source(signal.after_opening_calls)
+                or any(
+                    matches_source(calls)
+                    for calls in signal.after_opening_calls_any or ()
+                )
+            )
             and signal.call not in excluded_calls
         )
         if not selected_rules:
@@ -1976,9 +2003,21 @@ def _load_module_reference(
                 for rule in selected_rules
             ),
             public_signals=tuple(
-                replace(signal, opening_call=opening, after_opening_calls=(
-                    target_calls + signal.after_opening_calls[len(source_calls):]
-                )) for signal in selected_signals
+                replace(
+                    signal,
+                    opening_call=opening,
+                    after_opening_calls=(
+                        target_calls + signal.after_opening_calls[len(source_calls):]
+                        if matches_source(signal.after_opening_calls)
+                        else ()
+                    ),
+                    after_opening_calls_any=tuple(
+                        target_calls + calls[len(source_calls):]
+                        for calls in signal.after_opening_calls_any or ()
+                        if matches_source(calls)
+                    ) or None,
+                )
+                for signal in selected_signals
             ),
         )
     if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
@@ -2022,7 +2061,18 @@ def _load_module_reference(
                 for rule in module.rules
             ),
             public_signals=tuple(
-                replace(signal, after_opening_calls=(overcall,) + signal.after_opening_calls)
+                replace(
+                    signal,
+                    after_opening_calls=(
+                        (overcall,) + signal.after_opening_calls
+                        if signal.after_opening_calls_any is None
+                        else signal.after_opening_calls
+                    ),
+                    after_opening_calls_any=(
+                        tuple((overcall,) + calls for calls in signal.after_opening_calls_any)
+                        if signal.after_opening_calls_any is not None else None
+                    ),
+                )
                 for signal in module.public_signals
             ),
         )
@@ -2066,7 +2116,18 @@ def _load_module_reference(
                 for rule in module.rules
             ),
             public_signals=tuple(
-                replace(signal, after_opening_calls=prefix + signal.after_opening_calls)
+                replace(
+                    signal,
+                    after_opening_calls=(
+                        prefix + signal.after_opening_calls
+                        if signal.after_opening_calls_any is None
+                        else signal.after_opening_calls
+                    ),
+                    after_opening_calls_any=(
+                        tuple(prefix + calls for calls in signal.after_opening_calls_any)
+                        if signal.after_opening_calls_any is not None else None
+                    ),
+                )
                 for signal in module.public_signals
             ),
         )
@@ -2105,8 +2166,14 @@ def _load_module_reference(
             not isinstance(auction, list) or not auction for auction in raw_auctions
         ):
             raise ValueError(f"{label} {auctions_key} must be an array of non-empty call arrays.")
-        auctions = tuple(tuple(_parse_call(call) for call in auction) for auction in raw_auctions)
-        if any(not isinstance(auction[0], Bid) for auction in auctions):
+        auctions = tuple(
+            tuple(_parse_auction_pattern_call(call) for call in auction)
+            for auction in raw_auctions
+        )
+        if any(
+            not isinstance(auction[0], Bid)
+            for auction in auctions
+        ):
             raise ValueError(f"{label} {auctions_key} must start with an opening bid.")
         if len(set(auctions)) != len(auctions):
             raise ValueError(f"{label} {auctions_key} cannot contain duplicates.")
@@ -2612,6 +2679,7 @@ def _parse_public_signals(
     signals: list[PublicAuctionSignal] = []
     allowed = {
         "after_opening_calls",
+        "after_opening_calls_any",
         "after_opening_call_count",
         "opening_call",
         "unpassed_responder",
@@ -2643,10 +2711,16 @@ def _parse_public_signals(
                 f"Unknown fields in public signal {index}: "
                 f"{', '.join(sorted(unknown))}."
             )
-        if "after_opening_calls" not in signal and "after_opening_call_count" not in signal:
+        if not any(
+            key in signal
+            for key in (
+                "after_opening_calls",
+                "after_opening_calls_any",
+                "after_opening_call_count",
+            )
+        ):
             raise ValueError(
-                f"Public signal {index} must define after_opening_calls "
-                "or after_opening_call_count."
+                f"Public signal {index} must define an auction pattern or call count."
             )
         unpassed_responder = signal.get("unpassed_responder")
         if (
@@ -2657,14 +2731,42 @@ def _parse_public_signals(
                 f"Public signal {index} unpassed_responder must be a boolean."
             )
         after_opening_call_count = _parse_integer_condition(signal, "after_opening_call_count", 0, 318)
-        if after_opening_call_count is not None and "after_opening_calls" in signal:
-            raise ValueError("Public signals cannot combine exact calls with a call count.")
+        if sum(
+            key in signal
+            for key in (
+                "after_opening_calls",
+                "after_opening_calls_any",
+                "after_opening_call_count",
+            )
+        ) != 1:
+            raise ValueError(
+                "Public signals must define exactly one of exact calls, "
+                "alternative patterns, or a call count."
+            )
         raw_calls = signal.get("after_opening_calls", [])
         if not isinstance(raw_calls, list):
             raise ValueError(
                 f"Public signal {index} after_opening_calls must be an array."
             )
         after_opening_calls = tuple(_parse_call(call) for call in raw_calls)
+        after_opening_calls_any: tuple[
+            tuple[AuctionPatternCall, ...], ...
+        ] | None = None
+        if "after_opening_calls_any" in signal:
+            raw_alternatives = signal["after_opening_calls_any"]
+            if (
+                not isinstance(raw_alternatives, list)
+                or not raw_alternatives
+                or any(not isinstance(calls, list) or not calls for calls in raw_alternatives)
+            ):
+                raise ValueError(
+                    f"Public signal {index} after_opening_calls_any must be a "
+                    "non-empty array of non-empty call arrays."
+                )
+            after_opening_calls_any = tuple(
+                tuple(_parse_auction_pattern_call(call) for call in calls)
+                for calls in raw_alternatives
+            )
         opening_call: Bid | None = None
         if "opening_call" in signal:
             parsed_opening_call = _parse_call(signal["opening_call"])
@@ -2693,7 +2795,8 @@ def _parse_public_signals(
         if not isinstance(on_opening, bool):
             raise ValueError(f"Public signal {index} on_opening must be a boolean.")
         if on_opening and (
-            after_opening_calls or opening_call is not None
+            after_opening_calls or after_opening_calls_any is not None
+            or after_opening_call_count is not None or opening_call is not None
             or unpassed_responder is not None or not isinstance(call, Bid)
         ):
             raise ValueError(f"Public signal {index} on_opening requires a bid and empty after_opening_calls.")
@@ -2757,6 +2860,8 @@ def _parse_public_signals(
             raise ValueError(f"Public signal {index} continuation flags must be booleans.")
         if uncontested_continuation and (
             opening_call is None
+            or after_opening_calls_any is not None
+            or after_opening_call_count is not None
             or not (
                 after_opening_calls == (DoubleCall.DOUBLE,)
                 or (
@@ -2852,6 +2957,7 @@ def _parse_public_signals(
                 remove_tags,
                 on_opening,
                 after_opening_call_count,
+                after_opening_calls_any=after_opening_calls_any,
             )
         )
     return tuple(signals)
@@ -3055,7 +3161,7 @@ def _parse_condition(
         index,
     )
     after_opening_calls: tuple[Call, ...] | None = None
-    after_opening_calls_any: tuple[tuple[Call, ...], ...] | None = None
+    after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     if "after_opening_calls" in value and "after_opening_calls_any" in value:
         raise ValueError(
             f"Module rule {index} cannot combine after_opening_calls "
@@ -3080,7 +3186,7 @@ def _parse_condition(
                 "non-empty array of call arrays."
             )
         after_opening_calls_any = tuple(
-            tuple(_parse_call(call) for call in calls)
+            tuple(_parse_auction_pattern_call(call) for call in calls)
             for calls in raw_alternatives
         )
     opening_call: Bid | None = None
@@ -4014,7 +4120,13 @@ def _matches_enabled_auction(context: DecisionContext, module: BiddingModule) ->
     return (
         module.enabled_auctions is not None
         and first_call is not None
-        and tuple(entry.call for entry in context.auction[first_call:]) in module.enabled_auctions
+        and any(
+            _auction_call_pattern_matches(
+                pattern,
+                tuple(entry.call for entry in context.auction[first_call:]),
+            )
+            for pattern in module.enabled_auctions
+        )
     )
 
 
@@ -4587,11 +4699,16 @@ def _public_signal_matches(
     auction_after_opening = tuple(
         entry.call for entry in context.auction[opening_index + 1 :]
     )
-    if (
-        len(auction_after_opening) != signal.after_opening_call_count
-        if signal.after_opening_call_count is not None
-        else auction_after_opening != signal.after_opening_calls
-    ):
+    if signal.after_opening_call_count is not None:
+        if len(auction_after_opening) != signal.after_opening_call_count:
+            return False
+    elif signal.after_opening_calls_any is not None:
+        if not any(
+            _auction_call_pattern_matches(pattern, auction_after_opening)
+            for pattern in signal.after_opening_calls_any
+        ):
+            return False
+    elif auction_after_opening != signal.after_opening_calls:
         return False
     if signal.call is not None and observed_call != signal.call:
         return False
@@ -6732,6 +6849,24 @@ def _parse_call(value: object) -> Call:
         return Bid(int(normalized[0]), Denomination(normalized[1:]))
     except ValueError as error:
         raise ValueError(f"Invalid auction call: {value!r}.") from error
+
+
+def _parse_auction_pattern_call(value: object) -> AuctionPatternCall:
+    if isinstance(value, str) and value.strip().upper() == "ANY_BID":
+        return AuctionPatternToken.ANY_BID
+    return _parse_call(value)
+
+
+def _auction_call_pattern_matches(
+    pattern: Sequence[AuctionPatternCall],
+    calls: Sequence[Call],
+) -> bool:
+    return len(pattern) == len(calls) and all(
+        isinstance(call, Bid)
+        if expected is AuctionPatternToken.ANY_BID
+        else call == expected
+        for expected, call in zip(pattern, calls, strict=True)
+    )
 
 
 def _out_of_book_mode(config: dict[str, object]) -> str:

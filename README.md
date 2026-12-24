@@ -168,10 +168,13 @@ For a 24+ balanced opener with no weak range, use
 the corresponding auction prefix. The `opener` range also adjusts the
 public HCP signals in the both-minors continuation.
 System module references may set `enabled_auctions` to restrict the module to
-specific exact auction histories. Each array starts with the opening bid and
-includes all subsequent calls, including opponents' passes; passes before the
-opening are ignored. An empty array disables the module. Omitting the option
-leaves it enabled at all auctions where its normal conditions match.
+specific auction histories. Each array starts with the opening bid and includes
+all subsequent calls, including opponents' passes; passes before the opening
+are ignored. The reserved `ANY_BID` entry matches any contract bid at that
+position. An empty array disables the module. Omitting the option leaves it
+enabled at all auctions where its normal conditions match. The same pattern
+token is supported in `after_opening_calls_any` rule conditions and public
+signals.
 Modules with `partner_opening_calls` may also set `allow_opening = true` to
 apply their rules when the auction contains only passes; imported rules must
 then require an opening auction.
@@ -749,16 +752,22 @@ Priority after a pass: weak 2M (6+ cards,
 otherwise pass. Diamond raises establish a fit; 1NT and the raises are limited.
 Over 3C, the overcaller compares 3D, 3NT and 5D. Over 2D, pass/blast/invite compares
 Pass, 3NT and 5D with 3D as the invitation; over 1NT, the overcaller also uses
-pass/blast/invite. After advancer's forcing 2C diamond raise, the overcaller
-bids 2D with 11 or fewer HCP and advancer uses pass/blast/invite. The overcaller
-makes a forcing 2M rebid with 12+ HCP and 4+ cards in an unbid major (preferring hearts when
-both are available); advancer bids 4M with a fit, 3D with 10-11 and no fit, or
+pass/blast/invite. After advancer's forcing 2C diamond raise, the overcaller bids 2D with 11 or
+fewer HCP and advancer uses pass/blast/invite. The overcaller makes a forcing
+2M rebid with 12+ HCP and 4+ cards in an unbid major, preferring hearts when
+both are available; advancer bids 4M with a fit, 3D with 10-11 and no fit, or
 compares 3NT and 5D otherwise. The overcaller rebids 2NT with 12-13 HCP,
 requiring a stopper if RHO bid 1M; advancer uses the limited-hand logic. With
 12-13 and no stopper over RHO's 1M, the overcaller bids 3D and advancer uses
-the limited-hand logic. Other overcaller hands compare 3NT and 5D. Continuations
-after the original 1C opener bids over the 2C raise, and rebids after a forcing
-1M response, remain to be defined. After RHO doubles,
+the limited-hand logic. Other overcaller hands compare 3NT and 5D. If the
+original 1C opener bids over the 2C raise, the overcaller keeps these meanings
+and skips unavailable bids: a qualifying 2M remains first choice (including
+spades if hearts are unavailable and both majors are held), followed by an
+eligible 2NT or 3D, then a simulation of only legal 3NT/5D contracts. If no
+defined bid is available, the overcaller passes. After 2M, advancer's existing
+fit, signoff, and simulation responses also apply when the original responder
+passes; after 2NT or 3D, the limited-hand logic applies. Rebids after a forcing
+1M response remain to be defined. After RHO doubles,
 the pass system applies unchanged. After RHO bids 1NT, 2M shows 5+ cards and
 4+ HCP, non-forcing. Over RHO's 1M, double shows exactly 4 cards in the other
 major and 8+ HCP, forcing; bidding that major at its cheapest level shows 5+

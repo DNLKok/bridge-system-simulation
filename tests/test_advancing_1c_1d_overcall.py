@@ -72,7 +72,10 @@ def overcaller_after_strong_raise_context(
     hcp: int,
     shape: tuple[int, int, int, int],
     suit_honors: tuple[str, str, str, str] = ("", "", "", ""),
+    opener_call: Call = PassCall.PASS,
 ) -> DecisionContext:
+    last_bid = opener_call if isinstance(opener_call, Bid) else bid("2C")
+    last_bidder = Seat.NORTH if isinstance(opener_call, Bid) else Seat.WEST
     return DecisionContext(
         hand=HandProfile(hcp, shape, suit_honors=suit_honors),
         auction=(
@@ -80,9 +83,9 @@ def overcaller_after_strong_raise_context(
             AuctionEntry(Seat.EAST, bid("1D")),
             AuctionEntry(Seat.SOUTH, initial_response),
             AuctionEntry(Seat.WEST, bid("2C")),
-            AuctionEntry(Seat.NORTH, PassCall.PASS),
+            AuctionEntry(Seat.NORTH, opener_call),
         ),
-        legal_calls=_legal_calls(bid("2C"), Seat.WEST, 1, Seat.EAST),
+        legal_calls=_legal_calls(last_bid, last_bidder, 1, Seat.EAST),
         seat=Seat.EAST,
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
@@ -94,6 +97,7 @@ def advancer_after_overcaller_rebid_context(
     overcaller_call: Bid,
     hcp: int,
     shape: tuple[int, int, int, int],
+    opener_call: Call = PassCall.PASS,
 ) -> DecisionContext:
     return DecisionContext(
         hand=HandProfile(hcp, shape),
@@ -102,7 +106,7 @@ def advancer_after_overcaller_rebid_context(
             AuctionEntry(Seat.EAST, bid("1D")),
             AuctionEntry(Seat.SOUTH, initial_response),
             AuctionEntry(Seat.WEST, bid("2C")),
-            AuctionEntry(Seat.NORTH, PassCall.PASS),
+            AuctionEntry(Seat.NORTH, opener_call),
             AuctionEntry(Seat.EAST, overcaller_call),
             AuctionEntry(Seat.SOUTH, PassCall.PASS),
         ),
@@ -386,6 +390,65 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
         self.assertEqual(str(decision.call), "5D")
         self.assertEqual(set(evaluated), {"3NT", "5D"})
 
+    def test_overcaller_skips_unavailable_rebids_after_opener_bids(self) -> None:
+        cases = (
+            (PassCall.PASS, 11, (3, 3, 4, 3), bid("2D"), "PASS"),
+            (PassCall.PASS, 12, (4, 4, 3, 2), bid("2D"), "2H"),
+            (PassCall.PASS, 12, (4, 4, 3, 2), bid("2H"), "2S"),
+            (PassCall.PASS, 12, (3, 3, 4, 3), bid("2H"), "2NT"),
+            (bid("1H"), 12, (3, 3, 4, 3), bid("2D"), "3D"),
+        )
+        for initial_response, hcp, shape, opener_call, expected in cases:
+            with self.subTest(opener_call=opener_call, expected=expected):
+                decision = self.module.choose(overcaller_after_strong_raise_context(
+                    initial_response,
+                    hcp,
+                    shape,
+                    opener_call=opener_call,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+        evaluated: list[tuple[str, ...]] = []
+
+        def evaluate(candidates: Sequence[Call]) -> Call:
+            evaluated.append(tuple(str(candidate) for candidate in candidates))
+            return candidates[-1]
+
+        context = overcaller_after_strong_raise_context(
+            bid("1H"), 12, (3, 3, 4, 3), opener_call=bid("3D"),
+        )
+        decision = self.module.choose(
+            replace(context, simulation_evaluator=evaluate)
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "5D")
+        self.assertEqual(evaluated, [("3NT", "5D")])
+
+        context = overcaller_after_strong_raise_context(
+            PassCall.PASS, 14, (3, 3, 3, 4), opener_call=bid("3NT"),
+        )
+        decision = self.module.choose(
+            replace(context, simulation_evaluator=evaluate)
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "5D")
+        self.assertEqual(evaluated[-1], ("5D",))
+
+        context = overcaller_after_strong_raise_context(
+            PassCall.PASS, 14, (3, 3, 3, 4), opener_call=bid("5D"),
+        )
+        decision = self.module.choose(
+            replace(context, simulation_evaluator=evaluate)
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "PASS")
+        self.assertEqual(len(evaluated), 2)
+
     def test_advancer_responds_to_overcaller_major_rebid(self) -> None:
         cases = (
             (bid("2H"), 10, (3, 4, 3, 3), "4H"),
@@ -418,6 +481,46 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(str(decision.call), "3NT")
         self.assertEqual(set(evaluated), {"3NT", "5D"})
+
+    def test_advancer_major_responses_continue_after_opener_bids(self) -> None:
+        cases = (
+            (bid("2H"), 10, (3, 4, 3, 3), "4H"),
+            (bid("2S"), 10, (3, 3, 4, 3), "3D"),
+        )
+        for overcaller_call, hcp, shape, expected in cases:
+            with self.subTest(overcaller_call=overcaller_call, expected=expected):
+                context = advancer_after_overcaller_rebid_context(
+                    PassCall.PASS,
+                    overcaller_call,
+                    hcp,
+                    shape,
+                    opener_call=bid("2D"),
+                )
+                decision = self.module.choose(context)
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+        evaluated: list[tuple[str, ...]] = []
+
+        def evaluate(candidates: Sequence[Call]) -> Call:
+            evaluated.append(tuple(str(candidate) for candidate in candidates))
+            return bid("3NT")
+
+        context = advancer_after_overcaller_rebid_context(
+            PassCall.PASS,
+            bid("2S"),
+            12,
+            (3, 3, 4, 3),
+            opener_call=bid("2D"),
+        )
+        decision = self.module.choose(
+            replace(context, simulation_evaluator=evaluate)
+        )
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "3NT")
+        self.assertEqual(evaluated, [("3NT", "5D")])
 
     def test_advancer_uses_pbi_after_overcaller_rebids_two_diamonds(self) -> None:
         def evaluate(
@@ -519,6 +622,54 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
 
                 decision = system.choose_call(replace(
                     context,
+                    opposite_hcp_simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(str(decision), "PASS")
+                self.assertEqual(seen, [(expected, (12, 13))])
+
+    def test_limited_responses_continue_after_opener_bids(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cases = (
+            (
+                PassCall.PASS,
+                bid("2NT"),
+                ("PASS", "3NT", "3D", "5D"),
+            ),
+            (
+                bid("1H"),
+                bid("3D"),
+                ("PASS", "3NT", "5D"),
+            ),
+        )
+        for initial_response, overcaller_call, expected in cases:
+            with self.subTest(initial_response=initial_response):
+                context = advancer_after_overcaller_rebid_context(
+                    initial_response,
+                    overcaller_call,
+                    10,
+                    (3, 3, 4, 3),
+                    opener_call=bid("2D"),
+                )
+                fits = dict(context.fit_states)
+                fits[Denomination.DIAMONDS] = SuitFitAssessment(
+                    private=PrivateFitState.FIT,
+                    public=PublicFitState.FIT_ESTABLISHED,
+                    partner_length=SuitLengthRange(3, 5),
+                )
+                seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
+
+                def evaluate(
+                    candidates: Sequence[Call],
+                    partner_hcp_range: tuple[int, int],
+                ) -> Call:
+                    seen.append(
+                        (tuple(str(call) for call in candidates), partner_hcp_range)
+                    )
+                    return candidates[0]
+
+                decision = system.choose_call(replace(
+                    context,
+                    fit_states=fits,
                     opposite_hcp_simulation_evaluator=evaluate,
                 ))
                 self.assertEqual(str(decision), "PASS")
