@@ -110,6 +110,19 @@ class BiddingOverPreemptsTests(unittest.TestCase):
         self.assertEqual(self.call("2H", 12, (5, 2, 3, 3), balancing=True), "2S")
         self.assertEqual(self.call("2H", 8, (5, 2, 3, 3), balancing=True), "PASS")
 
+    def test_no_natural_two_notrump_over_strong_two_clubs(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for balancing in (False, True):
+            with self.subTest(balancing=balancing):
+                self.assertIs(
+                    system.choose_call(act("2C", 17, (3, 3, 4, 3), True, balancing)),
+                    PassCall.PASS,
+                )
+                self.assertEqual(
+                    system.choose_call(act("2D", 17, (3, 3, 4, 3), True, balancing)),
+                    bid("2NT"),
+                )
+
     def test_natural_two_notrump_advance_ranges(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         for opening in ("2D", "2H", "2S"):

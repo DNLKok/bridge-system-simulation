@@ -73,6 +73,18 @@ class AdvancingFourthSeatOvercallsTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 self.assertEqual(str(self.system.choose_call(self.context(auction, hcp, shape))), expected)
 
+    def test_passout_continuations_reuse_direct_overcall_rules(self) -> None:
+        for tail, hcp, shape, expected in (
+            ("1D P", 10, (2, 2, 5, 4), "2C"),
+            ("1D X", 10, (2, 2, 5, 4), "2C"),
+            ("1S 2C", 8, (3, 2, 4, 4), "3S"),
+            ("1S X 2D P", 11, (5, 4, 1, 3), "2H"),
+        ):
+            with self.subTest(tail=tail):
+                for prefix in ("1C", "1C P P"):
+                    ctx = self.context(f"{prefix} {tail}", hcp, shape)
+                    self.assertEqual(self.system.choose_call(ctx), bid(expected))
+
     def test_minor_overcalls_use_the_available_cue_and_opener_stopper(self) -> None:
         for auction, hcp, shape, honors, expected in (
             ("1D P 1H 2C P", 10, (1, 5, 4, 3), ("", "", "", ""), "2D"),
@@ -160,6 +172,25 @@ class AdvancingOverPreemptsTests(unittest.TestCase):
                 self.assertEqual(str(self.system.choose_call(
                     self.context(auction, hcp, shape, honors=honors)
                 )), expected)
+
+    def test_limited_major_raise_compares_partscore_and_game(self) -> None:
+        for auction in (
+            "2H 2S P 3S P",
+            "2H P P 2S P 3S P",
+            "1C 1S 2C 3S P",
+            "1C P P 1S 2C 3S P",
+        ):
+            for winner in (PassCall.PASS, bid("4S")):
+                with self.subTest(auction=auction, winner=winner):
+                    def evaluate(calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                        self.assertEqual(calls, (PassCall.PASS, bid("4S")))
+                        self.assertEqual(hcp, (6, 9))
+                        return winner
+
+                    ctx = self.context(auction, 17, (5, 0, 5, 3))
+                    self.assertEqual(self.system.choose_call(replace(
+                        ctx, opposite_hcp_simulation_evaluator=evaluate,
+                    )), winner)
 
     def test_three_level_major_uses_game_forcing_cue_only_if_game_wins(self) -> None:
         for auction, winner, expected in (

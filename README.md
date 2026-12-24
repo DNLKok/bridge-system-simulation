@@ -1015,9 +1015,16 @@ simple-overcalls system has no preempt source, so this behavior only activates
 when composed with a marked preempt module. Public suit-length and HCP
 inference distinguishes jumps from non-jumps and uses the marked opening
 rules to interpret systemic preemptive jump overcalls.
+Dutch Doubleton reuses its preempt response scheme after those jumps,
+including in balancing seat. The overcall plays the role of the preempt
+opening; any calls after the overcall still affect the legal continuations
+and simulation. A strong opposing `2C` opening has no natural `2NT` overcall.
 The [fourth-seat advancing module](systems/modules/advancing-fourth-seat-overcalls.toml)
 applies after `(1X)-Pass-(response)-overcall`, including a passed response
-(balancing). It covers 1D over 1C, one-level majors, and non-jump two-level
+(balancing). For a covered overcall, `(1X)-Pass-(Pass)-overcall-(call)` uses
+the same continuations as `(1X)-overcall-(call)`: opener's pass, rebid, or
+double takes the place of the original responder's action. It covers 1D
+over 1C, one-level majors, and non-jump two-level
 suit overcalls, judged against the last contract bid. Cuebids use opener's
 suit; responder's suit is unavailable as a natural advance or a competing
 game candidate. The existing raises and notrump advances apply when the hand
@@ -1028,6 +1035,11 @@ compare 3NT with 5D. Other two-level major overcalls use the 2H-over-1S
 scheme: a strong three-card raise cues opener's suit, at the three level
 if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
+After a documented limited, fit-showing raise to `3M` and an opposing pass,
+the shared limited-hand simulation compares passing `3M` with bidding `4M`
+unless an earlier, auction-specific rule applies. This applies to natural
+overcall advances, not to responses to our preempts or preemptive jump
+overcalls.
 
 The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
 covers direct and passout-seat doubles of one-level suit openings.

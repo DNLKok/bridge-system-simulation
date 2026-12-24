@@ -144,6 +144,41 @@ class RespondingToPreemptsTests(unittest.TestCase):
                     assert result is not None
                     self.assertIs(result.call, PassCall.PASS)
 
+    def test_jump_overcall_uses_weak_two_inquiry_and_shortness_reply(self) -> None:
+        for prefix, opponent in (
+            ((), "PASS"),
+            (("1C",), "PASS"),
+            (("1C", "PASS", "PASS"), "X"),
+        ):
+            with self.subTest(prefix=prefix, opponent=opponent):
+                start = (*prefix, "2S", opponent)
+                advance = replace(
+                    two_level_context(*start),
+                    preempt_response_evaluator=lambda parts, games, preferred, hcp: (
+                        False, False, preferred[0], parts[0],
+                    ),
+                )
+                self.assertEqual(self.system.choose_call(advance), bid("2NT"))
+                rebid = two_level_context(*start, "2NT", "PASS", shape=(6, 3, 3, 1))
+                public = _context_with_public_signals(rebid, self.system.modules)
+                self.assertTrue(public.one_round_forcing)
+                self.assertEqual(
+                    self.system.choose_call(replace(rebid, preempt_maximum_evaluator=lambda: True)),
+                    bid("3C"),
+                )
+
+    def test_high_jump_overcall_reuses_preempt_response_and_public_meaning(self) -> None:
+        for prefix in ((), ("1D",), ("1D", "PASS", "PASS")):
+            with self.subTest(prefix=prefix):
+                context = replace(
+                    two_level_context(*prefix, "3C", "3H", shape=(5, 2, 3, 3)),
+                    simulation_evaluator=lambda calls: bid("4S"),
+                )
+                self.assertEqual(self.system.choose_call(context), bid("3S"))
+                rebid = two_level_context(*prefix, "3C", "3H", "3S", "PASS")
+                public = _context_with_public_signals(rebid, self.system.modules)
+                self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+
     def test_public_promises_and_generic_game_forcing_continuation(self) -> None:
         for interference, response, suit in (
             ("PASS", "3S", Denomination.SPADES),

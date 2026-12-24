@@ -8,6 +8,7 @@ name = "Six-card preempts"
 id = "responding-to-preempts"
 version = "1.0.0"
 path = "responding-to-preempts.toml"
+also_after_jump_overcall = true
 
 [[rules]]
 id = "open-2d-six-card"

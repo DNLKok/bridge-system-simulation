@@ -186,6 +186,7 @@ class PublicAuctionSignal:
     after_opening_call_count: int | None = None
     preempt_response_stage: str | None = None
     after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
+    also_after_jump_overcall: bool = False
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,7 @@ class RuleCondition:
     required_tags: tuple[tuple[str, frozenset[str]], ...] = ()
     after_opening_call_count: int | None = None
     two_level_preempt_response: bool = False
+    also_after_jump_overcall: bool = False
 
     def minimum_hcp_in_context(self, context: DecisionContext) -> int | None:
         if self.balancing_one_level_min_hcp is not None:
@@ -429,6 +431,8 @@ class RuleCondition:
         return True
 
     def matches_public_context(self, context: DecisionContext) -> bool:
+        if self.also_after_jump_overcall:
+            context = _preempt_continuation_context(context)
         if self.two_level_preempt_response and _two_level_preempt_stage(context) is None:
             return False
         if self.disabled_strengths:
@@ -849,7 +853,11 @@ class BiddingRule:
         if self.invite_in_unbid_suits:
             call = self._choose_unbid_suit_advance(context)
         elif self.two_level_preempt_response:
-            call = _two_level_preempt_response(context, self.rule_id)
+            preempt_context = (
+                _preempt_continuation_context(context)
+                if self.condition.also_after_jump_overcall else context
+            )
+            call = _two_level_preempt_response(preempt_context, self.rule_id)
             if call is not None and call not in context.legal_calls:
                 raise RuntimeError(f"Rule {self.rule_id!r} selected illegal call {call!s}.")
         elif self.xynt_major_simulation:
@@ -2248,6 +2256,27 @@ def _new_suit_rebid_rules(
     return rules, signals
 
 
+def _mark_limited_major_raises(module: BiddingModule) -> BiddingModule:
+    def mark(signal: PublicAuctionSignal) -> PublicAuctionSignal:
+        raise_bid = signal.call
+        if (
+            not isinstance(raise_bid, Bid) or raise_bid.level != 3
+            or raise_bid.denomination not in (Denomination.HEARTS, Denomination.SPADES)
+            or signal.establishes_fit is not raise_bid.denomination
+            or signal.max_hcp is None
+            or (signal.min_hcp is None and "limited_hand" not in signal.add_tags)
+            or signal.establishes_one_round_force or signal.establishes_invitation
+            or signal.dealer_constraint_only or signal.sets_auction_strength is not None
+            or signal.unpassed_responder is not None
+        ):
+            return signal
+        return replace(
+            signal, add_tags=signal.add_tags | {"limited_hand", "limited_major_raise"},
+        )
+
+    return replace(module, public_signals=tuple(map(mark, module.public_signals)))
+
+
 def _advances_over_preempts(
     preempts: frozenset[Bid],
 ) -> tuple[list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]]:
@@ -2699,7 +2728,7 @@ def _load_module_reference(
                 "strength_ranges", "after_opening_prefix",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
                 "exclude_rule_ids", "rule_call_overrides", "after_opponent_opening_overcall",
-                "fourth_seat_advances",
+                "fourth_seat_advances", "also_after_jump_overcall",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -2714,6 +2743,8 @@ def _load_module_reference(
         reference_keys.add("after_partner_limited_the_hand_auctions")
     if allow_game_force_activation and "overcaller_new_suit_rebids" in reference:
         reference_keys.add("overcaller_new_suit_rebids")
+    if allow_game_force_activation and "mark_limited_major_raises" in reference:
+        reference_keys.add("mark_limited_major_raises")
     _require_keys(reference, reference_keys, label)
     module_id = reference["id"]
     module_version = reference["version"]
@@ -3050,6 +3081,23 @@ def _load_module_reference(
         if reference["fourth_seat_advances"] is not True:
             raise ValueError(f"{label} fourth_seat_advances must be true.")
         module = _fourth_seat_advances(module)
+    if "also_after_jump_overcall" in reference:
+        if reference["also_after_jump_overcall"] is not True or module_id != "responding-to-preempts":
+            raise ValueError(f"{label} also_after_jump_overcall requires the preempt response module.")
+        module = replace(
+            module,
+            rules=tuple(
+                replace(rule, condition=replace(rule.condition, also_after_jump_overcall=True))
+                for rule in module.rules
+            ),
+            public_signals=tuple(
+                replace(signal, also_after_jump_overcall=True) for signal in module.public_signals
+            ),
+        )
+    if "mark_limited_major_raises" in reference:
+        if reference["mark_limited_major_raises"] is not True:
+            raise ValueError(f"{label} mark_limited_major_raises must be true.")
+        module = _mark_limited_major_raises(module)
     if "overcaller_new_suit_rebids" in reference:
         if reference["overcaller_new_suit_rebids"] is not True:
             raise ValueError(f"{label} overcaller_new_suit_rebids must be true.")
@@ -5679,6 +5727,8 @@ def _public_signal_matches(
     observed_call: Call,
     signal: PublicAuctionSignal,
 ) -> bool:
+    if signal.also_after_jump_overcall:
+        context = _preempt_continuation_context(context)
     if signal.preempt_response_stage is not None:
         stage = _two_level_preempt_stage(context)
         if signal.preempt_response_stage == "blocked_initial":
@@ -7025,6 +7075,9 @@ def _limited_hand_response_calls(
     *,
     all_possible_fits: bool = False,
 ) -> tuple[Call, ...]:
+    major_game = _limited_raise_game(context)
+    if major_game is not None:
+        return tuple(call for call in (PassCall.PASS, major_game) if call in context.legal_calls)
     suits = (
         Denomination.HEARTS, Denomination.SPADES,
         Denomination.CLUBS, Denomination.DIAMONDS,
@@ -7064,6 +7117,9 @@ def _limited_hand_response_calls(
 
 
 def _limited_hand_may_select(context: DecisionContext, call: Call, extra_calls: Sequence[Call]) -> bool:
+    major_game = _limited_raise_game(context)
+    if major_game is not None:
+        return call in (PassCall.PASS, major_game)
     if call in extra_calls or call is PassCall.PASS or call == Bid(3, Denomination.NOTRUMP):
         return True
     return (
@@ -7073,10 +7129,25 @@ def _limited_hand_may_select(context: DecisionContext, call: Call, extra_calls: 
     )
 
 
+def _limited_raise_game(context: DecisionContext) -> Bid | None:
+    if len(context.auction) < 2 or context.one_round_forcing:
+        return None
+    raise_entry, reply = context.auction[-2:]
+    call = raise_entry.call
+    if (
+        raise_entry.seat is context.seat.next.next and reply.call is PassCall.PASS
+        and isinstance(call, Bid) and call.level == 3
+        and call.denomination in (Denomination.HEARTS, Denomination.SPADES)
+        and "limited_major_raise" in context.public_tags.get(raise_entry.seat, ())
+    ):
+        return Bid(4, call.denomination)
+    return None
+
+
 def _limited_game_descriptions(
     context: DecisionContext, rule: BiddingRule, *, require_legal: bool = True,
 ) -> dict[Bid, SuitLengthRange]:
-    if not rule.describe_limited_game:
+    if not rule.describe_limited_game or _limited_raise_game(context) is not None:
         return {}
     standing = next((entry for entry in reversed(context.auction) if isinstance(entry.call, Bid)), None)
     own_standing_suit = (
@@ -7271,6 +7342,27 @@ def _opening_major_rebid(context: DecisionContext, rule_id: str) -> Bid:
     if rebid is None:
         raise RuntimeError(f"Rule {rule_id!r} has no legal major rebid.")
     return rebid
+
+
+def _preempt_continuation_context(context: DecisionContext) -> DecisionContext:
+    opening_index = next(
+        (i for i, entry in enumerate(context.auction) if isinstance(entry.call, Bid)), None,
+    )
+    if opening_index is None:
+        return context
+    for jump_index in (opening_index + 1, opening_index + 3):
+        if jump_index >= len(context.auction):
+            break
+        entry = context.auction[jump_index]
+        if not isinstance(entry.call, Bid):
+            continue
+        before_jump = replace(context, auction=context.auction[:jump_index], seat=entry.seat)
+        if _systemic_preempt_opening_bid(before_jump) is None:
+            continue
+        observed = _context_for_observed_suit_call(before_jump, entry.call)
+        if observed is not None and _is_jump_new_suit_overcall(observed, entry.call):
+            return replace(context, auction=context.auction[jump_index:])
+    return context
 
 
 def _two_level_preempt_stage(context: DecisionContext) -> str | None:

@@ -61,6 +61,7 @@ id = "advancing-1M-overcall"
 version = "1.0.0"
 path = "modules/advancing-1M-overcall.toml"
 overcaller_new_suit_rebids = true
+mark_limited_major_raises = true
 
 [[modules]]
 id = "advancing-2m-overcall"
@@ -72,17 +73,20 @@ overcaller_new_suit_rebids = true
 id = "advancing-1S-2H-overcall"
 version = "1.0.0"
 path = "modules/advancing-1S-2H-overcall.toml"
+mark_limited_major_raises = true
 
 [[modules]]
 id = "advancing-fourth-seat-overcalls"
 version = "1.0.0"
 path = "modules/advancing-fourth-seat-overcalls.toml"
 overcaller_new_suit_rebids = true
+mark_limited_major_raises = true
 
 [[modules]]
 id = "advancing-over-preempts"
 version = "1.0.0"
 path = "modules/advancing-over-preempts.toml"
+mark_limited_major_raises = true
 
 [[modules]]
 id = "advancing-takeout-doubles"

@@ -51,11 +51,11 @@ stopper_suit = "hearts"
 has_stopper = false
 
 [[rules]]
-id = "balanced-2nt-over-minor"
+id = "balanced-2nt-over-diamonds"
 call = "2NT"
 
 [rules.when]
-opponent_opening_calls = ["2C", "2D"]
+opponent_opening_calls = ["2D"]
 opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
