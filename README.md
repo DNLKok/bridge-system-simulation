@@ -872,6 +872,24 @@ or bids 4H if 3S is blocked and 4H is legal. If neither heart contract can
 be reached, pass. Natural 3C and 3D show 5+ cards and 12+ HCP and are game
 forcing. Otherwise 3NT shows 12+ when available.
 
+The [preempt-overcall advancing module](systems/modules/advancing-over-preempts.toml)
+covers natural non-jump suit overcalls through 4D, direct or in fourth seat.
+It treats the preempt suit as the cuebid suit and excludes opponents' suits
+from natural advances and alternative game contracts. After `(2X)-2M`, `3X`
+is a forcing raise with 10+ HCP and three or more trumps, `3M` shows 6-9
+with three or more, and `2NT` is natural and nonforcing with 10-11, no fit,
+and a stopper in the preempt suit.
+
+After a three-level major overcall with support, compare `3M` with `4M`.
+Pass when `3M` wins; when `4M` wins, use the preempt-suit cue below game if
+available, otherwise bid `4M`. The cue publicly shows a fit, 10+ HCP, and
+a game force even though the choice is simulated. With a minor fit, the
+available cue below minor-suit game shows 10+ and forces one round.
+Overcaller compares legal `3NT`, `4m`, and `5m` after that cue. At higher
+levels, the fallback compares pass and the available games; an alternative
+major game requires five or more cards in that unbid major. A natural
+three-level new suit shows five or more cards and 12+ HCP and is game forcing.
+
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
 opponent system. Its standalone system is in

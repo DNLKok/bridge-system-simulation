@@ -138,6 +138,83 @@ class AdvancingFourthSeatOvercallsTests(unittest.TestCase):
                 self.assertIsNone(self.module.choose(self.context(auction, 12, (2, 3, 5, 3))))
 
 
+class AdvancingOverPreemptsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.module = next(module for module in cls.system.modules if module.module_id == "advancing-over-preempts")
+
+    context = AdvancingFourthSeatOvercallsTests.context
+
+    def test_weak_two_to_two_major_raises_and_natural_notrump(self) -> None:
+        for auction, hcp, shape, honors, expected in (
+            ("2H 2S P", 10, (3, 2, 4, 4), ("", "K", "", ""), "3H"),
+            ("2H 2S P", 9, (3, 2, 4, 4), ("", "K", "", ""), "3S"),
+            ("2H 2S P", 10, (2, 3, 4, 4), ("", "K", "", ""), "2NT"),
+            ("2H 2S P", 10, (2, 3, 4, 4), ("", "", "", ""), "PASS"),
+            ("2D P P 2H P", 11, (3, 2, 4, 4), ("", "", "Q", ""), "2NT"),
+            ("2D P P 2H P", 10, (3, 3, 3, 4), ("", "", "", ""), "3D"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(str(self.system.choose_call(
+                    self.context(auction, hcp, shape, honors=honors)
+                )), expected)
+
+    def test_three_level_major_uses_game_forcing_cue_only_if_game_wins(self) -> None:
+        for auction, winner, expected in (
+            ("3C 3H P", "3H", "PASS"),
+            ("3C 3H P", "4H", "4C"),
+            ("3C 3H 4C", "4H", "4H"),
+            ("3C P P 3H P", "4H", "4C"),
+        ):
+            with self.subTest(auction=auction, winner=winner):
+                def evaluate(calls: Sequence[Call]) -> Call:
+                    self.assertEqual(tuple(map(str, calls)), ("3H", "4H"))
+                    return bid(winner)
+
+                context = self.context(auction, 8, (3, 3, 4, 3))
+                self.assertEqual(str(self.system.choose_call(replace(
+                    context, hypothetical_contract_evaluator=evaluate,
+                ))), expected)
+        context = self.context("3C 3H P 4C P", 12, (2, 5, 4, 2))
+        public = _context_with_public_signals(context, self.system.modules)
+        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(public.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_ESTABLISHED)
+        self.assertEqual(public.partner_hcp_range, (10, 37))
+
+    def test_minor_cue_and_rebid_compare_only_available_contracts(self) -> None:
+        initial = self.context("2H 3C P", 10, (3, 3, 4, 3))
+        self.assertEqual(str(self.system.choose_call(initial)), "3H")
+        for auction, expected_calls, winner in (
+            ("2H 3C P 3H P", ("3NT", "4C", "5C"), "4C"),
+            ("2H 3C P 3H 4H", ("5C",), "5C"),
+        ):
+            with self.subTest(auction=auction):
+                def evaluate(calls: Sequence[Call]) -> Call:
+                    self.assertEqual(tuple(map(str, calls)), expected_calls)
+                    return bid(winner)
+
+                context = self.context(auction, 14, (2, 2, 3, 6))
+                self.assertEqual(str(self.system.choose_call(replace(
+                    context, simulation_evaluator=evaluate,
+                ))), winner)
+
+    def test_four_minor_fallback_excludes_responder_suit_and_short_majors(self) -> None:
+        def evaluate(calls: Sequence[Call]) -> Call:
+            self.assertEqual(tuple(map(str, calls)), ("PASS", "5D"))
+            return bid("5D")
+
+        context = self.context("3C P 3H 4D P", 9, (2, 5, 4, 2))
+        self.assertEqual(str(self.system.choose_call(replace(
+            context, simulation_evaluator=evaluate,
+        ))), "5D")
+
+    def test_jump_and_above_four_minor_do_not_activate(self) -> None:
+        for auction in ("2H 4C P", "2H P P 4C P", "3S 4H P", "2H 2NT P"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(self.module.choose(self.context(auction, 12, (2, 4, 4, 3))))
+
+
 def bid(text: str) -> Bid:
     return Bid(int(text[0]), Denomination(text[1:]))
 

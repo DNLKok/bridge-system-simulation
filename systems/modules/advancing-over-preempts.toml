@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "advancing-over-preempts"
+version = "1.0.0"
+name = "Advancing partner's natural non-jump overcall of a preempt"
+
+advance_over_preempts = ["2D", "2H", "2S", "3C", "3D", "3H", "3S", "4C"]
