@@ -319,6 +319,13 @@ after_partner_limited_the_hand_auctions = [
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "2NT", "PASS"],
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3C", "PASS"],
   ["1H", "PASS", "1S", "PASS", "1NT", "PASS", "2C", "PASS", "2D", "PASS", "3D", "PASS"],
+  ["1C", "1D", "PASS", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "DOUBLE", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1NT", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "2NT", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "3D", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "3D", "PASS"],
 ]
 
 [[modules]]

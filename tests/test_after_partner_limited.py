@@ -8,7 +8,7 @@ from unittest.mock import patch
 from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import CardHand, PBNBoard, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, HandProfile, PassCall, Seat
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.model_assistant import CallRating
 from bridge_sim.systems import (
     AuctionStrength,
@@ -353,6 +353,13 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         def auction(*bids: str) -> tuple[Call, ...]:
             return tuple(call for text in bids for call in (bid(text), PassCall.PASS))
 
+        def response_call(text: str) -> Call:
+            if text == "PASS":
+                return PassCall.PASS
+            if text == "X":
+                return DoubleCall.DOUBLE
+            return bid(text)
+
         xynt = {
             auction(opening, response, "1NT", "2C", "2D", continuation)
             for opening, response in (
@@ -385,6 +392,33 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             auction("1C", "1D", "2D", "2NT", "3C"),
             *(auction("1C", "1D", "1H", "1S", rebid, "2NT", "3C") for rebid in ("2H", "2S")),
         }
+        strong_diamond_raise = {
+            *(
+                (
+                    bid("1C"),
+                    bid("1D"),
+                    response_call(response),
+                    bid("2C"),
+                    PassCall.PASS,
+                    bid(rebid),
+                    PassCall.PASS,
+                )
+                for response in ("PASS", "X", "1NT", "1H", "1S")
+                for rebid in ("2NT",)
+            ),
+            *(
+                (
+                    bid("1C"),
+                    bid("1D"),
+                    bid(response),
+                    bid("2C"),
+                    PassCall.PASS,
+                    bid("3D"),
+                    PassCall.PASS,
+                )
+                for response in ("1H", "1S")
+            ),
+        }
         lower_suit_rebids = {
             auction(opening, response, rebid, call)
             for opening, response, rebid, continuations in (
@@ -403,7 +437,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         }
         for system_file, expected in (
             ("standard-2-1-gf.toml", xynt | minor_rebids | lower_suit_rebids),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay | strong_diamond_raise),
         ):
             system = load_system(ROOT / "systems" / system_file)
             system = replace(system, modules=tuple(

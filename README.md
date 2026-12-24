@@ -747,10 +747,18 @@ Priority after a pass: weak 2M (6+ cards,
 0-5 HCP); 3C (4+ diamonds, 6-9 HCP); 2D (exactly 3 diamonds, 6-9 HCP); 2C
 (3+ diamonds, 10+ HCP, forcing); 1NT (9-11 HCP); 3NT (12+ HCP, game forcing);
 otherwise pass. Diamond raises establish a fit; 1NT and the raises are limited.
-Over 3C, opener compares 3D, 3NT and 5D. Over 2D, pass/blast/invite compares
-Pass, 3NT and 5D with 3D as the invitation; over 1NT, opener also uses
-pass/blast/invite. Over 2C, opener bids 2D with 11 or fewer HCP; other
-continuations and rebids after 1M remain to be defined. After RHO doubles,
+Over 3C, the overcaller compares 3D, 3NT and 5D. Over 2D, pass/blast/invite compares
+Pass, 3NT and 5D with 3D as the invitation; over 1NT, the overcaller also uses
+pass/blast/invite. After advancer's forcing 2C diamond raise, the overcaller
+bids 2D with 11 or fewer HCP and advancer uses pass/blast/invite. The overcaller
+makes a forcing 2M rebid with 12+ HCP and 4+ cards in an unbid major (preferring hearts when
+both are available); advancer bids 4M with a fit, 3D with 10-11 and no fit, or
+compares 3NT and 5D otherwise. The overcaller rebids 2NT with 12-13 HCP,
+requiring a stopper if RHO bid 1M; advancer uses the limited-hand logic. With
+12-13 and no stopper over RHO's 1M, the overcaller bids 3D and advancer uses
+the limited-hand logic. Other overcaller hands compare 3NT and 5D. Continuations
+after the original 1C opener bids over the 2C raise, and rebids after a forcing
+1M response, remain to be defined. After RHO doubles,
 the pass system applies unchanged. After RHO bids 1NT, 2M shows 5+ cards and
 4+ HCP, non-forcing. Over RHO's 1M, double shows exactly 4 cards in the other
 major and 8+ HCP, forcing; bidding that major at its cheapest level shows 5+
@@ -761,7 +769,7 @@ show 10+ with 3+ diamonds and 6-9 with 3+ diamonds (no weak raise). After
 RHO's 2H/2S, bidding the other major shows 5+ cards and 6+ HCP. After RHO's
 3C, 3D shows 6-11 with 3+ diamonds, while 12+ uses 3NT with a club stopper or
 double without one. Over RHO's 3D or higher, the module simulates pass, 5D,
-and 4M with a 5+ card major.
+and 4M in an unbid major with 5+ cards.
 The [responding after a minor opening and 1NT overcall module](systems/modules/responding-after-1m-NT-overcall.toml)
 handles responder after partner opens 1C or 1D and RHO overcalls 1NT. In
 priority order: a double shows 9+ HCP and is for penalties; 2H/2S show 6+

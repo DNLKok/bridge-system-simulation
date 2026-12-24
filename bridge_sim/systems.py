@@ -5301,22 +5301,41 @@ def _pass_blast_diamond_context(context: DecisionContext) -> bool:
     after_opening = (
         calls[opening_index + 1:] if opening_index is not None else ()
     )
+    if (
+        opening_index is None
+        or calls[opening_index] != Bid(1, Denomination.CLUBS)
+    ):
+        return False
+    if after_opening in (
+        (
+            Bid(1, Denomination.DIAMONDS),
+            PassCall.PASS,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        ),
+        (
+            Bid(1, Denomination.DIAMONDS),
+            DoubleCall.DOUBLE,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        ),
+    ):
+        return True
     return (
-        opening_index is not None
-        and calls[opening_index] == Bid(1, Denomination.CLUBS)
-        and after_opening in (
-            (
-                Bid(1, Denomination.DIAMONDS),
-                PassCall.PASS,
-                Bid(2, Denomination.DIAMONDS),
-                PassCall.PASS,
-            ),
-            (
-                Bid(1, Denomination.DIAMONDS),
-                DoubleCall.DOUBLE,
-                Bid(2, Denomination.DIAMONDS),
-                PassCall.PASS,
-            ),
+        len(after_opening) == 6
+        and after_opening[0] == Bid(1, Denomination.DIAMONDS)
+        and after_opening[1] in (
+            PassCall.PASS,
+            DoubleCall.DOUBLE,
+            Bid(1, Denomination.NOTRUMP),
+            Bid(1, Denomination.HEARTS),
+            Bid(1, Denomination.SPADES),
+        )
+        and after_opening[2:] == (
+            Bid(2, Denomination.CLUBS),
+            PassCall.PASS,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
         )
     )
 
