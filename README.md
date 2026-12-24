@@ -830,7 +830,9 @@ jumps: 3M is 6-9, 4M is 10-13 with three trumps or 0-5 with four, and the cue
 bid is 14+ with three trumps. Over double jumps 4M is 9+ with three trumps or
 0-8 with four. A double shows at most two cards in the major and is
 tiered by length in the opponent's suit: 11+ HCP with three, 10+ with two,
-9+ with one or none.
+9+ with one or none. Over a suit bid of 3C or higher, ordinary shape-based
+takeout doubles allow at most five cards in each unbid suit. Dedicated
+strong-double branches are exempt.
 New suits show 5+ cards and 11+ HCP and are game forcing at the 3-level. The
 lowest 4-level minor new suit shows 6+ cards and 11+ HCP and is game forcing.
 3NT shows 11+ with a half stopper (K, Qx, Jxx, Txxx;

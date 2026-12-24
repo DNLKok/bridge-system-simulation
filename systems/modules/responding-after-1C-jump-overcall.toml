@@ -94,7 +94,7 @@ rules = [
   { id = "majors-and-clubs-double-over-d-hearts", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls_any = [["2D"], ["3D"], ["4D"]], min_hcp = 10, suit_lengths = { hearts = { min = 4 }, spades = { min = 3 }, clubs = { min = 5 } } } },
   { id = "other-major-double-over-2h", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["2H"], min_hcp = 10, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
   { id = "other-major-double-over-2s", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["2S"], min_hcp = 10, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
-  { id = "other-major-double-over-3h-4h", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls_any = [["3H"], ["4H"]], min_hcp = 10, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 } } } },
-  { id = "other-major-double-over-3s", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["3S"], min_hcp = 10, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 } } } },
+  { id = "other-major-double-over-3h-4h", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls_any = [["3H"], ["4H"]], min_hcp = 10, suit_lengths = { diamonds = { max = 5 }, spades = { min = 4, max = 4 }, hearts = { max = 2 } } } },
+  { id = "other-major-double-over-3s", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["3S"], min_hcp = 10, suit_lengths = { diamonds = { max = 5 }, hearts = { min = 4, max = 4 }, spades = { max = 2 } } } },
   { id = "other-hands-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls_any = [["2D"], ["2H"], ["2S"], ["3D"], ["3H"], ["3S"], ["4D"], ["4H"]] } },
 ]

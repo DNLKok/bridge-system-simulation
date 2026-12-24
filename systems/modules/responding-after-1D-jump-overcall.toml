@@ -70,8 +70,8 @@ rules = [
   { id = "majors-and-diamonds-double-over-c-hearts", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls_any = [["3C"], ["4C"]], min_hcp = 10, suit_lengths = { hearts = { min = 4 }, spades = { min = 3 }, diamonds = { min = 5 } } } },
   { id = "other-major-double-over-2h", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls = ["2H"], min_hcp = 10, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
   { id = "other-major-double-over-2s", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls = ["2S"], min_hcp = 10, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 }, diamonds = { max = 5 }, clubs = { max = 5 } } } },
-  { id = "other-major-double-over-3h-4h", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls_any = [["3H"], ["4H"]], min_hcp = 10, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 } } } },
-  { id = "other-major-double-over-3s", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls = ["3S"], min_hcp = 10, suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 } } } },
+  { id = "other-major-double-over-3h-4h", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls_any = [["3H"], ["4H"]], min_hcp = 10, suit_lengths = { clubs = { max = 5 }, spades = { min = 4, max = 4 }, hearts = { max = 2 } } } },
+  { id = "other-major-double-over-3s", call = "DOUBLE", when = { opening_call = "1D", after_opening_calls = ["3S"], min_hcp = 10, suit_lengths = { clubs = { max = 5 }, hearts = { min = 4, max = 4 }, spades = { max = 2 } } } },
 
   { id = "weak-diamond-raise-over-2m", call = "3D", when = { opening_call = "1D", after_opening_calls_any = [["2H"], ["2S"]], min_hcp = 6, max_hcp = 9, suit_lengths = { diamonds = { min = 3 } } } },
   { id = "weak-diamond-raise-over-3c", call = "3D", when = { opening_call = "1D", after_opening_calls = ["3C"], min_hcp = 7, max_hcp = 10, suit_lengths = { diamonds = { min = 3 } } } },
