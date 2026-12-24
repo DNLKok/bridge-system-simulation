@@ -165,6 +165,11 @@ alone does not turn an unshown suit into a max-only promise. The same
 qualification and cheapest-call priority apply in Dealer constraints and
 public inference. Defending a doubled or redoubled contract still goes
 straight to the penalty-versus-game simulation.
+The generic limited-hand rule uses `describe_limited_game = true` on
+`after_partner_limited`. It runs the same simulation first, then substitutes
+an eligible description only for a game winner. A description establishes
+a public game force; a call that may already be the winning partscore or
+have an earlier agreed meaning cannot be reused.
 
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses

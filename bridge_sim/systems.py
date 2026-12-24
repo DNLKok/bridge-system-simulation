@@ -704,6 +704,8 @@ class BiddingRule:
     two_level_preempt_response: bool = False
     simulate_hypothetical_contracts: bool = False
     game_force_extra_length: bool = False
+    describe_limited_game: bool = False
+    reserved_descriptions: frozenset[Bid] = frozenset()
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
         bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
@@ -862,6 +864,11 @@ class BiddingRule:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned unconfigured call {call!s}."
                 )
+            if isinstance(call, Bid) and _is_game_bid(call):
+                call = next((
+                    bid for bid, bounds in _limited_game_descriptions(context, self).items()
+                    if bounds.minimum <= context.hand.shape[_SUIT_ORDER.index(bid.denomination)] <= bounds.maximum
+                ), call)
         elif self.jump_to_game_in_gf:
             call = _jump_to_game_in_gf(context, self.rule_id)
         elif self.show_extra_suit_length:
@@ -1005,6 +1012,11 @@ class BiddingRule:
         if self.after_partner_limited:
             if not _partner_limited_applies(context):
                 return DealerCallCondition()
+            descriptions = _limited_game_descriptions(context, self)
+            if observed_call in descriptions:
+                return _description_dealer_condition(
+                    context, observed_call, descriptions, self.condition.dealer_expression(context.seat),
+                )
             candidates = _limited_hand_response_calls(context, all_possible_fits=True)
             return DealerCallCondition(
                 selects_call=observed_call in candidates,
@@ -1592,7 +1604,7 @@ class CompositeBiddingSystem:
                         raise RuntimeError(f"Module {module.module_id!r} selected illegal call {decision.call!s}.")
                     return decision.call
         context = continuation
-        modules = _without_overlapping_game_force_descriptions(
+        modules = _with_description_priorities(
             context, _pass_blast_priority_modules(context, self.modules),
         )
         for index, module in enumerate(modules):
@@ -2800,6 +2812,7 @@ def _parse_rule(
         "game_force_extra_length",
         "maas_1m_2nt_continuation",
         "after_partner_limited",
+        "describe_limited_game",
         "pass_blast_invite",
         "xynt_major_simulation",
         "private_only",
@@ -2851,6 +2864,9 @@ def _parse_rule(
     after_partner_limited = value.get("after_partner_limited", False)
     if not isinstance(after_partner_limited, bool):
         raise ValueError(f"Module rule {index} after_partner_limited must be a boolean.")
+    describe_limited_game = value.get("describe_limited_game", False)
+    if not isinstance(describe_limited_game, bool) or (describe_limited_game and not after_partner_limited):
+        raise ValueError(f"Module rule {index} describe_limited_game requires after_partner_limited = true.")
     pass_blast_invite = value.get("pass_blast_invite", False)
     if not isinstance(pass_blast_invite, bool):
         raise ValueError(f"Module rule {index} pass_blast_invite must be a boolean.")
@@ -3142,6 +3158,7 @@ def _parse_rule(
         two_level_preempt_response,
         simulate_hypothetical_contracts,
         game_force_extra_length,
+        describe_limited_game,
     )
 
 
@@ -4926,7 +4943,7 @@ class AuctionStateGenerator:
                 self._invitation_active = True
             else:
                 self._strengths[partnership] = AuctionStrength.GAME_FORCING
-        if _limited_hand_notrump_game_signal(before_call, self.modules, entry.call):
+        if _limited_hand_game_signal(before_call, self.modules, entry.call):
             self._strengths[partnership] = AuctionStrength.GAME_FORCING
         if _pass_blast_response_signal(before_call, self.modules, entry.call):
             assert isinstance(entry.call, Bid)
@@ -5290,12 +5307,13 @@ def _extra_length_candidates(
     *,
     require_legal: bool = True,
     game_force: bool = False,
+    defer_to_penalty: bool = True,
 ) -> dict[Bid, SuitLengthRange]:
     bids = tuple(entry for entry in context.auction if isinstance(entry.call, Bid))
     own_bids = tuple(entry.call for entry in bids if entry.seat is context.seat)
-    if context.game_reached or not bids or (
-        _is_defending_doubled_contract(context) if game_force else len(own_bids) < 2
-    ):
+    if context.game_reached or not bids or (not game_force and len(own_bids) < 2):
+        return {}
+    if game_force and defer_to_penalty and _is_defending_doubled_contract(context):
         return {}
     shown_suits = {bid.denomination for bid in own_bids if isinstance(bid, Bid)}
     bid_suits = {entry.call.denomination for entry in bids if isinstance(entry.call, Bid)}
@@ -5364,6 +5382,21 @@ def _extra_length_dealer_condition(
     game_force: bool,
 ) -> DealerCallCondition:
     candidates = _extra_length_candidates(context, game_force=game_force)
+    no_major_fit = None if game_force else " && ".join(
+        f"({_SUIT_NAMES[suit]}({_SEAT_NAMES[context.seat]}) + "
+        f"{context.fit_states[suit].partner_length.minimum} < 8)"
+        for suit in (Denomination.HEARTS, Denomination.SPADES)
+    )
+    return _description_dealer_condition(context, observed_call, candidates, common, no_major_fit)
+
+
+def _description_dealer_condition(
+    context: DecisionContext,
+    observed_call: Call,
+    candidates: Mapping[Bid, SuitLengthRange],
+    common: str | None,
+    no_major_fit: str | None = None,
+) -> DealerCallCondition:
     if not candidates:
         return DealerCallCondition()
     seat = _SEAT_NAMES[context.seat]
@@ -5376,11 +5409,6 @@ def _extra_length_dealer_condition(
             qualifiers[call] = f"({length} >= {bounds.minimum} && {length} <= {bounds.maximum})"
         else:
             qualifiers[call] = f"({length} >= {bounds.minimum})"
-    no_major_fit = None if game_force else " && ".join(
-        f"({_SUIT_NAMES[suit]}({seat}) + "
-        f"{context.fit_states[suit].partner_length.minimum} < 8)"
-        for suit in (Denomination.HEARTS, Denomination.SPADES)
-    )
     if observed_call not in qualifiers:
         any_extra = " || ".join(qualifiers.values())
         active = any_extra if no_major_fit is None else f"({no_major_fit}) && ({any_extra})"
@@ -5406,7 +5434,7 @@ def _infer_public_suit_lengths(
     modules: Sequence[BiddingModule],
     observed_call: Bid,
 ) -> dict[Denomination, SuitLengthRange]:
-    modules = _without_overlapping_game_force_descriptions(
+    modules = _with_description_priorities(
         context, _pass_blast_priority_modules(context, modules),
     )
     alternatives: list[dict[Denomination, SuitLengthRange]] = []
@@ -5418,13 +5446,15 @@ def _infer_public_suit_lengths(
                 continue
             if not _public_overcall_matches(context, rule, observed_call):
                 continue
-            if (
-                rule.after_partner_limited
-                and rule.condition.matches_public_context(context)
-                and _partner_limited_applies(context)
-                and _limited_hand_may_select(context, observed_call)
-            ):
-                alternatives.append({suit: SuitLengthRange() for suit in _SUIT_ORDER})
+            if rule.after_partner_limited:
+                if rule.condition.matches_public_context(context) and _partner_limited_applies(context):
+                    descriptions = _limited_game_descriptions(context, rule, require_legal=False)
+                    if observed_call in descriptions or _limited_hand_may_select(context, observed_call):
+                        alternatives.append({
+                            suit: descriptions.get(observed_call, SuitLengthRange())
+                            if suit is observed_call.denomination else SuitLengthRange()
+                            for suit in _SUIT_ORDER
+                        })
                 continue
             if rule.show_extra_suit_length:
                 rule_context = module._context_for_activation(context) if rule.game_force_extra_length else context
@@ -6133,17 +6163,35 @@ def _earlier_auction_logic(
     return False
 
 
-def _without_overlapping_game_force_descriptions(
+def _with_description_priorities(
     context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> tuple[BiddingModule, ...]:
-    return tuple(
-        replace(module, rules=tuple(rule for rule in module.rules if not rule.game_force_extra_length))
-        if any(rule.game_force_extra_length for rule in module.rules)
-        and module._context_for_activation(context).auction_strength is AuctionStrength.GAME_FORCING
-        and _earlier_auction_logic(context, modules[:index], include_metadata_only=False)
-        else module
-        for index, module in enumerate(modules)
-    )
+    result: list[BiddingModule] = []
+    for module in modules:
+        if (
+            any(rule.game_force_extra_length for rule in module.rules)
+            and module._context_for_activation(context).auction_strength is AuctionStrength.GAME_FORCING
+            and _earlier_auction_logic(context, result, include_metadata_only=False)
+        ):
+            module = replace(module, rules=tuple(rule for rule in module.rules if not rule.game_force_extra_length))
+        if (
+            any(rule.describe_limited_game for rule in module.rules)
+            and _matches_module_opening(context, module) and _partner_limited_applies(context)
+        ):
+            prior = list(result)
+            rules: list[BiddingRule] = []
+            for rule in module.rules:
+                if rule.describe_limited_game and rule.condition.matches_public_context(context):
+                    reserved = frozenset(
+                        call for call in _limited_game_descriptions(context, rule, require_legal=False)
+                        if _earlier_call_possible(context, prior, call, precise=True)
+                    )
+                    rule = replace(rule, reserved_descriptions=reserved)
+                rules.append(rule)
+                prior = [*result, replace(module, rules=tuple(rules))]
+            module = replace(module, rules=tuple(rules))
+        result.append(module)
+    return tuple(result)
 
 
 def _signal_defines_auction_logic(
@@ -6228,12 +6276,21 @@ def _pass_blast_priority_modules(
     return tuple(ordinary + pass_blast)
 
 
-def _limited_hand_notrump_game_signal(
+def _limited_hand_game_signal(
     context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
 ) -> bool:
-    if call != Bid(3, Denomination.NOTRUMP):
+    if (
+        not isinstance(call, Bid) or call.order > Bid(3, Denomination.NOTRUMP).order
+        or not _partner_limited_applies(context)
+    ):
         return False
-    modules = _pass_blast_priority_modules(context, modules)
+    if call != Bid(3, Denomination.NOTRUMP) and not any(
+        any(rule.describe_limited_game for rule in module.rules)
+        and _matches_module_opening(context, module)
+        for module in modules
+    ):
+        return False
+    modules = _with_description_priorities(context, _pass_blast_priority_modules(context, modules))
     for index, module in enumerate(modules):
         module_context = module._context_for_activation(context)
         if not _matches_module_opening(module_context, module):
@@ -6243,8 +6300,11 @@ def _limited_hand_notrump_game_signal(
                 rule.after_partner_limited
                 and rule.condition.matches_public_context(module_context)
                 and _partner_limited_applies(module_context)
-                and _limited_hand_may_select(module_context, call)
             ):
+                if call != Bid(3, Denomination.NOTRUMP):
+                    if call in _limited_game_descriptions(module_context, rule, require_legal=False):
+                        return True
+                    continue
                 prior = tuple(modules[:index]) + (
                     replace(module, rules=module.rules[:rule_index], public_signals=()),
                 )
@@ -6261,7 +6321,7 @@ def _limited_hand_notrump_game_signal(
 
 
 def _earlier_call_possible(
-    context: DecisionContext, modules: Sequence[BiddingModule], call: Call,
+    context: DecisionContext, modules: Sequence[BiddingModule], call: Call, *, precise: bool = False,
 ) -> bool:
     for module in modules:
         module_context = module._context_for_activation(context)
@@ -6274,6 +6334,10 @@ def _earlier_call_possible(
         ):
             return True
         for rule in module.rules:
+            if precise:
+                if _rule_may_select_public_call(rule, module_context, call):
+                    return True
+                continue
             if not rule.condition.matches_public_context(module_context):
                 continue
             if (
@@ -6441,6 +6505,36 @@ def _limited_hand_may_select(context: DecisionContext, call: Call) -> bool:
         and call.denomination is not Denomination.NOTRUMP
         and context.fit_states[call.denomination].public is not PublicFitState.FIT_REJECTED
     )
+
+
+def _limited_game_descriptions(
+    context: DecisionContext, rule: BiddingRule, *, require_legal: bool = True,
+) -> dict[Bid, SuitLengthRange]:
+    if not rule.describe_limited_game:
+        return {}
+    standing = next((entry for entry in reversed(context.auction) if isinstance(entry.call, Bid)), None)
+    own_standing_suit = (
+        standing.call.denomination
+        if standing is not None and isinstance(standing.call, Bid)
+        and _same_partnership(standing.seat, context.seat) and not context.one_round_forcing
+        else None
+    )
+    descriptions: dict[Bid, SuitLengthRange] = {}
+    for call, bounds in _extra_length_candidates(
+        context, game_force=True, defer_to_penalty=False, require_legal=require_legal,
+    ).items():
+        suit = call.denomination
+        fit = context.fit_states[suit]
+        # Reserve the call if any publicly compatible hand could choose it as a partscore.
+        could_be_partscore = suit != own_standing_suit and (
+            fit.public is PublicFitState.FIT_ESTABLISHED or (
+                fit.public is not PublicFitState.FIT_REJECTED
+                and context.own_suit_lengths[suit].maximum + fit.partner_length.minimum >= 8
+            )
+        )
+        if call not in rule.reserved_descriptions and not could_be_partscore:
+            descriptions[call] = bounds
+    return descriptions
 
 
 def _rule_suit_length_ranges(
@@ -7326,7 +7420,7 @@ def _dealer_call_condition(
             if condition.selects_call:
                 return DealerCallCondition(tuple(expressions), selects_call=True)
     context = continuation
-    modules = _without_overlapping_game_force_descriptions(
+    modules = _with_description_priorities(
         context, _pass_blast_priority_modules(context, modules),
     )
     for module in modules:

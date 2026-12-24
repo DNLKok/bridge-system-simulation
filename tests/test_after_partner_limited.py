@@ -13,11 +13,16 @@ from bridge_sim.model_assistant import CallRating
 from bridge_sim.systems import (
     AuctionStrength,
     AuctionPatternToken,
+    BiddingModule,
+    BiddingRule,
     CompositeBiddingSystem,
     DecisionContext,
     OutOfBookDecision,
     PrivateFitState,
+    PublicAuctionSignal,
+    RuleCondition,
     SuitFitAssessment,
+    SuitLengthRange,
     _context_with_public_signals,
     load_module,
     load_system,
@@ -70,6 +75,73 @@ class AfterPartnerLimitedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.module = load_module(MODULE)
+
+    def descriptive_fixture(
+        self, standing: str, *, earlier_rules: tuple[BiddingRule, ...] = (),
+    ) -> tuple[CompositeBiddingSystem, DecisionContext]:
+        p = PassCall.PASS
+        calls = (bid("1D"), p, bid("1S"), p, bid(standing), p)
+        diamonds = Denomination.DIAMONDS
+        signals = (
+            PublicAuctionSignal(
+                (p,), bid("1S"), None, None, None, None, False,
+                opening_call=bid("1D"), suit_lengths=((diamonds, None, 3),),
+            ),
+            PublicAuctionSignal(
+                (p, bid("1S"), p), bid(standing), None, None, None, None, False,
+                opening_call=bid("1D"), suit_lengths=((diamonds, 5, None),),
+            ),
+        )
+        fixture = BiddingModule("fixture", "1", "Fixture", earlier_rules, public_signals=signals)
+        limited = replace(self.module, enabled_auctions=(calls,))
+        system = CompositeBiddingSystem("limited-fixture", "1", "Limited fixture", (fixture, limited), p)
+        return system, replace(context(calls, None), hand=HandProfile(10, (5, 2, 3, 3)))
+
+    def test_game_winner_uses_description_and_publishes_force_and_length(self) -> None:
+        system, initial = self.descriptive_fixture("2D")
+        for winner, expected in (("PASS", PassCall.PASS), ("3NT", bid("3D")), ("5D", bid("3D"))):
+            with self.subTest(winner=winner):
+                def evaluate(candidates: Sequence[Call], _hcp: tuple[int, int]) -> Call:
+                    self.assertEqual(tuple(map(str, candidates)), ("PASS", "3NT", "5D"))
+                    return next(call for call in candidates if str(call) == winner)
+
+                self.assertEqual(system.choose_call(replace(
+                    initial, opposite_hcp_simulation_evaluator=evaluate,
+                )), expected)
+        condition = system.dealer_call_condition(initial, bid("3D"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("diamonds(south) == 3", " ".join(condition.expressions))
+        calls = tuple(entry.call for entry in initial.auction) + (bid("3D"), PassCall.PASS)
+        state = _context_with_public_signals(context(calls, None), system.modules)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(state.fit_states[Denomination.DIAMONDS].partner_length, SuitLengthRange(3, 3))
+
+    def test_possible_partscore_is_not_repurposed_as_a_force(self) -> None:
+        system, initial = self.descriptive_fixture("2NT")
+        for winner in ("3D", "3NT"):
+            with self.subTest(winner=winner):
+                self.assertEqual(system.choose_call(replace(
+                    initial, opposite_hcp_simulation_evaluator=lambda _calls, _hcp: bid(winner),
+                )), bid(winner))
+        calls = tuple(entry.call for entry in initial.auction) + (bid("3D"), PassCall.PASS)
+        state = _context_with_public_signals(context(calls, None), system.modules)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
+
+    def test_earlier_bids_keep_their_agreed_meaning(self) -> None:
+        specific = BiddingRule(
+            "specific-three-diamonds", RuleCondition(
+                opening_call=bid("1D"),
+                after_opening_calls=(PassCall.PASS, bid("1S"), PassCall.PASS, bid("2D"), PassCall.PASS),
+                min_hcp=14,
+            ), (bid("3D"),),
+        )
+        system, initial = self.descriptive_fixture("2D", earlier_rules=(specific,))
+        self.assertEqual(system.choose_call(replace(
+            initial, opposite_hcp_simulation_evaluator=lambda _calls, _hcp: bid("3NT"),
+        )), bid("3NT"))
+        calls = tuple(entry.call for entry in initial.auction) + (bid("3D"), PassCall.PASS)
+        state = _context_with_public_signals(context(calls, None), system.modules)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
 
     def test_candidate_contracts_and_selection(self) -> None:
         initial = context((bid("1NT"), PassCall.PASS))
@@ -478,15 +550,16 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                     continue
                 seen: list[tuple[int, int]] = []
 
-                def evaluate(_calls: Sequence[Call], hcp: tuple[int, int]) -> Call:
+                def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
                     seen.append(hcp)
-                    return bid("3NT")
+                    self.assertIn(bid("3NT"), candidates)
+                    return PassCall.PASS
 
                 with self.subTest(system=system_file, calls=calls):
                     decision = system.choose_call(replace(
                         context(calls, None), opposite_hcp_simulation_evaluator=evaluate,
                     ))
-                    self.assertEqual(decision, bid("3NT"))
+                    self.assertIs(decision, PassCall.PASS)
                     self.assertEqual(len(seen), 1)
 
             unlisted = context(auction("1C", "1S", "1NT", "2C", "2D"), None)
