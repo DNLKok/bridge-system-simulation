@@ -478,8 +478,6 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
 
     def test_uncontested_continuations_are_reused(self) -> None:
         cases = (
-            ((bid("1H"), PassCall.PASS), HandProfile(13, (2, 3, 5, 3))),
-            ((bid("1S"), PassCall.PASS), HandProfile(17, (1, 4, 4, 4))),
             ((bid("1NT"), PassCall.PASS), HandProfile(13, (2, 3, 5, 3))),
             ((bid("1NT"), PassCall.PASS, bid("2C"), PassCall.PASS), HandProfile(8, (3, 3, 4, 3))),
             ((bid("1H"), PassCall.PASS, bid("1NT"), PassCall.PASS), HandProfile(7, (2, 5, 3, 3))),
@@ -492,7 +490,11 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
                 actual = _context_with_public_signals(doubled, self.system.modules)
                 expected = _context_with_public_signals(quiet, self.base.modules)
                 self.assertEqual(actual.auction_strength, expected.auction_strength)
-                self.assertEqual(actual.fit_states, expected.fit_states)
+                if suffix[0] == bid("1H"):
+                    for suit in (Denomination.HEARTS, Denomination.SPADES):
+                        self.assertEqual(actual.fit_states[suit].partner_length.maximum, 3)
+                else:
+                    self.assertEqual(actual.fit_states, expected.fit_states)
                 selected = self.base.choose_call(quiet)
                 if isinstance(selected, (Bid, PassCall, DoubleCall, RedoubleCall)):
                     self.assertEqual(
@@ -747,7 +749,7 @@ class RespondingAfterClubDoubleTests(unittest.TestCase):
             ("1H", 16, (2, 2, 4, 5), "2D"),
             ("1S", 16, (2, 2, 4, 5), "2D"),
             ("1S", 16, (2, 4, 2, 5), "2H"),
-            ("1S", 15, (3, 4, 1, 5), "2C"),
+            ("1S", 15, (3, 4, 1, 5), "2H"),
             ("1S", 18, (2, 2, 3, 6), "3NT"),
         )
         for response, hcp, shape, rebid in cases:
@@ -763,7 +765,7 @@ class RespondingAfterClubDoubleTests(unittest.TestCase):
                     self.assertIs(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
                     self.assertTrue(state.one_round_forcing)
                     assert state.partner_hcp_range is not None
-                    self.assertGreaterEqual(state.partner_hcp_range[0], 16)
+                    self.assertEqual(state.partner_hcp_range[0], 15 if rebid == "2H" else 16)
 
     def test_reverse_relay_and_other_continuation_reuse(self) -> None:
         for response, rebid in (("1H", "2D"), ("1S", "2D"), ("1S", "2H")):

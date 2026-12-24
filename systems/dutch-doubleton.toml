@@ -16,6 +16,16 @@ version = "1.1.0"
 path = "modules/six-card-preempts.toml"
 
 [[modules]]
+id = "opener-after-1h-spade-double"
+version = "1.0.0"
+path = "modules/opener-after-1h-spade-double.toml"
+
+[[modules]]
+id = "competitive-opener-rebids"
+version = "1.0.0"
+path = "modules/competitive-opener-rebids.toml"
+
+[[modules]]
 id = "responding-after-double"
 version = "1.0.0"
 path = "modules/responding-after-double.toml"

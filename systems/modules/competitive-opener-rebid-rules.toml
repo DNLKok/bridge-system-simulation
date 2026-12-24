@@ -1,0 +1,1533 @@
+schema_version = 1
+kind = "module"
+id = "competitive-opener-rebid-rules"
+version = "1.0.0"
+name = "Competitive opener rebid rules and public meanings"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+
+public_signals = [
+  # 1C - 1D - 1H
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2D", establishes_fit = "hearts", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_hearts"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "1S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1D - 1S
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2D", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"], call = "3H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1D - X
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "4H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "4S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1H - 1S
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2H", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2D", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1H - X
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "2H", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "2D", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1S - X
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "2S", establishes_fit = "hearts", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_hearts"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "2D", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], call = "3H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1D - 1H - 1S
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "2H", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1D - 1H - X
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "2H", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1D - 1S - X
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "2S", establishes_fit = "hearts", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_hearts"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - X - 1H
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "3H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "4H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "1S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "2D", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], call = "3H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - X - 1S
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "3S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "4S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2D", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], call = "3H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "3C", establishes_fit = "clubs", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"], call = "3H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "3C", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1D - X - 1H
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "3H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "4H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "1S", establishes_one_round_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1D - X - 1S
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "3S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "4S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2H", establishes_one_round_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "4S", establishes_fit = "spades" },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "3D", establishes_fit = "diamonds", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "3NT", establishes_game_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], call = "2NT", establishes_one_round_force = true },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"], call = "3H", establishes_fit = "hearts" },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], call = "4H", establishes_fit = "hearts" },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "3D", add_tags = ["limited_hand"] },
+  { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1H - X - 1S
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "4S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "2NT", establishes_game_force = true },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "2C", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3C", establishes_game_force = true },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "2D", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3D", establishes_game_force = true },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "2H", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3H", add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3NT", establishes_game_force = true },
+]
+
+# 1C - 1D - 1H
+
+[[rules]]
+id = "1c-1d-1h-raise-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1h-cue-hearts"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 15, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1h-cheap-spades"
+call = "1S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1h-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1h-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1h-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1h-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-1h-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-1h-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - 1D - 1S
+
+[[rules]]
+id = "1c-1d-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1s-cue-spades"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 15, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1s-shape-reverse-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 15, max_hcp = 15, suit_lengths = { hearts = { min = 4, max = 4 }, clubs = { min = 5 }, spades = { min = 3, max = 3 }, diamonds = { max = 1 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 16, suit_lengths = { hearts = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-fit-choice"
+evaluate_calls = ["3H", "4H"]
+simulated_call_map = { "3H" = "2NT", "4H" = "4H" }
+dealer_constraint_from_when = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], min_hcp = 10, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"], min_hcp = 10 }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS"] }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-fit-after-relay-3"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1s-reverse-hearts-fit-after-relay-4"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1d-1s-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-1s-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-1s-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - 1D - X
+
+[[rules]]
+id = "1c-1d-x-raise-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", other_suit = "spades", comparison = ">=" }] }
+
+[[rules]]
+id = "1c-1d-x-jump-raise-hearts"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", other_suit = "spades", comparison = ">=" }] }
+
+[[rules]]
+id = "1c-1d-x-game-raise-hearts"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 4 } }, suit_length_comparisons = [{ suit = "hearts", other_suit = "spades", comparison = ">=" }] }
+
+[[rules]]
+id = "1c-1d-x-raise-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", other_suit = "hearts", comparison = ">" }] }
+
+[[rules]]
+id = "1c-1d-x-jump-raise-spades"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", other_suit = "hearts", comparison = ">" }] }
+
+[[rules]]
+id = "1c-1d-x-game-raise-spades"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } }, suit_length_comparisons = [{ suit = "spades", other_suit = "hearts", comparison = ">" }] }
+
+[[rules]]
+id = "1c-1d-x-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-x-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-x-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1d-x-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-x-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1d-x-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - 1H - 1S
+
+[[rules]]
+id = "1c-1h-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-1s-cue-spades"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 16, suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], min_hcp = 9, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS"] }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], min_hcp = 19 }
+
+[[rules]]
+id = "1c-1h-1s-reverse-diamonds-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], max_hcp = 18 }
+
+[[rules]]
+id = "1c-1h-1s-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-1s-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1h-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1h-1s-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - 1H - X
+
+[[rules]]
+id = "1c-1h-x-raise-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-1h-x-cue-spades"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-1h-x-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-x-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 16, suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], min_hcp = 9, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS"] }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2NT", "PASS"], min_hcp = 19 }
+
+[[rules]]
+id = "1c-1h-x-reverse-diamonds-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS", "2D", "PASS", "2NT", "PASS"], max_hcp = 18 }
+
+[[rules]]
+id = "1c-1h-x-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1h-x-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1h-x-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1h-x-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - 1S - X
+
+[[rules]]
+id = "1c-1s-x-raise-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1s-x-cue-hearts"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-1s-x-cue-game-choice"
+evaluate_calls = ["3H", "4H"]
+dealer_constraint_from_when = true
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2S", "PASS"] }
+
+[[rules]]
+id = "1c-1s-x-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1s-x-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 16, suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-five-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-raise-hearts-3"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-raise-hearts-4"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-no-fit-hearts-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-no-fit-hearts-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], min_hcp = 9, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS"] }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2NT", "PASS"], min_hcp = 19 }
+
+[[rules]]
+id = "1c-1s-x-reverse-diamonds-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS", "2D", "PASS", "2NT", "PASS"], max_hcp = 18 }
+
+[[rules]]
+id = "1c-1s-x-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-1s-x-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1s-x-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-1s-x-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1D - 1H - 1S
+
+[[rules]]
+id = "1d-1h-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1d-1h-1s-cue-spades"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1d-1h-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-1s-cheap-clubs"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-1s-jump-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-1s-minimum-opening-suit"
+call = "2D"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-1s-jump-opening-suit"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1h-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1h-1s-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "PASS"], min_hcp = 15, suit_lengths = { diamonds = { min = 5, max = 5 } } }
+
+# 1D - 1H - X
+
+[[rules]]
+id = "1d-1h-x-raise-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-1h-x-cue-spades"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-1h-x-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-x-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-x-cheap-clubs"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-x-jump-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-x-minimum-opening-suit"
+call = "2D"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1h-x-jump-opening-suit"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1h-x-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1h-x-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "PASS"], min_hcp = 15, suit_lengths = { diamonds = { min = 5, max = 5 } } }
+
+# 1D - 1S - X
+
+[[rules]]
+id = "1d-1s-x-raise-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-1s-x-cue-hearts"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-1s-x-cue-game-choice"
+evaluate_calls = ["3H", "4H"]
+dealer_constraint_from_when = true
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS", "2S", "PASS"] }
+
+[[rules]]
+id = "1d-1s-x-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1s-x-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1s-x-cheap-clubs"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1s-x-jump-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1s-x-minimum-opening-suit"
+call = "2D"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-1s-x-jump-opening-suit"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1s-x-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-1s-x-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "PASS"], min_hcp = 15, suit_lengths = { diamonds = { min = 5, max = 5 } } }
+
+# 1C - X - 1H
+
+[[rules]]
+id = "1c-x-1h-raise-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1h-jump-raise-hearts"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1h-game-raise-hearts"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1h-cheap-spades"
+call = "1S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1h-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1h-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 16, suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-five-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-raise-hearts-3"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-raise-hearts-4"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-no-fit-hearts-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-no-fit-hearts-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], min_hcp = 9, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS"] }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2NT", "PASS"], min_hcp = 19 }
+
+[[rules]]
+id = "1c-x-1h-reverse-diamonds-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS", "2D", "PASS", "2NT", "PASS"], max_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1h-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1h-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-x-1h-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-x-1h-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1C - X - 1S
+
+[[rules]]
+id = "1c-x-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-jump-raise-spades"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-game-raise-spades"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds"
+call = "2D"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 16, suit_lengths = { diamonds = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-five-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], suit_lengths = { hearts = { min = 5 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-raise-hearts-3"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-raise-hearts-4"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-no-fit-hearts-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-no-fit-hearts-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2H", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], min_hcp = 9, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"], min_hcp = 9 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS"] }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], min_hcp = 19 }
+
+[[rules]]
+id = "1c-x-1s-reverse-diamonds-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2D", "PASS", "2NT", "PASS"], max_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1s-shape-reverse-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 15, suit_lengths = { hearts = { min = 4, max = 4 }, clubs = { min = 5 }, spades = { min = 3, max = 3 }, diamonds = { max = 1 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts"
+call = "2H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 16, suit_lengths = { hearts = { min = 4 }, clubs = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-fit-choice"
+evaluate_calls = ["3H", "4H"]
+simulated_call_map = { "3H" = "2NT", "4H" = "4H" }
+dealer_constraint_from_when = true
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-five-spades"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-raise-spades-3"
+call = "3S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-raise-spades-4"
+call = "4S"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-no-fit-spades-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-game-minor"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], min_hcp = 10, suit_lengths = { clubs = { min = 3 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-game-notrump"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], min_hcp = 10 }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-relay"
+call = "2NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"] }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-accept"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-minimum"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-fit-after-relay-3"
+call = "3H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-reverse-hearts-fit-after-relay-4"
+call = "4H"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1c-x-1s-minimum-opening-suit"
+call = "2C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1c-x-1s-jump-opening-suit"
+call = "3C"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-x-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } }
+
+[[rules]]
+id = "1c-x-1s-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, suit_lengths = { clubs = { min = 5, max = 5 } } }
+
+# 1D - X - 1H
+
+[[rules]]
+id = "1d-x-1h-raise-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1h-jump-raise-hearts"
+call = "3H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1h-game-raise-hearts"
+call = "4H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1h-cheap-spades"
+call = "1S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1h-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1h-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1h-cheap-clubs"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1h-jump-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1h-minimum-opening-suit"
+call = "2D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1h-jump-opening-suit"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-x-1h-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-x-1h-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "PASS"], min_hcp = 15, suit_lengths = { diamonds = { min = 5, max = 5 } } }
+
+# 1D - X - 1S
+
+[[rules]]
+id = "1d-x-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-jump-raise-spades"
+call = "3S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-game-raise-spades"
+call = "4S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-cheap-clubs"
+call = "2C"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-jump-clubs"
+call = "3C"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-shape-reverse-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 15, suit_lengths = { hearts = { min = 4, max = 4 }, diamonds = { min = 5 }, spades = { min = 3, max = 3 }, clubs = { max = 1 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts"
+call = "2H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 16, suit_lengths = { hearts = { min = 4 }, diamonds = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-fit-choice"
+evaluate_calls = ["3H", "4H"]
+simulated_call_map = { "3H" = "2NT", "4H" = "4H" }
+dealer_constraint_from_when = true
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-five-spades"
+call = "2S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], suit_lengths = { spades = { min = 5 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-raise-spades-3"
+call = "3S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-raise-spades-4"
+call = "4S"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 3 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-no-fit-spades-game"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-no-fit-spades-minor"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2S", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-game-minor"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], min_hcp = 10, suit_lengths = { diamonds = { min = 3 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-game-notrump"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"], min_hcp = 10 }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-relay"
+call = "2NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS"] }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-accept"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], min_hcp = 18 }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-minimum"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], max_hcp = 17 }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-fit-after-relay-3"
+call = "3H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-reverse-hearts-fit-after-relay-4"
+call = "4H"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS", "2H", "PASS", "2NT", "PASS", "3NT", "PASS"], suit_lengths = { hearts = { min = 4 } } }
+
+[[rules]]
+id = "1d-x-1s-minimum-opening-suit"
+call = "2D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1d-x-1s-jump-opening-suit"
+call = "3D"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-x-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 6 } } }
+
+[[rules]]
+id = "1d-x-1s-strong-five-card-minor-pass"
+call = "PASS"
+allow_forcing_pass = true
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, suit_lengths = { diamonds = { min = 5, max = 5 } } }
+
+# 1H - X - 1S
+
+[[rules]]
+id = "1h-x-1s-raise-spades"
+call = "2S"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1h-x-1s-jump-raise-spades"
+call = "3S"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1h-x-1s-game-raise-spades"
+call = "4S"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { spades = { min = 4 } } }
+
+[[rules]]
+id = "1h-x-1s-minimum-notrump"
+call = "1NT"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-strong-notrump"
+call = "2NT"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-cheap-clubs"
+call = "2C"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-jump-clubs"
+call = "3C"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-cheap-diamonds"
+call = "2D"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 17, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-jump-diamonds"
+call = "3D"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 4 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-minimum-opening-suit"
+call = "2H"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 5 } }, exclude_shapes = ["4333", "4432", "5332"] }
+
+[[rules]]
+id = "1h-x-1s-jump-opening-suit"
+call = "3H"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 6 } } }
+
+[[rules]]
+id = "1h-x-1s-strong-opening-suit"
+call = "3NT"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 6 } } }

@@ -365,6 +365,33 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+
+The Dutch Doubleton [competitive opener rebids](systems/modules/competitive-opener-rebids.toml)
+apply after the listed one-level overcalls and negative doubles, or after an
+opposing double and a natural one-level major response, when opener's RHO
+passes. Opener shows a known major fit first, using 2M through 14 HCP and a
+forcing cue with extras where available. Without a cue, 3M shows 15-17 and
+4M shows 18+; after `1C-(1D)-X`, 2D is not used as a cue. Responder uses
+2M as the signoff if available over a fit cue, or simulates 3M versus 4M
+if the cue has passed 2M.
+
+Without a known major fit, opener shows a cheap unbid four-card major,
+then balanced 1NT (12-14) or 2NT (18-19), then a natural second suit or a
+rebid with genuine opening-suit length. Natural reverses force one round,
+not game. If no earlier rebid applies, opener passes with 15+ and an
+exactly five-card opening minor. The specified cheap 1S and 2C rebids reuse
+their uncontested continuations, including fourth-suit game forcing.
+
+After [`1H-(1S)-X`](systems/modules/opener-after-1h-spade-double.toml),
+responder shows both minors. Opener shows a four-card minor at the two level
+through 14, the three level with 15-17, or via the game-forcing 2S cue with
+18+. Over the cue, responder prefers the longer minor (clubs on a tie);
+opener confirms or corrects the fit, or chooses 3NT with a spade stopper.
+Without a four-card minor, balanced hands rebid notrump and six-card heart
+hands rebid hearts or simulate 3NT versus 4H with 18+. With exactly four
+spades, five hearts, and neither minor four cards long, opener bids 1NT
+through 15 and passes for penalties with 16+.
+
 After 1X-1M; 2M, the raise is limited, not invitational. Responder uses the
 generic pass/blast/invite simulation and may initiate an invitation; opener
 uses limited-hand continuation over a conventionally invitational 3M. An

@@ -707,6 +707,7 @@ class BiddingRule:
     reserved_descriptions: frozenset[Bid] = frozenset()
     evaluate_unbid_suit_min_length: int | None = None
     invite_in_unbid_suits: bool = False
+    allow_forcing_pass: bool = False
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
         if self.evaluate_unbid_suit_min_length is not None:
@@ -1295,7 +1296,9 @@ class BiddingRule:
             (
                 call
                 for call in self.preferred_calls
-                if call in context.legal_calls
+                if (call in context.legal_calls or (
+                    call is PassCall.PASS and context.one_round_forcing and self.allow_forcing_pass
+                ))
                 and _call_matches_rule(context, call, self.condition)
             ),
             None,
@@ -1576,6 +1579,8 @@ class BiddingModule:
         self,
         context: DecisionContext,
         observed_call: Call,
+        *,
+        explicit_forcing_pass: bool = False,
     ) -> DealerCallCondition:
         context = self._context_for_activation(context)
         if not _matches_module_opening(context, self):
@@ -1585,7 +1590,7 @@ class BiddingModule:
             context,
             observed_call,
         )
-        if public_condition is not None and public_condition.selects_call:
+        if public_condition is not None and public_condition.selects_call and not explicit_forcing_pass:
             return public_condition
         expressions: list[str] = (
             list(public_condition.expressions) if public_condition is not None else []
@@ -1595,6 +1600,8 @@ class BiddingModule:
             if rule.private_only:
                 continue
             condition = rule.dealer_call_condition(context, observed_call)
+            if explicit_forcing_pass and condition.selects_call and not rule.allow_forcing_pass:
+                continue
             if condition.impossible:
                 if matching_branches:
                     break
@@ -1695,6 +1702,7 @@ class CompositeBiddingSystem:
                 context, self.modules,
             ),
         )
+        legal_calls = context.legal_calls
         if context.one_round_forcing:
             context = replace(context, legal_calls=context.legal_calls - {PassCall.PASS})
         continuation = _uncontested_continuation_context(context, self.modules)
@@ -1704,7 +1712,7 @@ class CompositeBiddingSystem:
                     continue
                 decision = module.choose(context)
                 if decision is not None:
-                    if decision.call not in context.legal_calls:
+                    if decision.call not in legal_calls:
                         raise RuntimeError(f"Module {module.module_id!r} selected illegal call {decision.call!s}.")
                     return decision.call
         context = continuation
@@ -1719,7 +1727,7 @@ class CompositeBiddingSystem:
             decision = module.choose(context)
             if decision is None:
                 continue
-            if decision.call not in context.legal_calls:
+            if decision.call not in legal_calls:
                 raise RuntimeError(
                     f"Module {module.module_id!r} selected illegal call "
                     f"{decision.call!s}."
@@ -2972,6 +2980,7 @@ def _parse_rule(
         "simulate_partner_declarer",
         "simulate_hypothetical_contracts",
         "dealer_constraint_from_when",
+        "allow_forcing_pass",
         "explanation",
     }
     missing = required - set(value)
@@ -3292,6 +3301,11 @@ def _parse_rule(
     explanation = value.get("explanation")
     if explanation is not None and not isinstance(explanation, str):
         raise ValueError(f"Module rule {index} explanation must be a string.")
+    allow_forcing_pass = value.get("allow_forcing_pass", False)
+    if not isinstance(allow_forcing_pass, bool) or (
+        allow_forcing_pass and ("call" not in value or preferred_calls != (PassCall.PASS,))
+    ):
+        raise ValueError(f"Module rule {index} allow_forcing_pass requires a fixed Pass call.")
     return BiddingRule(
         rule_id,
         condition,
@@ -3320,6 +3334,7 @@ def _parse_rule(
         describe_limited_game,
         evaluate_unbid_suit_min_length=evaluate_unbid_suit_min_length,
         invite_in_unbid_suits=invite_in_unbid_suits,
+        allow_forcing_pass=allow_forcing_pass,
     )
 
 
@@ -6101,8 +6116,25 @@ def _one_round_force_response_applies(context: DecisionContext) -> bool:
     return context.one_round_forcing and _partner_limited_applies(context)
 
 
+def _pass_blast_fit_cue(context: DecisionContext) -> Denomination | None:
+    if not context.one_round_forcing or len(context.auction) < 2:
+        return None
+    cue, last = context.auction[-2:]
+    if cue.seat is not context.seat.next.next or not isinstance(cue.call, Bid) or last.call is not PassCall.PASS:
+        return None
+    tags = context.public_tags.get(cue.seat, frozenset())
+    return next((
+        suit for suit in (Denomination.HEARTS, Denomination.SPADES)
+        if f"competitive_fit_cue_{_SUIT_NAMES[suit]}" in tags
+        and cue.call.order < Bid(2, suit).order
+    ), None)
+
+
 def _pass_blast_applies(context: DecisionContext) -> bool:
-    if context.one_round_forcing or context.invitation or not _partner_limited_applies(context):
+    if (
+        (context.one_round_forcing and _pass_blast_fit_cue(context) is None)
+        or context.invitation or not _partner_limited_applies(context)
+    ):
         return False
     standing_index = next(
         (index for index in range(len(context.auction) - 1, -1, -1)
@@ -6132,6 +6164,9 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
             return False
     elif call.level not in (2, 3, 4):
         return False
+    cue_fit = _pass_blast_fit_cue(context)
+    if cue_fit is not None and call.denomination is not cue_fit:
+        return False
     partscore = Bid(2, call.denomination)
     standing = next(
         (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
@@ -6155,6 +6190,9 @@ def _pass_blast_fit_suit(
 ) -> Denomination | None:
     if not _pass_blast_applies(context):
         return None
+    cue_fit = _pass_blast_fit_cue(context)
+    if cue_fit is not None:
+        return cue_fit if required_suit in (None, cue_fit) else None
     fits = [
         suit for suit in (Denomination.HEARTS, Denomination.SPADES)
         if (required_suit is None or suit is required_suit)
@@ -7610,12 +7648,15 @@ def _dealer_call_condition(
     system_name: str,
     pass_unresolved_forcing: bool = False,
 ) -> DealerCallCondition:
-    if (
-        context.one_round_forcing
-        and observed_call is PassCall.PASS
-        and not pass_unresolved_forcing
-    ):
+    forced_pass = context.one_round_forcing and observed_call is PassCall.PASS
+    explicit_forcing_pass = forced_pass and any(
+        rule.allow_forcing_pass and rule.condition.matches_public_context(context)
+        for module in modules for rule in module.rules
+    )
+    if forced_pass and not (pass_unresolved_forcing or explicit_forcing_pass):
         raise ValueError("A pass contradicts the one-round forcing bid.")
+    if explicit_forcing_pass:
+        context = replace(context, legal_calls=context.legal_calls - {PassCall.PASS})
     expressions: list[str] = []
     continuation = _uncontested_continuation_context(context, modules)
     if _is_forced_passed_continuation(context, continuation):
@@ -7632,7 +7673,9 @@ def _dealer_call_condition(
         for module in modules:
             if not any(signal.continuation_responder_passed for signal in module.public_signals):
                 continue
-            condition = module.dealer_call_condition(context, observed_call)
+            condition = module.dealer_call_condition(
+                context, observed_call, explicit_forcing_pass=explicit_forcing_pass,
+            )
             expressions.extend(condition.expressions)
             if condition.impossible:
                 raise ValueError(f"Call {observed_call!s} is inconsistent with the {system_name!r} system.")
@@ -7666,7 +7709,9 @@ def _dealer_call_condition(
         ):
             condition = DealerCallCondition(selects_call=True)
         else:
-            condition = module.dealer_call_condition(context, observed_call)
+            condition = module.dealer_call_condition(
+                context, observed_call, explicit_forcing_pass=explicit_forcing_pass,
+            )
         expressions.extend(
             expression for expression in condition.expressions
             if expression not in expressions
@@ -7679,6 +7724,8 @@ def _dealer_call_condition(
         if condition.selects_call:
             return DealerCallCondition(tuple(expressions), selects_call=True)
 
+    if explicit_forcing_pass and not pass_unresolved_forcing:
+        raise ValueError("A pass contradicts the one-round forcing bid.")
     if (
         fallback is OutOfBookDecision.OUT_OF_BOOK
         or fallback == observed_call

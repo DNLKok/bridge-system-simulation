@@ -1,0 +1,143 @@
+from dataclasses import replace
+from pathlib import Path
+import unittest
+from unittest.mock import Mock
+
+from bridge_sim.auction import _legal_calls
+from bridge_sim.deals import Vulnerability
+from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.systems import AuctionStrength, DecisionContext, _context_with_public_signals, load_system
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def call(text):
+    if text == "P":
+        return PassCall.PASS
+    if text == "X":
+        return DoubleCall.DOUBLE
+    return Bid(int(text[0]), Denomination(text[1:]))
+
+
+def context(auction, hcp, shape):
+    seat = Seat.NORTH
+    entries = []
+    standing = bidder = None
+    multiplier = 1
+    for text in auction.split():
+        bid = call(text)
+        entries.append(AuctionEntry(seat, bid))
+        if isinstance(bid, Bid):
+            standing, bidder, multiplier = bid, seat, 1
+        elif bid is DoubleCall.DOUBLE:
+            multiplier = 2
+        seat = seat.next
+    return DecisionContext(
+        hand=HandProfile(hcp, shape), auction=tuple(entries), seat=seat,
+        dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+        legal_calls=_legal_calls(standing, bidder, multiplier, seat),
+    )
+
+
+class CompetitiveOpenerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+
+    def test_major_fit_uses_actual_responder_promise(self):
+        for auction, hcp, shape, expected in (
+            ("1C 1H 1S P", 14, (3, 2, 3, 5), "2S"),
+            ("1C 1H X P", 14, (3, 2, 3, 5), "1NT"),
+            ("1C 1H X P", 16, (4, 1, 3, 5), "2H"),
+            ("1D 1S X P", 19, (3, 4, 4, 2), "2S"),
+            ("1C 1D X P", 16, (4, 4, 1, 4), "3H"),
+            ("1C 1D X P", 18, (4, 3, 2, 4), "4S"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp):
+                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+
+    def test_cue_below_and_above_two_of_the_agreed_major(self):
+        below = context("1C 1H X P 2H P", 8, (4, 3, 3, 3))
+        evaluate = Mock(return_value=(call("2S"), call("4S")))
+        self.assertEqual(self.system.choose_call(replace(below, pass_blast_invite_evaluator=evaluate)), call("3S"))
+        candidates, fit, hcp_range = evaluate.call_args.args
+        self.assertEqual(candidates, (call("2S"), call("4S")))
+        self.assertIs(fit, Denomination.SPADES)
+        self.assertEqual(hcp_range[0], 15)
+        state = _context_with_public_signals(below, self.system.modules, self.system.fallback)
+        self.assertTrue(state.one_round_forcing)
+        above = context("1D 1S X P 2S P", 8, (3, 4, 3, 3))
+        evaluate = Mock(return_value=call("3H"))
+        self.assertEqual(self.system.choose_call(replace(above, simulation_evaluator=evaluate)), call("3H"))
+        evaluate.assert_called_once_with((call("3H"), call("4H")))
+
+    def test_competitive_fourth_suit_and_club_rebids(self):
+        for auction, hcp, shape, expected in (
+            ("1C 1D 1H P", 13, (4, 2, 3, 4), "1S"),
+            ("1C X 1H P", 13, (4, 2, 3, 4), "1S"),
+            ("1D X 1H P", 13, (4, 2, 4, 3), "1S"),
+            ("1C 1D 1H P 1S P", 12, (2, 5, 3, 3), "2D"),
+            ("1D 1H 1S P", 17, (2, 1, 5, 5), "2C"),
+            ("1D 1H 1S P", 18, (2, 1, 5, 5), "3C"),
+            ("1D 1H 1S P 2C P", 12, (5, 3, 2, 3), "2H"),
+            ("1D 1S X P 2C P", 12, (3, 4, 3, 3), "2S"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp):
+                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+        state = _context_with_public_signals(
+            context("1D 1H 1S P 2C P", 10, (5, 2, 3, 3)), self.system.modules, self.system.fallback,
+        )
+        self.assertEqual(state.partner_hcp_range[1], 17)
+
+    def test_doubled_diamond_opening_keeps_the_competitive_auction(self):
+        for auction, hcp, shape, expected in (
+            ("1D X 1H P", 13, (2, 3, 5, 3), "1NT"),
+            ("1D X 1S P", 17, (1, 4, 4, 4), "2C"),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, hcp, shape)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertTrue(state.one_round_forcing)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                self.assertTrue(self.system.dealer_call_condition(turn, call(expected)).selects_call)
+
+    def test_club_reverse_is_only_forcing_one_round(self):
+        self.assertEqual(self.system.choose_call(context("1C 1D 1S P", 16, (2, 4, 1, 6))), call("2H"))
+        next_turn = context("1C 1D 1S P 2H P", 7, (4, 2, 4, 3))
+        state = _context_with_public_signals(next_turn, self.system.modules, self.system.fallback)
+        self.assertTrue(state.one_round_forcing)
+        self.assertIsNot(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertEqual(self.system.choose_call(next_turn), call("2NT"))
+        self.assertEqual(
+            self.system.choose_call(context("1C 1D 1S P 2H P", 7, (5, 2, 4, 2))),
+            call("2S"),
+        )
+        fit = replace(
+            context("1C 1D 1S P 2H P", 7, (4, 4, 3, 2)),
+            simulation_evaluator=Mock(return_value=call("3H")),
+        )
+        self.assertEqual(self.system.choose_call(fit), call("2NT"))
+        fit.simulation_evaluator.assert_called_once_with((call("3H"), call("4H")))
+        self.assertEqual(
+            self.system.choose_call(context("1C 1D 1S P 2H P 2NT P 3C P", 7, (4, 4, 3, 2))),
+            call("3H"),
+        )
+
+    def test_strong_five_card_minor_pass_is_an_explicit_last_resort(self):
+        unresolved = Mock()
+        for auction, shape, suits in (
+            ("1C 1D X P", (1, 3, 4, 5), "clubs"),
+            ("1D 1H 1S P", (1, 4, 5, 3), "diamonds"),
+        ):
+            for hcp, expected in ((14, "2" + suits[0].upper()), (15, "P"), (18, "P")):
+                with self.subTest(auction=auction, hcp=hcp):
+                    turn = replace(context(auction, hcp, shape), on_unresolved_forcing_pass=unresolved)
+                    self.assertEqual(self.system.choose_call(turn), call(expected))
+            replay = self.system.dealer_call_condition(turn, PassCall.PASS)
+            self.assertTrue(replay.selects_call)
+            self.assertIn(
+                f"(hcp(north) >= 15) && ({suits}(north) >= 5) && ({suits}(north) <= 5)",
+                replay.expressions,
+            )
+        unresolved.assert_not_called()

@@ -114,8 +114,16 @@ without selecting a call. The interpreter supports HCP bounds, shape sets,
 passout-seat conditions, a fixed call, or an ordered `try_calls` preference
 list, suit-length comparisons, and opening-call-specific conditions. New
 agreements can be added by authoring module data using those primitives; adding
-a new condition primitive requires extending the generic interpreter. The
-runtime decision context includes hand, auction, legal calls, seat, dealer, and
+a new condition primitive requires extending the generic interpreter.
+
+The competitive opener rebids follow this split: the auction-specific rules and
+signals are in [TOML](systems/modules/competitive-opener-rebid-rules.toml),
+and the [module imports](systems/modules/competitive-opener-rebids.toml) give
+reused continuations priority over the local defaults. A fixed Pass rule can
+opt into overriding a one-round force with `allow_forcing_pass = true`;
+an unmatched forcing pass remains subject to the normal fallback policy.
+
+The runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 
