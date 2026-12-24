@@ -705,8 +705,11 @@ class BiddingRule:
     game_force_extra_length: bool = False
     describe_limited_game: bool = False
     reserved_descriptions: frozenset[Bid] = frozenset()
+    evaluate_unbid_suit_min_length: int | None = None
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
+        if self.evaluate_unbid_suit_min_length is not None:
+            return self._unbid_suit_simulation_candidates(context, self.evaluate_unbid_suit_min_length)
         bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
         candidates: list[Call] = []
         for call in self.preferred_calls:
@@ -719,6 +722,35 @@ class BiddingRule:
                     continue
             candidates.append(call)
         return tuple(candidates)
+
+    def _unbid_suit_simulation_candidates(
+        self, context: DecisionContext, minimum: int,
+    ) -> tuple[Call, ...]:
+        bid_suits = {entry.call.denomination for entry in context.auction if isinstance(entry.call, Bid)}
+        partscores: list[Bid] = []
+        games: list[Bid] = []
+        for suit, length in zip(_SUIT_ORDER, context.hand.shape):
+            if suit in bid_suits or length < minimum:
+                continue
+            bids = sorted(
+                (call for call in self.preferred_calls
+                 if isinstance(call, Bid) and call.denomination is suit and call in context.legal_calls),
+                key=lambda call: call.order,
+            )
+            if not bids:
+                continue
+            if not _is_game_bid(bids[0]):
+                partscores.append(bids[0])
+            game = next((call for call in bids if _is_game_bid(call)), None)
+            if game is not None:
+                games.append(game)
+        passed = (PassCall.PASS,) if PassCall.PASS in self.preferred_calls and PassCall.PASS in context.legal_calls else ()
+        notrump = Bid(3, Denomination.NOTRUMP)
+        notrump_calls = (notrump,) if notrump in self.preferred_calls and notrump in context.legal_calls else ()
+        return (
+            *passed, *sorted(partscores, key=lambda call: call.order),
+            *notrump_calls, *sorted(games, key=lambda call: call.order),
+        )
 
     def _mapped_simulation_call(self, context: DecisionContext, call: Call) -> Call:
         mapping = dict(self.simulated_call_map)
@@ -1038,6 +1070,16 @@ class BiddingRule:
             )
         if self.simulated_call_map and not self.dealer_constraint_from_when:
             return DealerCallCondition()
+        if self.evaluate_unbid_suit_min_length is not None:
+            if observed_call not in self._unbid_suit_simulation_candidates(context, 0):
+                return DealerCallCondition()
+            if isinstance(observed_call, Bid) and observed_call.denomination in _SUIT_ORDER:
+                suit = _SUIT_NAMES[observed_call.denomination]
+                seat = _SEAT_NAMES[context.seat]
+                return DealerCallCondition(
+                    (f"({suit}({seat}) >= {self.evaluate_unbid_suit_min_length})",), selects_call=True,
+                )
+            return DealerCallCondition(selects_call=True)
         if self.evaluate_calls:
             candidates = self._simulation_candidates(context)
             if self.simulated_call_map:
@@ -2804,6 +2846,7 @@ def _parse_rule(
         "opposite_hcp_range",
         "simulated_call_map",
         "evaluate_suit_lengths",
+        "evaluate_unbid_suit_min_length",
         "map_to_cheapest_legal",
         "two_level_preempt_response",
         "simulate_partner_declarer",
@@ -3032,6 +3075,23 @@ def _parse_rule(
         )
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
     evaluate_suit_lengths = _parse_suit_lengths(value.get("evaluate_suit_lengths"), index)
+    evaluate_unbid_suit_min_length = value.get("evaluate_unbid_suit_min_length")
+    if evaluate_unbid_suit_min_length is not None:
+        if (
+            type(evaluate_unbid_suit_min_length) is not int
+            or not 1 <= evaluate_unbid_suit_min_length <= 13
+            or not evaluate_calls
+            or any(call not in (PassCall.PASS, Bid(3, Denomination.NOTRUMP)) for call in preferred_calls)
+            or evaluate_suit_lengths
+            or value.get("simulate_hypothetical_contracts", False)
+            or value.get("map_to_cheapest_legal", False)
+            or dealer_constraint_from_when
+        ):
+            raise ValueError(
+                f"Module rule {index} evaluate_unbid_suit_min_length requires a length from 1 to 13 "
+                "and evaluate_calls with only PASS and/or 3NT, without other candidate modifiers."
+            )
+        preferred_calls += tuple(Bid(level, suit) for level in range(2, 6) for suit in _SUIT_ORDER)
     map_to_cheapest_legal = value.get("map_to_cheapest_legal", False)
     if not isinstance(map_to_cheapest_legal, bool):
         raise ValueError(f"Module rule {index} map_to_cheapest_legal must be a boolean.")
@@ -3127,6 +3187,7 @@ def _parse_rule(
         simulate_hypothetical_contracts,
         game_force_extra_length,
         describe_limited_game,
+        evaluate_unbid_suit_min_length=evaluate_unbid_suit_min_length,
     )
 
 

@@ -28,3 +28,8 @@ path = "advancing-takeout-double-over-3X.toml"
 id = "advancing-takeout-double-over-4X"
 version = "1.0.0"
 path = "advancing-takeout-double-over-4X.toml"
+
+[[imports]]
+id = "advancing-competitive-takeout-doubles"
+version = "1.0.0"
+path = "advancing-competitive-takeout-doubles.toml"

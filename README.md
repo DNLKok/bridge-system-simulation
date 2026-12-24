@@ -984,8 +984,8 @@ doubler uses limited-hand logic regardless of fit.
 The [weak-two takeout-double submodule](systems/modules/advancing-takeout-double-over-2X.toml)
 imports [Lebensohl](systems/modules/lebensohl-over-weak-two.toml) for direct
 and balancing doubles of natural `2D`, `2H`, and `2S`. It applies when the
-opponents pass; it does not add a defense to Multi or change interference
-auctions. The module defines three HCP ranges: weak (0-8), invitational
+opponents pass and does not add a defense to Multi.
+The module defines three HCP ranges: weak (0-8), invitational
 (9-11), and game forcing (12+).
 
 - Direct two-level advances show 0-8 HCP and 4+ cards. To sign off in a
@@ -1027,6 +1027,16 @@ pass. It compares defending the doubled preempt with the cheapest legal
 contract and any separately available game in each unbid suit with 4+ cards.
 Over `4S`, this includes `5H` with 4+ hearts. There is no notrump candidate
 and no both-majors cue over a four-level minor.
+
+The [competitive takeout-double submodule](systems/modules/advancing-competitive-takeout-doubles.toml)
+applies after a bid or redouble immediately following a direct or balancing
+takeout double of a natural two-, three-, or four-level preempt. It compares
+pass, legal `3NT`, and the cheapest legal partscore and game in each unbid suit
+with 4+ cards. If game in a suit is blocked, it can compare the cheapest legal
+five-level contract instead. A raise of a weak two to `3X` or `4X` uses the
+corresponding higher-level scheme. In particular, after `2D-X-3D`, `4D`
+shows both majors and forces game when a major game wins the simulation;
+doubler picks the longer major, preferring hearts on a tie.
 
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is

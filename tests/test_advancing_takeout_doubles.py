@@ -217,6 +217,50 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
                 with self.subTest(auction=auction):
                     self.assertIsNone(module.choose(context(auction, HandProfile(12, (4, 4, 3, 2)))))
 
+    def test_competitive_preempt_doubles_compare_only_legal_unbid_contracts(self) -> None:
+        for opening, interference, shape, candidates, winner, expected in (
+            ("2D", "2H", (4, 4, 1, 4), "PASS 2S 3C 3NT 4S 5C", "2S", "2S"),
+            ("2H", "3H", (4, 4, 4, 1), "PASS 3S 4D 3NT 4S 5D", "4S", "4S"),
+            ("2S", "4S", (4, 4, 4, 1), "PASS 5D 5H", "5H", "5H"),
+            ("2D", "3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "4S", "4D"),
+            ("2D", "3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "3NT", "3NT"),
+            ("2D", "3D", (4, 3, 2, 4), "PASS 3S 4C 3NT 4S 5C", "4S", "4S"),
+            ("3C", "3H", (4, 4, 4, 1), "PASS 3S 4D 3NT 4S 5D", "PASS", "PASS"),
+            ("3S", "XX", (1, 4, 4, 4), "PASS 4C 4D 3NT 4H 5C 5D", "4H", "4H"),
+            ("4C", "4H", (4, 4, 4, 1), "PASS 4S 5D", "5D", "5D"),
+            ("4S", "XX", (4, 4, 3, 2), "PASS 5H", "5H", "5H"),
+        ):
+            for prefix in (f"{opening} X", f"{opening} P P X"):
+                auction = f"{prefix} {interference}"
+                with self.subTest(auction=auction, shape=shape, winner=winner):
+                    def evaluate(calls):
+                        self.assertEqual(tuple(map(str, calls)), tuple(candidates.split()))
+                        return next(call for call in calls if str(call) == winner)
+
+                    decision = replace(
+                        context(auction, HandProfile(10, shape)), simulation_evaluator=evaluate
+                    )
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_raised_weak_diamond_cue_preserves_game_force_and_major_choice(self) -> None:
+        for auction in ("2D X 3D 4D P", "2D P P X 3D 4D P"):
+            for shape, expected in (((4, 4, 2, 3), "4H"), ((5, 4, 2, 2), "4S")):
+                with self.subTest(auction=auction, shape=shape):
+                    decision = context(auction, HandProfile(13, shape))
+                    public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                    self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+                    for suit in (Denomination.HEARTS, Denomination.SPADES):
+                        self.assertEqual(public.fit_states[suit].partner_length.minimum, 4)
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_competitive_preempt_advances_expose_suit_length_to_dealer(self) -> None:
+        decision = context("2D X 2H", HandProfile(10, (3, 4, 3, 3)))
+        spades = self.system.dealer_call_condition(decision, Bid(2, Denomination.SPADES))
+        self.assertTrue(spades.selects_call)
+        self.assertIn("(spades(west) >= 4)", spades.expressions)
+        with self.assertRaisesRegex(ValueError, "Call 3H is inconsistent"):
+            self.system.dealer_call_condition(decision, Bid(3, Denomination.HEARTS))
+
     def test_quiet_major_opening_advances(self) -> None:
         for opening, hcp, shape, expected in (
             ("1H", 8, (4, 3, 3, 3), "1S"),
