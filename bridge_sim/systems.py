@@ -1225,19 +1225,9 @@ class BiddingRule:
                     f"({_SEAT_NAMES[context.seat]}) >= {minimum})"
                 )
                 return DealerCallCondition((expression,), selects_call=True)
-            private_fits = {
-                suit
-                for suit, assessment in context.fit_states.items()
-                if assessment.private is PrivateFitState.FIT
-            }
-            has_major_fit = private_fits.intersection(
-                {Denomination.HEARTS, Denomination.SPADES}
-            )
-            has_minor_fit = private_fits.intersection(
-                {Denomination.CLUBS, Denomination.DIAMONDS}
-            )
-            if has_minor_fit and not has_major_fit:
-                return DealerCallCondition()
+            if observed_call in (Bid(5, Denomination.CLUBS), Bid(5, Denomination.DIAMONDS)):
+                return DealerCallCondition(selects_call=True)
+            return DealerCallCondition()
         if self.condition.suit_overcall_tiers:
             return self._dealer_suit_overcall_condition(context, observed_call)
         if self.condition.suit_opening_min_lengths:
@@ -1259,8 +1249,6 @@ class BiddingRule:
             return _systemic_preempt_overcall_call(
                 context, self.preferred_calls,
             )
-        if self.jump_to_game_in_gf:
-            return _jump_to_game_in_gf(context, self.rule_id)
         if self.condition.suit_opening_min_lengths:
             tie_order = self.condition.suit_tie_order
             if tie_order is None:
@@ -1659,6 +1647,7 @@ class CompositeBiddingSystem:
     modules: tuple[BiddingModule, ...]
     fallback: Call | OutOfBookDecision
     pass_unresolved_forcing: bool = False
+    uncontested_only: bool = False
 
     def __post_init__(self) -> None:
         module_ids = [module.module_id for module in self.modules]
@@ -1669,6 +1658,8 @@ class CompositeBiddingSystem:
         self,
         context: DecisionContext,
     ) -> Call | OutOfBookDecision:
+        if self._must_pass_after_interference(context):
+            return PassCall.PASS
         context = _context_with_public_signals(context, self.modules, self.fallback)
         return self._choose_call_from_context(context)
 
@@ -1681,8 +1672,17 @@ class CompositeBiddingSystem:
             raise ValueError(
                 "The auction state generator must use this system's modules."
             )
+        if self._must_pass_after_interference(context):
+            return PassCall.PASS
         return self._choose_call_from_context(
             state_generator.context_for(context)
+        )
+
+    def _must_pass_after_interference(self, context: DecisionContext) -> bool:
+        return self.uncontested_only and any(
+            entry.call is not PassCall.PASS
+            and not _same_partnership(entry.seat, context.seat)
+            for entry in context.auction
         )
 
     def _choose_call_from_context(
@@ -1744,6 +1744,10 @@ class CompositeBiddingSystem:
         context: DecisionContext,
         observed_call: Call,
     ) -> DealerCallCondition:
+        if self._must_pass_after_interference(context):
+            if observed_call is not PassCall.PASS:
+                raise ValueError(f"Call {observed_call!s} is inconsistent with the {self.name!r} system.")
+            return DealerCallCondition(selects_call=True)
         context = _context_with_public_signals(context, self.modules, self.fallback)
         context = replace(
             context,

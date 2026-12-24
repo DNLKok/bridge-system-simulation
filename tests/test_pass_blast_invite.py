@@ -1327,6 +1327,13 @@ class PassBlastSimulationTests(unittest.TestCase):
         self.assertEqual(result, (bid("5D"), bid("5D")))
         self.assertEqual(rate.call_count, 2)
 
+    def test_pass_can_keep_partners_two_of_the_major(self) -> None:
+        self.auction = (AuctionEntry(Seat.NORTH, bid("2H")), AuctionEntry(Seat.EAST, P))
+        self.candidates = (P, bid("4H"))
+        ratings = (CallRating(P, 2), CallRating(bid("4H"), 1))
+        with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings):
+            self.assertEqual(self.rate((11, 12)), (P, P))
+
     def test_exact_hcp_endpoints(self) -> None:
         ratings = (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 2))
         with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:

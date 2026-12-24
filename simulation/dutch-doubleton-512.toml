@@ -1,0 +1,15 @@
+schema_version = 1
+
+[simulation]
+deal_count = 512
+seed = 1798131600
+decision_simulation_n = 64
+advanced_out_of_book = false
+pass_unresolved_forcing = true
+output_directory = "../reports"
+
+[systems]
+north_south = "../systems/dutch-doubleton.toml"
+north_south_abbreviation = "DD"
+east_west = "../systems/dutch-doubleton.toml"
+east_west_abbreviation = "DD"

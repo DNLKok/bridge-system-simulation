@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
+import json
 import re
 import sys
 import tempfile
@@ -128,6 +129,7 @@ class StandardTestSettings:
     pass_unresolved_forcing: bool = False
     auction_prefix: tuple[AuctionEntry, ...] = ()
     auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
+    east_west_uncontested_only: bool = False
 
     @property
     def auction_prefix_options(
@@ -342,11 +344,13 @@ def run_standard_test(
     *,
     output: str | Path | None = None,
     dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
+    resume: bool = False,
 ) -> Path:
     return _run_standard_test(
         load_settings(config_path),
         output=output,
         dealer_timeout=dealer_timeout,
+        resume=resume,
     )
 
 
@@ -356,128 +360,86 @@ def _run_standard_test(
     output: str | Path | None = None,
     predealt_boards: Sequence[PBNBoard] | None = None,
     dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
+    resume: bool = False,
 ) -> Path:
+    if resume and output is None:
+        raise ValueError("Resuming requires the original report output path.")
     generated_at = datetime.now().astimezone()
     north_south = load_system(settings.north_south_system)
     east_west = load_system(settings.east_west_system)
     if settings.pass_unresolved_forcing:
         north_south = replace(north_south, pass_unresolved_forcing=True)
         east_west = replace(east_west, pass_unresolved_forcing=True)
+    if settings.east_west_uncontested_only:
+        east_west = replace(
+            east_west,
+            name=f"{east_west.name} (uncontested only)",
+            uncontested_only=True,
+        )
     output_path = (
         Path(output).resolve()
         if output is not None
         else settings.output_directory
         / _output_filename(settings, generated_at)
     )
-    if predealt_boards is None:
-        predealt_boards = _load_cached_deals(settings)
-
-    if settings.auction_prefix_options:
+    checkpoint = _AuctionCheckpoint(output_path.with_suffix(".checkpoint"), settings)
+    if resume:
+        boards, completed = checkpoint.load()
+        if predealt_boards is not None and (
+            boards is None
+            or checkpoint.deal_text(predealt_boards) != checkpoint.deal_text(boards)
+        ):
+            raise ValueError("Replay deals do not match the checkpoint.")
+        _report_progress(f"Resuming with {len(completed)}/{settings.deal_count} auctions saved.")
+    else:
+        if checkpoint.path.exists():
+            raise FileExistsError(f"Checkpoint already exists: {checkpoint.path}; use --resume or a new output path.")
+        completed = ()
         if predealt_boards is None:
-            results, dealer_seeds = _run_conditional_auctions(
-                settings,
-                north_south,
-                east_west,
-                dealer_timeout=dealer_timeout,
-            )
+            predealt_boards = _load_cached_deals(settings)
+        if predealt_boards is not None:
+            boards = _validate_predealt_boards(predealt_boards, settings.deal_count)
+        elif settings.auction_prefix_options:
+            boards = None
         else:
-            boards = _validate_predealt_boards(
-                predealt_boards,
-                settings.deal_count,
-            )
-            results = _run_board_auctions(
-                boards,
-                settings,
-                north_south,
-                east_west,
-            )
-            _validate_auction_prefix(results, settings.auction_prefix_options)
+            boards = _generate_unrestricted_boards(settings, dealer_timeout)
+        checkpoint.create(boards)
+    _report_progress(f"Auction checkpoint: {checkpoint.path}")
+
+    dealer_seeds = None
+    if boards is None:
+        results, dealer_seeds = _run_conditional_auctions(
+            settings,
+            north_south,
+            east_west,
+            dealer_timeout=dealer_timeout,
+            checkpoint=checkpoint,
+            completed=completed,
+        )
+    else:
+        results = _run_board_auctions(
+            boards, settings, north_south, east_west,
+            checkpoint=checkpoint, completed=completed,
+        )
+        if settings.auction_prefix_options:
             dealer_seeds = tuple(
                 board.seed if board.seed is not None else settings.seed
                 for board in boards
             )
-        trick_tables = _calculate_report_trick_tables(results)
-        statistics = _calculate_report_statistics(
-            results,
-            trick_tables=trick_tables,
-        )
-        score_summary = _calculate_report_score_summary(results, trick_tables)
-        opening_statistics = _report_opening_statistics(
-            north_south, east_west, results, settings.seed, dealer_timeout
-        )
-        document = _report_html(
-            settings,
-            north_south,
-            east_west,
-            results,
-            generated_at,
-            statistics=statistics,
-            trick_tables=trick_tables,
-            dealer_seeds=dealer_seeds,
-            score_summary=score_summary,
-            opening_statistics=opening_statistics,
-        )
-        _write_report_deals(results, output_path, settings)
-        if settings.pass_unresolved_forcing:
-            _write_forcing_passes(results, output_path)
-        _render_pdf(document, output_path)
-        return output_path
+    if settings.auction_prefix_options:
+        _validate_auction_prefix(results, settings.auction_prefix_options)
 
-    if predealt_boards is None:
-        _report_progress(
-            f"Generating unrestricted deals: {settings.deal_count} requested."
-        )
-        with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
-            dealer_script = Path(directory) / "unrestricted.dealer"
-            dealer_script.write_text(
-                _dealer_script(settings),
-                encoding="utf-8",
-            )
-            generated_boards = tuple(
-                DealerProvider(timeout=dealer_timeout).generate(
-                    dealer_script,
-                    seed=settings.seed,
-                )
-            )
-
-        if len(generated_boards) != settings.deal_count:
-            raise RuntimeError(
-                f"Dealer produced {len(generated_boards)} boards; "
-                f"expected {settings.deal_count}."
-            )
-        if any(board.seed != settings.seed for board in generated_boards):
-            raise RuntimeError("Dealer output did not retain the requested seed.")
-        boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
-        _report_progress(f"Generated {len(boards)} deals; starting auctions.")
-    else:
-        boards = _validate_predealt_boards(
-            predealt_boards,
-            settings.deal_count,
-        )
-
-    results = _run_board_auctions(
-        boards,
-        settings,
-        north_south,
-        east_west,
-    )
     trick_tables = _calculate_report_trick_tables(results)
-    statistics = _calculate_report_statistics(
-        results,
-        trick_tables=trick_tables,
-    )
+    statistics = _calculate_report_statistics(results, trick_tables=trick_tables)
     score_summary = _calculate_report_score_summary(results, trick_tables)
     opening_statistics = _report_opening_statistics(
         north_south, east_west, results, settings.seed, dealer_timeout
     )
     document = _report_html(
-        settings,
-        north_south,
-        east_west,
-        results,
-        generated_at,
+        settings, north_south, east_west, results, generated_at,
         statistics=statistics,
         trick_tables=trick_tables,
+        dealer_seeds=dealer_seeds,
         score_summary=score_summary,
         opening_statistics=opening_statistics,
     )
@@ -488,16 +450,42 @@ def _run_standard_test(
     return output_path
 
 
+def _generate_unrestricted_boards(
+    settings: StandardTestSettings, dealer_timeout: float | None,
+) -> tuple[PBNBoard, ...]:
+    _report_progress(
+        f"Generating unrestricted deals: {settings.deal_count} requested."
+    )
+    with tempfile.TemporaryDirectory(prefix="bridge-standard-test-") as directory:
+        dealer_script = Path(directory) / "unrestricted.dealer"
+        dealer_script.write_text(_dealer_script(settings), encoding="utf-8")
+        generated_boards = tuple(
+            DealerProvider(timeout=dealer_timeout).generate(dealer_script, seed=settings.seed)
+        )
+    if len(generated_boards) != settings.deal_count:
+        raise RuntimeError(
+            f"Dealer produced {len(generated_boards)} boards; expected {settings.deal_count}."
+        )
+    if any(board.seed != settings.seed for board in generated_boards):
+        raise RuntimeError("Dealer output did not retain the requested seed.")
+    boards = tuple(_apply_standard_rotation(board) for board in generated_boards)
+    _report_progress(f"Generated {len(boards)} deals; starting auctions.")
+    return boards
+
+
 def _run_board_auctions(
     boards: Sequence[PBNBoard],
     settings: StandardTestSettings,
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
+    *,
+    checkpoint: _AuctionCheckpoint | None = None,
+    completed: Sequence[BoardAuction] = (),
 ) -> tuple[BoardAuction, ...]:
-    results: list[BoardAuction] = []
+    results = list(completed)
     total = len(boards)
     _report_progress(f"Starting auction processing (board count: {total}).")
-    for index, board in enumerate(boards, start=1):
+    for index, board in enumerate(boards[len(results):], start=len(results) + 1):
         forcing_passes: list[int] = []
         auction = run_auction(
             board,
@@ -509,7 +497,12 @@ def _run_board_auctions(
             simulation_seed=settings.seed,
             on_unresolved_forcing_pass=forcing_passes.append,
         )
-        results.append(BoardAuction(board, auction, tuple(forcing_passes)))
+        result = BoardAuction(board, auction, tuple(forcing_passes))
+        if checkpoint is not None:
+            if settings.auction_prefix_options:
+                _validate_auction_prefix((result,), settings.auction_prefix_options)
+            checkpoint.save(index, result)
+        results.append(result)
         if forcing_passes:
             _report_progress(
                 f"Board {board.board_number}: {len(forcing_passes)} "
@@ -684,33 +677,117 @@ def _write_report_deals(
     output: Path,
     settings: StandardTestSettings,
 ) -> Path:
-    records: list[str] = []
-    auction_prefix = _auction_prefix_tag(settings)
-    for result in results:
-        board = result.board
-        board_seed = board.seed if board.seed is not None else settings.seed
-        deal = "N:" + " ".join(
-            ".".join(board.hands[seat].suits)
-            for seat in (Seat.NORTH, Seat.EAST, Seat.SOUTH, Seat.WEST)
-        )
-        records.extend(
-            (
-                f'[Event "BridgeSim dealer seed {board_seed}"]',
-                f'[BridgeSimRunSeed "{settings.seed}"]',
-                f'[BridgeSimDealCount "{settings.deal_count}"]',
-                f'[BridgeSimAuctionPrefix "{auction_prefix}"]',
-                f'[Board "{board.board_number}"]',
-                f'[Dealer "{board.dealer.value}"]',
-                f'[Vulnerable "{board.vulnerability.value}"]',
-                f'[Deal "{deal}"]',
-                "",
-            )
-        )
     pbn_path = output.with_suffix(".pbn")
-    pbn_text = "\n".join(records)
+    pbn_text = "\n".join(_report_deal_record(result.board, settings) for result in results)
     _write_text_atomically(pbn_path, pbn_text)
     _write_text_atomically(_deal_cache_path(settings), pbn_text)
     return pbn_path
+
+
+def _report_deal_record(board: PBNBoard, settings: StandardTestSettings) -> str:
+    board_seed = board.seed if board.seed is not None else settings.seed
+    deal = "N:" + " ".join(".".join(hand) for hand in _deal_fingerprint(board))
+    return "\n".join((
+        f'[Event "BridgeSim dealer seed {board_seed}"]',
+        f'[BridgeSimRunSeed "{settings.seed}"]',
+        f'[BridgeSimDealCount "{settings.deal_count}"]',
+        f'[BridgeSimAuctionPrefix "{_auction_prefix_tag(settings)}"]',
+        f'[Board "{board.board_number}"]',
+        f'[Dealer "{board.dealer.value}"]',
+        f'[Vulnerable "{board.vulnerability.value}"]',
+        f'[Deal "{deal}"]',
+        "",
+    ))
+
+
+def _deal_fingerprint(board: PBNBoard) -> tuple[tuple[str, ...], ...]:
+    return tuple(board.hands[seat].suits for seat in Seat)
+
+
+@dataclass(frozen=True)
+class _AuctionCheckpoint:
+    path: Path
+    settings: StandardTestSettings
+
+    def _manifest(self, *, fixed_deals: bool) -> dict[str, object]:
+        settings = self.settings
+        return {
+            "version": 1,
+            "fixed_deals": fixed_deals,
+            "seed": settings.seed,
+            "deal_count": settings.deal_count,
+            "decision_simulation_n": settings.decision_simulation_n,
+            "north_south_system": str(settings.north_south_system),
+            "east_west_system": str(settings.east_west_system),
+            "east_west_uncontested_only": settings.east_west_uncontested_only,
+            "pass_unresolved_forcing": settings.pass_unresolved_forcing,
+            "auction_prefix": _auction_prefix_tag(settings),
+        }
+
+    def deal_text(self, boards: Sequence[PBNBoard]) -> str:
+        return "\n".join(_report_deal_record(board, self.settings) for board in boards)
+
+    def create(self, boards: Sequence[PBNBoard] | None) -> None:
+        self.path.mkdir(parents=True)
+        if boards is not None:
+            _write_text_atomically(self.path / "deals.pbn", self.deal_text(boards))
+        _write_text_atomically(
+            self.path / "manifest.json",
+            json.dumps(self._manifest(fixed_deals=boards is not None), indent=2) + "\n",
+        )
+
+    def save(self, position: int, result: BoardAuction) -> None:
+        _write_text_atomically(
+            self.path / f"auction-{position:08d}.json",
+            json.dumps({
+                "deal": _report_deal_record(result.board, self.settings),
+                "calls": [f"{entry.seat.value}:{entry.call}" for entry in result.auction.entries],
+                "forcing_passes": result.unresolved_forcing_passes,
+            }) + "\n",
+        )
+
+    def load(self) -> tuple[tuple[PBNBoard, ...] | None, tuple[BoardAuction, ...]]:
+        manifest_path = self.path / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        fixed_deals = manifest.get("fixed_deals") if isinstance(manifest, dict) else None
+        if not isinstance(fixed_deals, bool) or manifest != self._manifest(fixed_deals=fixed_deals):
+            raise ValueError(f"Report settings do not match checkpoint: {manifest_path}")
+        boards = (
+            _validate_predealt_boards(_load_report_deals(self.path / "deals.pbn"), self.settings.deal_count)
+            if fixed_deals else None
+        )
+        results = []
+        for position, path in enumerate(sorted(self.path.glob("auction-*.json")), start=1):
+            if path.name != f"auction-{position:08d}.json" or position > self.settings.deal_count:
+                raise ValueError(f"Unexpected checkpoint auction position: {path}")
+            record = json.loads(path.read_text(encoding="utf-8"))
+            board, = parse_pbn(record["deal"].splitlines())
+            if boards is not None:
+                if board != boards[position - 1]:
+                    raise ValueError(f"Checkpoint auction deal does not match saved input: {path}")
+            elif board.board_number != position or board.seed is None:
+                raise ValueError(f"Invalid generated deal in checkpoint: {path}")
+            entries = _parse_auction_prefix(record["calls"])
+            last = entries[-1]
+            legal_calls, contract = _auction_state(entries[:-1], board.dealer, last.seat)
+            pass_count = 4 if contract is None else 3
+            if (
+                last.call not in legal_calls
+                or len(entries) < pass_count
+                or any(entry.call is not PassCall.PASS for entry in entries[-pass_count:])
+            ):
+                raise ValueError(f"Checkpoint auction is not complete: {path}")
+            forcing_passes = tuple(record["forcing_passes"])
+            if any(
+                type(index) is not int or not 0 <= index < len(entries)
+                or entries[index].call is not PassCall.PASS
+                for index in forcing_passes
+            ):
+                raise ValueError(f"Invalid forcing-pass index in checkpoint: {path}")
+            results.append(BoardAuction(board, AuctionResult(entries, contract), forcing_passes))
+        if self.settings.auction_prefix_options:
+            _validate_auction_prefix(results, self.settings.auction_prefix_options)
+        return boards, tuple(results)
 
 
 def _write_text_atomically(path: Path, text: str) -> None:
@@ -727,6 +804,8 @@ def _run_conditional_auctions(
     east_west: CompositeBiddingSystem,
     *,
     dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
+    checkpoint: _AuctionCheckpoint | None = None,
+    completed: Sequence[BoardAuction] = (),
 ) -> tuple[tuple[BoardAuction, ...], tuple[int, ...]]:
     if not settings.auction_prefix_options:
         raise ValueError("A conditional test requires an auction prefix.")
@@ -736,10 +815,9 @@ def _run_conditional_auctions(
         f"{settings.deal_count} requested."
     )
     provider = DealerProvider(timeout=dealer_timeout)
-    results: list[BoardAuction] = []
-    dealer_seeds: list[int] = []
-    seen_deals: set[tuple[tuple[str, ...], ...]] = set()
-    for board_number in range(1, settings.deal_count + 1):
+    results = list(completed)
+    seen_deals = {_deal_fingerprint(result.board) for result in results}
+    for board_number in range(len(results) + 1, settings.deal_count + 1):
         dealer, vulnerability = _standard_rotation(board_number)
         configured_prefixes = settings.auction_prefix_options
         expected_prefixes = tuple(
@@ -822,15 +900,7 @@ def _run_conditional_auctions(
                         tags=tags,
                     )
                 )
-                fingerprint = tuple(
-                    candidate.hands[seat].suits
-                    for seat in (
-                        Seat.NORTH,
-                        Seat.EAST,
-                        Seat.SOUTH,
-                        Seat.WEST,
-                    )
-                )
+                fingerprint = _deal_fingerprint(candidate)
                 if fingerprint in seen_deals:
                     continue
 
@@ -860,13 +930,15 @@ def _run_conditional_auctions(
                     continue
 
                 seen_deals.add(fingerprint)
-                results.append(BoardAuction(candidate, auction, tuple(forcing_passes)))
+                result = BoardAuction(candidate, auction, tuple(forcing_passes))
+                if checkpoint is not None:
+                    checkpoint.save(board_number, result)
+                results.append(result)
                 if forcing_passes:
                     _report_progress(
                         f"Board {board_number}: {len(forcing_passes)} "
                         "unresolved one-round forcing pass(es)."
                     )
-                dealer_seeds.append(generation_seed)
                 _report_progress(
                     f"Auction progress: {board_number}/{settings.deal_count} deals complete."
                 )
@@ -881,7 +953,11 @@ def _run_conditional_auctions(
                 f"{_CONDITIONAL_MAX_ATTEMPTS} attempts."
             )
 
-    return tuple(results), tuple(dealer_seeds)
+    dealer_seeds = tuple(
+        result.board.seed if result.board.seed is not None else settings.seed
+        for result in results
+    )
+    return tuple(results), dealer_seeds
 
 
 def _conditional_prefix_for_dealer(
@@ -2030,6 +2106,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="SEAT:CALL",
         help="condition deals on a clockwise auction prefix",
     )
+    parser.add_argument(
+        "--ew-uncontested-only",
+        action="store_true",
+        help="make East-West pass after any opposing non-pass call",
+    )
     parser.add_argument("--seed", type=int, help="reproducible simulation seed")
     parser.add_argument(
         "--dealer-timeout",
@@ -2060,7 +2141,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         help="override the PDF output path from the settings file",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="reuse the saved auction checkpoint for the original --output path",
+    )
     arguments = parser.parse_args(argv)
+    if arguments.resume and arguments.output is None:
+        parser.error("--resume requires the original --output path")
     settings = load_settings(arguments.config)
     overrides: dict[str, object] = {}
     if arguments.north_south_system is not None:
@@ -2074,6 +2162,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         overrides["east_west_system"] = system_path
         overrides["east_west_abbreviation"] = _default_system_abbreviation(
             system_path
+        )
+    if arguments.ew_uncontested_only:
+        overrides["east_west_uncontested_only"] = True
+        overrides["east_west_abbreviation"] = (
+            f"{overrides.get('east_west_abbreviation', settings.east_west_abbreviation)}-QUIET"
         )
     if arguments.auction_prefix is not None:
         prefix = _parse_auction_prefix(arguments.auction_prefix)
@@ -2126,6 +2219,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings,
         output=arguments.output,
         predealt_boards=replay_boards,
+        resume=arguments.resume,
         dealer_timeout=(
             None if arguments.dealer_timeout == 0 else arguments.dealer_timeout
         ),

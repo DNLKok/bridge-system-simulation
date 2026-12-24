@@ -117,7 +117,7 @@ class ModelAssistantTests(unittest.TestCase):
             hands[seat] = CardHand((spades, hearts, diamonds, clubs))
         return PBNBoard(1, Seat.NORTH, Vulnerability.NONE, hands)
 
-    def test_inquiry_filter_checks_all_replies_with_openers_public_information(self) -> None:
+    def test_inquiry_filter_applies_shape_and_public_score_cutoff(self) -> None:
         system = ROOT / "systems/six-card-preempts.toml"
         cases = (
             ("2D", "3D", (2, 3, 6, 2), False, True),
@@ -146,25 +146,22 @@ class ModelAssistantTests(unittest.TestCase):
                     AuctionEntry(Seat.NORTH, Bid(int(reply[0]), Denomination(reply[1:]))),
                     AuctionEntry(Seat.EAST, PassCall.PASS),
                 )
-                with patch("bridge_sim.model_assistant.rate_preempt_maximum", return_value=maximum) as classify:
-                    accepts = _preempt_reply_filter(
-                        perspective=Seat.SOUTH, auction=auction,
-                        partner_system=system, opponent_system=PASSOUT_SYSTEM,
-                        dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=1, seed=7,
-                        generate=QUICK_GENERATE_LIMIT, provider=FakeDealerProvider((board,)),
-                        solver=FakeDDS(), unconstrained_entries=(),
-                    )
-                    assert accepts is not None
-                    self.assertIs(accepts(board), expected)
-                    self.assertIs(accepts(board), expected)
-                self.assertLessEqual(classify.call_count, 1)
+                provider = FakeDealerProvider((board,))
+                reference = {Denomination.NOTRUMP: {Seat.SOUTH: 8}}
+                candidate = {Denomination.NOTRUMP: {Seat.SOUTH: 9 if maximum else 8}}
+                accepts = _preempt_reply_filter(
+                    perspective=Seat.SOUTH, auction=auction,
+                    partner_system=system, opponent_system=PASSOUT_SYSTEM,
+                    dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=1, seed=7,
+                    generate=QUICK_GENERATE_LIMIT, provider=provider,
+                    solver=FakeDDS(table=reference), unconstrained_entries=(),
+                )
+                assert accepts is not None
+                self.assertEqual(accepts((board,), (candidate,)), (expected,))
+                self.assertEqual(accepts((board,), (candidate,)), (expected,))
+                self.assertLessEqual(len(provider.calls), 1)
                 if opening == "2S" and reply == "3D" and shape == (6, 3, 1, 3):
-                    self.assertFalse(classify.called)
-                if classify.called:
-                    self.assertIs(classify.call_args.kwargs["perspective"], Seat.NORTH)
-                    self.assertEqual(classify.call_args.kwargs["hand"], board.hands[Seat.NORTH])
-                    self.assertEqual(classify.call_args.kwargs["auction"], auction[:4])
-                    self.assertEqual(len(classify.call_args.kwargs["_public_scores"]), 1)
+                    self.assertFalse(provider.calls)
 
     def test_unconstrained_inquiry_reply_is_not_filtered(self) -> None:
         p = PassCall.PASS
@@ -183,7 +180,7 @@ class ModelAssistantTests(unittest.TestCase):
         )
         self.assertIsNone(accepts)
 
-    def test_inquiry_sampler_refills_and_caches_public_reference_and_classification(self) -> None:
+    def test_inquiry_sampler_refills_independently_and_reuses_trick_tables(self) -> None:
         minimum = self.preempt_board((2, 6, 2, 3))
         maximum = self.preempt_board((3, 6, 2, 2))
         provider = FakeDealerProvider((minimum, maximum))
@@ -195,28 +192,34 @@ class ModelAssistantTests(unittest.TestCase):
             AuctionEntry(Seat.NORTH, Bid(3, Denomination.HEARTS)),
             AuctionEntry(Seat.EAST, PassCall.PASS),
         )
-        with patch("bridge_sim.model_assistant.rate_preempt_maximum",
-                   side_effect=lambda **kwargs: kwargs["hand"] == maximum.hands[Seat.NORTH]) as classify:
+        low = {Denomination.NOTRUMP: {Seat.SOUTH: 8}}
+        high = {Denomination.NOTRUMP: {Seat.SOUTH: 9}}
+        solver = FakeDDS()
+        with patch.object(
+            solver, "solve_trick_tables", side_effect=[(low, high), (low, high), (high, low)]
+        ) as solve:
             boards, tables = _sample_auction_boards(
                 perspective=Seat.SOUTH, hand=None, auction=auction,
                 partner_system=ROOT / "systems/six-card-preempts.toml", opponent_system=PASSOUT_SYSTEM,
                 dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=2, seed=7,
-                generate=QUICK_GENERATE_LIMIT, provider=provider, solver=FakeDDS(),
+                generate=QUICK_GENERATE_LIMIT, provider=provider, solver=solver,
                 unconstrained_entries=(),
             )
-        self.assertEqual(boards, (minimum, minimum))
-        self.assertEqual(len(tables), 2)
-        self.assertEqual(classify.call_count, 2)
-        self.assertEqual([seed for _, seed in provider.calls], [7, 7, 8])
+        self.assertEqual(boards, (minimum, maximum))
+        self.assertEqual(tables, (low, low))
+        self.assertEqual(solve.call_count, 3)
+        self.assertEqual([seed for _, seed in provider.calls], [8, 7, 9])
         self.assertTrue(all("predeal " not in script for script, _ in provider.calls))
 
-        with patch("bridge_sim.model_assistant.rate_preempt_maximum", return_value=True):
+        with patch.object(
+            solver, "solve_trick_tables", side_effect=[(high, high), (low, low), (high, high)]
+        ):
             with self.assertRaisesRegex(InsufficientDealsGeneratedError, "matched the weak-two"):
                 _sample_auction_boards(
                     perspective=Seat.SOUTH, hand=None, auction=auction,
                     partner_system=ROOT / "systems/six-card-preempts.toml", opponent_system=PASSOUT_SYSTEM,
                     dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, n=2, seed=7,
-                    generate=QUICK_GENERATE_LIMIT, provider=provider, solver=FakeDDS(),
+                    generate=QUICK_GENERATE_LIMIT, provider=provider, solver=solver,
                     unconstrained_entries=(),
                 )
 

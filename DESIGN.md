@@ -390,6 +390,13 @@ runs/<run-id>/
   auctions.jsonl
 ```
 
+Standard reports checkpoint completed auctions separately from report
+rendering. Each board record is published atomically and contains the deal
+(including dealer, vulnerability, and seed), calls, and forcing-pass indices.
+The final contract can be reconstructed from the calls. Resume validates
+run settings and reuses the saved boards in order; double-dummy scoring and
+PDF rendering remain a separate phase.
+
 Each board record should include its deal ID, dealer, vulnerability, systems
 seated North-South and East-West, auction transcript, final contract, declarer,
 double-dummy tricks, and score. Auction records should identify the selected

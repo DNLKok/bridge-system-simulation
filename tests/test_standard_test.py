@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from weasyprint import HTML
 
+from bridge_sim.auction import run_auction
 from bridge_sim.feasibility import InfeasibleConstraintsError
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
@@ -20,6 +21,7 @@ from bridge_sim.model import (
     Contract,
     Denomination,
     DoubleCall,
+    HandProfile,
     PassCall,
     Seat,
 )
@@ -116,6 +118,75 @@ def _statistics_board(board_number: int) -> PBNBoard:
 
 
 class StandardTestReportTests(unittest.TestCase):
+    def test_dealer_replays_diamond_preference_before_game_jump(self) -> None:
+        system = load_system(DUTCH_DOUBLETON)
+        auction = _parse_auction_prefix([
+            "S:PASS", "W:PASS", "N:1D", "E:PASS",
+            "S:2D", "W:PASS", "N:2H", "E:PASS",
+        ])
+        preference = Bid(3, Denomination.DIAMONDS)
+        game = Bid(5, Denomination.DIAMONDS)
+        context = DecisionContext(
+            HandProfile(0, (4, 3, 3, 3)),
+            auction,
+            frozenset({PassCall.PASS, preference, game, Bid(3, Denomination.NOTRUMP),
+                       Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES)}),
+            Seat.SOUTH,
+            Seat.SOUTH,
+            Vulnerability.NONE,
+        )
+        self.assertTrue(system.dealer_call_condition(context, preference).selects_call)
+        self.assertTrue(system.dealer_call_condition(context, game).selects_call)
+
+    def test_uncontested_dutch_doubleton_keeps_quiet_bidding(self) -> None:
+        system = load_system(DUTCH_DOUBLETON)
+        quiet = replace(system, uncontested_only=True)
+        for prefix, hcp, shape, expected in (
+            ([], 14, (4, 3, 3, 3), Bid(1, Denomination.CLUBS)),
+            (["W:1NT", "N:PASS"], 3, (5, 3, 3, 2), Bid(2, Denomination.HEARTS)),
+        ):
+            with self.subTest(prefix=prefix):
+                auction = _parse_auction_prefix(prefix) if prefix else ()
+                context = DecisionContext(
+                    HandProfile(hcp, shape),
+                    auction,
+                    frozenset({PassCall.PASS, expected}),
+                    Seat.EAST,
+                    auction[0].seat if auction else Seat.EAST,
+                    Vulnerability.NONE,
+                )
+                self.assertEqual(system.choose_call(context), expected)
+                self.assertEqual(quiet.choose_call(context), expected)
+
+    def test_uncontested_dutch_doubleton_passes_after_opposing_nonpass(self) -> None:
+        quiet = replace(load_system(DUTCH_DOUBLETON), uncontested_only=True)
+        for prefix in (
+            ["N:1C"],
+            ["W:1C", "N:1D"],
+            ["W:1C", "N:DOUBLE"],
+            ["N:1C", "E:PASS", "S:PASS", "W:DOUBLE", "N:REDOUBLE"],
+        ):
+            with self.subTest(prefix=prefix):
+                auction = _parse_auction_prefix(prefix)
+                bid = Bid(2, Denomination.SPADES)
+                context = DecisionContext(
+                    HandProfile(14, (5, 4, 3, 1)),
+                    auction,
+                    frozenset({PassCall.PASS, bid}),
+                    Seat.EAST,
+                    auction[0].seat,
+                    Vulnerability.NONE,
+                    one_round_forcing=True,
+                )
+                self.assertIs(quiet.choose_call(context), PassCall.PASS)
+                state = AuctionStateGenerator(quiet.modules, fallback=quiet.fallback)
+                self.assertIs(quiet.choose_call_with_state(context, state), PassCall.PASS)
+                condition = quiet.dealer_call_condition(context, PassCall.PASS)
+                self.assertTrue(condition.selects_call)
+                self.assertFalse(condition.expressions)
+                with self.assertRaises(ValueError):
+                    quiet.dealer_call_condition(context, bid)
+
     def test_double_dummy_rows_group_partnerships(self) -> None:
         values = {Seat.NORTH: 1, Seat.SOUTH: 2, Seat.EAST: 3, Seat.WEST: 4}
         trick_table = {
@@ -182,6 +253,115 @@ class StandardTestReportTests(unittest.TestCase):
             self.assertEqual(archived.tags["BridgeSimRunSeed"], str(settings.seed))
             cached, = _load_report_deals(cached_output.with_suffix(".pbn"))
             self.assertEqual(cached.hands, board.hands)
+
+    def test_resume_reuses_saved_auction_after_next_board_fails(self) -> None:
+        boards = (_statistics_board(1), _statistics_board(2))
+        always_pass = ROOT / "systems/always-pass.toml"
+        settings = replace(
+            load_settings(CONFIG), deal_count=2, seed=12345,
+            north_south_system=always_pass, east_west_system=always_pass,
+            pass_unresolved_forcing=True,
+        )
+        entries = _parse_auction_prefix([
+            "N:1H", "E:DOUBLE", "S:PASS", "W:PASS", "N:PASS",
+        ])
+        first_auction = AuctionResult(entries, Contract(1, Denomination.HEARTS, Seat.NORTH, 2))
+        trick_table = {denomination: {seat: 7 for seat in Seat} for denomination in Denomination}
+
+        def interrupt(board, *args, on_unresolved_forcing_pass, **kwargs):
+            if board.board_number == 2:
+                raise RuntimeError("interrupted on board 2")
+            on_unresolved_forcing_pass(2)
+            return first_auction
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(settings, output_directory=Path(directory))
+            output = Path(directory) / "report.pdf"
+            with patch("bridge_sim.standard_test.run_auction", side_effect=interrupt):
+                with self.assertRaisesRegex(RuntimeError, "interrupted on board 2"):
+                    _run_standard_test(settings, output=output, predealt_boards=boards)
+            self.assertFalse(output.with_suffix(".pbn").exists())
+            with self.assertRaisesRegex(ValueError, "settings do not match"):
+                _run_standard_test(replace(settings, seed=54321), output=output, resume=True)
+            with (
+                patch("bridge_sim.standard_test.DealerProvider") as dealer,
+                patch("bridge_sim.standard_test.run_auction", wraps=run_auction) as bid_board,
+                patch("bridge_sim.standard_test._sample_opening_statistics", return_value=OPENING_STATS),
+                patch(
+                    "bridge_sim.standard_test._calculate_report_trick_tables",
+                    return_value={1: trick_table, 2: trick_table},
+                ) as scoring,
+                patch("bridge_sim.standard_test._render_pdf"),
+            ):
+                _run_standard_test(settings, output=output, resume=True)
+                dealer.assert_not_called()
+                bid_board.assert_called_once()
+                self.assertEqual(bid_board.call_args.args[0].board_number, 2)
+                results = scoring.call_args.args[0]
+                self.assertEqual(results[0].auction, first_auction)
+                self.assertEqual(results[0].unresolved_forcing_passes, (2,))
+                self.assertIsNone(results[1].auction.contract)
+                bid_board.reset_mock()
+                _run_standard_test(settings, output=output, resume=True)
+                bid_board.assert_not_called()
+                self.assertIsNone(scoring.call_args.args[0][1].auction.contract)
+            self.assertEqual(
+                [board.hands for board in _load_report_deals(output.with_suffix(".pbn"))],
+                [board.hands for board in boards],
+            )
+
+    def test_conditional_resume_skips_saved_board_and_rejects_its_deal_as_duplicate(self) -> None:
+        always_pass = ROOT / "systems/always-pass.toml"
+        settings = replace(
+            load_settings(CONFIG), deal_count=2, seed=12345,
+            north_south_system=always_pass, east_west_system=always_pass,
+            auction_prefix=_parse_auction_prefix(["N:PASS"]),
+        )
+        first = _statistics_board(1)
+        other_hands = {seat: first.hands[seat.next] for seat in Seat}
+        trick_table = {denomination: {seat: 7 for seat in Seat} for denomination in Denomination}
+
+        def generate_first(_provider, _dealer, _vulnerability, _conditions, seed):
+            if seed != settings.seed:
+                raise RuntimeError("interrupted during generation")
+            return (replace(first, seed=seed),)
+
+        with tempfile.TemporaryDirectory() as directory:
+            settings = replace(settings, output_directory=Path(directory))
+            output = Path(directory) / "conditional.pdf"
+            with patch("bridge_sim.standard_test._generate_conditional_deals", side_effect=generate_first):
+                with self.assertRaisesRegex(RuntimeError, "interrupted during generation"):
+                    _run_standard_test(settings, output=output)
+            generated_seeds: list[int] = []
+
+            def generate_remaining(_provider, _dealer, _vulnerability, _conditions, seed):
+                generated_seeds.append(seed)
+                hands = first.hands if len(generated_seeds) == 1 else other_hands
+                return (replace(first, seed=seed, hands=hands),)
+
+            with (
+                patch(
+                    "bridge_sim.standard_test._generate_conditional_deals",
+                    side_effect=generate_remaining,
+                ),
+                patch("bridge_sim.standard_test.run_auction", wraps=run_auction) as bid_board,
+                patch("bridge_sim.standard_test._sample_opening_statistics", return_value=OPENING_STATS),
+                patch(
+                    "bridge_sim.standard_test._calculate_report_trick_tables",
+                    return_value={1: trick_table, 2: trick_table},
+                ),
+                patch("bridge_sim.standard_test._render_pdf"),
+            ):
+                _run_standard_test(settings, output=output, resume=True)
+                bid_board.assert_called_once()
+                self.assertEqual(bid_board.call_args.args[0].board_number, 2)
+            self.assertEqual(len(generated_seeds), 2)
+            self.assertGreater(generated_seeds[0], settings.seed)
+            saved_first, saved_second = _load_report_deals(output.with_suffix(".pbn"))
+            self.assertEqual(saved_first.seed, settings.seed)
+            self.assertEqual(saved_first.hands, first.hands)
+            self.assertEqual(saved_second.seed, generated_seeds[-1])
+            self.assertEqual(saved_second.hands, other_hands)
 
     def test_board_auction_progress_is_reported_to_stderr(self) -> None:
         settings = replace(load_settings(CONFIG), deal_count=1)

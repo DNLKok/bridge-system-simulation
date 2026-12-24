@@ -53,6 +53,13 @@ The auction prefix uses clockwise `SEAT:CALL` entries. Omit it for an
 unconditional standard run. Deal count and decision simulation size default
 from `simulation/standard-test.toml`.
 
+For a full-vs-uncontested comparison, `--ew-uncontested-only` keeps the
+configured East–West system for openings and quiet continuations, but makes it
+pass once North–South has bid, doubled, or redoubled. For example, run
+`python -m bridge_sim.standard_test --config simulation/dutch-doubleton-512.toml --ew-uncontested-only`.
+Omit the flag for full Dutch Doubleton on both sides. Pass a different
+`--seed` to generate a different set of deals.
+
 The first page reports North-South's average IMPs relative to double-dummy par
 per deal, with a 95% normal-approximation confidence interval. Score differences
 are converted to IMPs per deal; passed-out deals are included with an actual
@@ -75,6 +82,16 @@ The report command writes per-deal auction progress and double-dummy phase
 markers to stderr. Each Dealer process has a five-minute timeout by default;
 override it with `--dealer-timeout SECONDS`, or use `--dealer-timeout 0` to
 disable the deadline.
+
+The report saves each completed deal, auction, and forcing-pass diagnostic
+before moving to the next board. If it stops, repeat the original command
+with `--resume --output <original-report.pdf>` and the original settings.
+Use `--seed` with the original seed if the config uses `"unix"`; the seed
+is in `manifest.json` inside the `.checkpoint` directory beside the PDF.
+Resume reuses completed auctions without bidding them again, even if the
+failure happened during scoring or PDF rendering. Do not run two processes
+against the same checkpoint. For a clean rerun after changing bidding rules,
+use a new output path; resume deliberately keeps the previously saved auctions.
 
 Every report also saves the exact generated PBN deals beside the PDF using the
 same filename stem. To replay those deals with current bidding rules, pass
@@ -631,14 +648,15 @@ compares publicly sampled hands with the actual hand using 3NT scores:
 the public sample freezes no hand and retains opener's auction constraints;
 the actual hand is separately sampled, its mean score is included in the
 ranking, and a score above the combined median is a maximum (ties are minimum).
-Later simulations enforce the full inquiry reply: shown shortages, denials of
-cheaper legal shortages, and any minimum/maximum implication. Sampled opener
-hands must reproduce that reply using the same public-only 3NT classification;
-responder's actual cards are never supplied to that classification. A shortage
-reply available to both minima and maxima does not restrict strength. Public
-reference scores and opener-hand classifications are cached within each sampling
-run. Rejected deals are replaced; exhausting the bounded refill attempts raises
-an explicit insufficient-deals error rather than accepting inconsistent hands.
+Later simulations match the inquiry reply's shape and strength implications.
+They estimate a 3NT score cutoff once from the median of a public-only sample
+before opener's reply, with neither hand fixed. In independently seeded
+candidate batches, a deal above that cutoff counts as a maximum; ties count
+as minima. This uses each deal's double-dummy score as a proxy for opener's
+strength, rather than resimulating each hypothetical opener hand. A shortage
+reply available to both minima and maxima does not restrict strength. Accepted
+deals reuse their trick tables. Rejected deals are replaced; exhausting the
+bounded refill attempts raises an explicit insufficient-deals error.
 Responder then compares 3-of-opener's-suit, its game, 3NT and games in
 responder's five-plus-card suits, keeping an already-held 3-of-opener's-suit
 or 3NT by passing. Illegal bids are omitted. A winning responder suit is
