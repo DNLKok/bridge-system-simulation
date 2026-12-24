@@ -2609,9 +2609,24 @@ def _load_module_reference(
     if ("after_opening_prefix" in reference) != ("partner_opening_calls" in reference):
         raise ValueError(f"{label} must provide both an auction prefix and partner openings.")
     if "after_opponent_opening_overcall" in reference:
-        overcall = _parse_call(reference["after_opponent_opening_overcall"])
+        overcall_config = reference["after_opponent_opening_overcall"]
+        openings: tuple[Bid | None, ...] = (None,)
+        include_balancing = False
+        if isinstance(overcall_config, dict):
+            _require_keys(overcall_config, {"call", "opening_calls", "include_balancing"}, label)
+            overcall = _parse_call(overcall_config["call"])
+            openings = tuple(sorted(
+                _parse_partner_opening_calls(overcall_config["opening_calls"]),
+                key=lambda bid: bid.order,
+            ))
+            include_balancing = overcall_config["include_balancing"]
+            if not isinstance(include_balancing, bool):
+                raise ValueError(f"{label} include_balancing must be a boolean.")
+        else:
+            overcall = _parse_call(overcall_config)
         if (
             not isinstance(overcall, Bid)
+            or any(opening is not None and opening.order >= overcall.order for opening in openings)
             or module.partner_opening_calls != frozenset((overcall,))
             or module.opponent_opening_calls is not None
             or not module.uncontested_partner_opening
@@ -2628,37 +2643,58 @@ def _load_module_reference(
             or any(signal.opening_call is not None for signal in module.public_signals)
         ):
             raise ValueError(f"{label} cannot adapt this module to an overcall.")
+        prefixes: tuple[tuple[Call, ...], ...] = ((overcall,),)
+        if include_balancing:
+            prefixes += ((PassCall.PASS, PassCall.PASS, overcall),)
         module = replace(
             module,
             partner_opening_calls=None,
             uncontested_partner_opening=False,
+            activation_prefixes=frozenset(
+                (opening, *prefix)
+                for opening in openings if opening is not None
+                for prefix in prefixes
+            ),
             rules=tuple(
-                replace(rule, condition=replace(
-                    rule.condition,
-                    after_opening_calls=(
-                        (overcall,) + rule.condition.after_opening_calls
-                        if rule.condition.after_opening_calls is not None else None
+                replace(
+                    rule,
+                    rule_id=(
+                        f"{rule.rule_id}-over-{opening}{'-balancing' if len(prefix) > 1 else ''}"
+                        if opening is not None else rule.rule_id
                     ),
-                    after_opening_calls_any=(
-                        tuple((overcall,) + calls for calls in rule.condition.after_opening_calls_any)
-                        if rule.condition.after_opening_calls_any is not None else None
+                    condition=replace(
+                        rule.condition,
+                        opening_call=opening,
+                        after_opening_calls=(
+                            prefix + rule.condition.after_opening_calls
+                            if rule.condition.after_opening_calls is not None else None
+                        ),
+                        after_opening_calls_any=(
+                            tuple(prefix + calls for calls in rule.condition.after_opening_calls_any)
+                            if rule.condition.after_opening_calls_any is not None else None
+                        ),
                     ),
-                ))
+                )
+                for opening in openings
+                for prefix in prefixes
                 for rule in module.rules
             ),
             public_signals=tuple(
                 replace(
                     signal,
+                    opening_call=opening,
                     after_opening_calls=(
-                        (overcall,) + signal.after_opening_calls
+                        prefix + signal.after_opening_calls
                         if signal.after_opening_calls_any is None
                         else signal.after_opening_calls
                     ),
                     after_opening_calls_any=(
-                        tuple((overcall,) + calls for calls in signal.after_opening_calls_any)
+                        tuple(prefix + calls for calls in signal.after_opening_calls_any)
                         if signal.after_opening_calls_any is not None else None
                     ),
                 )
+                for opening in openings
+                for prefix in prefixes
                 for signal in module.public_signals
             ),
         )

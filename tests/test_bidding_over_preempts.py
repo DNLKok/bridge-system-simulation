@@ -3,8 +3,8 @@ from pathlib import Path
 
 from bridge_sim.auction import _legal_calls
 from bridge_sim.deals import Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Denomination, HandProfile, PassCall, Seat
-from bridge_sim.systems import DecisionContext, _context_with_public_signals, load_module, load_system
+from bridge_sim.model import AuctionEntry, Bid, Call, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.systems import AuctionStrength, DecisionContext, _context_with_public_signals, load_module, load_system
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -103,6 +103,70 @@ class BiddingOverPreemptsTests(unittest.TestCase):
     def test_balancing_seat_uses_same_rules(self) -> None:
         self.assertEqual(self.call("2H", 12, (5, 2, 3, 3), balancing=True), "2S")
         self.assertEqual(self.call("2H", 8, (5, 2, 3, 3), balancing=True), "PASS")
+
+    def test_natural_two_notrump_advance_ranges(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for opening in ("2D", "2H", "2S"):
+            for passes in ((), (PassCall.PASS, PassCall.PASS)):
+                prefix = (bid(opening), *passes, bid("2NT"), PassCall.PASS)
+                for hcp, expected in ((7, PassCall.PASS), (8, bid("3NT")),
+                                      (13, bid("3NT")), (14, bid("4NT"))):
+                    with self.subTest(prefix=prefix, hcp=hcp):
+                        context = self.advance(prefix, HandProfile(hcp, (3, 3, 4, 3)))
+                        self.assertEqual(system.choose_call(context), expected)
+                        self.assertEqual(
+                            _context_with_public_signals(context, system.modules, system.fallback)
+                            .partner_hcp_range, (16, 19),
+                        )
+
+    def test_natural_two_notrump_transfer_live_and_dealer_replay(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for passes in ((), (PassCall.PASS, PassCall.PASS)):
+            prefix = (bid("2D"), *passes, bid("2NT"), PassCall.PASS)
+            with self.subTest(prefix=prefix):
+                transfer = self.advance(prefix, HandProfile(8, (5, 3, 2, 3)))
+                self.assertEqual(system.choose_call(transfer), bid("3H"))
+                reply = self.advance((*prefix, bid("3H"), PassCall.PASS),
+                                     HandProfile(17, (3, 3, 4, 3)))
+                self.assertEqual(system.choose_call(reply), bid("3S"))
+                state = _context_with_public_signals(reply, system.modules, system.fallback)
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 5)
+                natural_game = self.advance(prefix, HandProfile(8, (3, 3, 4, 3)))
+                condition = system.dealer_call_condition(natural_game, bid("3NT"))
+                self.assertTrue(condition.selects_call)
+                self.assertIn(
+                    f"hcp({natural_game.seat.name.lower()})>=8",
+                    "".join(condition.expressions).replace(" ", ""),
+                )
+
+    def test_natural_two_notrump_advances_do_not_handle_other_auctions(self) -> None:
+        module = load_module(ROOT / "systems/modules/advancing-2nt-over-weak-two.toml")
+        for calls in (
+            (bid("2C"), bid("2NT"), PassCall.PASS),
+            (bid("2D"), bid("2NT"), DoubleCall.DOUBLE),
+            (bid("2D"), DoubleCall.DOUBLE, PassCall.PASS, bid("2NT"), PassCall.PASS),
+        ):
+            with self.subTest(calls=calls):
+                self.assertIsNone(module.choose(self.advance(calls, HandProfile(8, (5, 3, 2, 3)))))
+
+    @staticmethod
+    def advance(calls: tuple[Call, ...], hand: HandProfile) -> DecisionContext:
+        seat = Seat.WEST
+        auction = []
+        for call in calls:
+            auction.append(AuctionEntry(seat, call))
+            seat = seat.next
+        last_bid, last_bidder = next(
+            (entry.call, entry.seat) for entry in reversed(auction) if isinstance(entry.call, Bid)
+        )
+        return DecisionContext(
+            hand=hand, auction=tuple(auction), seat=seat, dealer=Seat.WEST,
+            vulnerability=Vulnerability.NONE,
+            legal_calls=_legal_calls(
+                last_bid, last_bidder, 2 if calls[-1] is DoubleCall.DOUBLE else 1, seat,
+            ),
+        )
 
     def test_three_four_major_takeout_double_allows_5431_with_three_other_major(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")

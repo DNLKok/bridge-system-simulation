@@ -1,0 +1,13 @@
+schema_version = 1
+kind = "module"
+id = "advancing-2nt-over-weak-two"
+version = "1.0.0"
+name = "Advancing a natural 2NT overcall of a weak two"
+
+[[imports]]
+id = "2nt-responses"
+version = "1.0.0"
+path = "2nt-responses.toml"
+rule_id_prefix = "weak-two-2nt-"
+after_opponent_opening_overcall = { call = "2NT", opening_calls = ["2D", "2H", "2S"], include_balancing = true }
+strength_ranges = { weak = { min_hcp = 0, max_hcp = 7 }, game_forcing = { min_hcp = 8, max_hcp = 13 }, slam_interest = { min_hcp = 14 }, opener = { min_hcp = 16, max_hcp = 19 } }

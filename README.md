@@ -218,6 +218,12 @@ transfers establish a fit in the announced suit: 4C hearts, 4D spades,
 minor with 0-9 HCP or a 6+ card minor with 10+ HCP; the slam-interest minor
 responses take priority over 4NT. Over 4H or 4S, opener simulates 4NT against
 5C or 5D respectively and bids the winner, favoring 4NT on a tie.
+Dutch Doubleton also uses these conventions after a natural 2NT overcall
+of an opposing weak 2D, 2H, or 2S, in direct or balancing seat, when the
+next opponent passes. The overcaller shows 16-19 HCP, balanced with a
+stopper; advancer uses 0-7 weak, 8-13 game forcing, and 14+ slam interest,
+with no invitational range. This does not apply to the Lebensohl 2NT relay
+after a takeout double.
 NT responses reject 5-card majors; a 4-card major
 is allowed only with a balanced 4-3-3-3 or 4-4-3-2 shape, and a doubleton in
 the latter shape must contain at least 1 HCP. Card-derived hand profiles supply
