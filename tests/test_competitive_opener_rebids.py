@@ -6,7 +6,9 @@ from unittest.mock import Mock
 from bridge_sim.auction import _legal_calls
 from bridge_sim.deals import Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
-from bridge_sim.systems import AuctionStrength, DecisionContext, _context_with_public_signals, load_system
+from bridge_sim.systems import (
+    AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals, load_system,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,3 +143,48 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 replay.expressions,
             )
         unresolved.assert_not_called()
+
+    def test_opener_rebid_priorities_after_forcing_two_level_new_suit(self):
+        for auction, hcp, shape, expected in (
+            ("1D 2C 2H P", 14, (3, 3, 4, 3), "3H"),
+            ("1D 2C 2H P", 15, (4, 3, 5, 1), "3C"),
+            ("1H 2C 2S P", 14, (3, 5, 3, 2), "3S"),
+            ("1C 1S 2D P", 14, (2, 4, 3, 4), "2NT"),
+            ("1C 1S 2D P", 18, (2, 4, 3, 4), "3NT"),
+            ("1C 1S 2D P", 16, (1, 4, 3, 5), "2H"),
+            ("1H 2C 2D P", 14, (4, 5, 3, 1), "2H"),
+            ("1H 1S 2C P", 14, (1, 5, 4, 3), "2D"),
+            ("1D 2C 2S P", 13, (1, 4, 6, 2), "3D"),
+            ("1D 2C 2S P", 14, (1, 4, 6, 2), "3H"),
+            ("1H 2C 2D P", 15, (4, 5, 3, 1), "2S"),
+            ("1C 1S 2D P", 15, (1, 3, 3, 6), "2S"),
+            ("1C 1S 2D P", 15, (2, 3, 2, 6), "3NT"),
+            ("1D 2C 2S P", 15, (1, 3, 6, 3), "3NT"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+
+    def test_new_suit_rebids_show_fit_and_forcing_status(self):
+        for auction, suit, gf, forcing in (
+            ("1C 1S 2D P 2S P", Denomination.DIAMONDS, True, False),
+            ("1D 2C 2S P 3H P", None, True, False),
+            ("1D 2C 2H P 3C P", Denomination.HEARTS, False, True),
+            ("1D 2C 2H P 3H P", Denomination.HEARTS, False, False),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 10, (3, 5, 4, 1))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, gf)
+                self.assertEqual(state.one_round_forcing, forcing)
+                if suit is not None:
+                    self.assertIs(state.fit_states[suit].public, PublicFitState.FIT_ESTABLISHED)
+        cue = context("1D 2C 2H P 3C P", 10, (3, 5, 4, 1))
+        evaluate = Mock(return_value=call("4H"))
+        self.assertEqual(self.system.choose_call(replace(cue, simulation_evaluator=evaluate)), call("4H"))
+        evaluate.assert_called_once_with((call("3H"), call("4H")))
+
+    def test_minor_fit_cue_hands_off_to_generic_game_forcing_logic(self):
+        cue = context("1C 1S 2D P 2S P", 10, (3, 3, 5, 2))
+        evaluate = Mock(return_value=call("5D"))
+        self.assertEqual(self.system.choose_call(replace(cue, simulation_evaluator=evaluate)), call("5D"))
+        evaluate.assert_called_once_with([call("3NT"), call("5D")])

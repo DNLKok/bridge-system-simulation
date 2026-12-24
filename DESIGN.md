@@ -122,6 +122,10 @@ and the [module imports](systems/modules/competitive-opener-rebids.toml) give
 reused continuations priority over the local defaults. A fixed Pass rule can
 opt into overriding a one-round force with `allow_forcing_pass = true`;
 an unmatched forcing pass remains subject to the normal fallback policy.
+For forcing two-level new suits, `competitive_new_suit_rebids` lists the
+opening, overcall, response, and responder's announced HCP minimum. The loader
+expands each auction (with fourth seat passing) into ordered rules and public
+signals, using bid rank to find the cheapest rebids and available cues.
 
 The runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that

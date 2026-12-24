@@ -56,7 +56,7 @@ action, not an unresolved forcing pass.
 
 | Work item | Boards and evidence |
 | --- | --- |
-| **Other forcing replies in competition** | Follow up on **4, 142, 248, 370, 506**, which had unresolved forces in the original report. |
+| **Other forcing replies in competition** | Opener rebids after natural forcing two-level new suits are now defined when fourth seat passes. Replay **4, 142, 248, 370, 506** to check the remaining gaps. |
 | **Later turns after partner overcalls** | **472:** 17-HCP `1H` overcaller passed advancer's forcing `1S`; 27 combined HCP, all 13 tricks double dummy, and 15 IMPs short of par. **122, 442, 487:** also end in unresolved forces after advancer's new suit. **214:** balancing `2S` with 18 HCP, then an ordinary fallback pass over partner's `3S` raise. |
 | **Later competitive opener turns** | **10:** opener and responder fell back to Pass after `1C-1S` and a fourth-seat `2H` overcall raised to `3H`; their side had 27 HCP and a double-dummy diamond slam. **432:** 18-HCP opener fell back to Pass after `1C-1D-(1S)`. **210:** the weak diamond-raise relay worked as written, but left the 21-HCP opener no route shown to explore game. |
 | **Reopening an opposing one-level opening** | **29, 202, 414:** hands with 19 HCP and five clubs, 16 HCP and five spades, or 15 HCP and seven diamonds never acted. Confirm which direct overcall treatments should carry over to `(1X)-P-(P)-?`. This is about making the overcall, not advancing a balancing double. |
@@ -66,7 +66,8 @@ action, not an unresolved forcing pass.
 ## Remaining items to review
 
 - **`1D-(2C)` and `1C-(1D)` continuations.** After `1D-(2C)`, opener's
-  `2NT-3D` relay is defined but other forcing continuations remain. After
+  `2NT-3D` relay and opener rebids over `2M` are defined, but continuations
+  over double and `3C` remain. After
   `1C-(1D)`, first-round rebids over `1M` and continuations over double are
   defined, along with the fourth-suit and reverse continuations. Review
   responder's other second-round calls. Do

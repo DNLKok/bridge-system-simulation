@@ -1822,6 +1822,7 @@ def _load_module(
         "imports",
         "rule_order",
         "advance_over_preempts",
+        "competitive_new_suit_rebids",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1889,6 +1890,13 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
+    if "competitive_new_suit_rebids" in config:
+        added_rules, added_signals = _competitive_new_suit_rebids(
+            config["competitive_new_suit_rebids"],
+        )
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        all_rules_imported_with_prefixes = False
     if "advance_over_preempts" in config:
         preempts = _parse_partner_opening_calls(config["advance_over_preempts"])
         if not preempts or any(
@@ -1963,6 +1971,127 @@ def _load_module(
         allow_opening=allow_opening,
         activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
     )
+
+
+def _competitive_new_suit_rebids(
+    config: object,
+) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
+    source = "competitive_new_suit_rebids"
+    if not isinstance(config, list) or not config:
+        raise ValueError(f"{source} requires a non-empty array of auctions.")
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+    nt = Denomination.NOTRUMP
+    majors = (Denomination.HEARTS, Denomination.SPADES)
+    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
+    passed = PassCall.PASS
+    for row in config:
+        if not isinstance(row, dict):
+            raise ValueError(f"{source} entries must be tables.")
+        _require_keys(row, {"auction", "responder_min_hcp"}, source)
+        raw_auction = row["auction"]
+        if not isinstance(raw_auction, list) or len(raw_auction) != 3:
+            raise ValueError(f"{source} requires [opening, overcall, response].")
+        opening, overcall, response = map(_parse_call, raw_auction)
+        if (
+            not isinstance(opening, Bid) or not isinstance(overcall, Bid)
+            or not isinstance(response, Bid)
+            or opening.level != 1 or response.level != 2
+            or not opening.order < overcall.order < response.order
+            or len({opening.denomination, overcall.denomination, response.denomination, nt}) != 4
+        ):
+            raise ValueError(f"{source} requires ascending bids in three different suits.")
+        responder_min = _parse_integer_condition(row, "responder_min_hcp", 0, 37)
+        assert responder_min is not None
+        opening_suit, enemy_suit, response_suit = (
+            opening.denomination, overcall.denomination, response.denomination,
+        )
+        prefix = (overcall, response, passed)
+        stem = f"{opening}-{overcall}-{response}"
+        base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
+
+        def cheapest(suit: Denomination) -> Bid:
+            bid = Bid(response.level, suit)
+            return bid if bid.order > response.order else Bid(response.level + 1, suit)
+
+        cheapest_nt = cheapest(nt)
+        rebid = cheapest(opening_suit)
+        raise_bid = cheapest(response_suit)
+        cue = cheapest(enemy_suit)
+        support = ((response_suit, 3, None),)
+
+        def add(name: str, call: Bid, condition: RuleCondition) -> None:
+            rules.append(BiddingRule(f"{stem}-{name}", condition, (call,)))
+
+        def describe(
+            call: Bid, *, minimum: int | None = None, maximum: int | None = None,
+            lengths: tuple[tuple[Denomination, int | None, int | None], ...] = (),
+            fit: bool = False, forcing: bool = False, gf: bool = False, limited: bool = False,
+        ) -> None:
+            signals.append(PublicAuctionSignal(
+                prefix, call, None, response_suit if fit else None, None,
+                AuctionStrength.GAME_FORCING if gf else None, False,
+                opening_call=opening, min_hcp=minimum, max_hcp=maximum,
+                suit_lengths=lengths, establishes_one_round_force=forcing,
+                add_tags=frozenset({"limited_hand"}) if limited else frozenset(),
+            ))
+
+        if response_suit in majors:
+            add("simple-raise", raise_bid, replace(base, max_hcp=14, suit_lengths=support))
+            limited_raise = cue.order < raise_bid.order or raise_bid.level < 3
+            describe(
+                raise_bid, maximum=14 if limited_raise else None,
+                lengths=support, fit=True, limited=limited_raise,
+            )
+            strong_fit = replace(base, min_hcp=15, suit_lengths=support)
+            game = Bid(4, response_suit)
+            if cue.order < raise_bid.order:
+                add("fit-cue", cue, strong_fit)
+                describe(cue, minimum=15, lengths=support, fit=True, forcing=True)
+                rules.append(BiddingRule(
+                    f"{stem}-reply-to-fit-cue",
+                    replace(base, after_opening_calls=(*prefix, cue, passed)),
+                    (raise_bid, game), evaluate_calls=True,
+                ))
+            elif raise_bid.level == 3:
+                rules.append(BiddingRule(
+                    f"{stem}-strong-fit-game-choice", strong_fit, (raise_bid, game),
+                    evaluate_calls=True, dealer_constraint_from_when=True,
+                ))
+                describe(game, minimum=15, lengths=support, fit=True)
+            else:
+                jump = Bid(raise_bid.level + 1, response_suit)
+                add("jump-raise", jump, strong_fit)
+                describe(jump, minimum=15, lengths=support, fit=True)
+
+        add("minimum-notrump", cheapest_nt, replace(base, min_hcp=12, max_hcp=14, shapes=balanced))
+        describe(cheapest_nt, minimum=12, maximum=14)
+        three_nt = Bid(3, nt)
+        add("strong-notrump", three_nt, replace(base, min_hcp=18, max_hcp=19, shapes=balanced))
+
+        unbid = next(suit for suit in _SUIT_ORDER if suit not in (opening_suit, enemy_suit, response_suit))
+        natural = cheapest(unbid)
+        lengths = ((unbid, 4, None),)
+        cheap = natural.order < min(cheapest_nt.order, rebid.order, raise_bid.order)
+        unbalanced = replace(base, excluded_shapes=balanced, suit_lengths=lengths)
+        if cheap:
+            add("cheap-major" if unbid in majors else "cheap-second-suit", natural, unbalanced)
+            describe(natural, lengths=lengths)
+        elif unbid in majors:
+            gf_min = 24 - responder_min
+            three_of_ours = min(Bid(3, opening_suit).order, Bid(3, response_suit).order)
+            minimum = 15 if natural.order < three_of_ours else gf_min
+            add("costly-new-major", natural, replace(unbalanced, min_hcp=minimum))
+            describe(natural, minimum=minimum, lengths=lengths, gf=minimum >= gf_min)
+
+        add("minimum-opening-suit", rebid, replace(base, max_hcp=14))
+        describe(rebid, maximum=14)
+        if response_suit not in majors and cue.order < raise_bid.order:
+            add("strong-minor-raise", cue, replace(base, min_hcp=15, suit_lengths=support))
+            describe(cue, minimum=15, lengths=support, fit=True, gf=True)
+        add("extras-notrump", three_nt, replace(base, min_hcp=15))
+        describe(three_nt, minimum=15)
+    return rules, signals
 
 
 def _advances_over_preempts(
