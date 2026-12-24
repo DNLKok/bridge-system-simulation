@@ -143,10 +143,10 @@ class OneMinorOneMajorTests(unittest.TestCase):
 
     def test_one_diamond_one_heart_one_spade_invitations(self) -> None:
         cases = (
-            (8, (4, 5, 2, 2), "2S", (4, 2, 5, 2), ("PASS", "4S")),
-            (10, (4, 5, 2, 2), "3S", (4, 2, 5, 2), ("PASS", "4S")),
-            (9, (2, 6, 3, 2), "2H", (4, 2, 5, 2), ("PASS", "4H")),
-            (10, (2, 5, 3, 3), "3D", (4, 2, 5, 2), ("PASS", "5D", "3NT")),
+            (8, (4, 5, 2, 2), "2S", (4, 2, 5, 2), ("PASS", "3NT", "4S")),
+            (10, (4, 5, 2, 2), "3S", (4, 2, 5, 2), ("PASS", "3NT", "4S")),
+            (9, (2, 6, 3, 2), "2H", (4, 2, 5, 2), ("PASS", "3NT", "4H")),
+            (10, (2, 5, 3, 3), "3D", (4, 2, 5, 2), ("PASS", "3NT", "5D")),
             (10, (3, 5, 2, 3), "2NT", (4, 2, 5, 2), ("PASS", "3NT")),
             (8, (3, 5, 2, 3), "1NT", (4, 2, 5, 2), ("PASS", "3NT")),
         )
@@ -179,7 +179,7 @@ class OneMinorOneMajorTests(unittest.TestCase):
                             auction=(*responder.auction, AuctionEntry(Seat.SOUTH, bid(call)),
                                      AuctionEntry(Seat.WEST, PassCall.PASS)),
                             seat=Seat.NORTH, legal_calls=_legal_calls(bid(call), Seat.SOUTH, 1, Seat.NORTH),
-                            simulation_evaluator=evaluate,
+                            opposite_hcp_simulation_evaluator=lambda calls, _bounds: evaluate(calls),
                         )
                         state = _context_with_public_signals(opener, system.modules, system.fallback)
                         self.assertTrue(state.invitation)
@@ -498,8 +498,10 @@ class OneMinorOneMajorTests(unittest.TestCase):
                             seen.append(tuple(candidates))
                             return game
 
-                        self.assertEqual(system.choose_call(replace(opener, simulation_evaluator=evaluate)), game)
-                        self.assertEqual(seen, [(PassCall.PASS, game)])
+                        self.assertEqual(system.choose_call(replace(
+                            opener, opposite_hcp_simulation_evaluator=lambda calls, _bounds: evaluate(calls),
+                        )), game)
+                        self.assertEqual(seen, [(PassCall.PASS, bid("3NT"), game)])
 
     def test_dealer_respects_six_spade_priority_over_three_hearts(self) -> None:
         base = context("1C", "1S", HandProfile(8, (5, 4, 2, 2)))

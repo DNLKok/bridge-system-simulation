@@ -154,15 +154,16 @@ class OneMajorOneResponseTests(unittest.TestCase):
             for selection in (PassCall.PASS, bid(game)):
                 seen = []
 
-                def evaluate(candidates):
+                def evaluate(candidates, bounds):
+                    self.assertEqual(bounds, (15, 17))
                     seen.append(tuple(candidates))
                     return selection
 
                 with self.subTest(opening=opening, response=response, selection=selection):
                     self.assertEqual(system.choose_call(replace(
-                        responder, simulation_evaluator=evaluate,
+                        responder, opposite_hcp_simulation_evaluator=evaluate,
                     )), selection)
-                    self.assertEqual(seen, [(PassCall.PASS, bid(game))])
+                    self.assertEqual(seen, [tuple(dict.fromkeys((PassCall.PASS, bid("3NT"), bid(game))))])
 
     def test_weak_notrump_and_four_five_pass(self) -> None:
         cases = (

@@ -172,7 +172,7 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
         system = load_system(ROOT / "systems/standard-2-1-gf.toml")
         responder = HandProfile(8, (3, 3, 3, 4))
         after_two_notrump = context((*prefix(), bid("2NT"), PassCall.PASS), responder)
-        self.assertEqual(system.choose_call(after_two_notrump), bid("3NT"))
+        self.assertEqual(system.choose_call(after_two_notrump), bid("3C"))
 
         opener = HandProfile(14, (2, 3, 5, 3))
         for first, second, candidates in (

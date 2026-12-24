@@ -95,15 +95,15 @@ class DutchOneClubOneHeartTests(unittest.TestCase):
         system = replace(self.system, modules=tuple(
             module for module in self.system.modules if module.module_id != "pass-blast-invite"
         ))
-        for hcp, shape, call, expected in (
-            (8, (4, 5, 2, 2), "2S", ("PASS", "4S")),
-            (10, (4, 5, 2, 2), "3S", ("PASS", "4S")),
-            (9, (2, 6, 2, 3), "2H", ("PASS", "4H")),
-            (10, (2, 5, 3, 3), "3C", ("PASS", "5C", "3NT")),
-            (8, (2, 5, 3, 3), "2C", ("PASS", "5C", "3NT")),
-            (10, (2, 5, 4, 2), "2NT", ("PASS", "3NT")),
-            (9, (2, 5, 4, 2), "1NT", ("PASS", "3NT")),
-            (8, (2, 5, 4, 2), "1NT", ("PASS", "3NT")),
+        for hcp, shape, call, expected_candidates, expected_call in (
+            (8, (4, 5, 2, 2), "2S", ("PASS", "3NT", "4S"), "4S"),
+            (10, (4, 5, 2, 2), "3S", ("PASS", "3NT", "4S"), "4S"),
+            (9, (2, 6, 2, 3), "2H", ("PASS", "3NT", "4H"), "4H"),
+            (10, (2, 5, 3, 3), "3C", ("PASS", "3NT", "5C"), "5C"),
+            (8, (2, 5, 3, 3), "2C", ("PASS", "3NT", "5C"), "3C"),
+            (10, (2, 5, 4, 2), "2NT", ("PASS", "3NT"), "3NT"),
+            (9, (2, 5, 4, 2), "1NT", ("PASS", "3NT"), "3NT"),
+            (8, (2, 5, 4, 2), "1NT", ("PASS", "3NT"), "3NT"),
         ):
             with self.subTest(call=call):
                 self.assertEqual(
@@ -121,15 +121,15 @@ class DutchOneClubOneHeartTests(unittest.TestCase):
                     opener_hand = HandProfile(16, (4, 3, 2, 4))
                 opener = replace(
                     context(sequence("1S", call), opener_hand),
-                    simulation_evaluator=evaluate,
+                    opposite_hcp_simulation_evaluator=lambda calls, _bounds: evaluate(calls),
                 )
                 state = _context_with_public_signals(opener, system.modules, system.fallback)
                 self.assertTrue(state.invitation)
                 self.assertEqual(state.auction_strength, AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE)
                 if call in ("2S", "3S"):
                     self.assertEqual(state.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
-                self.assertEqual(str(system.choose_call(opener)), expected[-1])
-                self.assertEqual(seen, [expected])
+                self.assertEqual(str(system.choose_call(opener)), expected_call)
+                self.assertEqual(seen, [expected_candidates])
 
     def test_splinters_establish_spade_fit_and_game_force(self) -> None:
         for call in ("4C", "4D"):

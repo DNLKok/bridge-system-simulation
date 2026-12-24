@@ -181,8 +181,8 @@ class RespondingAfterJumpOvercallTests(unittest.TestCase):
             vulnerability=Vulnerability.NORTH_SOUTH,
             simulation_evaluator=evaluator,
         )
-        system.choose_call(context)
-        self.assertEqual(seen[-1], ("3NT", "5C"))
+        self.assertEqual(system.choose_call(context), bid("3H"))
+        self.assertEqual(seen, [])
 
     def test_half_stopper_accepts_k_qx_jxx_txxx(self) -> None:
         self.assertTrue(_has_stopper("K", 1, half=True))

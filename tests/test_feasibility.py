@@ -15,14 +15,14 @@ DUTCH_DOUBLETON = Path(__file__).resolve().parents[1] / "systems" / "dutch-doubl
 NORTH_HAND = CardHand(("AK762", "KJ75", "983", "9"))
 
 
-def _auction() -> tuple[AuctionEntry, ...]:
+def _auction(*, responder_raises: bool = True) -> tuple[AuctionEntry, ...]:
     calls = (
         (Seat.EAST, PassCall.PASS),
         (Seat.SOUTH, PassCall.PASS),
         (Seat.WEST, PassCall.PASS),
         (Seat.NORTH, Bid(1, Denomination.SPADES)),
         (Seat.EAST, Bid(2, Denomination.CLUBS)),
-        (Seat.SOUTH, Bid(2, Denomination.SPADES)),
+        (Seat.SOUTH, Bid(2, Denomination.SPADES) if responder_raises else PassCall.PASS),
         (Seat.WEST, PassCall.PASS),
     )
     return tuple(AuctionEntry(seat, call) for seat, call in calls)
@@ -59,24 +59,29 @@ class FeasibilityTests(unittest.TestCase):
         for error in (InfeasibleConstraintsError("no deal"), TimeoutError("slow")):
             with self.subTest(error=type(error).__name__), \
                     patch("bridge_sim.model_assistant.rate_candidate_calls",
-                          side_effect=[error, error]), \
+                          side_effect=[error, error]) as endpoint, \
                     patch("bridge_sim.model_assistant._sample_auction_boards",
                           return_value=((), ())) as sample, \
                     patch("bridge_sim.model_assistant._rate_calls") as rate, \
                     self.assertWarns(RuntimeWarning):
-                candidates = (PassCall.PASS, Bid(4, Denomination.SPADES))
+                candidates = (Bid(2, Denomination.SPADES), Bid(4, Denomination.SPADES))
                 rate.return_value = (
                     CallRating(candidates[0], 1.0), CallRating(candidates[1], 0.0),
                 )
                 result = rate_pass_blast_invite(
-                    perspective=Seat.NORTH, hand=NORTH_HAND, auction=_auction(),
+                    perspective=Seat.NORTH, hand=NORTH_HAND, auction=_auction(responder_raises=False),
                     partner_system=DUTCH_DOUBLETON, opponent_system=DUTCH_DOUBLETON,
                     dealer=Seat.EAST, vulnerability=Vulnerability.EAST_WEST,
-                    candidates=candidates, major=Denomination.SPADES,
+                    candidates=candidates, fit_suit=Denomination.SPADES,
                     partner_hcp_range=(5, 6), n=1, seed=1,
                 )
-            self.assertEqual(result, candidates[:1] * 2)
-            sample.assert_called_once()
+                self.assertEqual(result, candidates[:1] * 2)
+                self.assertEqual(
+                    [call.kwargs["opposite_hcp_range"] for call in endpoint.call_args_list],
+                    [(5, 5), (6, 6)],
+                )
+                sample.assert_called_once()
+                self.assertEqual(rate.call_count, 2)
 
     def test_infeasibility_is_a_no_deals_error(self) -> None:
         self.assertTrue(issubclass(InfeasibleConstraintsError, NoDealsGeneratedError))

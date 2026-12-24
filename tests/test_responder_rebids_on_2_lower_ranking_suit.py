@@ -248,7 +248,7 @@ class ResponderRebidsTests(unittest.TestCase):
                 opposite_hcp_simulation_evaluator=evaluate,
             )
             with self.subTest(system=system_name):
-                self.assertEqual(system.choose_call(opener), bid("4H"))
+                self.assertEqual(system.choose_call(opener), bid("3H"))
                 self.assertEqual(seen, [((PassCall.PASS, bid("3NT"), bid("4H")), (6, 9))])
 
     def test_weak_major_continuations_cover_all_shapes(self) -> None:

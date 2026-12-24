@@ -131,6 +131,7 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
             standard_result = standard.choose_call(replace(
                 context(standard_calls, HandProfile(16, shape)),
                 simulation_evaluator=evaluate,
+                opposite_hcp_simulation_evaluator=lambda calls, _bounds: evaluate(calls),
             ))
             self.assertEqual(len(expected), 1)
 
@@ -146,6 +147,7 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
                         result = dutch.choose_call(replace(
                             context(sequence(*prefix, *suffix, passed=passed), HandProfile(hcp, shape)),
                             simulation_evaluator=evaluate_dutch,
+                            opposite_hcp_simulation_evaluator=lambda calls, _bounds: evaluate_dutch(calls),
                         ))
                         self.assertEqual(result, standard_result)
                         self.assertEqual(actual, expected)
@@ -197,23 +199,24 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
         system = replace(system, modules=tuple(
             module for module in system.modules if module.module_id != "pass-blast-invite"
         ))
-        for shape, expected in (
-            ((3, 3, 3, 4), ("PASS", "4H")),
-            ((3, 2, 4, 4), ("PASS", "3NT")),
+        for shape, expected_candidates, expected_call in (
+            ((3, 3, 3, 4), ("PASS", "3NT", "4H"), "3H"),
+            ((3, 2, 4, 4), ("PASS", "3NT"), "3NT"),
         ):
             with self.subTest(shape=shape):
                 seen: list[tuple[str, ...]] = []
 
-                def evaluate(candidates: Sequence[Call]) -> Call:
+                def evaluate(candidates: Sequence[Call], bounds: tuple[int, int]) -> Call:
+                    self.assertEqual(bounds, (5, 7))
                     seen.append(tuple(str(call) for call in candidates))
                     return candidates[-1]
 
                 decision = system.choose_call(replace(
                     context(sequence("1H", "2H"), HandProfile(12, shape)),
-                    simulation_evaluator=evaluate,
+                    opposite_hcp_simulation_evaluator=evaluate,
                 ))
-                self.assertEqual(str(decision), expected[-1])
-                self.assertEqual(seen, [expected])
+                self.assertEqual(str(decision), expected_call)
+                self.assertEqual(seen, [expected_candidates])
 
     def test_opener_rebids_and_priority(self) -> None:
         cases = (

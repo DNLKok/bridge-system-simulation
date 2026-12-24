@@ -178,7 +178,7 @@ class MultiLandyTests(unittest.TestCase):
             for winner in ("PASS", f"4{major}"):
                 seen = []
 
-                def evaluate_invitation(calls):
+                def evaluate_invitation(calls, _bounds):
                     seen.append(tuple(calls))
                     return _call(winner)
 
@@ -187,11 +187,11 @@ class MultiLandyTests(unittest.TestCase):
                         HandProfile(8, (2, 5, 4, 2) if major == "H" else (5, 2, 4, 2)),
                         ("1NT", f"2{major}", "PASS", f"3{major}", "PASS"),
                     ),
-                    simulation_evaluator=evaluate_invitation,
+                    opposite_hcp_simulation_evaluator=evaluate_invitation,
                 )
                 with self.subTest(major=major, invitation_winner=winner):
                     self.assertEqual(system.choose_call(initial), _call(winner))
-                    self.assertEqual(seen, [(PassCall.PASS, _call(f"4{major}"))])
+                    self.assertEqual(seen, [(PassCall.PASS, _call("3NT"), _call(f"4{major}"))])
 
     def test_direct_major_new_suits_simulate_against_pass(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
