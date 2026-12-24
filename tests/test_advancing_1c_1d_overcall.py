@@ -10,6 +10,7 @@ from bridge_sim.model import (
     Bid,
     Call,
     Denomination,
+    DoubleCall,
     HandProfile,
     PassCall,
     Seat,
@@ -39,20 +40,27 @@ def respond(
     hcp: int,
     shape: tuple[int, int, int, int],
     diamond_honors: str = "",
+    responder_call: Call = PassCall.PASS,
+    club_honors: str = "",
 ) -> DecisionContext:
+    last_bid = (
+        responder_call if isinstance(responder_call, Bid) else bid(overcall)
+    )
+    bidder = Seat.SOUTH if isinstance(responder_call, Bid) else Seat.EAST
+    multiplier = 2 if responder_call is DoubleCall.DOUBLE else 1
     return DecisionContext(
         hand=HandProfile(
             hcp,
             shape,
-            suit_honors=("", "", diamond_honors, ""),
+            suit_honors=("", "", diamond_honors, club_honors),
             suit_intermediates=("", "", "", ""),
         ),
         auction=(
             AuctionEntry(Seat.NORTH, bid(opening)),
             AuctionEntry(Seat.EAST, bid(overcall)),
-            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, responder_call),
         ),
-        legal_calls=_legal_calls(bid(overcall), Seat.EAST, 1, Seat.WEST),
+        legal_calls=_legal_calls(last_bid, bidder, multiplier, Seat.WEST),
         seat=Seat.WEST,
         dealer=Seat.NORTH,
         vulnerability=Vulnerability.NONE,
@@ -107,8 +115,128 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
                 assert decision is not None
                 self.assertEqual(str(decision.call), expected)
 
+    def test_double_by_responder_uses_the_pass_system(self) -> None:
+        for hcp, shape, expected in (
+            (4, (2, 6, 2, 3), "2H"),
+            (10, (2, 2, 3, 6), "2C"),
+        ):
+            with self.subTest(hcp=hcp, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=DoubleCall.DOUBLE,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_one_notrump_response_uses_weak_major_two_overcalls(self) -> None:
+        for hcp, shape, expected in (
+            (4, (2, 5, 3, 3), "2H"),
+            (11, (5, 3, 3, 2), "2S"),
+            (6, (2, 2, 4, 5), "3C"),
+        ):
+            with self.subTest(hcp=hcp, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=bid("1NT"),
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_one_major_response_prioritizes_double_and_other_major(self) -> None:
+        cases = (
+            (bid("1H"), 8, (4, 3, 3, 3), "X"),
+            (bid("1H"), 10, (4, 3, 3, 3), "X"),
+            (bid("1H"), 12, (4, 3, 3, 3), "X"),
+            (bid("1H"), 9, (5, 3, 3, 2), "1S"),
+            (bid("1H"), 10, (3, 4, 2, 4), "1NT"),
+            (bid("1H"), 12, (3, 4, 2, 4), "3NT"),
+            (bid("1H"), 6, (6, 2, 3, 2), "2S"),
+            (bid("1S"), 8, (3, 4, 3, 3), "X"),
+            (bid("1S"), 9, (3, 5, 3, 2), "2H"),
+        )
+        for response, hcp, shape, expected in cases:
+            with self.subTest(response=response, hcp=hcp, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=response,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_two_level_responses_and_cross_major_continuations(self) -> None:
+        cases = (
+            (bid("2C"), 0, (2, 3, 4, 4), "2NT"),
+            (bid("2D"), 7, (2, 3, 4, 4), "3D"),
+            (bid("2S"), 10, (2, 3, 3, 5), "3C"),
+            (bid("2H"), 6, (5, 3, 3, 2), "2S"),
+            (bid("2S"), 6, (3, 5, 3, 2), "3H"),
+            (bid("2D"), 12, (2, 2, 2, 7), "3NT"),
+        )
+        for response, hcp, shape, expected in cases:
+            with self.subTest(response=response, hcp=hcp, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=response,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_two_notrump_response_has_no_weak_diamond_raise(self) -> None:
+        for hcp, shape, expected in (
+            (0, (2, 3, 4, 4), "PASS"),
+            (8, (2, 3, 3, 5), "3D"),
+            (10, (2, 4, 3, 4), "3C"),
+            (12, (4, 3, 2, 4), "3NT"),
+        ):
+            with self.subTest(hcp=hcp, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=bid("2NT"),
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_three_club_response_uses_diamond_raise_or_club_stopper(self) -> None:
+        cases = (
+            (6, (2, 3, 4, 4), "", "3D"),
+            (11, (2, 3, 4, 4), "", "3D"),
+            (12, (2, 3, 4, 4), "A", "3NT"),
+            (12, (2, 3, 4, 4), "", "X"),
+            (5, (2, 3, 4, 4), "", "PASS"),
+        )
+        for hcp, shape, club_honors, expected in cases:
+            with self.subTest(hcp=hcp, club_honors=club_honors, expected=expected):
+                decision = self.module.choose(respond(
+                    "1C", "1D", hcp, shape, responder_call=bid("3C"),
+                    club_honors=club_honors,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(str(decision.call), expected)
+
+    def test_three_level_or_higher_response_simulates_legal_contracts(self) -> None:
+        evaluated = []
+
+        def evaluate(candidates: Sequence[Call]) -> Call:
+            evaluated.extend(str(candidate) for candidate in candidates)
+            return bid("4S")
+
+        context = respond(
+            "1C", "1D", 10, (5, 3, 3, 2), responder_call=bid("3D"),
+        )
+        context = replace(context, simulation_evaluator=evaluate)
+        decision = self.module.choose(context)
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(str(decision.call), "4S")
+        self.assertEqual(set(evaluated), {"PASS", "5D", "4S"})
+
     def opener_context(
-        self, responder_call: Call, hcp: int, shape: tuple[int, int, int, int]
+        self,
+        responder_call: Call,
+        hcp: int,
+        shape: tuple[int, int, int, int],
+        initial_response: Call = PassCall.PASS,
     ) -> DecisionContext:
         return DecisionContext(
             hand=HandProfile(
@@ -120,7 +248,7 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
             auction=(
                 AuctionEntry(Seat.NORTH, bid("1C")),
                 AuctionEntry(Seat.EAST, bid("1D")),
-                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                AuctionEntry(Seat.SOUTH, initial_response),
                 AuctionEntry(Seat.WEST, responder_call),
                 AuctionEntry(Seat.NORTH, PassCall.PASS),
             ),
@@ -154,14 +282,6 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
         self.assertEqual(set(evaluated_calls), {"3D", "3NT", "5D"})
 
     def test_opener_uses_diamond_fit_pass_blast_invite_after_two_diamonds(self) -> None:
-        context = self.opener_context(bid("2D"), 13, (3, 3, 3, 4))
-        fits = dict(context.fit_states)
-        fits[Denomination.DIAMONDS] = SuitFitAssessment(
-            private=PrivateFitState.FIT,
-            public=PublicFitState.FIT_ESTABLISHED,
-            partner_length=SuitLengthRange(3, 5),
-        )
-
         def evaluate(
             calls: Sequence[Call],
             fit_suit: Denomination,
@@ -172,14 +292,24 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
             self.assertEqual(hcp_range, (6, 9))
             return PassCall.PASS, bid("5D")
 
-        context = replace(
-            context,
-            fit_states=fits,
-            partner_hcp_range=(6, 9),
-            pass_blast_invite_evaluator=evaluate,
-        )
-        decision = self.module.choose(context)
-        self.assertIsNotNone(decision)
-        assert decision is not None
-        self.assertEqual(str(decision.call), "3D")
+        for initial_response in (PassCall.PASS, DoubleCall.DOUBLE):
+            context = self.opener_context(
+                bid("2D"), 13, (3, 3, 3, 4), initial_response,
+            )
+            fits = dict(context.fit_states)
+            fits[Denomination.DIAMONDS] = SuitFitAssessment(
+                private=PrivateFitState.FIT,
+                public=PublicFitState.FIT_ESTABLISHED,
+                partner_length=SuitLengthRange(3, 5),
+            )
+            context = replace(
+                context,
+                fit_states=fits,
+                partner_hcp_range=(6, 9),
+                pass_blast_invite_evaluator=evaluate,
+            )
+            decision = self.module.choose(context)
+            self.assertIsNotNone(decision)
+            assert decision is not None
+            self.assertEqual(str(decision.call), "3D")
 

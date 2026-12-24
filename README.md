@@ -741,7 +741,8 @@ with a balanced 18-19, 2C/3C/3NT with 6+ clubs (14 or fewer / 15-17 / 18+),
 and 1NT with 5+ clubs and 4+ diamonds and 14 or fewer (15+ passes). Everything
 else passes.
 The [advancing after a 1C opening and partner's 1D overcall module](systems/modules/advancing-1C-1D-overcall.toml)
-handles the fourth-seat auction (1C)-1D-P. Priority: weak 2M (6+ cards,
+handles the fourth-seat auction (1C)-1D-(call)-?, including the pass auction.
+Priority after a pass: weak 2M (6+ cards,
 4-8 HCP); 1M (4+ cards, 6+ HCP, forcing for one round); 3D (4+ diamonds,
 0-5 HCP); 3C (4+ diamonds, 6-9 HCP); 2D (exactly 3 diamonds, 6-9 HCP); 2C
 (3+ diamonds, 10+ HCP, forcing); 1NT (9-11 HCP); 3NT (12+ HCP, game forcing);
@@ -749,7 +750,18 @@ otherwise pass. Diamond raises establish a fit; 1NT and the raises are limited.
 Over 3C, opener compares 3D, 3NT and 5D. Over 2D, pass/blast/invite compares
 Pass, 3NT and 5D with 3D as the invitation; over 1NT, opener also uses
 pass/blast/invite. Over 2C, opener bids 2D with 11 or fewer HCP; other
-continuations and rebids after 1M remain to be defined.
+continuations and rebids after 1M remain to be defined. After RHO doubles,
+the pass system applies unchanged. After RHO bids 1NT, 2M shows 5+ cards and
+4+ HCP, non-forcing. Over RHO's 1M, double shows exactly 4 cards in the other
+major and 8+ HCP, forcing; bidding that major at its cheapest level shows 5+
+cards and 8+ HCP, non-forcing. With no higher-priority call, 1NT/3NT show
+9-11/12+ HCP. After RHO's 2C-2S, 3C/3D/2NT show 10+ with 3+ diamonds, 6-9
+with 4+ diamonds, and 0-5 with 4+ diamonds, respectively; after 2NT, 3C/3D
+show 10+ with 3+ diamonds and 6-9 with 3+ diamonds (no weak raise). After
+RHO's 2H/2S, bidding the other major shows 5+ cards and 6+ HCP. After RHO's
+3C, 3D shows 6-11 with 3+ diamonds, while 12+ uses 3NT with a club stopper or
+double without one. Over RHO's 3D or higher, the module simulates pass, 5D,
+and 4M with a 5+ card major.
 The [responding after a minor opening and 1NT overcall module](systems/modules/responding-after-1m-NT-overcall.toml)
 handles responder after partner opens 1C or 1D and RHO overcalls 1NT. In
 priority order: a double shows 9+ HCP and is for penalties; 2H/2S show 6+

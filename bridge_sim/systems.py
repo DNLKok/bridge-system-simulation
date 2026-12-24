@@ -5298,14 +5298,25 @@ def _pass_blast_diamond_context(context: DecisionContext) -> bool:
         (index for index, call in enumerate(calls) if isinstance(call, Bid)),
         None,
     )
+    after_opening = (
+        calls[opening_index + 1:] if opening_index is not None else ()
+    )
     return (
         opening_index is not None
         and calls[opening_index] == Bid(1, Denomination.CLUBS)
-        and calls[opening_index + 1:] == (
-            Bid(1, Denomination.DIAMONDS),
-            PassCall.PASS,
-            Bid(2, Denomination.DIAMONDS),
-            PassCall.PASS,
+        and after_opening in (
+            (
+                Bid(1, Denomination.DIAMONDS),
+                PassCall.PASS,
+                Bid(2, Denomination.DIAMONDS),
+                PassCall.PASS,
+            ),
+            (
+                Bid(1, Denomination.DIAMONDS),
+                DoubleCall.DOUBLE,
+                Bid(2, Denomination.DIAMONDS),
+                PassCall.PASS,
+            ),
         )
     )
 
