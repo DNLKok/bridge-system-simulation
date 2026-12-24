@@ -397,6 +397,14 @@ comes next. Otherwise, opener rebids the opening suit through 14, cues a
 game-forcing raise with 15+ and three-card support for responder's minor, or
 bids 3NT with extras even without a stopper.
 
+The natural-response rebids also apply after `1C-(2D)-2H/2S`,
+`1C-(2H)-2S` and `1D-(2H)-2S`, where responder promises 9+ HCP and five
+cards. After a two-level cue raise of opener's minor, balanced 12-14
+rebids 2NT with a stopper in the overcalled suit or 3m without one;
+balanced 18-19 bids 3NT with a stopper or makes a game-forcing return
+cue without one. On unbalanced hands, the same natural-suit priorities
+apply before 3m with a minimum or a game-forcing return cue with extras.
+
 After [`1H-(1S)-X`](systems/modules/opener-after-1h-spade-double.toml),
 responder shows both minors. Opener shows a four-card minor at the two level
 through 14, the three level with 15-17, or via the game-forcing 2S cue with
@@ -740,7 +748,7 @@ at least a half stopper in the major, at most 4 hearts over 1S; with 5-6 hearts 
 clubs); 3m (6-9 HCP, 4+ diamonds or 6+ clubs); otherwise pass. The one-level
 major, 2H, the double, the other minor, the cuebid and 2NT are forcing for one
 round. Opener always bids 3m over 2NT; see the competitive opener rebids
-above for continuations after the natural new-suit responses and doubles.
+above for continuations after the natural new-suit responses, cue raises and doubles.
 The [bidding over preempts module](systems/modules/bidding-over-preempts.toml)
 covers our call after an opposing 2D-5D opening, in the direct or balancing
 seat. Priority: 2NT/3NT (balanced 16-19 with a stopper); a double with 19+ HCP;
@@ -769,8 +777,9 @@ and 13+ 5431 doubles require 11+; the former 11+ and 12+ takeout doubles
 require 10+. Other hands pass. There are no upper HCP limits on natural
 suit bids or strong doubles. This module is included in Dutch Doubleton;
 the direct defence to preempts is unchanged. Opener's rebids after a
-one-round-forcing suit response or a double are not yet defined; game
-forces use the shared GF continuation. Responses after overcalls of 4S or
+one-round-forcing suit response use the shared competitive rebids above;
+rebids after a takeout double remain open. Game forces use the shared
+GF continuation. Responses after overcalls of 4S or
 higher remain outside this module's scope.
 The [responding after a 1D opening and jump overcall module](systems/modules/responding-after-1D-jump-overcall.toml)
 handles 1D-(2H/2S/3C/3H/3S/4C/4H), prioritizing major bids and shape-based
@@ -790,8 +799,8 @@ outcomes establish a game force, but only 4D establishes the diamond fit.
 Over 4C, 4D shows 11+ and 3+ diamonds, game forcing; over 4H the equivalent
 raise is 5D. Club bids retain their 12+ game-forcing meanings. The module
 is included in Dutch Doubleton; 1D-(2C) and 4S+ overcalls are unchanged.
-Opener's one-round forcing and takeout-double continuations are not yet
-defined; game forces use the shared GF continuation.
+Opener uses the shared competitive rebids after the forcing 2S response;
+rebids after a takeout double remain open. Game forces use the shared GF continuation.
 The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
 handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
 major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
@@ -800,7 +809,11 @@ HCP, 3+ diamonds); 3D (6-9 HCP, 4+ diamonds); 2D (6-9 HCP, exactly 3
 diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
 2NT are forcing for one round; 2D, 3D, 3C and 2NT establish the diamond fit.
 Opener always bids 3D over 2NT. Over a natural 2M followed by a pass, opener
-uses the competitive new-suit rebids described above.
+uses the competitive new-suit rebids described above. Over 3C followed
+by a pass, opener bids 3D through 14 HCP. With 15+, opener shows a four-card
+major (longer first, hearts on a tie), bids 3NT with a club stopper, or
+bids 4D otherwise. All four extra-strength bids are game forcing. The
+rebid after responder's negative double remains undefined.
 The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
 handles responder after partner opens 1C and RHO overcalls 1D. Priority: double
 (4=4 in the majors, 6+ HCP); weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+

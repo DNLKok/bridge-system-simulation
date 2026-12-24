@@ -189,6 +189,67 @@ class CompetitiveOpenerTests(unittest.TestCase):
         self.assertEqual(self.system.choose_call(replace(cue, simulation_evaluator=evaluate)), call("5D"))
         evaluate.assert_called_once_with([call("3NT"), call("5D")])
 
+    def test_opener_rebids_on_all_two_level_minor_cue_raises(self):
+        for auction, stopper_index, minor, cue in (
+            ("1C 1D 2D P", 2, "3C", "3D"),
+            ("1C 1H 2H P", 1, "3C", "3H"),
+            ("1C 1S 2S P", 0, "3C", "3S"),
+            ("1D 1H 2H P", 1, "3D", "3H"),
+            ("1D 1S 2S P", 0, "3D", "3S"),
+        ):
+            for hcp, stopped, expected in (
+                (14, True, "2NT"), (14, False, minor),
+                (18, True, "3NT"), (19, False, cue),
+            ):
+                with self.subTest(auction=auction, hcp=hcp, stopped=stopped):
+                    turn = context(auction, hcp, (3, 3, 4, 3))
+                    honors = tuple("A" if stopped and i == stopper_index else "" for i in range(4))
+                    turn = replace(turn, hand=replace(turn.hand, suit_honors=honors))
+                    self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_two_level_minor_cue_raise_keeps_natural_suit_priority_and_gf_fallback(self):
+        auction = "1C 1H 2H P"
+        self.assertEqual(self.system.choose_call(context(auction, 15, (4, 1, 2, 6))), call("2S"))
+        self.assertEqual(self.system.choose_call(context(auction, 15, (2, 1, 3, 7))), call("3H"))
+        state = _context_with_public_signals(
+            context(auction + " 3H P", 10, (3, 3, 2, 5)), self.system.modules, self.system.fallback,
+        )
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(state.fit_states[Denomination.CLUBS].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_opener_rebids_after_three_club_diamond_raise(self):
+        auction = "1D 2C 3C P"
+        for hcp, shape, stopped, expected in (
+            (14, (4, 4, 4, 1), True, "3D"),
+            (15, (4, 4, 4, 1), True, "3H"),
+            (15, (5, 4, 3, 1), True, "3S"),
+            (15, (3, 3, 5, 2), True, "3NT"),
+            (15, (3, 3, 5, 2), False, "4D"),
+        ):
+            with self.subTest(hcp=hcp, expected=expected):
+                turn = context(auction, hcp, shape)
+                turn = replace(turn, hand=replace(
+                    turn.hand, suit_honors=("", "", "", "A" if stopped else ""),
+                ))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                reply = context(auction + f" {expected} P", 10, (3, 3, 3, 4))
+                state = _context_with_public_signals(reply, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, expected != "3D")
+
+    def test_natural_two_level_major_after_jump_overcall_uses_shared_rebid(self):
+        for auction, shape, expected in (
+            ("1C 2D 2H P", (2, 3, 2, 6), "3H"),
+            ("1C 2D 2S P", (3, 2, 2, 6), "3S"),
+            ("1C 2H 2S P", (2, 2, 2, 7), "3C"),
+            ("1D 2H 2S P", (3, 2, 6, 2), "3S"),
+        ):
+            with self.subTest(auction=auction):
+                self.assertEqual(self.system.choose_call(context(auction, 14, shape)), call(expected))
+        auction = "1C 2D 2S P"
+        shape = (1, 4, 2, 6)
+        self.assertEqual(self.system.choose_call(context(auction, 14, shape)), call("3C"))
+        self.assertEqual(self.system.choose_call(context(auction, 15, shape)), call("3H"))
+
     def test_overcaller_rebids_on_previously_unresolved_boards(self):
         for board, auction, cards, expected in (
             (122, "P P 1D 1H P 1S P", ("9", "A9872", "QJ4", "QJ32"), "2C"),

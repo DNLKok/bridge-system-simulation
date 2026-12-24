@@ -13,6 +13,10 @@ competitive_new_suit_rebids = [
   { auction = ["1D", "1S", "2H"], responder_min_hcp = 10 },
   { auction = ["1D", "2C", "2H"], responder_min_hcp = 10 },
   { auction = ["1D", "2C", "2S"], responder_min_hcp = 10 },
+  { auction = ["1C", "2D", "2H"], responder_min_hcp = 9 },
+  { auction = ["1C", "2D", "2S"], responder_min_hcp = 9 },
+  { auction = ["1C", "2H", "2S"], responder_min_hcp = 9 },
+  { auction = ["1D", "2H", "2S"], responder_min_hcp = 9 },
   { auction = ["1H", "1S", "2C"], responder_min_hcp = 9 },
   { auction = ["1H", "1S", "2D"], responder_min_hcp = 9 },
   { auction = ["1H", "2C", "2D"], responder_min_hcp = 9 },
@@ -21,6 +25,13 @@ competitive_new_suit_rebids = [
   { auction = ["1S", "2C", "2D"], responder_min_hcp = 9 },
   { auction = ["1S", "2C", "2H"], responder_min_hcp = 9 },
   { auction = ["1S", "2D", "2H"], responder_min_hcp = 9 },
+]
+competitive_minor_cue_raises = [
+  { auction = ["1C", "1D", "2D"], responder_min_hcp = 10 },
+  { auction = ["1C", "1H", "2H"], responder_min_hcp = 10 },
+  { auction = ["1C", "1S", "2S"], responder_min_hcp = 10 },
+  { auction = ["1D", "1H", "2H"], responder_min_hcp = 10 },
+  { auction = ["1D", "1S", "2S"], responder_min_hcp = 10 },
 ]
 
 # Reused continuations have priority over the local defaults.

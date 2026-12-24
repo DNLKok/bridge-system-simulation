@@ -56,22 +56,24 @@ action, not an unresolved forcing pass.
 
 | Work item | Boards and evidence |
 | --- | --- |
-| **Other forcing replies in competition** | Opener rebids after natural forcing two-level new suits are now defined when fourth seat passes. Replay **4, 142, 248, 370, 506** to check the remaining gaps. |
+| **Previously unresolved forcing replies in competition** | Replayed the four remaining report failures. **142, 200** rebid `2NT`; **261** rebids `3C`; **370** rebids `3D`. None had an unresolved forcing pass. |
 | **Later turns after partner overcalls** | The previously unresolved advances now get overcaller rebids: **122** `2C`, **442** `1NT`, **472** `2C`, and **487** `2H`. **214** still needs follow-up: balancing `2S` with 18 HCP, then an ordinary fallback pass over partner's `3S` raise. |
 | **Later competitive opener turns** | **10:** opener and responder fell back to Pass after `1C-1S` and a fourth-seat `2H` overcall raised to `3H`; their side had 27 HCP and a double-dummy diamond slam. **432:** 18-HCP opener fell back to Pass after `1C-1D-(1S)`. **210:** the weak diamond-raise relay worked as written, but left the 21-HCP opener no route shown to explore game. |
 | **Reopening an opposing one-level opening** | **29, 202, 414:** hands with 19 HCP and five clubs, 16 HCP and five spades, or 15 HCP and seven diamonds never acted. Confirm which direct overcall treatments should carry over to `(1X)-P-(P)-?`. This is about making the overcall, not advancing a balancing double. |
-| **Opener after a double of a jump overcall** | Keep the previously deferred `1S-(3D)-X` on the list. On **474**, responder originally doubled `1H-(4D)` with six spades and 10 HCP. The new five-card cap rules out that double, while the direct `4S` bid still requires 11 HCP. On exact replay, responder passed and West played `4D` undoubled. |
 | **Slam exploration** | **101, 115, 132, 332, 373, 413** reached game but were 17 IMPs from double-dummy par. **101** is a clear quiet-auction example: a Schuler-shift auction established spades, then generic GF jumped to `4S`. These are evidence for a slam investigation, not a claim that the grand slams were all biddable. |
 
 ## Remaining items to review
 
-- **`1D-(2C)` and `1C-(1D)` continuations.** After `1D-(2C)`, opener's
-  `2NT-3D` relay and opener rebids over `2M` are defined, but continuations
-  over double and `3C` remain. After
-  `1C-(1D)`, first-round rebids over `1M` and continuations over double are
-  defined, along with the fourth-suit and reverse continuations. Review
-  responder's other second-round calls. Do
-  not confuse either with advancing our own overcall.
+- **Opener after `1D-(2C)-X`.** Responder's one-round-forcing negative
+  double remains open. Opener's rebids after `2M` and `3C`, and the
+  `2NT-3D` relay, are defined.
+- **Opener after takeout doubles of jump overcalls.** Specify rebids such
+  as after `1S-(3D)-X`, including which passes are intentional. On **474**,
+  the former `1H-(4D)-X` with six spades and 10 HCP is no longer available
+  under the five-card cap, while a direct `4S` still requires 11 HCP.
+- **Second-round calls after `1C-(1D)`.** First-round rebids over `1M`,
+  double and the forcing `2D` raise are defined, as are the fourth-suit
+  and reverse continuations. Review responder's other second-round calls.
 - **Other preempt interference.** Responder modules are now enabled after
   jump overcalls of both minors and majors. Review the remaining high-level
   auctions and opener's follow-ups rather than treating responder's entire
