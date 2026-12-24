@@ -988,15 +988,16 @@ opponents pass; it does not add a defense to Multi or change interference
 auctions. The module defines three HCP ranges: weak (0-8), invitational
 (9-11), and game forcing (12+).
 
-- Weak advances show 4+ cards: bid a suit available at the two level
-  directly, or relay via `2NT` and sign off in a lower-ranking suit (pass
-  with clubs after `3C`). The three-card fallback and penalty pass still
-  apply. Invitational hands without a qualifying five-card suit use the
-  same signoff route.
-- With a five-card suit, a direct three-level bid below opener's suit
-  invites; going through `2NT` to show a suit above opener's invites instead.
-  Doubler uses the shared limited-hand continuation. A direct three-level
-  suit bid above opener's suit is game forcing.
+- Direct two-level advances show 0-8 HCP and 4+ cards. To sign off in a
+  lower-ranking suit with 4+ cards, relay via `2NT` (pass with clubs after `3C`).
+- Pass with 4+ cards in opener's suit when no bid qualifies. With 10+ HCP and
+  5+ cards in opener's suit, pass takes priority over any bid.
+- A direct three-level bid below opener's suit invites with 5+ cards;
+  going through `2NT` to show a suit above opener's invites with 4+.
+  Invitational hands without a qualifying suit for either action use the
+  lower-suit signoff route if available. Doubler uses the shared limited-hand
+  continuation over an invitation. A direct three-level suit bid above
+  opener's suit is game forcing with 5+ cards.
 - Without a qualifying natural game force, cue opener's suit with a
   four-card unbid major, or bid `3NT` without one. A direct call denies a
   stopper; going through the relay shows one. Doubler answers the cue with

@@ -89,9 +89,8 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             ("2D X P", 8, (2, 4, 4, 3), None, "2H"),
             ("2H X P", 8, (2, 2, 5, 4), None, "2NT"),
             ("2H X P 2NT P 3C P", 8, (2, 2, 5, 4), None, "3D"),
-            ("2D X P 2NT P 3C P", 8, (3, 3, 4, 3), None, "PASS"),
+            ("2D X P 2NT P 3C P", 8, (3, 3, 3, 4), None, "PASS"),
             ("2S P P X P", 9, (2, 3, 5, 3), None, "3D"),
-            ("2S X P", 11, (4, 3, 3, 3), None, "2NT"),
             ("2H X P", 11, (5, 2, 3, 3), None, "2NT"),
             ("2H X P 2NT P 3C P", 11, (5, 2, 3, 3), None, "3S"),
             ("2H X P", 12, (5, 2, 3, 3), None, "3S"),
@@ -105,6 +104,24 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 decision = context(auction, HandProfile(hcp, shape, suit_honors=honors))
                 self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_lebensohl_weak_bids_four_card_invites_and_passes_in_both_positions(self) -> None:
+        for opening, tail, hcp, shape, expected in (
+            ("2D", "", 8, (3, 4, 3, 3), "2H"),
+            ("2D", "", 9, (3, 4, 3, 3), "2NT"),
+            ("2D", " 2NT P 3C P", 9, (3, 4, 3, 3), "3H"),
+            ("2H", "", 11, (4, 3, 3, 3), "2NT"),
+            ("2H", " 2NT P 3C P", 11, (4, 3, 3, 3), "3S"),
+            ("2H", "", 9, (4, 5, 2, 2), "2NT"),
+            ("2H", "", 10, (4, 5, 2, 2), "PASS"),
+            ("2H", "", 7, (4, 4, 2, 3), "2S"),
+            ("2D", "", 7, (3, 3, 4, 3), "PASS"),
+            ("2S", "", 11, (4, 3, 3, 3), "PASS"),
+        ):
+            for prefix in (f"{opening} X P", f"{opening} P P X P"):
+                with self.subTest(auction=prefix + tail, hcp=hcp, shape=shape):
+                    decision = context(prefix + tail, HandProfile(hcp, shape))
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
 
     def test_lebensohl_relay_and_break_replay(self) -> None:
         for auction, hcp, shape, honors, expected in (
