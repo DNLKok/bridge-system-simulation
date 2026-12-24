@@ -836,6 +836,23 @@ partner's major, and game in any other unbid suit with five or more cards,
 excluding unavailable contracts. Continuations after forcing natural
 new-suit advances or further interference by responder are not yet defined.
 
+The Dutch Doubleton [minor-overcall advancing module](systems/modules/advancing-2m-overcall.toml)
+covers `(1D)-2C` and `(1M)-2C/2D` when the overcall is non-jump. An unbid
+two-level major with 5+ cards and 8+ HCP is forcing and has priority. With
+three or more cards in partner's minor, 2X cues opener's suit with 10+ HCP
+and forces one round; 3m shows 6-9 HCP. There is no weak raise below 6 HCP.
+Without support, 2NT shows 10-12 HCP and a stopper in opener's suit;
+13+ bids 3NT without a stopper requirement. Other hands pass.
+
+If responder blocks 2X but not 3m, 3m widens to 6-11 HCP and 12+ hands with
+support compare 3NT and 5m. If responder blocks 3m, compare pass, 5m, and
+game in each unbid major where advancer has 5+ cards, using only legal calls.
+After the strong cue, the overcaller prefers 2NT with 11-13 HCP and a stopper
+in opener's suit, otherwise rebids 3m with up to 11 HCP or compares 3NT and
+5m with more. Skip rebids blocked by opener; pass if none applies. Limited
+2NT and 3m calls use the limited-hand simulations. The overcaller's rebids
+after forcing natural major advances are not yet defined.
+
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
 opponent system. Its standalone system is in

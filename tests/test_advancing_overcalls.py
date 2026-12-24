@@ -611,6 +611,119 @@ class AdvancingAfterOneClubOneDiamondTests(unittest.TestCase):
 
 
 
+    def test_system_infers_limited_overcaller_range_after_two_diamonds(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        context = advancer_after_overcaller_rebid_context(
+            PassCall.PASS, bid("2D"), 13, (3, 3, 3, 4),
+        )
+        fits = dict(context.fit_states)
+        fits[Denomination.DIAMONDS] = SuitFitAssessment(
+            private=PrivateFitState.FIT,
+            public=PublicFitState.FIT_ESTABLISHED,
+            partner_length=SuitLengthRange(3, 5),
+        )
+
+        def evaluate(
+            calls: Sequence[Call],
+            fit_suit: Denomination,
+            hcp_range: tuple[int, int] | None,
+        ) -> tuple[Call, Call]:
+            self.assertEqual(tuple(str(call) for call in calls), ("PASS", "3NT", "5D"))
+            self.assertIs(fit_suit, Denomination.DIAMONDS)
+            self.assertEqual(hcp_range, (0, 11))
+            return PassCall.PASS, bid("5D")
+
+        decision = system.choose_call(replace(
+            context,
+            fit_states=fits,
+            pass_blast_invite_evaluator=evaluate,
+        ))
+        self.assertEqual(str(decision), "3D")
+
+    def test_limited_overcaller_rebids_use_limited_bidding_logic(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cases = (
+            (PassCall.PASS, bid("2NT"), ("PASS", "3NT", "3D", "5D")),
+            (bid("1H"), bid("3D"), ("PASS", "3NT", "5D")),
+        )
+        for initial_response, overcaller_call, expected in cases:
+            with self.subTest(initial_response=initial_response, overcaller_call=overcaller_call):
+                context = advancer_after_overcaller_rebid_context(
+                    initial_response, overcaller_call, 10, (3, 3, 4, 3),
+                )
+                fits = dict(context.fit_states)
+                fits[Denomination.DIAMONDS] = SuitFitAssessment(
+                    private=PrivateFitState.FIT,
+                    public=PublicFitState.FIT_ESTABLISHED,
+                    partner_length=SuitLengthRange(3, 5),
+                )
+                context = replace(context, fit_states=fits)
+                seen = []
+
+                def evaluate(
+                    candidates: Sequence[Call],
+                    partner_hcp_range: tuple[int, int],
+                ) -> Call:
+                    seen.append(
+                        (tuple(str(call) for call in candidates), partner_hcp_range)
+                    )
+                    return candidates[0]
+
+                decision = system.choose_call(replace(
+                    context,
+                    opposite_hcp_simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(str(decision), "PASS")
+                self.assertEqual(seen, [(expected, (12, 13))])
+
+    def test_limited_responses_continue_after_opener_bids(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cases = (
+            (
+                PassCall.PASS,
+                bid("2NT"),
+                ("PASS", "3NT", "3D", "5D"),
+            ),
+            (
+                bid("1H"),
+                bid("3D"),
+                ("PASS", "3NT", "5D"),
+            ),
+        )
+        for initial_response, overcaller_call, expected in cases:
+            with self.subTest(initial_response=initial_response):
+                context = advancer_after_overcaller_rebid_context(
+                    initial_response,
+                    overcaller_call,
+                    10,
+                    (3, 3, 4, 3),
+                    opener_call=bid("2D"),
+                )
+                fits = dict(context.fit_states)
+                fits[Denomination.DIAMONDS] = SuitFitAssessment(
+                    private=PrivateFitState.FIT,
+                    public=PublicFitState.FIT_ESTABLISHED,
+                    partner_length=SuitLengthRange(3, 5),
+                )
+                seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
+
+                def evaluate(
+                    candidates: Sequence[Call],
+                    partner_hcp_range: tuple[int, int],
+                ) -> Call:
+                    seen.append(
+                        (tuple(str(call) for call in candidates), partner_hcp_range)
+                    )
+                    return candidates[0]
+
+                decision = system.choose_call(replace(
+                    context,
+                    fit_states=fits,
+                    opposite_hcp_simulation_evaluator=evaluate,
+                ))
+                self.assertEqual(str(decision), "PASS")
+                self.assertEqual(seen, [(expected, (12, 13))])
+
 class AdvancingMajorOvercallTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -741,115 +854,130 @@ class AdvancingMajorOvercallTests(unittest.TestCase):
                     decision = self.module.choose(context)
                     self.assertEqual(str(decision.call) if decision else None, expected)
 
-    def test_system_infers_limited_overcaller_range_after_two_diamonds(self) -> None:
-        system = load_system(ROOT / "systems/dutch-doubleton.toml")
-        context = advancer_after_overcaller_rebid_context(
-            PassCall.PASS, bid("2D"), 13, (3, 3, 3, 4),
-        )
-        fits = dict(context.fit_states)
-        fits[Denomination.DIAMONDS] = SuitFitAssessment(
-            private=PrivateFitState.FIT,
-            public=PublicFitState.FIT_ESTABLISHED,
-            partner_length=SuitLengthRange(3, 5),
-        )
 
-        def evaluate(
-            calls: Sequence[Call],
-            fit_suit: Denomination,
-            hcp_range: tuple[int, int] | None,
-        ) -> tuple[Call, Call]:
-            self.assertEqual(tuple(str(call) for call in calls), ("PASS", "3NT", "5D"))
-            self.assertIs(fit_suit, Denomination.DIAMONDS)
-            self.assertEqual(hcp_range, (0, 11))
-            return PassCall.PASS, bid("5D")
+class AdvancingMinorOvercallTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.module = load_module(ROOT / "systems/modules/advancing-2m-overcall.toml")
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
 
-        decision = system.choose_call(replace(
-            context,
-            fit_states=fits,
-            pass_blast_invite_evaluator=evaluate,
-        ))
-        self.assertEqual(str(decision), "3D")
+    def test_raises_and_forcing_majors(self) -> None:
+        for opening, minor in (
+            ("1D", "C"), ("1H", "C"), ("1H", "D"), ("1S", "C"), ("1S", "D"),
+        ):
+            shape = (3, 3, 3, 4) if minor == "C" else (3, 3, 4, 3)
+            for hcp, expected in ((5, "PASS"), (6, f"3{minor}"), (9, f"3{minor}"),
+                                      (10, f"2{opening[1]}"), (12, f"2{opening[1]}")):
+                    with self.subTest(opening=opening, minor=minor, hcp=hcp):
+                        context = respond(opening, f"2{minor}", hcp, shape, responder_call=DoubleCall.DOUBLE)
+                        self.assertEqual(str(self.system.choose_call(context)), expected)
 
-    def test_limited_overcaller_rebids_use_limited_bidding_logic(self) -> None:
-        system = load_system(ROOT / "systems/dutch-doubleton.toml")
-        cases = (
-            (PassCall.PASS, bid("2NT"), ("PASS", "3NT", "3D", "5D")),
-            (bid("1H"), bid("3D"), ("PASS", "3NT", "5D")),
-        )
-        for initial_response, overcaller_call, expected in cases:
-            with self.subTest(initial_response=initial_response, overcaller_call=overcaller_call):
-                context = advancer_after_overcaller_rebid_context(
-                    initial_response, overcaller_call, 10, (3, 3, 4, 3),
-                )
-                fits = dict(context.fit_states)
-                fits[Denomination.DIAMONDS] = SuitFitAssessment(
-                    private=PrivateFitState.FIT,
-                    public=PublicFitState.FIT_ESTABLISHED,
-                    partner_length=SuitLengthRange(3, 5),
-                )
-                context = replace(context, fit_states=fits)
-                seen = []
+        for opening, hcp, shape, expected in (
+            ("1D", 8, (5, 2, 2, 4), "2S"),
+            ("1D", 7, (5, 2, 2, 4), "3C"),
+            ("1D", 8, (4, 3, 2, 4), "3C"),
+            ("1S", 10, (5, 2, 2, 4), "2S"),
+        ):
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                    self.assertEqual(str(self.system.choose_call(respond(opening, "2C", hcp, shape))), expected)
 
-                def evaluate(
-                    candidates: Sequence[Call],
-                    partner_hcp_range: tuple[int, int],
-                ) -> Call:
-                    seen.append(
-                        (tuple(str(call) for call in candidates), partner_hcp_range)
+    def test_notrump_requires_stopper_only_in_the_lower_range(self) -> None:
+        for hcp, stopper, expected in (
+            (9, "A", "PASS"), (10, "A", "2NT"), (12, "A", "2NT"),
+            (12, "", "PASS"), (13, "", "3NT"),
+        ):
+            with self.subTest(hcp=hcp, stopper=stopper):
+                    context = respond(
+                        "1D", "2C", hcp, (3, 4, 4, 2), diamond_honors=stopper,
+                        responder_call=bid("2S"),
                     )
-                    return candidates[0]
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
 
-                decision = system.choose_call(replace(
-                    context,
-                    opposite_hcp_simulation_evaluator=evaluate,
-                ))
-                self.assertEqual(str(decision), "PASS")
-                self.assertEqual(seen, [(expected, (12, 13))])
+    def test_jump_overcall_does_not_use_these_advances(self) -> None:
+        self.assertIsNone(self.module.choose(respond("1C", "2D", 10, (3, 3, 4, 3))))
 
-    def test_limited_responses_continue_after_opener_bids(self) -> None:
-        system = load_system(ROOT / "systems/dutch-doubleton.toml")
-        cases = (
-            (
-                PassCall.PASS,
-                bid("2NT"),
-                ("PASS", "3NT", "3D", "5D"),
-            ),
-            (
-                bid("1H"),
-                bid("3D"),
-                ("PASS", "3NT", "5D"),
-            ),
-        )
-        for initial_response, overcaller_call, expected in cases:
-            with self.subTest(initial_response=initial_response):
-                context = advancer_after_overcaller_rebid_context(
-                    initial_response,
-                    overcaller_call,
-                    10,
-                    (3, 3, 4, 3),
-                    opener_call=bid("2D"),
-                )
-                fits = dict(context.fit_states)
-                fits[Denomination.DIAMONDS] = SuitFitAssessment(
-                    private=PrivateFitState.FIT,
-                    public=PublicFitState.FIT_ESTABLISHED,
-                    partner_length=SuitLengthRange(3, 5),
-                )
-                seen: list[tuple[tuple[str, ...], tuple[int, int]]] = []
-
-                def evaluate(
-                    candidates: Sequence[Call],
-                    partner_hcp_range: tuple[int, int],
-                ) -> Call:
-                    seen.append(
-                        (tuple(str(call) for call in candidates), partner_hcp_range)
+    def test_limited_continuations_use_the_agreed_range_and_candidates(self) -> None:
+        for tail, candidates, strength in (
+            (("PASS", "3C", "PASS"), ("PASS", "3NT", "5C"), (6, 9)),
+            (("2D", "3C", "PASS"), ("PASS", "3NT", "5C"), (6, 11)),
+            (("2S", "2NT", "PASS"), ("PASS", "3NT"), (10, 12)),
+            (("PASS", "2D", "PASS", "3C", "PASS"), ("PASS", "3NT", "5C"), (0, 11)),
+            (("PASS", "2D", "PASS", "2NT", "PASS"), ("PASS", "3NT", "3C", "5C"), (11, 13)),
+        ):
+            with self.subTest(tail=tail):
+                    auction = tuple(
+                        AuctionEntry(seat, PassCall.PASS if call == "PASS" else bid(call))
+                        for index, call in enumerate(("1D", "2C", *tail))
+                        for seat in (tuple(Seat)[index % 4],)
                     )
-                    return candidates[0]
+                    seat = auction[-1].seat.next
+                    last_bid = auction[-2]
+                    self.assertIsInstance(last_bid.call, Bid)
+                    assert isinstance(last_bid.call, Bid)
+                    seen = []
 
-                decision = system.choose_call(replace(
-                    context,
-                    fit_states=fits,
-                    opposite_hcp_simulation_evaluator=evaluate,
-                ))
-                self.assertEqual(str(decision), "PASS")
-                self.assertEqual(seen, [(expected, (12, 13))])
+                    def evaluate(calls: Sequence[Call], hcp_range: tuple[int, int]) -> Call:
+                        seen.append((tuple(map(str, calls)), hcp_range))
+                        return calls[-1]
+
+                    context = replace(
+                        respond("1D", "2C", 12, (3, 2, 3, 5)),
+                        auction=auction,
+                        seat=seat,
+                        legal_calls=_legal_calls(last_bid.call, last_bid.seat, 1, seat),
+                        opposite_hcp_simulation_evaluator=evaluate,
+                    )
+                    self.assertEqual(str(self.system.choose_call(context)), candidates[-1])
+                    self.assertEqual(seen, [(candidates, strength)])
+
+    def test_interference_widens_raise_or_switches_to_simulation(self) -> None:
+        for overcall, response, hcp, shape, expected, candidates in (
+            ("2C", "2D", 10, (3, 3, 3, 4), "3C", None),
+            ("2C", "2D", 12, (3, 3, 3, 4), "5C", ("3NT", "5C")),
+            ("2C", "3C", 12, (5, 3, 2, 3), "4S", ("PASS", "5C", "4S")),
+            ("2C", "3S", 12, (5, 3, 2, 3), "5C", ("PASS", "5C")),
+            ("2C", "5C", 12, (5, 3, 2, 3), "PASS", ("PASS",)),
+        ):
+            with self.subTest(overcall=overcall, response=response, hcp=hcp):
+                    seen = []
+
+                    def evaluate(calls: Sequence[Call]) -> Call:
+                        seen.append(tuple(map(str, calls)))
+                        return calls[-1]
+
+                    context = respond("1D", overcall, hcp, shape, responder_call=bid(response))
+                    decision = self.system.choose_call(replace(context, simulation_evaluator=evaluate))
+                    self.assertEqual(str(decision), expected)
+                    self.assertEqual(seen, [candidates] if candidates else [])
+
+    def test_overcaller_rebids_after_strong_cue(self) -> None:
+        for hcp, stopper, opener_call, expected in (
+            (10, "A", PassCall.PASS, "3C"),
+            (11, "A", PassCall.PASS, "2NT"),
+            (11, "", PassCall.PASS, "3C"),
+            (13, "A", PassCall.PASS, "2NT"),
+            (13, "", PassCall.PASS, "5C"),
+            (14, "A", PassCall.PASS, "5C"),
+            (11, "A", bid("2NT"), "3C"),
+            (11, "A", bid("3C"), "PASS"),
+        ):
+            with self.subTest(hcp=hcp, stopper=stopper, opener_call=opener_call):
+                    context = respond("1D", "2C", hcp, (2, 3, 3, 5), diamond_honors=stopper)
+                    last_bid, bidder = (
+                        (opener_call, Seat.NORTH) if isinstance(opener_call, Bid)
+                        else (bid("2D"), Seat.WEST)
+                    )
+
+                    def evaluate(calls: Sequence[Call]) -> Call:
+                        self.assertEqual(tuple(map(str, calls)), ("3NT", "5C"))
+                        return calls[-1]
+
+                    context = replace(
+                        context,
+                        auction=(*context.auction, AuctionEntry(Seat.WEST, bid("2D")),
+                                 AuctionEntry(Seat.NORTH, opener_call)),
+                        seat=Seat.EAST,
+                        legal_calls=_legal_calls(last_bid, bidder, 1, Seat.EAST),
+                        simulation_evaluator=evaluate,
+                    )
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
