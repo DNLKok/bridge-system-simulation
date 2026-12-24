@@ -1000,6 +1000,11 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+After an opposing suit opening and two passes, use the same overcall and
+double rules as in direct seat. Over a one-level suit opening, pass with 9 HCP
+or fewer in this seat, including hands that would otherwise make a jump
+overcall. Higher HCP requirements still apply. An opposing 1NT opening
+continues to use the separate Multi-Landy defense.
 In a composed system, after an opponent's 1- or 2-level suit opening, the
 module also makes a preempt from any included preempt module when its marked
 `preemptive_opening` rule selects a legal jump in a new suit. This applies in

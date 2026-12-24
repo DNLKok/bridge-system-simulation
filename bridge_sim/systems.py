@@ -201,6 +201,7 @@ class RuleCondition:
     no_contract_bid: bool | None = None
     opponent_opening_calls: frozenset[Bid] | None = None
     opponent_opening_position: str = "direct"
+    balancing_one_level_min_hcp: int | None = None
     suit: Denomination | None = None
     min_suit_length: int | None = None
     max_suit_length: int | None = None
@@ -239,10 +240,21 @@ class RuleCondition:
     after_opening_call_count: int | None = None
     two_level_preempt_response: bool = False
 
+    def minimum_hcp_in_context(self, context: DecisionContext) -> int | None:
+        if self.balancing_one_level_min_hcp is not None:
+            opening = _balancing_opponent_opening(context)
+            if (
+                opening is not None and opening.level == 1
+                and opening.denomination is not Denomination.NOTRUMP
+            ):
+                return max(self.min_hcp or 0, self.balancing_one_level_min_hcp)
+        return self.min_hcp
+
     def matches(self, context: DecisionContext) -> bool:
         if not self.matches_public_context(context):
             return False
-        if self.min_hcp is not None and context.hand.hcp < self.min_hcp:
+        minimum_hcp = self.minimum_hcp_in_context(context)
+        if minimum_hcp is not None and context.hand.hcp < minimum_hcp:
             return False
         if self.max_hcp is not None and context.hand.hcp > self.max_hcp:
             return False
@@ -1051,6 +1063,7 @@ class BiddingRule:
         if self.systemic_preempt_overcall:
             return _systemic_preempt_overcall_dealer_condition(
                 context, observed_call, self.preferred_calls,
+                self.condition.minimum_hcp_in_context(context),
             )
         if self.pass_blast_invite:
             if context.pass_blast_invitation:
@@ -1327,7 +1340,9 @@ class BiddingRule:
             call: _suit_overcall_dealer_expression(context.seat, call, self.condition)
             for call in candidates
         }
-        common = self.condition.dealer_expression(context.seat)
+        common = replace(
+            self.condition, min_hcp=self.condition.minimum_hcp_in_context(context),
+        ).dealer_expression(context.seat)
         if observed_call not in qualifiers:
             all_qualifiers = " || ".join(
                 f"({expression})" for expression in qualifiers.values()
@@ -3476,6 +3491,14 @@ def _parse_rule(
             f"Module rule {index} systemic_preempt_overcall requires opponent "
             "opening calls and one or more contract bids."
         )
+    if (
+        condition.balancing_one_level_min_hcp is not None
+        and not (systemic_preempt_overcall or condition.suit_overcall_tiers)
+    ):
+        raise ValueError(
+            f"Module rule {index} balancing_one_level_min_hcp requires a "
+            "systemic preempt overcall or suit overcall tiers."
+        )
     simulated_call_map: tuple[tuple[Call, Call], ...] = ()
     evaluate_suit_lengths = _parse_suit_lengths(value.get("evaluate_suit_lengths"), index)
     invite_in_unbid_suits = value.get("invite_in_unbid_suits", False)
@@ -3947,6 +3970,7 @@ def _parse_condition(
         "no_contract_bid",
         "opponent_opening_calls",
         "opponent_opening_position",
+        "balancing_one_level_min_hcp",
         "suit",
         "min_suit_length",
         "max_suit_length",
@@ -4274,6 +4298,9 @@ def _parse_condition(
         no_contract_bid=no_contract_bid,
         opponent_opening_calls=opponent_opening_calls,
         opponent_opening_position=opponent_opening_position,
+        balancing_one_level_min_hcp=_parse_integer_condition(
+            value, "balancing_one_level_min_hcp", 0, 37,
+        ),
         suit=suit,
         has_ace_or_king=has_ace_or_king,
         suit_tie_order=suit_tie_order,
@@ -4629,7 +4656,7 @@ def _is_nonjump_new_suit_overcall(
         not isinstance(last_entry.call, Bid)
         or last_entry.seat.next is not context.seat
         or _same_partnership(last_entry.seat, context.seat)
-    ):
+    ) and _balancing_opponent_opening(context) is None:
         return False
     if (
         call.denomination is Denomination.NOTRUMP
@@ -4917,6 +4944,7 @@ def _systemic_preempt_overcall_dealer_condition(
     context: DecisionContext,
     observed_call: Call,
     preferred_calls: Sequence[Call],
+    minimum_hcp: int | None,
 ) -> DealerCallCondition:
     if _systemic_preempt_opening_bid(context) is None:
         return DealerCallCondition()
@@ -4927,6 +4955,11 @@ def _systemic_preempt_overcall_dealer_condition(
     )
     if not preempt_calls:
         return DealerCallCondition()
+    if minimum_hcp is not None:
+        hcp = f"hcp({_SEAT_NAMES[context.seat]}) >= {minimum_hcp}"
+        preempt_calls = tuple(
+            (call, f"({hcp}) && ({expression})") for call, expression in preempt_calls
+        )
     matching = tuple(
         expression for call, expression in preempt_calls if call == observed_call
     )
@@ -6207,7 +6240,10 @@ def _infer_public_hcp_range(
                     continue
                 condition = source.condition
                 for minimum, maximum in condition.hcp_ranges or ((None, None),):
-                    low = max(condition.min_hcp or 0, minimum or 0)
+                    low = max(
+                        condition.min_hcp or 0, minimum or 0,
+                        rule.condition.minimum_hcp_in_context(module_context) or 0,
+                    )
                     if condition.min_rule_of_20 is not None:
                         low = max(low, min(12, condition.min_rule_of_20 - 13))
                     high = min(

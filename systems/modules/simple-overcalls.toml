@@ -9,7 +9,7 @@ id = "1nt-system"
 version = "1.6.0"
 path = "1nt-system.toml"
 rule_id_prefix = "1nt-overcall-"
-after_opponent_opening_overcall = "1NT"
+after_opponent_opening_overcall = { call = "1NT", opening_calls = ["1C", "1D", "1H", "1S"], include_balancing = true }
 strength_ranges = { Weak = { min_hcp = 0, max_hcp = 7 }, Invitational = { min_hcp = 8, max_hcp = 8 }, GF = { min_hcp = 9, max_hcp = 13 }, "Slam interest" = { min_hcp = 14 } }
 rule_hcp_ranges = { opener-bids-two-notrump-over-two-hearts-16-17-hcp-with-four-plus-spades = { min_hcp = 16, max_hcp = 18 }, opener-bids-two-notrump-over-two-diamonds-16-17-hcp-with-four-plus-hearts = { min_hcp = 16, max_hcp = 18 } }
 
@@ -19,6 +19,7 @@ call = "1NT"
 
 [rules.when]
 opponent_opening_calls = ["1C", "1D"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 15
 max_hcp = 18
@@ -29,6 +30,7 @@ call = "1NT"
 
 [rules.when]
 opponent_opening_calls = ["1H"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 15
 max_hcp = 18
@@ -41,6 +43,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1H"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 15
 max_hcp = 18
@@ -53,6 +56,7 @@ call = "2NT"
 
 [rules.when]
 opponent_opening_calls = ["2C", "2D"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
 max_hcp = 19
@@ -63,6 +67,7 @@ call = "2NT"
 
 [rules.when]
 opponent_opening_calls = ["2H"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
 max_hcp = 19
@@ -75,6 +80,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["2H"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
 max_hcp = 19
@@ -87,6 +93,7 @@ call = "1NT"
 
 [rules.when]
 opponent_opening_calls = ["1S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 15
 max_hcp = 18
@@ -99,6 +106,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 15
 max_hcp = 18
@@ -111,6 +119,7 @@ call = "2NT"
 
 [rules.when]
 opponent_opening_calls = ["2S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
 max_hcp = 19
@@ -123,6 +132,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["2S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 16
 max_hcp = 19
@@ -135,6 +145,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "1D", "1H", "1S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 19
 
@@ -144,6 +155,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["2C", "2D", "2H", "2S"]
+opponent_opening_position = "any"
 shapes = ["4333", "4432", "5332"]
 min_hcp = 20
 
@@ -161,6 +173,7 @@ systemic_preempt_overcall = true
 
 [rules.when]
 opponent_opening_calls = ["1C", "1D", "1H", "1S", "2C", "2D", "2H", "2S"]
+balancing_one_level_min_hcp = 10
 
 [[rules]]
 id = "nonjump-new-suit-overcall"
@@ -172,6 +185,8 @@ try_calls = [
 
 [rules.when]
 opponent_opening_calls = ["1C", "1D", "1H", "1S", "2C", "2D", "2H", "2S"]
+opponent_opening_position = "any"
+balancing_one_level_min_hcp = 10
 max_hcp = 17
 nonjump_new_suit_overcall = true
 suit_tie_order = ["spades", "hearts", "diamonds", "clubs"]
@@ -189,6 +204,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "1D", "1H", "1S", "2C", "2D", "2H", "2S"]
+opponent_opening_position = "any"
 min_hcp = 19
 
 [[rules]]
@@ -197,6 +213,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "2C"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { clubs = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -206,6 +223,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "2C"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { clubs = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -215,6 +233,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "2C"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { clubs = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -224,6 +243,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1C", "2C"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { clubs = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -233,6 +253,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1D", "2D"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { diamonds = { max = 3 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -242,6 +263,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1D", "2D"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { diamonds = { max = 3 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -251,6 +273,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1D", "2D"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { diamonds = { max = 1 }, spades = { min = 4 }, hearts = { min = 3 } }
 
@@ -260,6 +283,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1D", "2D"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { diamonds = { max = 1 }, hearts = { min = 4 }, spades = { min = 3 } }
 
@@ -269,6 +293,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1H", "2H"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { hearts = { max = 2 }, spades = { min = 4, max = 4 } }
 
@@ -278,6 +303,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1H", "2H"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { hearts = { max = 1 }, spades = { min = 4, max = 4 } }
 
@@ -287,6 +313,7 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1S", "2S"]
+opponent_opening_position = "any"
 min_hcp = 12
 suit_lengths = { spades = { max = 2 }, hearts = { min = 4, max = 4 } }
 
@@ -296,5 +323,6 @@ call = "X"
 
 [rules.when]
 opponent_opening_calls = ["1S", "2S"]
+opponent_opening_position = "any"
 min_hcp = 10
 suit_lengths = { spades = { max = 1 }, hearts = { min = 4, max = 4 } }

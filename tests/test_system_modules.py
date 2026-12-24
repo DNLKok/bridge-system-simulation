@@ -207,8 +207,17 @@ def _long_suit_profile(suit_name: str, length: int) -> HandProfile:
 def _simple_overcall_context(
     hand: HandProfile,
     opening: Bid,
+    *,
+    balancing: bool = False,
 ) -> DecisionContext:
     auction = (AuctionEntry(Seat.NORTH, opening),)
+    seat = Seat.EAST
+    if balancing:
+        auction += (
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, PassCall.PASS),
+        )
+        seat = Seat.WEST
     legal_calls = {
         PassCall.PASS,
         DoubleCall.DOUBLE,
@@ -219,7 +228,7 @@ def _simple_overcall_context(
             if Bid(level, denomination).order > opening.order
         ),
     }
-    return context(hand, auction, frozenset(legal_calls), Seat.EAST)
+    return context(hand, auction, frozenset(legal_calls), seat)
 
 
 class BiddingModuleTests(unittest.TestCase):
@@ -1228,6 +1237,35 @@ path = "module.toml"
                     expected,
                 )
 
+    def test_balancing_overcalls_and_doubles(self) -> None:
+        system = load_system(SIMPLE_OVERCALL_SYSTEM)
+        club = Bid(1, Denomination.CLUBS)
+        diamond = Bid(1, Denomination.DIAMONDS)
+        spade = Bid(1, Denomination.SPADES)
+        heart_two = Bid(2, Denomination.HEARTS)
+        p = PassCall.PASS
+        cases = (
+            (club, HandProfile(9, (5, 3, 3, 2)), p),
+            (club, HandProfile(10, (5, 3, 3, 2)), spade),
+            (spade, HandProfile(11, (3, 5, 3, 2)), p),
+            (spade, HandProfile(12, (3, 5, 3, 2)), heart_two),
+            (spade, HandProfile(10, (2, 6, 3, 2)), heart_two),
+            (diamond, HandProfile(10, (4, 4, 1, 4)), DoubleCall.DOUBLE),
+            (diamond, _profile_from_suits(("A5", "AKJ3", "A6", "KT863")), DoubleCall.DOUBLE),
+            (club, HandProfile(15, (3, 3, 4, 3)), Bid(1, Denomination.NOTRUMP)),
+        )
+        for opening, hand, expected in cases:
+            with self.subTest(opening=opening, hand=hand):
+                ctx = _simple_overcall_context(hand, opening, balancing=True)
+                self.assertEqual(system.choose_call(ctx), expected)
+                if expected == spade:
+                    condition = system.dealer_call_condition(ctx, spade)
+                    self.assertTrue(condition.selects_call)
+                    self.assertIn("hcp(west) >= 10", " ".join(condition.expressions))
+
+        direct = _simple_overcall_context(HandProfile(9, (5, 3, 3, 2)), club)
+        self.assertEqual(system.choose_call(direct), spade)
+
     def test_systemic_preempts_jump_overcall_in_second_and_fourth_seat(self) -> None:
         system = load_system(ROOT / "systems/standard-test.toml")
         hand = _profile_from_suits(("AKJT98", "765", "43", "32"))
@@ -1248,18 +1286,15 @@ path = "module.toml"
             Bid(1, Denomination.SPADES),
         )
 
-        fourth_seat_auction = (
-            AuctionEntry(Seat.NORTH, opening),
-            AuctionEntry(Seat.EAST, PassCall.PASS),
-            AuctionEntry(Seat.SOUTH, PassCall.PASS),
-        )
-        fourth_seat = context(
-            hand,
-            fourth_seat_auction,
-            _legal_calls(opening, Seat.NORTH, 1, Seat.WEST),
-            Seat.WEST,
-        )
-        self.assertEqual(system.choose_call(fourth_seat), Bid(2, Denomination.SPADES))
+        fourth_seat = _simple_overcall_context(hand, opening, balancing=True)
+        self.assertIs(system.choose_call(fourth_seat), PassCall.PASS)
+        qualifying_hand = _profile_from_suits(("AKQ987", "J65", "43", "32"))
+        fourth_seat = replace(fourth_seat, hand=qualifying_hand)
+        jump = Bid(2, Denomination.SPADES)
+        self.assertEqual(system.choose_call(fourth_seat), jump)
+        condition = system.dealer_call_condition(fourth_seat, jump)
+        self.assertTrue(condition.selects_call)
+        self.assertIn("hcp(west) >= 10", " ".join(condition.expressions))
 
         suit_response = Bid(1, Denomination.HEARTS)
         response_auction = (
@@ -1479,6 +1514,11 @@ path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
             with self.subTest(hcp=hcp):
                 self.assertEqual(system.choose_call(response(prefix, hcp, (3, 3, 3, 4))), expected)
 
+        self.assertEqual(
+            system.choose_call(response((club, p, p, nt, p), 8, (3, 3, 3, 4))),
+            Bid(2, Denomination.NOTRUMP),
+        )
+
         stayman = prefix + (Bid(2, Denomination.CLUBS), p, Bid(2, Denomination.SPADES), p)
         for hcp, expected in ((13, Bid(4, Denomination.SPADES)), (14, Bid(3, Denomination.HEARTS))):
             with self.subTest(hcp=hcp):
@@ -1610,7 +1650,7 @@ path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
             PassCall.PASS,
         )
 
-    def test_simple_overcalls_only_apply_to_the_immediate_opponent_opening(self) -> None:
+    def test_simple_overcalls_do_not_apply_after_opponents_respond(self) -> None:
         system = load_system(SIMPLE_OVERCALL_SYSTEM)
         hand = HandProfile(12, (4, 3, 3, 3))
         wrong_auction = (
