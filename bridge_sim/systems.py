@@ -787,18 +787,23 @@ class BiddingRule:
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
             if not _pass_blast_applies(context):
                 return None
+            required_suit = self.condition.suit
             known_fits = [
                 suit for suit in (
                     Denomination.HEARTS, Denomination.SPADES,
                 )
-                if context.fit_states[suit].private is PrivateFitState.FIT
+                if (required_suit is None or suit is required_suit)
+                and context.fit_states[suit].private is PrivateFitState.FIT
             ]
             if (
-                _pass_blast_diamond_context(context)
+                (required_suit is None or required_suit is Denomination.DIAMONDS)
+                and _pass_blast_diamond_context(context)
                 and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
             ):
                 known_fits.append(Denomination.DIAMONDS)
             if not known_fits:
+                if required_suit is not None:
+                    return None
                 possible = tuple(
                     suit for suit in (Denomination.HEARTS, Denomination.SPADES)
                     if context.fit_states[suit].private is PrivateFitState.NOT_YET_KNOWN
@@ -815,7 +820,7 @@ class BiddingRule:
                     Bid(2, Denomination.NOTRUMP)
                 )
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
-            fit_suit = _pass_blast_fit_suit(context)
+            fit_suit = _pass_blast_fit_suit(context, required_suit=required_suit)
             if fit_suit is None:
                 return None
             if fit_suit is Denomination.DIAMONDS:
@@ -963,6 +968,8 @@ class BiddingRule:
                 if suit in (Denomination.HEARTS, Denomination.SPADES)
                 and minimum is not None and minimum > 0
             }
+            if self.condition.suit in (Denomination.HEARTS, Denomination.SPADES):
+                required_majors.add(self.condition.suit)
             if required_majors and isinstance(observed_call, Bid) and (
                 observed_call.denomination not in required_majors
             ):
@@ -5906,15 +5913,19 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
     )
 
 
-def _pass_blast_fit_suit(context: DecisionContext) -> Denomination | None:
+def _pass_blast_fit_suit(
+    context: DecisionContext, *, required_suit: Denomination | None = None,
+) -> Denomination | None:
     if not _pass_blast_applies(context):
         return None
     fits = [
         suit for suit in (Denomination.HEARTS, Denomination.SPADES)
-        if context.fit_states[suit].private is PrivateFitState.FIT
+        if (required_suit is None or suit is required_suit)
+        and context.fit_states[suit].private is PrivateFitState.FIT
     ]
     if (
         not fits
+        and (required_suit is None or required_suit is Denomination.DIAMONDS)
         and _pass_blast_diamond_context(context)
         and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
     ):
@@ -6213,7 +6224,7 @@ def _pass_blast_priority_modules(
         )
         limited_rules = tuple(
             rule for rule in ordinary_rules
-            if rule.after_partner_limited and rule.condition.invitation is not True
+            if rule.after_partner_limited and rule.condition.invitation is None
         )
         if limited_rules:
             ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)

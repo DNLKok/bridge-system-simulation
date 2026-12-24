@@ -71,6 +71,11 @@ version = "1.0.0"
 path = "modules/advancing-over-preempts.toml"
 
 [[modules]]
+id = "advancing-takeout-doubles"
+version = "1.0.0"
+path = "modules/advancing-takeout-doubles.toml"
+
+[[modules]]
 id = "responding-after-1m-NT-overcall"
 version = "1.0.0"
 path = "modules/responding-after-1m-NT-overcall.toml"

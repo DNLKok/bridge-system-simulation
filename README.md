@@ -926,6 +926,33 @@ scheme: a strong three-card raise cues opener's suit, at the three level
 if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
 
+The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
+currently covers `(1C/1D)-X-(Pass)` only. A cheapest natural advance shows
+0-9 HCP and four or more cards, choosing the longest suit and then the
+highest. A single jump takes priority over a simple advance or cue-bid and
+shows 9-11 HCP and five or more cards, preferring the longest suit, then a
+major, then the highest. Without a four-card major or five-card minor, bid
+1NT with 8-11. With 12+ and no four-card major, bid 3NT even with a long
+unbid minor. With five or more cards in opener's minor, pass with 10+ HCP
+instead, or with 0-9 if no natural advance applies. The weak fallback is
+the cheapest three-card side suit. After a direct 2M jump and a pass,
+doubler uses pass/blast/invite with three or more trumps: pass, invite
+with 3M, or bid 4M. Without a fit, doubler uses the limited-hand continuation.
+
+The 2m cue-bid forces one round and shows 10+ HCP with a four-card major,
+or 12+ with a longer major. Doubler names the cheapest four-card major
+at the two level with up to 13 HCP or at the three level with 14+, game
+forcing. Without a four-card major, doubler bids 3NT with a stopper or
+cue-bids 3m to force to game. With a fit for doubler's major, advancer uses
+pass/blast/invite over 2M and the shared game-forcing continuation over 3M.
+Without a fit, advancer shows spades over hearts or bids notrump over
+spades: 2S and 2NT over minimum rebids are limited, while 13+ goes to
+3S (forcing) or 3NT. A 12+ hand with five or more cards in the other
+major instead names it at the cheapest game-forcing level. Over a jump
+rebid, the normal no-fit continuations are 3S and 3NT. The shared
+limited-hand continuation also handles single-jump advances in a minor
+and the limited 2S and 2NT pulls.
+
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of
