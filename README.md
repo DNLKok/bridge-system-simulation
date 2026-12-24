@@ -954,17 +954,19 @@ rebid, the normal no-fit continuations are 3S and 3NT. The shared
 limited-hand continuation also handles single-jump advances in a minor
 and the limited 2S and 2NT pulls.
 
-If responder bids, advancer chooses an unbid suit at the two level with
+Over either a minor or a major opening, if responder bids, advancer
+chooses an unbid suit at the two level with
 four or more cards, or, if none qualifies, at the three level with five
 or more. At either level, prefer majors to minors, then longer suits,
 then higher-ranking suits. After a redouble, bid the longest unbid suit
 with four or more cards at its cheapest level. On ties, prefer the one
-level, then spades, hearts, diamonds. If no such suit qualifies, bid the
+level, then higher-ranking suits. If no such suit qualifies, bid the
 cheapest unbid three-card suit. Neither competitive sequence has an HCP
 requirement; pass if no suit qualifies.
 
 The [major-opening submodule](systems/modules/advancing-takeout-double-over-1M.toml)
-covers `(1M)-X-(Pass)`. With four or more cards in the other major,
+covers direct doubles of `1M`, including the interference rules above.
+When responder passes, with four or more cards in the other major,
 the jump (`2S` over `1H`, `3H` over `1S`) shows 9-11 HCP; bid game
 with 12+. The cheapest heart advance over `1S` is 0-8. `1NT` shows
 8-10 with neither four cards in the other major nor five in a minor;

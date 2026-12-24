@@ -78,9 +78,9 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction):
                 self.assertIsNone(module.choose(context(auction, hand)))
 
-    def test_major_submodule_does_not_activate_after_interference_or_balancing(self) -> None:
+    def test_major_submodule_does_not_activate_after_fourth_seat_doubles(self) -> None:
         hand = HandProfile(10, (4, 3, 3, 3))
-        for auction in ("1H X 1NT", "1S X XX", "1H P P X P"):
+        for auction in ("1H P P X P", "1H P 1NT X 2D", "1S P 1NT X XX"):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.module.choose(context(auction, hand)))
 
@@ -168,6 +168,15 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             ("1C X 2NT", 16, (4, 4, 4, 1), "PASS"),
             ("1C X 1S", 16, (5, 3, 3, 2), "PASS"),
             ("1D X 3S", 16, (1, 7, 2, 3), "PASS"),
+            ("1H X 1NT", 0, (4, 1, 2, 6), "2S"),
+            ("1H X 1S", 0, (5, 1, 3, 4), "2C"),
+            ("1S X 1NT", 0, (2, 2, 4, 5), "2C"),
+            ("1H X 1NT", 0, (2, 3, 4, 4), "2D"),
+            ("1S X 2D", 0, (1, 4, 2, 6), "2H"),
+            ("1S X 2S", 0, (1, 5, 1, 6), "3H"),
+            ("1H X 2NT", 0, (2, 0, 5, 6), "3C"),
+            ("1H X 2C", 12, (3, 3, 2, 5), "PASS"),
+            ("1S X 2NT", 12, (2, 4, 4, 3), "PASS"),
         ):
             with self.subTest(auction=auction, shape=shape):
                 self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(hcp, shape)))), expected)
@@ -182,6 +191,13 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             ("1D X XX", (2, 3, 5, 3), "1H"),
             ("1D X XX", (2, 2, 6, 3), "2C"),
             ("1C X XX", (2, 2, 2, 7), "PASS"),
+            ("1H X XX", (4, 1, 4, 4), "1S"),
+            ("1H X XX", (4, 1, 3, 5), "2C"),
+            ("1S X XX", (1, 4, 4, 4), "2H"),
+            ("1S X XX", (2, 3, 4, 4), "2D"),
+            ("1H X XX", (3, 5, 2, 3), "1S"),
+            ("1S X XX", (4, 3, 3, 3), "2C"),
+            ("1H X XX", (2, 7, 2, 2), "PASS"),
         ):
             with self.subTest(auction=auction, shape=shape):
                 self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(0, shape)))), expected)
