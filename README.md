@@ -1237,6 +1237,12 @@ that fit is represented by pass; duplicate and illegal calls are removed.
 The existing simulation uses the auction's Dealer constraints and partner's
 inferred HCP bounds, regardless of their width, and selects the highest
 expected IMP result. If no HCP bounds are known, the full 0-37 range is used.
+A winning pass or partscore is bid as before. When game wins, this module
+instead makes the cheapest eligible natural length-showing bid below 3NT, if
+one is available. That bid establishes a game force and publishes the same
+suit-length information as a generic game-force description. Calls that
+could already be a partscore or have an earlier agreed meaning are reserved;
+if no unambiguous description remains, the module bids the winning game.
 A 3NT selected by this simulation is game-forcing, allowing partner to correct
 to a known major fit.
 
