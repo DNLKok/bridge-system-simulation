@@ -1,0 +1,33 @@
+schema_version = 1
+kind = "module"
+id = "advancing-fourth-seat-overcalls"
+version = "1.0.0"
+name = "Advancing partner's natural non-jump fourth-seat overcalls"
+
+[[imports]]
+id = "advancing-1C-1D-overcall"
+version = "1.0.0"
+path = "advancing-1C-1D-overcall.toml"
+fourth_seat_advances = true
+rule_id_prefix = "diamond-"
+
+[[imports]]
+id = "advancing-1M-overcall"
+version = "1.0.0"
+path = "advancing-1M-overcall.toml"
+fourth_seat_advances = true
+rule_id_prefix = "major-"
+
+[[imports]]
+id = "advancing-2m-overcall"
+version = "1.0.0"
+path = "advancing-2m-overcall.toml"
+fourth_seat_advances = true
+rule_id_prefix = "two-minor-"
+
+[[imports]]
+id = "advancing-1S-2H-overcall"
+version = "1.0.0"
+path = "advancing-1S-2H-overcall.toml"
+fourth_seat_advances = true
+rule_id_prefix = "two-major-"

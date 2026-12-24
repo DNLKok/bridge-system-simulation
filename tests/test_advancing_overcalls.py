@@ -32,6 +32,112 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "systems/modules/advancing-1C-1D-overcall.toml"
 
 
+class AdvancingFourthSeatOvercallsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.module = next(
+            module for module in cls.system.modules
+            if module.module_id == "advancing-fourth-seat-overcalls"
+        )
+
+    def context(
+        self, auction: str, hcp: int, shape: tuple[int, int, int, int],
+        *, honors: tuple[str, str, str, str] = ("", "", "", ""),
+    ) -> DecisionContext:
+        seats = tuple(Seat)
+        calls = tuple(
+            PassCall.PASS if text == "P" else DoubleCall.DOUBLE if text == "X" else bid(text)
+            for text in auction.split()
+        )
+        entries = tuple(AuctionEntry(seats[i % 4], call) for i, call in enumerate(calls))
+        seat = seats[len(entries) % 4]
+        last = next(entry for entry in reversed(entries) if isinstance(entry.call, Bid))
+        assert isinstance(last.call, Bid)
+        return DecisionContext(
+            hand=HandProfile(hcp, shape, suit_honors=honors),
+            auction=entries, legal_calls=_legal_calls(last.call, last.seat, 1, seat),
+            seat=seat, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+        )
+
+    def test_one_level_balancing_and_live_response(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("P 1C P P 1D P", 10, (2, 2, 4, 5), "2C"),
+            ("1C P 1D 1H P", 10, (2, 3, 6, 2), "2C"),
+            ("1C P 1D 1H P", 9, (2, 2, 6, 3), "1NT"),
+            ("1C P 1D 1H P", 8, (2, 2, 6, 3), "PASS"),
+            ("1C P 1D 1H P", 12, (2, 2, 6, 3), "3NT"),
+            ("1C P 1D 1H P", 8, (5, 2, 4, 2), "1S"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(str(self.system.choose_call(self.context(auction, hcp, shape))), expected)
+
+    def test_minor_overcalls_use_the_available_cue_and_opener_stopper(self) -> None:
+        for auction, hcp, shape, honors, expected in (
+            ("1D P 1H 2C P", 10, (1, 5, 4, 3), ("", "", "", ""), "2D"),
+            ("1D P 1H 2C P", 11, (2, 5, 4, 2), ("", "", "K", ""), "2NT"),
+            ("1D P 1H 2C P", 11, (2, 5, 4, 2), ("", "A", "", ""), "PASS"),
+            ("1C P 1S 2D P", 10, (5, 2, 3, 3), ("", "", "", ""), "3C"),
+            ("1C P 1S 2D P", 10, (5, 5, 3, 0), ("", "", "", ""), "2H"),
+            ("1C P 1S 2D P 3C P", 10, (1, 3, 6, 3), ("", "", "", "K"), "3D"),
+            ("1C P 1NT 2D P", 8, (5, 2, 2, 4), ("", "", "", ""), "2S"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, honors=honors):
+                context = self.context(auction, hcp, shape, honors=honors)
+                self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_two_level_major_raises_and_natural_fallback(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("1S P P 2H P", 10, (2, 3, 3, 5), "2S"),
+            ("1D P 1S 2H P", 10, (5, 3, 3, 2), "3D"),
+            ("1D P 1S 2H P", 10, (5, 4, 3, 1), "2NT"),
+            ("1D P 1S 2H P", 8, (5, 4, 3, 1), "3H"),
+            ("1D P 2C 2S P", 12, (2, 3, 3, 5), "3NT"),
+            ("1D P 2C 2S P", 11, (2, 3, 3, 5), "PASS"),
+            ("1S P 2C 2H P", 12, (2, 2, 3, 6), "3NT"),
+            ("1S P 2C 2H P", 12, (2, 2, 6, 3), "3D"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(str(self.system.choose_call(self.context(auction, hcp, shape))), expected)
+
+    def test_two_level_major_compares_even_when_partscore_is_blocked(self) -> None:
+        for auction, winner, expected in (
+            ("1D P 2C 2S 2NT", "4S", "3D"),
+            ("1D P 2C 2S 3S", "3S", "PASS"),
+            ("1D P 2C 2S 3S", "4S", "4S"),
+            ("1D P 2C 2S P 3D P", "3S", "3S"),
+        ):
+            with self.subTest(auction=auction, winner=winner):
+                def evaluate(calls: Sequence[Call]) -> Call:
+                    self.assertEqual(tuple(map(str, calls)), ("3S", "4S"))
+                    return bid(winner)
+
+                context = self.context(auction, 11, (5, 3, 3, 2))
+                context = replace(context, hypothetical_contract_evaluator=evaluate)
+                self.assertEqual(str(self.system.choose_call(context)), expected)
+
+        context = self.context("1D P 2C 2S 2NT 3D P", 12, (5, 3, 3, 2))
+        public = _context_with_public_signals(context, self.system.modules)
+        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(public.fit_states[Denomination.SPADES].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_original_responder_suit_is_not_a_game_simulation_candidate(self) -> None:
+        def evaluate(calls: Sequence[Call]) -> Call:
+            self.assertEqual(tuple(map(str, calls)), ("PASS", "4S"))
+            return PassCall.PASS
+
+        context = self.context("1C P 1D 1S 3C", 10, (3, 2, 6, 2))
+        context = replace(context, simulation_evaluator=evaluate)
+        decision = self.module.choose(context)
+        assert decision is not None
+        self.assertEqual(decision.call, PassCall.PASS)
+
+    def test_jump_three_level_and_notrump_overcalls_do_not_activate(self) -> None:
+        for auction in ("1C P P 2D P", "1D P 1H 2S P", "1D P 2H 3C P", "1C P 1D 1NT P"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(self.module.choose(self.context(auction, 12, (2, 3, 5, 3))))
+
+
 def bid(text: str) -> Bid:
     return Bid(int(text[0]), Denomination(text[1:]))
 

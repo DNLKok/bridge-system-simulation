@@ -142,6 +142,10 @@ auction suffix, then substitutes a same-length suffix and the listed partner
 opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
 suffix as well.
+The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
+of the four direct advancing modules. The adaptation keeps their rules and
+public signals tied to the full auction, including the initial pass and
+opponents' response.
 Public signals may use `establishes_one_round_force = true`: partner must act
 once unless an opponent intervenes first. If no continuation is configured,
 the system reports an error instead of passing.
@@ -744,7 +748,7 @@ with a balanced 18-19, 2C/3C/3NT with 6+ clubs (14 or fewer / 15-17 / 18+),
 and 1NT with 5+ clubs and 4+ diamonds and 14 or fewer (15+ passes). Everything
 else passes.
 The [advancing after a 1C opening and partner's 1D overcall module](systems/modules/advancing-1C-1D-overcall.toml)
-handles the fourth-seat auction (1C)-1D-(call)-?, including the pass auction.
+handles the auction (1C)-1D-(call)-?, including the pass auction.
 Priority after a pass: weak 2M (6+ cards,
 4-8 HCP); 1M (4+ cards, 6+ HCP, forcing for one round); 3D (4+ diamonds,
 0-5 HCP); 3C (4+ diamonds, 6-9 HCP); 2D (exactly 3 diamonds, 6-9 HCP); 2C
@@ -889,6 +893,20 @@ simple-overcalls system has no preempt source, so this behavior only activates
 when composed with a marked preempt module. Public suit-length and HCP
 inference distinguishes jumps from non-jumps and uses the marked opening
 rules to interpret systemic preemptive jump overcalls.
+The [fourth-seat advancing module](systems/modules/advancing-fourth-seat-overcalls.toml)
+applies after `(1X)-Pass-(response)-overcall`, including a passed response
+(balancing). It covers 1D over 1C, one-level majors, and non-jump two-level
+suit overcalls, judged against the last contract bid. Cuebids use opener's
+suit; responder's suit is unavailable as a natural advance or a competing
+game candidate. The existing raises and notrump advances apply when the hand
+qualifies; otherwise it passes. In particular, natural 2NT after a minor
+overcall still requires only opener's stopper. After a fourth-seat 2D
+over a 1C opening, 3C is the strong raise; overcaller can rebid 3D or
+compare 3NT with 5D. Other two-level major overcalls use the 2H-over-1S
+scheme: a strong three-card raise cues opener's suit, at the three level
+if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
+new three-level overcall advances are outside this module.
+
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of

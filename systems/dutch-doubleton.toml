@@ -61,6 +61,11 @@ version = "1.0.0"
 path = "modules/advancing-1S-2H-overcall.toml"
 
 [[modules]]
+id = "advancing-fourth-seat-overcalls"
+version = "1.0.0"
+path = "modules/advancing-fourth-seat-overcalls.toml"
+
+[[modules]]
 id = "responding-after-1m-NT-overcall"
 version = "1.0.0"
 path = "modules/responding-after-1m-NT-overcall.toml"
