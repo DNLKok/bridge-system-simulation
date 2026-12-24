@@ -3,7 +3,9 @@ from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.deals import Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model import (
+    AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat,
+)
 from bridge_sim.model_assistant import _auction_state
 from bridge_sim.systems import (
     AuctionStrength,
@@ -24,6 +26,7 @@ def context(auction: str, hand: HandProfile) -> DecisionContext:
         AuctionEntry(
             seats[index % 4],
             PassCall.PASS if text == "P" else DoubleCall.DOUBLE if text == "X"
+            else RedoubleCall.REDOUBLE if text == "XX"
             else Bid(int(text[0]), Denomination(text[1:])),
         )
         for index, text in enumerate(auction.split())
@@ -68,11 +71,42 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(hcp, shape)))), expected)
 
-    def test_submodule_does_not_activate_outside_a_direct_double_and_pass(self) -> None:
+    def test_submodule_does_not_activate_outside_direct_minor_doubles(self) -> None:
         hand = HandProfile(10, (4, 3, 3, 3))
-        for auction in ("1H X P", "2D X P", "1D X 1H", "1D P P X P"):
+        for auction in ("1H X P", "2D X P", "1H X 1NT", "2D X XX", "1D P P X P"):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.module.choose(context(auction, hand)))
+
+    def test_competitive_advances_use_level_then_major_length_and_rank(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("1C X 1D", 0, (4, 4, 3, 2), "2S"),
+            ("1D X 1NT", 0, (4, 5, 2, 2), "2H"),
+            ("1D X 1NT", 0, (2, 4, 1, 6), "2H"),
+            ("1C X 1S", 0, (5, 4, 3, 1), "2H"),
+            ("1C X 2H", 0, (4, 2, 6, 1), "2S"),
+            ("1D X 2D", 0, (2, 3, 3, 5), "3C"),
+            ("1C X 3C", 0, (5, 6, 2, 0), "3H"),
+            ("1D X 2NT", 0, (5, 5, 2, 1), "3S"),
+            ("1C X 2NT", 16, (4, 4, 4, 1), "PASS"),
+            ("1C X 1S", 16, (5, 3, 3, 2), "PASS"),
+            ("1D X 3S", 16, (1, 7, 2, 3), "PASS"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(hcp, shape)))), expected)
+
+    def test_redouble_advances_use_longest_then_cheapest_three_card_fallback(self) -> None:
+        for auction, shape, expected in (
+            ("1C X XX", (4, 4, 4, 1), "1S"),
+            ("1C X XX", (3, 4, 5, 1), "1D"),
+            ("1D X XX", (2, 4, 3, 4), "1H"),
+            ("1D X XX", (2, 4, 2, 5), "2C"),
+            ("1C X XX", (3, 3, 3, 4), "1D"),
+            ("1D X XX", (2, 3, 5, 3), "1H"),
+            ("1D X XX", (2, 2, 6, 3), "2C"),
+            ("1C X XX", (2, 2, 2, 7), "PASS"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(0, shape)))), expected)
 
     def test_doubler_rebids_cheapest_major_or_handles_no_major(self) -> None:
         for hcp, shape, honors, expected in (

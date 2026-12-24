@@ -2,9 +2,42 @@ schema_version = 1
 kind = "module"
 id = "advancing-takeout-double-over-1m"
 version = "1.0.0"
-name = "Advancing a direct takeout double of a one-level minor after a pass"
+name = "Advancing a direct takeout double of a one-level minor"
 
 rules = [
+  { id = "compete-two-hearts-longer-over-1c", call = "2H", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1D"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"]], suit = "hearts", min_suit_length = 4, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "compete-two-hearts-longer-over-1d", call = "2H", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"]], suit = "hearts", min_suit_length = 4, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "compete-two-spades-over-1c", call = "2S", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1D"], ["DOUBLE", "1H"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"], ["DOUBLE", "2H"]], suit = "spades", min_suit_length = 4 } },
+  { id = "compete-two-spades-over-1d", call = "2S", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "1H"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"], ["DOUBLE", "2H"]], suit = "spades", min_suit_length = 4 } },
+  { id = "compete-two-hearts-over-1c", call = "2H", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1D"], ["DOUBLE", "1S"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"]], suit = "hearts", min_suit_length = 4 } },
+  { id = "compete-two-hearts-over-1d", call = "2H", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "1S"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"], ["DOUBLE", "2D"]], suit = "hearts", min_suit_length = 4 } },
+  { id = "compete-two-diamonds", call = "2D", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "1H"], ["DOUBLE", "1S"], ["DOUBLE", "1NT"], ["DOUBLE", "2C"]], suit = "diamonds", min_suit_length = 4 } },
+  { id = "compete-two-clubs", call = "2C", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "1H"], ["DOUBLE", "1S"], ["DOUBLE", "1NT"]], suit = "clubs", min_suit_length = 4 } },
+
+  { id = "compete-three-hearts-longer-over-1c", call = "3H", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"]], suit = "hearts", min_suit_length = 5, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "compete-three-hearts-longer-over-1d", call = "3H", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"]], suit = "hearts", min_suit_length = 5, suit_length_comparisons = [{ suit = "hearts", comparison = ">", other_suit = "spades" }] } },
+  { id = "compete-three-spades-over-1c", call = "3S", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"], ["DOUBLE", "3H"]], suit = "spades", min_suit_length = 5 } },
+  { id = "compete-three-spades-over-1d", call = "3S", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"], ["DOUBLE", "3H"]], suit = "spades", min_suit_length = 5 } },
+  { id = "compete-three-hearts-over-1c", call = "3H", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "2S"], ["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"]], suit = "hearts", min_suit_length = 5 } },
+  { id = "compete-three-hearts-over-1d", call = "3H", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "2S"], ["DOUBLE", "2NT"], ["DOUBLE", "3C"], ["DOUBLE", "3D"]], suit = "hearts", min_suit_length = 5 } },
+  { id = "compete-three-diamonds", call = "3D", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "2H"], ["DOUBLE", "2S"], ["DOUBLE", "2NT"], ["DOUBLE", "3C"]], suit = "diamonds", min_suit_length = 5 } },
+  { id = "compete-three-clubs", call = "3C", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "2D"], ["DOUBLE", "2H"], ["DOUBLE", "2S"], ["DOUBLE", "2NT"]], suit = "clubs", min_suit_length = 5 } },
+
+  { id = "redouble-one-club-spades", call = "1S", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "spades", min_suit_length = 4, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }, { suit = "spades", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "redouble-one-club-hearts", call = "1H", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "hearts", min_suit_length = 4, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "redouble-one-club-diamonds", call = "1D", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "diamonds", min_suit_length = 4 } },
+  { id = "redouble-one-diamond-spades", call = "1S", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "spades", min_suit_length = 4, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "hearts" }, { suit = "spades", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "redouble-one-diamond-hearts", call = "1H", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "hearts", min_suit_length = 4, suit_length_comparisons = [{ suit = "hearts", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "redouble-one-diamond-clubs", call = "2C", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "clubs", min_suit_length = 4 } },
+  { id = "redouble-fallback-diamonds", call = "1D", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "diamonds", min_suit_length = 3 } },
+  { id = "redouble-fallback-hearts-over-1c", call = "1H", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "hearts", min_suit_length = 3 } },
+  { id = "redouble-fallback-hearts-over-1d", call = "1H", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "hearts", min_suit_length = 3 } },
+  { id = "redouble-fallback-spades-over-1c", call = "1S", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "spades", min_suit_length = 3 } },
+  { id = "redouble-fallback-spades-over-1d", call = "1S", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "spades", min_suit_length = 3 } },
+  { id = "redouble-fallback-clubs", call = "2C", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "REDOUBLE"], suit = "clubs", min_suit_length = 3 } },
+  { id = "pass-after-interference-over-1c", call = "PASS", when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"]] } },
+  { id = "pass-after-interference-over-1d", call = "PASS", when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"]] } },
+
   { id = "one-club-strong-penalty-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["DOUBLE", "PASS"], min_hcp = 10, suit_lengths = { clubs = { min = 5 } } } },
   { id = "one-diamond-strong-penalty-pass", call = "PASS", when = { opening_call = "1D", after_opening_calls = ["DOUBLE", "PASS"], min_hcp = 10, suit_lengths = { diamonds = { min = 5 } } } },
 

@@ -927,7 +927,7 @@ if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
 
 The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
-currently covers `(1C/1D)-X-(Pass)` only. A cheapest natural advance shows
+currently covers direct doubles of 1C or 1D. When responder passes, a cheapest natural advance shows
 0-9 HCP and four or more cards, choosing the longest suit and then the
 highest. A single jump takes priority over a simple advance or cue-bid and
 shows 9-11 HCP and five or more cards, preferring the longest suit, then a
@@ -952,6 +952,15 @@ major instead names it at the cheapest game-forcing level. Over a jump
 rebid, the normal no-fit continuations are 3S and 3NT. The shared
 limited-hand continuation also handles single-jump advances in a minor
 and the limited 2S and 2NT pulls.
+
+If responder bids, advancer chooses an unbid suit at the two level with
+four or more cards, or, if none qualifies, at the three level with five
+or more. At either level, prefer majors to minors, then longer suits,
+then higher-ranking suits. After a redouble, bid the longest unbid suit
+with four or more cards at its cheapest level. On ties, prefer the one
+level, then spades, hearts, diamonds. If no such suit qualifies, bid the
+cheapest unbid three-card suit. Neither competitive sequence has an HCP
+requirement; pass if no suit qualifies.
 
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
