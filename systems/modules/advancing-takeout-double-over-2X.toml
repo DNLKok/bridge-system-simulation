@@ -1,0 +1,10 @@
+schema_version = 1
+kind = "module"
+id = "advancing-takeout-double-over-2X"
+version = "1.0.0"
+name = "Advancing takeout doubles of natural weak twos"
+
+[[imports]]
+id = "lebensohl-over-weak-two"
+version = "1.0.0"
+path = "lebensohl-over-weak-two.toml"

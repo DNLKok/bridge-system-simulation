@@ -981,6 +981,36 @@ the direct `2S` jump, doubler uses pass/blast/invite with four or more
 spades and limited-hand logic otherwise. Over the direct `3H` jump,
 doubler uses limited-hand logic regardless of fit.
 
+The [weak-two takeout-double submodule](systems/modules/advancing-takeout-double-over-2X.toml)
+imports [Lebensohl](systems/modules/lebensohl-over-weak-two.toml) for direct
+and balancing doubles of natural `2D`, `2H`, and `2S`. It applies when the
+opponents pass; it does not add a defense to Multi or change interference
+auctions. The module defines three HCP ranges: weak (0-8), invitational
+(9-11), and game forcing (12+).
+
+- Weak advances show 4+ cards: bid a suit available at the two level
+  directly, or relay via `2NT` and sign off in a lower-ranking suit (pass
+  with clubs after `3C`). The three-card fallback and penalty pass still
+  apply. Invitational hands without a qualifying five-card suit use the
+  same signoff route.
+- With a five-card suit, a direct three-level bid below opener's suit
+  invites; going through `2NT` to show a suit above opener's invites instead.
+  Doubler uses the shared limited-hand continuation. A direct three-level
+  suit bid above opener's suit is game forcing.
+- Without a qualifying natural game force, cue opener's suit with a
+  four-card unbid major, or bid `3NT` without one. A direct call denies a
+  stopper; going through the relay shows one. Doubler answers the cue with
+  the cheapest four-card unbid major, or uses the shared game-forcing
+  continuation without one.
+- Over the `2NT` relay, doubler bids `3C` with up to 18 HCP. With 19+, a
+  break shows a long side suit other than clubs, or bids `3NT` with a
+  stopper and cues without one. Over the break cue, advancer bids `3NT`
+  with a stopper, shows a four-card side suit if unstopped, or falls back
+  to `3NT` if there is no such suit.
+
+References: [Lebensohl against weak-two openings](https://msgltd.uk/Convent/Reference/LebensohlAfterWeak2Double.pdf)
+and [Lebensohl over weak twos](https://www.acblunit390.org/Simon/laura/lebw2.htm).
+
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of

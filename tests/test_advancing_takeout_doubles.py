@@ -84,6 +84,76 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.module.choose(context(auction, hand)))
 
+    def test_lebensohl_separates_weak_invitational_and_forcing_advances(self) -> None:
+        for auction, hcp, shape, honors, expected in (
+            ("2D X P", 8, (2, 4, 4, 3), None, "2H"),
+            ("2H X P", 8, (2, 2, 5, 4), None, "2NT"),
+            ("2H X P 2NT P 3C P", 8, (2, 2, 5, 4), None, "3D"),
+            ("2D X P 2NT P 3C P", 8, (3, 3, 4, 3), None, "PASS"),
+            ("2S P P X P", 9, (2, 3, 5, 3), None, "3D"),
+            ("2S X P", 11, (4, 3, 3, 3), None, "2NT"),
+            ("2H X P", 11, (5, 2, 3, 3), None, "2NT"),
+            ("2H X P 2NT P 3C P", 11, (5, 2, 3, 3), None, "3S"),
+            ("2H X P", 12, (5, 2, 3, 3), None, "3S"),
+            ("2S X P", 12, (2, 4, 4, 3), ("", "", "", ""), "3S"),
+            ("2S X P", 12, (2, 4, 4, 3), ("A", "", "", ""), "2NT"),
+            ("2S X P 2NT P 3C P", 12, (2, 4, 4, 3), ("A", "", "", ""), "3S"),
+            ("2S X P", 12, (2, 3, 5, 3), ("", "", "", ""), "3NT"),
+            ("2S X P 2NT P 3C P", 12, (2, 3, 5, 3), ("A", "", "", ""), "3NT"),
+            ("2S X P", 12, (5, 3, 3, 2), None, "PASS"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                decision = context(auction, HandProfile(hcp, shape, suit_honors=honors))
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_lebensohl_relay_and_break_replay(self) -> None:
+        for auction, hcp, shape, honors, expected in (
+            ("2H X P 2NT P", 18, (2, 3, 2, 6), None, "3C"),
+            ("2H X P 2NT P", 19, (5, 2, 3, 3), None, "3S"),
+            ("2H P P X P 2NT P", 19, (2, 3, 2, 6), ("", "A", "", ""), "3NT"),
+            ("2H X P 2NT P", 19, (2, 3, 2, 6), ("", "", "", ""), "3H"),
+            ("2H X P 2NT P 3H P", 6, (3, 4, 3, 3), ("", "", "", ""), "3NT"),
+            ("2H X P 2NT P 3H P", 6, (3, 3, 2, 5), ("", "", "", ""), "4C"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp):
+                decision = context(auction, HandProfile(hcp, shape, suit_honors=honors))
+                public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                self.assertTrue(public.one_round_forcing)
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_lebensohl_public_invitations_and_game_forces(self) -> None:
+        hand = HandProfile(15, (4, 4, 2, 3))
+        for auction, invited in (
+            ("2H X P 3D P", True),
+            ("2H P P X P 2NT P 3C P 3S P", True),
+            ("2H X P 3S P", False),
+            ("2D X P 3D P", False),
+            ("2D X P 2NT P 3C P 3D P", False),
+        ):
+            with self.subTest(auction=auction):
+                decision = context(auction, hand)
+                public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                self.assertEqual(public.invitation, invited)
+                self.assertEqual(public.partner_hcp_range, (9, 11) if invited else (12, 37))
+                self.assertEqual(public.auction_strength is AuctionStrength.GAME_FORCING, not invited)
+                if invited:
+                    def evaluate(candidates, bounds):
+                        self.assertEqual(bounds, (9, 11))
+                        self.assertIn(PassCall.PASS, candidates)
+                        return PassCall.PASS
+
+                    self.assertIs(self.system.choose_call(replace(
+                        decision, opposite_hcp_simulation_evaluator=evaluate,
+                    )), PassCall.PASS)
+        decision = context("2D X P 3D P", hand)
+        self.assertEqual(str(self.system.choose_call(decision)), "3H")
+
+    def test_lebensohl_does_not_activate_after_interference(self) -> None:
+        module = load_module(ROOT / "systems/modules/advancing-takeout-double-over-2X.toml")
+        for auction in ("2C X P", "2H X XX", "2D X 2H", "2D X P 2NT 3D"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(module.choose(context(auction, HandProfile(8, (4, 3, 3, 3)))))
+
     def test_quiet_major_opening_advances(self) -> None:
         for opening, hcp, shape, expected in (
             ("1H", 8, (4, 3, 3, 3), "1S"),
