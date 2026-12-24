@@ -662,10 +662,51 @@ class AdvancingMajorOvercallTests(unittest.TestCase):
                 ("1C", "2H", 9, (2, 3, 6, 2), "3H"),
                 ("1C", "1S", 9, (2, 3, 6, 2), "2H"),
                 ("1C", "1S", 8, (3, 2, 6, 2), "2D"),
+                ("1D", "1S", 10, (2, 3, 2, 6), "2D"),
+                ("1D", "1S", 8, (3, 2, 2, 6), "2C"),
+                ("1C", "2C", 10, (2, 3, 6, 2), "3C"),
+                ("1C", "2C", 6, (3, 2, 6, 2), "3D"),
+                ("1D", "2C", 6, (3, 2, 2, 6), "PASS"),
         ):
                 with self.subTest(opening=opening, response=response, hcp=hcp, shape=shape):
                     context = respond(opening, "1H", hcp, shape, responder_call=bid(response))
                     self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_advances_over_responder_one_notrump(self) -> None:
+        for opening, overcall, hcp, shape, expected in (
+            ("1C", "1H", 4, (5, 2, 4, 2), "2S"),
+            ("1C", "1S", 4, (2, 5, 4, 2), "2H"),
+            ("1H", "1S", 4, (2, 5, 4, 2), "PASS"),
+            ("1C", "1H", 8, (5, 3, 4, 1), "2H"),
+            ("1C", "1H", 8, (4, 2, 5, 2), "2D"),
+            ("1C", "1H", 7, (4, 2, 5, 2), "PASS"),
+            ("1D", "1H", 10, (5, 3, 4, 1), "2D"),
+        ):
+            with self.subTest(opening=opening, overcall=overcall, hcp=hcp, shape=shape):
+                    context = respond(opening, overcall, hcp, shape, responder_call=bid("1NT"))
+                    self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_high_interference_simulates_only_legal_games_in_eligible_suits(self) -> None:
+        for opening, overcall, response, shape, expected in (
+            ("1C", "1H", "3C", (5, 2, 5, 1), ("PASS", "4H", "5D", "4S")),
+            ("1C", "1H", "3S", (5, 2, 5, 1), ("PASS", "4H", "5D")),
+            ("1D", "1H", "3NT", (1, 2, 5, 5), ("PASS", "4H", "5C")),
+            ("1C", "1H", "3H", (5, 3, 4, 1), ("PASS", "4H", "4S")),
+            ("1H", "1S", "4D", (2, 1, 5, 5), ("PASS", "4S", "5C")),
+            ("1D", "1S", "5S", (1, 6, 1, 5), ("PASS",)),
+        ):
+            with self.subTest(opening=opening, overcall=overcall, response=response):
+                    seen = []
+
+                    def evaluate(candidates: Sequence[Call]) -> Call:
+                        seen.append(tuple(map(str, candidates)))
+                        return candidates[-1]
+
+                    context = respond(opening, overcall, 8, shape, responder_call=bid(response))
+                    self.assertEqual(str(self.system.choose_call(replace(
+                        context, simulation_evaluator=evaluate,
+                    ))), expected[-1])
+                    self.assertEqual(seen, [expected])
 
     def test_overcaller_rebids_after_raises(self) -> None:
         cases = (
@@ -677,6 +718,9 @@ class AdvancingMajorOvercallTests(unittest.TestCase):
                 ("1C", bid("2H"), "3C", 11, None, "3S"),
                 ("1C", bid("2H"), "3C", 12, ("3NT", "4S"), "4S"),
                 ("1C", bid("2H"), "2NT", 12, ("3S", "4S"), "4S"),
+                ("1C", bid("2C"), "3C", 12, ("3NT", "4S"), "4S"),
+                ("1H", bid("1NT"), "2H", 11, None, "2S"),
+                ("1H", bid("1NT"), "2NT", 12, ("3S", "4S"), "4S"),
         )
         for opening, response, advance, hcp, candidates, expected in cases:
                 with self.subTest(opening=opening, advance=advance):

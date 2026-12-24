@@ -808,8 +808,9 @@ lowest 4-level minor new suit shows 6+ cards and 11+ HCP and is game forcing.
 `stopper_strength = "half"`). Priority: 3-level new suit, then 3NT, then a
 4-level new suit, then the double. There is no cuebid after 1H-(3S).
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
-covers `(1X)-1M`. A raise takes priority over any other advance. When the
-original responder passes or doubles, with exactly three-card support, 2M shows
+covers `(1X)-1M`. Below the three level, a raise takes priority over other
+advances. When the original responder passes or doubles, with exactly
+three-card support, 2M shows
 6-9 HCP and 2X shows 10+ HCP and forces one round. With four or more cards,
 3M shows 0-5 HCP, 3X shows 6-9 HCP, and 2NT shows 10+ HCP and forces one round.
 Here X is the original opener's suit. A natural two-level new suit shows five
@@ -820,15 +821,20 @@ The overcaller uses pass/blast/invite over 2M or 1NT. Over 3X, partner compares
 rebids 2M with up to 11 HCP, shows four cards in the unbid major with 12+,
 rebids 2NT with 12-13 HCP otherwise, or compares 3NT and 4M with a stronger
 hand. The agreed 2X and 2NT continuations skip bids blocked by the original
-opener. After `(1C)-1H-(1S)`, the usual raises and natural diamonds still apply.
-Over responder's 2D, 2H, 2S or 2NT, 3M shows 6-9 HCP with three or more
+opener. After `(1m)-1H-(1S)`, the usual raises and the natural unbid minor
+still apply. After responder's 1NT, the usual raises retain priority; a
+two-level bid in the unbid major shows 5+ cards and 4+ HCP and is nonforcing,
+while natural minors keep their forcing 5+ card, 8+ HCP meaning.
+Over responder's 2C, 2D, 2H, 2S or 2NT, 3M shows 6-9 HCP with three or more
 trumps, 3X shows 10+ with exactly three trumps, and 2NT shows 10+ with four
 or more trumps. If responder bid 2NT, 3X also includes the four-plus-card
 raise. Weak support passes; an available unbid minor at the three level
 shows six or more cards and 6+ HCP, nonforcing. Over the strong 3X cue,
 partner rebids 3M with up to 11 HCP when legal, otherwise comparing legal
-3NT and 4M. Other responder bids and continuations after forcing natural
-new-suit advances are not yet defined.
+3NT and 4M. Over responder's 3C or higher, advancer compares pass, 4M in
+partner's major, and game in any other unbid suit with five or more cards,
+excluding unavailable contracts. Continuations after forcing natural
+new-suit advances or further interference by responder are not yet defined.
 
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
