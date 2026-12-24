@@ -16,6 +16,7 @@ from bridge_sim.model import (
     Seat,
 )
 from bridge_sim.systems import (
+    AuctionStateGenerator,
     AuctionStrength,
     DecisionContext,
     PrivateFitState,
@@ -914,6 +915,53 @@ class AdvancingMajorOvercallTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(ROOT / "systems/modules/advancing-1M-overcall.toml")
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+
+    def test_nonjump_major_overcall_advertises_fit_and_gets_simple_raise(self) -> None:
+        system = self.system
+        for opening, overcall, shape, expected in (
+            ("2H", "2S", (3, 3, 5, 2), "3S"),
+            ("2D", "2H", (3, 3, 2, 5), "3H"),
+            ("2D", "2S", (3, 3, 2, 5), "3S"),
+            ("1C", "1S", (3, 3, 2, 5), "2S"),
+            ("1D", "1H", (3, 3, 2, 5), "2H"),
+        ):
+            auction = (
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+                AuctionEntry(Seat.WEST, PassCall.PASS),
+                AuctionEntry(Seat.NORTH, bid(opening)),
+                AuctionEntry(Seat.EAST, bid(overcall)),
+                AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            )
+            major = bid(overcall).denomination
+            decision = DecisionContext(
+                hand=HandProfile(8, shape), auction=auction, seat=Seat.WEST,
+                dealer=Seat.SOUTH, vulnerability=Vulnerability.NONE,
+                legal_calls=_legal_calls(bid(overcall), Seat.EAST, 1, Seat.WEST),
+            )
+            with self.subTest(opening=opening, overcall=overcall):
+                state = _context_with_public_signals(decision, system.modules, system.fallback)
+                self.assertGreaterEqual(state.fit_states[major].partner_length.minimum, 5)
+                self.assertIs(state.fit_states[major].private, PrivateFitState.FIT)
+                self.assertLessEqual(state.partner_hcp_range[1], 18 if opening.startswith("2") else 17)
+                self.assertEqual(system.choose_call(decision), bid(expected))
+
+                generator = AuctionStateGenerator(system.modules, fallback=system.fallback)
+                for index, entry in enumerate(auction):
+                    previous_bid = next(
+                        (item for item in reversed(auction[:index]) if isinstance(item.call, Bid)),
+                        None,
+                    )
+                    generator.advance(entry, replace(
+                        decision, auction=auction[:index], seat=entry.seat,
+                        legal_calls=_legal_calls(
+                            previous_bid.call if previous_bid else None,
+                            previous_bid.seat if previous_bid else None,
+                            1, entry.seat,
+                        ),
+                    ))
+                live = generator.context_for(decision)
+                self.assertEqual(live.fit_states[major], state.fit_states[major])
+                self.assertEqual(live.partner_hcp_range, state.partner_hcp_range)
 
     def test_raises_take_priority_over_new_suits_and_notrump(self) -> None:
         for opening, major, cue in (
