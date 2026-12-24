@@ -1,77 +1,94 @@
-# Dutch Doubleton: candidate system work items
+# Dutch Doubleton: system gaps and review boards
 
-Analysis as of 2026-12-22. Board numbers refer to the
-[512-deal report](../reports/dutch-doubleton-512-20261225/20261222_011558_NS-DD_EW-DD.pdf).
+Updated 2026-12-24. Board numbers below refer to the
+[512-deal full DD vs. full DD report](../reports/20261224_NS-DD_EW-DD_512.pdf)
+(seed `1798131601`). See also the
+[35 unresolved forcing passes](../reports/20261224_NS-DD_EW-DD_512.forcing-passes.txt).
+The report predates the new weak-two inquiry sampling cutoff.
 
-## Competitive auctions
+## Addressed on December 24
 
-1. **Fourth-seat interference — enabled.** The
-   [module](../systems/modules/fourth-seat-interference.toml) is included in
-   Dutch Doubleton, including fourth-hand takeout doubles.
-2. **Responding to partner's suit overcall.** Define raises, new suits, cue-bids
-   and notrump responses, including after partner overcalls a preempt. Boards
-   11, 15, 34 and 53 are useful examples to investigate.
-3. **Responding to partner's takeout double.** Define advancer's actions and
-   doubler's rebids. This is separate from responding when our opening is
-   doubled.
-4. **Opener's rebid after 1m-(1M)-response.** In particular, after responder's
-   forcing double, new suit or cue-bid. On board 335, `1C-(1H)-2H` ended in
-   2H with a four-card combined heart holding; 2H was a forcing club raise.
-5. **Opener's rebid after 1D-(2C).** Apart from the defined 2NT-3D relay,
-   continuations were left open.
-6. **Later bids after 1C-(1D).** Responder's second round after opener's rebid
-   was explicitly deferred; also review the remaining opener continuations.
-   Board 93 is a useful example.
-7. **Opener after a double of a jump overcall.** In particular, the previously
-   deferred `1S-(3D)-X`.
-8. **Responses to uncovered overcalls.** Define responses to jump overcalls
-   over minor openings, and to the remaining high-level overcalls over majors.
-9. **Multi-Landy continuations — partly addressed.** Direct-seat 2M responses
-   and overcaller's pass-or-correct continuations after 2D have been defined.
-   Review remaining continuations, including fourth-seat 2M responses:
-   - Board 75: `(1NT)-2H-(Pass)-3C`; overcaller had diamonds but passed the
-     minor-suit enquiry. The direct-seat 3C enquiry and correction are now defined.
-   - Board 122: `(1NT)-2D-(Pass)-3H`; overcaller had six spades, yet the
-     auction ended in a six-card heart fit. Overcaller's pass-or-correct
-     continuations after 2D are now defined.
+- **Advancing partner's natural suit overcall.** Defined direct advances after
+  `(1C)-1D`, `(1X)-1M`, `(1X)-2m` and `(1S)-2H`, plus
+  [fourth-seat advances](../systems/modules/advancing-fourth-seat-overcalls.toml)
+  and [advances of natural suit overcalls of preempts](../systems/modules/advancing-over-preempts.toml).
+  Review remaining later turns separately; this did not define advances of
+  natural notrump overcalls of weak twos or continuations for undefined cue-bid
+  overcalls.
+- **Advancing partner's takeout double.** The
+  [takeout-double family](../systems/modules/advancing-takeout-doubles.toml)
+  covers direct and balancing doubles of one-level openings and natural
+  two-, three- and four-level preempts, including interference and
+  [Lebensohl over weak twos](../systems/modules/lebensohl-over-weak-two.toml).
+  Fourth-seat advances after opener and responder both bid are defined for the
+  14 pairs whose doubles already have meanings. That does not define new
+  doubles after two-over-one responses or after a preempt and a response.
+- **General continuations.** Game-forcing auctions can describe shape before
+  choosing game. Unlimited one-round forces and limited-hand auctions now
+  have distinct continuations. Passed-hand `P-1M; 2C` uses the shared
+  limited-hand logic; revisit only if a dedicated treatment is wanted.
+  Generic slam exploration remains open.
+- **Preempts and diagnostics.** Four- and five-level openings were added.
+  Responses to our preempts were already defined. The weak-two inquiry now
+  uses a one-time cutoff rather than nested simulations for hypothetical
+  opener hands; board 507 replayed to the same `4S` in 11.6 seconds instead
+  of over seven minutes. Standard reports now checkpoint each auction and
+  save unresolved forcing passes when that diagnostic mode is enabled.
+  Automatic per-turn attribution of explicit, simulated, and ordinary
+  fallback passes remains open.
 
-   See [multi-landy.toml](../systems/modules/multi-landy.toml).
-10. **Competition after our 1NT opening or conventional response.** Review
-    escapes after a double and interference during Stayman or transfers.
-    Board 28 ended in 1NT doubled despite a nine-card heart fit.
-11. **Responses to our preemptive openings — addressed.** Both preempt modules
-    share [three-level and higher responses](../systems/modules/responding-to-preempts.toml)
-    and [weak-two continuations](../systems/modules/responding-to-two-level-preempts.toml),
-    including minimum/maximum simulations, the 2NT shortness inquiry and
-    interference. Recheck board 14, which previously stopped in 3H despite
-    a double-dummy 4H game, in a future report.
+## Priority gaps from the report
 
-## Uncontested and general bidding
+| Work item | Boards and evidence |
+| --- | --- |
+| **Opener's rebid after `1m-(1M)-response`** | **24:** 26 HCP and nine spades, but the forcing `1S` over `1C-(1H)` was passed. **135, 187, 266, 318, 342:** unresolved negative doubles; on 266 and 342 the opponents made `1HX`. **4, 142, 248, 370, 506:** other forcing replies without a continuation. |
+| **Later turns after partner overcalls** | **472:** 17-HCP `1H` overcaller passed advancer's forcing `1S`; 27 combined HCP, all 13 tricks double dummy, and 15 IMPs short of par. **122, 442, 487:** also end in unresolved forces after advancer's new suit. **214:** balancing `2S` with 18 HCP, then an ordinary fallback pass over partner's `3S` raise. |
+| **Advancing natural `2NT` overcalls of weak twos** | **319, 458:** responder had five spades and 10 HCP, or six spades and 8 HCP, respectively, and fell back to Pass. Both sides had a double-dummy game. Treat this separately from Lebensohl after a takeout double. |
+| **Later competitive opener turns** | **10:** opener and responder fell back to Pass after `1C-1S` and a fourth-seat `2H` overcall raised to `3H`; their side had 27 HCP and a double-dummy diamond slam. **432:** 18-HCP opener fell back to Pass after `1C-1D-(1S)`. **210:** the weak diamond-raise relay worked as written, but left the 21-HCP opener no route shown to explore game. |
+| **Reopening an opposing one-level opening** | **29, 202, 414:** hands with 19 HCP and five clubs, 16 HCP and five spades, or 15 HCP and seven diamonds never acted. Confirm which direct overcall treatments should carry over to `(1X)-P-(P)-?`. This is about making the overcall, not advancing a balancing double. |
+| **Opener after a double of a jump overcall** | Keep the previously deferred `1S-(3D)-X` on the list. **474** is a related `1H-(4D)-X` case: opener's simulation compared only Pass and `4S`, not `4H`; `4DX` made. Review what the double promises and which calls opener should compare, rather than assuming the simulator should have found par. |
+| **Slam exploration** | **101, 115, 132, 332, 373, 413** reached game but were 17 IMPs from double-dummy par. **101** is a clear quiet-auction example: a Schuler-shift auction established spades, then generic GF jumped to `4S`. These are evidence for a slam investigation, not a claim that the grand slams were all biddable. |
 
-12. **Replace the temporary passed-hand 2/1 treatment.** A better continuation
-    than the current generic invitation simulation after a passed-hand
-    response to 1M was explicitly deferred.
-13. **Custom continuations after reverses — partly addressed.** Opener's rebids
-    after responder introduces a five-card major at the two level are defined
-    in the [reverses module](../systems/modules/reverses.toml). Subsequent
-    continuations still need review.
-14. **Slam exploration.** Generic slam-interest auctions currently use
-    game-forcing logic without generic slam exploration, as documented in the
-    [README](../README.md).
-15. **Review major-fit discovery and game decisions.** Boards 10, 15 and 184
-    show missed game opportunities; boards 11 and 122 show substantial
-    undiscovered spade fits. These are investigation candidates, not proof
-    that the system should have found the double-dummy result.
+## Remaining items to review
 
-## Diagnostics
+- **`1D-(2C)` and `1C-(1D)` continuations.** After `1D-(2C)`, opener's
+  `2NT-3D` relay is defined but other forcing continuations remain. After
+  `1C-(1D)`, first-round rebids over `1M` and continuations over double are
+  defined; responder's second round over the `1M` rebids is still open. Do
+  not confuse either with advancing our own overcall.
+- **Other preempt interference.** Responder modules are now enabled after
+  jump overcalls of both minors and majors. Review the remaining high-level
+  auctions and opener's follow-ups rather than treating responder's entire
+  first round as missing.
+- **Multi-Landy and 1NT competition.** Direct-seat responses and the
+  pass-or-correct continuations after `2D` are defined in
+  [Multi-Landy](../systems/modules/multi-landy.toml). Review remaining
+  fourth-seat continuations, and escapes/interference after our own 1NT
+  opening, Stayman, or transfers.
+- **Uncontested suit sequences.** Review later
+  [reverse continuations](../systems/modules/reverses.toml), the strength
+  split on `1D-1S; 2C` (**258**, 17 opposite 9), and discovery of second suits
+  with weak responders (**500**, a weak 5-5 major hand settled in a six-card
+  diamond fit with a nine-card heart fit available).
+- **Simulated penalty conversions.** On **147, 295, 355, 397, 411**, the
+  defender's Pass over a doubled preempt was explicitly compared with legal
+  contracts and won the simulation. Review what strong doubles communicate
+  and how the samples rate defending; these are not missing continuations.
+  **80** was an intentional weak penalty pass and beat the contract by
+  three tricks, despite the opponents being flagged for a six-card fit.
 
-16. **Record unresolved auctions and warnings per board — deferred.** This report used
-    `pass_unresolved_forcing = true`, so some missing forcing continuations
-    became passes. No saved warning log or warning annotations were found in
-    the PDF; the deals were not regenerated. A future report could distinguish
-    explicit passes, fallback passes and overridden forcing passes.
+## Reading the flags
 
-For context, the report records 65 partscores with a double-dummy game
-available, 54 contracts outside an available eight-card major fit, and 14 suit
-contracts in fits of six cards or fewer. These are useful leads, not
-necessarily bidding errors.
+The report has 9 declaring partnerships with 26+ HCP below game (8 had a
+double-dummy game), 20 trump fits of six cards or fewer (five were five-card
+fits), 43 contracts outside an available eight-card major fit, and 59
+partscores with a double-dummy game available. The 18 **ambiguous** auctions
+are defined by the report as only one side making a bid and the other side
+doubling. The label says nothing about whether an agreement was ambiguous.
+
+Use score versus par to prioritize investigation, not to choose a correction:
+114 boards had an absolute gap of 10+ IMPs and 12 had 15+. Par assumes both
+sides see all four hands and may prescribe a sacrifice. For example, on
+**459**, North's weak competitive `4S` raise was down three, but par itself
+called for a doubled spade sacrifice. Conversely, **3** missed an eight-card
+heart fit but made 3NT, costing only one IMP against par.
