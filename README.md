@@ -927,7 +927,8 @@ if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
 
 The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
-currently covers direct doubles of 1C or 1D. When responder passes, a cheapest natural advance shows
+covers direct doubles of one-level suit openings. Over 1C or 1D, when
+responder passes, a cheapest natural advance shows
 0-9 HCP and four or more cards, choosing the longest suit and then the
 highest. A single jump takes priority over a simple advance or cue-bid and
 shows 9-11 HCP and five or more cards, preferring the longest suit, then a
@@ -961,6 +962,22 @@ with four or more cards at its cheapest level. On ties, prefer the one
 level, then spades, hearts, diamonds. If no such suit qualifies, bid the
 cheapest unbid three-card suit. Neither competitive sequence has an HCP
 requirement; pass if no suit qualifies.
+
+The [major-opening submodule](systems/modules/advancing-takeout-double-over-1M.toml)
+covers `(1M)-X-(Pass)`. With four or more cards in the other major,
+the jump (`2S` over `1H`, `3H` over `1S`) shows 9-11 HCP; bid game
+with 12+. The cheapest heart advance over `1S` is 0-8. `1NT` shows
+8-10 with neither four cards in the other major nor five in a minor;
+no stopper is required. The minor jumps, penalty pass, and weak
+three-card fallback work as over a minor opening.
+
+The `2M` cue-bid shows 11+, denies four cards in the other major, and
+forces one round. With up to 13 HCP, doubler names the longer minor
+at the three level (clubs on a tie). With 14+, doubler bids `3NT`
+with a stopper or cue-bids `3M` without one, forcing to game. Over
+the direct `2S` jump, doubler uses pass/blast/invite with four or more
+spades and limited-hand logic otherwise. Over the direct `3H` jump,
+doubler uses limited-hand logic regardless of fit.
 
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is

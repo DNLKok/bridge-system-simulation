@@ -71,11 +71,89 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(hcp, shape)))), expected)
 
-    def test_submodule_does_not_activate_outside_direct_minor_doubles(self) -> None:
+    def test_minor_submodule_does_not_activate_outside_direct_minor_doubles(self) -> None:
+        module = load_module(ROOT / "systems/modules/advancing-takeout-double-over-1m.toml")
         hand = HandProfile(10, (4, 3, 3, 3))
         for auction in ("1H X P", "2D X P", "1H X 1NT", "2D X XX", "1D P P X P"):
             with self.subTest(auction=auction):
+                self.assertIsNone(module.choose(context(auction, hand)))
+
+    def test_major_submodule_does_not_activate_after_interference_or_balancing(self) -> None:
+        hand = HandProfile(10, (4, 3, 3, 3))
+        for auction in ("1H X 1NT", "1S X XX", "1H P P X P"):
+            with self.subTest(auction=auction):
                 self.assertIsNone(self.module.choose(context(auction, hand)))
+
+    def test_quiet_major_opening_advances(self) -> None:
+        for opening, hcp, shape, expected in (
+            ("1H", 8, (4, 3, 3, 3), "1S"),
+            ("1H", 9, (4, 2, 2, 5), "2S"),
+            ("1H", 12, (4, 3, 3, 3), "4S"),
+            ("1H", 10, (3, 4, 3, 3), "1NT"),
+            ("1H", 11, (3, 4, 3, 3), "2H"),
+            ("1S", 8, (3, 4, 3, 3), "2H"),
+            ("1S", 9, (2, 4, 5, 2), "3H"),
+            ("1S", 11, (3, 4, 3, 3), "3H"),
+            ("1S", 12, (3, 4, 3, 3), "4H"),
+            ("1S", 10, (3, 3, 3, 4), "1NT"),
+            ("1S", 11, (3, 3, 3, 4), "2S"),
+            ("1S", 10, (2, 3, 3, 5), "3C"),
+            ("1S", 7, (4, 3, 3, 3), "2C"),
+            ("1H", 12, (4, 5, 2, 2), "PASS"),
+        ):
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                decision = context(f"{opening} X P", HandProfile(hcp, shape))
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_major_cue_forces_doubler_to_show_a_minor_or_extra_values(self) -> None:
+        for major, suits_with_stopper in (("H", ("", "A", "", "")), ("S", ("A", "", "", ""))):
+            auction = f"1{major} X P 2{major} P"
+            for hcp, shape, honors, expected in (
+                (13, (4, 3, 3, 3), None, "3C"),
+                (13, (4, 2, 4, 3), None, "3D"),
+                (14, (4, 2, 4, 3), suits_with_stopper, "3NT"),
+                (14, (4, 2, 4, 3), ("", "", "", ""), f"3{major}"),
+            ):
+                with self.subTest(major=major, hcp=hcp, expected=expected):
+                    decision = context(auction, HandProfile(hcp, shape, suit_honors=honors))
+                    public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                    self.assertTrue(public.one_round_forcing)
+                    self.assertEqual(public.partner_hcp_range, (11, 37))
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
+                    if expected == f"3{major}":
+                        followup = context(f"{auction} {expected} P", HandProfile(11, (3, 3, 4, 3)))
+                        public = _context_with_public_signals(followup, self.system.modules, self.system.fallback)
+                        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_major_jump_continuations_use_the_agreed_evaluators(self) -> None:
+        seen = []
+
+        def pass_blast(candidates, suit, bounds):
+            seen.append((tuple(map(str, candidates)), suit, bounds))
+            return candidates[0], candidates[1]
+
+        def limited(candidates, bounds):
+            seen.append((tuple(map(str, candidates)), bounds))
+            return PassCall.PASS
+
+        for auction, shape, expected, evaluation in (
+            ("1H X P 2S P", (4, 2, 4, 3), "3S", (("PASS", "4S"), Denomination.SPADES, (9, 11))),
+            ("1H X P 2S P", (3, 2, 4, 4), "PASS", (("PASS", "3NT"), (9, 11))),
+            ("1S X P 3H P", (2, 4, 4, 3), "PASS", (("PASS", "3NT", "4H"), (9, 11))),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                seen.clear()
+                decision = context(auction, HandProfile(15, shape))
+                public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                self.assertTrue(public.has_tag(Seat.WEST, "limited_hand"))
+                self.assertEqual(
+                    str(self.system.choose_call(replace(
+                        decision, pass_blast_invite_evaluator=pass_blast,
+                        opposite_hcp_simulation_evaluator=limited,
+                    ))),
+                    expected,
+                )
+                self.assertEqual(seen, [evaluation])
 
     def test_competitive_advances_use_level_then_major_length_and_rank(self) -> None:
         for auction, hcp, shape, expected in (
