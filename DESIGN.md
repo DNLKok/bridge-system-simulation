@@ -155,6 +155,16 @@ The `show_extra_suit_length` action rebids the cheapest eligible previously
 bid suit below 3NT when the bidder has at least one card more than their public
 minimum. It applies after the bidder's second contract bid, and does not
 supersede a known major fit.
+The generic game-force module uses `game_force_extra_length = true` on this
+action. When earlier modules have no auction-specific continuation, it may
+describe length below 3NT even with a known major fit. It raises a previously
+announced minimum by one, makes a max-only promise exact at its cap, or shows
+four or more cards in a genuinely unbid suit. It distinguishes announced
+lengths from bounds tightened by card counts, so an inferred upper bound
+alone does not turn an unshown suit into a max-only promise. The same
+qualification and cheapest-call priority apply in Dealer constraints and
+public inference. Defending a doubled or redoubled contract still goes
+straight to the penalty-versus-game simulation.
 
 The `2/1-gf` module covers uncontested auctions after partner opens 1D, 1H, or
 1S, whether or not responder has passed previously. Passed-hand 2/1 responses

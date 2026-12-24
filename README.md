@@ -1116,8 +1116,13 @@ automatic tag when a fallback or competing meaning permits a wider range.
 Explicit tags likewise require unambiguous public meanings.
 The
 reusable [jump-to-game-in-GF module](systems/modules/jump-to-game-in-GF.toml), included
-in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), responds
-to a public game force by bidding the game in a confirmed major fit. For a
+in the [Stayman-Jacoby system](systems/standard-stayman-jacoby.toml), first
+looks for the cheapest natural descriptive bid below 3NT when no
+auction-specific continuation applies. It can show one more card than a
+previous minimum, exactly the cap of a max-only range, or at least four
+cards in an unbid suit. It avoids opponents' suits and can describe
+length even with a known major fit. If no descriptive bid applies, it
+bids game in a confirmed major fit. For a
 confirmed minor fit, it simulates 3NT against the minor-suit game and chooses
 the better-scoring option. Without a confirmed suit fit it normally bids 3NT.
 If the bidder's cards plus partner's public minimum guarantee at least seven cards

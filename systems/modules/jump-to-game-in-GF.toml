@@ -5,6 +5,14 @@ version = "1.0.0"
 name = "Jump to game in a game force"
 
 [[rules]]
+id = "describe-suit-before-choosing-game"
+show_extra_suit_length = true
+game_force_extra_length = true
+
+[rules.when]
+auction_strength = "game_forcing"
+
+[[rules]]
 id = "bid-game-after-public-game-force"
 jump_to_game_in_gf = true
 
