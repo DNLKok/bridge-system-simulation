@@ -1,0 +1,30 @@
+schema_version = 1
+kind = "module"
+id = "advancing-competitive-takeout-doubles"
+version = "1.0.0"
+name = "Advancing takeout doubles of preempts after interference"
+
+rules = [
+  { id = "raised-weak-diamonds-compare-with-both-majors", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, simulated_call_map = { "4H" = "4D", "4S" = "4D" }, when = { opening_call = "2D", after_opening_calls_any = [["DOUBLE", "3D"], ["PASS", "PASS", "DOUBLE", "3D"]], suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } } } },
+  { id = "raised-weak-diamonds-cue-choose-spades", call = "4S", when = { opening_call = "2D", after_opening_calls_any = [["DOUBLE", "3D", "4D", "PASS"], ["PASS", "PASS", "DOUBLE", "3D", "4D", "PASS"]], suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "raised-weak-diamonds-cue-choose-hearts", call = "4H", when = { opening_call = "2D", after_opening_calls_any = [["DOUBLE", "3D", "4D", "PASS"], ["PASS", "PASS", "DOUBLE", "3D", "4D", "PASS"]] } },
+
+  { id = "competitive-takeout-two-diamonds", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "2D", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-two-hearts", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "2H", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-two-spades", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "2S", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-three-clubs", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-three-diamonds", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-three-hearts", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "3H", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-three-spades", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "3S", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-four-clubs", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "4C", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-four-diamonds", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "4D", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-four-hearts", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "4H", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+  { id = "competitive-takeout-four-spades", evaluate_calls = ["PASS", "3NT"], evaluate_unbid_suit_min_length = 4, when = { opening_call = "4S", after_opening_calls_any = [["DOUBLE", "ANY_BID"], ["DOUBLE", "REDOUBLE"], ["PASS", "PASS", "DOUBLE", "ANY_BID"], ["PASS", "PASS", "DOUBLE", "REDOUBLE"]] } },
+]
+
+[[public_signals]]
+opening_call = "2D"
+after_opening_calls_any = [["DOUBLE", "3D"], ["PASS", "PASS", "DOUBLE", "3D"]]
+call = "4D"
+suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } }
+establishes_game_force = true

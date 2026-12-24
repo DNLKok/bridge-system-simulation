@@ -198,7 +198,7 @@ def rate_pass_blast_invite(
     dealer: Seat,
     vulnerability: Vulnerability,
     candidates: Sequence[Call],
-    fit_suit: Denomination,
+    fit_suit: Denomination | None,
     partner_hcp_range: tuple[int, int] | None,
     n: int,
     seed: int,
@@ -208,7 +208,14 @@ def rate_pass_blast_invite(
     unconstrained_entries: Sequence[int] = (),
 ) -> tuple[Call, Call]:
     legal_calls, standing_contract = _auction_state(auction, dealer, perspective)
-    if fit_suit in (Denomination.HEARTS, Denomination.SPADES):
+    if fit_suit is None:
+        if not candidates or any(
+            not isinstance(call, Bid) or call.denomination is Denomination.NOTRUMP
+            for call in candidates
+        ):
+            raise ValueError("Multi-suit pass-blast-invite requires suit contracts.")
+        expected_candidates = set(candidates)
+    elif fit_suit in (Denomination.HEARTS, Denomination.SPADES):
         expected_candidates = {
             Bid(2, fit_suit),
             Bid(4, fit_suit),
@@ -266,18 +273,25 @@ def rate_pass_blast_invite(
             provider=provider, solver=solver,
         )
         declaring_side = perspective in (Seat.NORTH, Seat.SOUTH)
-        declarer = next(
-            (
-                entry.seat for entry in auction
-                if (entry.seat in (Seat.NORTH, Seat.SOUTH)) is declaring_side
-                and isinstance(entry.call, Bid)
-                and entry.call.denomination is fit_suit
-            ),
-            perspective,
+        suits = (
+            {call.denomination for call in candidates if isinstance(call, Bid)}
+            if fit_suit is None else {fit_suit}
         )
+        declarers = {
+            suit: next(
+                (
+                    entry.seat for entry in auction
+                    if (entry.seat in (Seat.NORTH, Seat.SOUTH)) is declaring_side
+                    and isinstance(entry.call, Bid)
+                    and entry.call.denomination is suit
+                ),
+                perspective,
+            )
+            for suit in suits
+        }
         ordered = sorted(
             zip(boards, tables, strict=True),
-            key=lambda item: item[1][fit_suit][declarer],
+            key=lambda item: max(item[1][suit][declarer] for suit, declarer in declarers.items()),
         )
         half = (len(ordered) + 1) // 2
         groups = (ordered[:half], ordered[-half:])
@@ -714,7 +728,7 @@ def run_model_assistant(
         )
 
     def evaluate_pass_blast_invite(
-        candidates: Sequence[Call], fit_suit: Denomination,
+        candidates: Sequence[Call], fit_suit: Denomination | None,
         hcp_range: tuple[int, int] | None,
     ) -> tuple[Call, Call]:
         return rate_pass_blast_invite(

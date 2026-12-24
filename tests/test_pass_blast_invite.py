@@ -1338,6 +1338,32 @@ class PassBlastSimulationTests(unittest.TestCase):
             self.assertEqual(self.rate((12, 12)), (self.candidates[1], self.candidates[1]))
             self.assertEqual(rate.call_count, 1)
 
+    def test_multi_suit_pass_blast_splits_by_best_available_strain(self) -> None:
+        candidates = (bid("1H"), bid("1S"), bid("4H"), bid("4S"))
+        strong = {H: {Seat.SOUTH: 7}, S: {Seat.SOUTH: 10}}
+        weak = {H: {Seat.SOUTH: 8}, S: {Seat.SOUTH: 7}}
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((self.board, self.board), (strong, weak)),
+        ) as sample, patch(
+            "bridge_sim.model_assistant._rate_calls",
+            side_effect=(
+                tuple(CallRating(call, int(call == bid("1H"))) for call in candidates),
+                tuple(CallRating(call, int(call == bid("4S"))) for call in candidates),
+            ),
+        ) as rate:
+            result = rate_pass_blast_invite(
+                perspective=Seat.SOUTH, hand=self.board.hands[Seat.SOUTH],
+                auction=(AuctionEntry(Seat.NORTH, bid("1D")), AuctionEntry(Seat.EAST, P)),
+                partner_system="unused", opponent_system="unused",
+                dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                candidates=candidates, fit_suit=None, n=2, seed=7, partner_hcp_range=(11, 37),
+            )
+        self.assertEqual(result, (bid("1H"), bid("4S")))
+        sample.assert_called_once()
+        self.assertEqual([call.args[1] for call in rate.call_args_list], [(weak,), (strong,)])
+        self.assertTrue(all(call.args[2] == frozenset(candidates) for call in rate.call_args_list))
+
     def test_notrump_group_scores_are_best_per_deal(self) -> None:
         from types import SimpleNamespace
 

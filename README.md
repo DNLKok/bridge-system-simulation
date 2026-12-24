@@ -926,6 +926,123 @@ scheme: a strong three-card raise cues opener's suit, at the three level
 if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
 
+The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
+covers direct and passout-seat doubles of one-level suit openings.
+After `(1X)-Pass-(Pass)-X`, use the same advances and continuations as
+after a direct double: opener's pass, rebid, or redouble is treated like
+responder's action over the direct double. This does not cover doubles
+after LHO has already responded. Over 1C or 1D, when the opponent after
+the double passes, a cheapest natural advance shows
+0-9 HCP and four or more cards, choosing the longest suit and then the
+highest. A single jump takes priority over a simple advance or cue-bid and
+shows 9-11 HCP and five or more cards, preferring the longest suit, then a
+major, then the highest. Without a four-card major or five-card minor, bid
+1NT with 8-11. With 12+ and no four-card major, bid 3NT even with a long
+unbid minor. With five or more cards in opener's minor, pass with 10+ HCP
+instead, or with 0-9 if no natural advance applies. The weak fallback is
+the cheapest three-card side suit. After a direct 2M jump and a pass,
+doubler uses pass/blast/invite with three or more trumps: pass, invite
+with 3M, or bid 4M. Without a fit, doubler uses the limited-hand continuation.
+
+The 2m cue-bid forces one round and shows 10+ HCP with a four-card major,
+or 12+ with a longer major. Doubler names the cheapest four-card major
+at the two level with up to 13 HCP or at the three level with 14+, game
+forcing. Without a four-card major, doubler bids 3NT with a stopper or
+cue-bids 3m to force to game. With a fit for doubler's major, advancer uses
+pass/blast/invite over 2M and the shared game-forcing continuation over 3M.
+Without a fit, advancer shows spades over hearts or bids notrump over
+spades: 2S and 2NT over minimum rebids are limited, while 13+ goes to
+3S (forcing) or 3NT. A 12+ hand with five or more cards in the other
+major instead names it at the cheapest game-forcing level. Over a jump
+rebid, the normal no-fit continuations are 3S and 3NT. The shared
+limited-hand continuation also handles single-jump advances in a minor
+and the limited 2S and 2NT pulls.
+
+Over either a minor or a major opening, if the opponent after the double bids, advancer
+chooses an unbid suit at the two level with
+four or more cards, or, if none qualifies, at the three level with five
+or more. At either level, prefer majors to minors, then longer suits,
+then higher-ranking suits. After a redouble, bid the longest unbid suit
+with four or more cards at its cheapest level. On ties, prefer the one
+level, then higher-ranking suits. If no such suit qualifies, bid the
+cheapest unbid three-card suit. Neither competitive sequence has an HCP
+requirement; pass if no suit qualifies.
+
+The [major-opening submodule](systems/modules/advancing-takeout-double-over-1M.toml)
+covers direct and passout-seat doubles of `1M`, including the
+interference rules above. After a pass over the double, with four or
+more cards in the other major,
+the jump (`2S` over `1H`, `3H` over `1S`) shows 9-11 HCP; bid game
+with 12+. The cheapest heart advance over `1S` is 0-8. `1NT` shows
+8-10 with neither four cards in the other major nor five in a minor;
+no stopper is required. The minor jumps, penalty pass, and weak
+three-card fallback work as over a minor opening.
+
+The `2M` cue-bid shows 11+, denies four cards in the other major, and
+forces one round. With up to 13 HCP, doubler names the longer minor
+at the three level (clubs on a tie). With 14+, doubler bids `3NT`
+with a stopper or cue-bids `3M` without one, forcing to game. Over
+the direct `2S` jump, doubler uses pass/blast/invite with four or more
+spades and limited-hand logic otherwise. Over the direct `3H` jump,
+doubler uses limited-hand logic regardless of fit.
+
+The [weak-two takeout-double submodule](systems/modules/advancing-takeout-double-over-2X.toml)
+imports [Lebensohl](systems/modules/lebensohl-over-weak-two.toml) for direct
+and balancing doubles of natural `2D`, `2H`, and `2S`. It applies when the
+opponents pass and does not add a defense to Multi.
+The module defines three HCP ranges: weak (0-8), invitational
+(9-11), and game forcing (12+).
+
+- Direct two-level advances show 0-8 HCP and 4+ cards. To sign off in a
+  lower-ranking suit with 4+ cards, relay via `2NT` (pass with clubs after `3C`).
+- Pass with 4+ cards in opener's suit when no bid qualifies. With 10+ HCP and
+  5+ cards in opener's suit, pass takes priority over any bid.
+- A direct three-level bid below opener's suit invites with 5+ cards;
+  going through `2NT` to show a suit above opener's invites with 4+.
+  Invitational hands without a qualifying suit for either action use the
+  lower-suit signoff route if available. Doubler uses the shared limited-hand
+  continuation over an invitation. A direct three-level suit bid above
+  opener's suit is game forcing with 5+ cards.
+- Without a qualifying natural game force, cue opener's suit with a
+  four-card unbid major, or bid `3NT` without one. A direct call denies a
+  stopper; going through the relay shows one. Doubler answers the cue with
+  the cheapest four-card unbid major, or uses the shared game-forcing
+  continuation without one.
+- Over the `2NT` relay, doubler bids `3C` with up to 18 HCP. With 19+, a
+  break shows a long side suit other than clubs, or bids `3NT` with a
+  stopper and cues without one. Over the break cue, advancer bids `3NT`
+  with a stopper, shows a four-card side suit if unstopped, or falls back
+  to `3NT` if there is no such suit.
+
+References: [Lebensohl against weak-two openings](https://msgltd.uk/Convent/Reference/LebensohlAfterWeak2Double.pdf)
+and [Lebensohl over weak twos](https://www.acblunit390.org/Simon/laura/lebw2.htm).
+
+After a direct or balancing takeout double of a three-level suit opening
+and a pass, the [three-level submodule](systems/modules/advancing-takeout-double-over-3X.toml)
+compares defending the doubled preempt, `3NT`, and the cheapest legal
+partscore and game in each unbid suit where advancer has 4+ cards. Over
+`3C` or `3D`, if advancer is at least 4-4 in the majors and a major game
+wins the overall simulation over the major partscores, advancer cues
+`4C` or `4D` respectively. The cue is game forcing and shows both majors.
+Doubler bids the longer major, choosing hearts with equal lengths.
+
+The [four-level submodule](systems/modules/advancing-takeout-double-over-4X.toml)
+uses the same simulation after direct and balancing doubles followed by a
+pass. It compares defending the doubled preempt with the cheapest legal
+contract and any separately available game in each unbid suit with 4+ cards.
+Over `4S`, this includes `5H` with 4+ hearts. There is no notrump candidate
+and no both-majors cue over a four-level minor.
+
+The [competitive takeout-double submodule](systems/modules/advancing-competitive-takeout-doubles.toml)
+applies after a bid or redouble immediately following a direct or balancing
+takeout double of a natural two-, three-, or four-level preempt. It compares
+pass, legal `3NT`, and the cheapest legal partscore and game in each unbid suit
+with 4+ cards. If game in a suit is blocked, it can compare the cheapest legal
+five-level contract instead. A raise of a weak two to `3X` or `4X` uses the
+corresponding higher-level scheme. In particular, after `2D-X-3D`, `4D`
+shows both majors and forces game when a major game wins the simulation;
+doubler picks the longer major, preferring hearts on a tie.
+
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of
@@ -933,6 +1050,23 @@ systemic preemptive jump overcalls. It also defines takeout doubles in the confi
 the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.
+
+The [fourth-seat takeout-double advances](systems/modules/advancing-fourth-seat-takeout-doubles.toml)
+apply only after a one-level suit opening, our pass, and a response for
+which the system defines a fourth-seat double: the six one-level new-suit
+responses, four `1NT` responses, and four simple raises. They apply after
+opener passes, bids, or redoubles. No new doubles are defined over two-over-one
+responses or preempts.
+
+With 4+ cards in any unbid suit, compare the cheapest legal partscore and
+game in all qualifying suits together. Bid game when it wins opposite the
+lower-strength sample; when only the upper-strength sample prefers game,
+invite in that suit at the three level if this is a jump. If an invitation
+is unavailable, choose the simulation winner without an invitation.
+Suit advances show 4+ cards but carry no fixed HCP bounds. With no
+four-card unbid suit, bid natural, nonforcing `1NT` with 10+ HCP if legal;
+otherwise pass.
+
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
 in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for

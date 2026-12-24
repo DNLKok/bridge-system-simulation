@@ -158,7 +158,7 @@ def run_auction(
             )
 
         def evaluate_pass_blast_invite(
-            candidates: Sequence[Call], fit_suit: Denomination,
+            candidates: Sequence[Call], fit_suit: Denomination | None,
             hcp_range: tuple[int, int] | None,
         ) -> tuple[Call, Call]:
             if not isinstance(deal, PBNBoard):

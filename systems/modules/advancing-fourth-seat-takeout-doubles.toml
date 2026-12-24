@@ -1,0 +1,30 @@
+schema_version = 1
+kind = "module"
+id = "advancing-fourth-seat-takeout-doubles"
+version = "1.0.0"
+name = "Advancing takeout doubles after a one-level opening and a response"
+
+rules = [
+  { id = "advance-fourth-seat-double-over-one-club", evaluate_calls = ["1NT"], evaluate_unbid_suit_min_length = 4, invite_in_unbid_suits = true, when = { opening_call = "1C", after_opening_calls_any = [
+    ["PASS", "1D", "DOUBLE", "PASS"], ["PASS", "1D", "DOUBLE", "ANY_BID"], ["PASS", "1D", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1H", "DOUBLE", "PASS"], ["PASS", "1H", "DOUBLE", "ANY_BID"], ["PASS", "1H", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1S", "DOUBLE", "PASS"], ["PASS", "1S", "DOUBLE", "ANY_BID"], ["PASS", "1S", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1NT", "DOUBLE", "PASS"], ["PASS", "1NT", "DOUBLE", "ANY_BID"], ["PASS", "1NT", "DOUBLE", "REDOUBLE"],
+    ["PASS", "2C", "DOUBLE", "PASS"], ["PASS", "2C", "DOUBLE", "ANY_BID"], ["PASS", "2C", "DOUBLE", "REDOUBLE"],
+  ] } },
+  { id = "advance-fourth-seat-double-over-one-diamond", evaluate_calls = ["1NT"], evaluate_unbid_suit_min_length = 4, invite_in_unbid_suits = true, when = { opening_call = "1D", after_opening_calls_any = [
+    ["PASS", "1H", "DOUBLE", "PASS"], ["PASS", "1H", "DOUBLE", "ANY_BID"], ["PASS", "1H", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1S", "DOUBLE", "PASS"], ["PASS", "1S", "DOUBLE", "ANY_BID"], ["PASS", "1S", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1NT", "DOUBLE", "PASS"], ["PASS", "1NT", "DOUBLE", "ANY_BID"], ["PASS", "1NT", "DOUBLE", "REDOUBLE"],
+    ["PASS", "2D", "DOUBLE", "PASS"], ["PASS", "2D", "DOUBLE", "ANY_BID"], ["PASS", "2D", "DOUBLE", "REDOUBLE"],
+  ] } },
+  { id = "advance-fourth-seat-double-over-one-heart", evaluate_calls = ["1NT"], evaluate_unbid_suit_min_length = 4, invite_in_unbid_suits = true, when = { opening_call = "1H", after_opening_calls_any = [
+    ["PASS", "1S", "DOUBLE", "PASS"], ["PASS", "1S", "DOUBLE", "ANY_BID"], ["PASS", "1S", "DOUBLE", "REDOUBLE"],
+    ["PASS", "1NT", "DOUBLE", "PASS"], ["PASS", "1NT", "DOUBLE", "ANY_BID"], ["PASS", "1NT", "DOUBLE", "REDOUBLE"],
+    ["PASS", "2H", "DOUBLE", "PASS"], ["PASS", "2H", "DOUBLE", "ANY_BID"], ["PASS", "2H", "DOUBLE", "REDOUBLE"],
+  ] } },
+  { id = "advance-fourth-seat-double-over-one-spade", evaluate_calls = ["1NT"], evaluate_unbid_suit_min_length = 4, invite_in_unbid_suits = true, when = { opening_call = "1S", after_opening_calls_any = [
+    ["PASS", "1NT", "DOUBLE", "PASS"], ["PASS", "1NT", "DOUBLE", "ANY_BID"], ["PASS", "1NT", "DOUBLE", "REDOUBLE"],
+    ["PASS", "2S", "DOUBLE", "PASS"], ["PASS", "2S", "DOUBLE", "ANY_BID"], ["PASS", "2S", "DOUBLE", "REDOUBLE"],
+  ] } },
+]
