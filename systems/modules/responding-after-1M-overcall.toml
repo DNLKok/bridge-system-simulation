@@ -246,16 +246,6 @@ call = "3NT"
 when = { opening_call = "1S", after_opening_calls = ["2H"], min_hcp = 11 }
 
 [[rules]]
-id = "opener-after-heart-forcing-new-suit"
-respond_to_one_round_force = true
-when = { opening_call = "1H", after_opening_calls_any = [["1S", "2C", "PASS"], ["1S", "2D", "PASS"], ["2C", "2D", "PASS"], ["2C", "2S", "PASS"], ["2D", "2S", "PASS"]] }
-
-[[rules]]
-id = "opener-after-spade-forcing-new-suit"
-respond_to_one_round_force = true
-when = { opening_call = "1S", after_opening_calls_any = [["2C", "2D", "PASS"], ["2C", "2H", "PASS"], ["2D", "2H", "PASS"]] }
-
-[[rules]]
 id = "opener-after-heart-fitbid"
 evaluate_calls = ["3H", "4H"]
 when = { opening_call = "1H", after_opening_calls_any = [["1S", "2NT", "PASS"], ["2C", "2NT", "PASS"], ["2D", "2NT", "PASS"], ["1S", "2S", "PASS"], ["2C", "3C", "PASS"], ["2D", "3D", "PASS"]] }

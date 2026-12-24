@@ -63,11 +63,11 @@ id = "1m-1M"
 version = "1.1.0"
 path = "1m-1M.toml"
 rule_id_prefix = "heart-rebid-"
-auction_remap = { opening_call = "1C", from = ["PASS", "1H", "PASS"], to = ["1D", "1H", "PASS"], partner_opening_calls = ["1C"], include_unscoped = true }
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "PASS"], to = ["1D", "1H", "PASS"], partner_opening_calls = ["1C"], exclude_signal_calls = ["2D"], include_unscoped = true }
 
 [[imports]]
 id = "1m-1M"
 version = "1.1.0"
 path = "1m-1M.toml"
 rule_id_prefix = "spade-rebid-"
-auction_remap = { opening_call = "1C", from = ["PASS", "1S", "PASS"], to = ["1D", "1S", "PASS"], partner_opening_calls = ["1C"], include_unscoped = true }
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "PASS"], to = ["1D", "1S", "PASS"], partner_opening_calls = ["1C"], exclude_signal_calls = ["2D", "2H"], include_unscoped = true }

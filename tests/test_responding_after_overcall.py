@@ -224,34 +224,6 @@ class RespondingAfterOvercallTests(unittest.TestCase):
         state = _context_with_public_signals(opener, (self.module,))
         self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
 
-    def test_forcing_new_suit_uses_passed_two_over_one_opener_logic(self) -> None:
-        system = load_system(ROOT / "systems/dutch-doubleton.toml")
-        auction = (
-            AuctionEntry(Seat.NORTH, bid("1H")),
-            AuctionEntry(Seat.EAST, bid("2C")),
-            AuctionEntry(Seat.SOUTH, bid("2D")),
-            AuctionEntry(Seat.WEST, PassCall.PASS),
-        )
-        candidates_seen = []
-
-        def evaluate(candidates):
-            candidates_seen.append(tuple(candidates))
-            return bid("2H")
-
-        opener = DecisionContext(
-            hand=HandProfile(14, (5, 3, 3, 2)),
-            auction=auction,
-            legal_calls=_legal_calls(bid("2D"), Seat.SOUTH, 1, Seat.NORTH),
-            seat=Seat.NORTH,
-            dealer=Seat.NORTH,
-            vulnerability=Vulnerability.NONE,
-            simulation_evaluator=evaluate,
-        )
-        self.assertEqual(system.choose_call(opener), bid("2H"))
-        self.assertEqual(len(candidates_seen), 1)
-        self.assertEqual(candidates_seen[0][0], bid("2H"))
-        self.assertNotIn(PassCall.PASS, candidates_seen[0])
-
     def test_forcing_fitbid_simulates_three_or_four_major(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         auction = (

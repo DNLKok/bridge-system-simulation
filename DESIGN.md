@@ -114,8 +114,26 @@ without selecting a call. The interpreter supports HCP bounds, shape sets,
 passout-seat conditions, a fixed call, or an ordered `try_calls` preference
 list, suit-length comparisons, and opening-call-specific conditions. New
 agreements can be added by authoring module data using those primitives; adding
-a new condition primitive requires extending the generic interpreter. The
-runtime decision context includes hand, auction, legal calls, seat, dealer, and
+a new condition primitive requires extending the generic interpreter.
+
+The competitive opener rebids follow this split: the auction-specific rules and
+signals are in [TOML](systems/modules/competitive-opener-rebid-rules.toml),
+and the [module imports](systems/modules/competitive-opener-rebids.toml) give
+reused continuations priority over the local defaults. A fixed Pass rule can
+opt into overriding a one-round force with `allow_forcing_pass = true`;
+an unmatched forcing pass remains subject to the normal fallback policy.
+For forcing two-level new suits, `competitive_new_suit_rebids` lists the
+opening, overcall, response, and responder's announced HCP minimum. The loader
+expands each auction (with fourth seat passing) into ordered rules and public
+signals, using bid rank to find the cheapest rebids and available cues.
+`competitive_minor_cue_raises` uses the same rule builder for known minor
+fits, adding the stopper requirement for balanced notrump rebids.
+Dutch Doubleton enables `overcaller_new_suit_rebids` on its advancing module
+references. The loader derives those auctions from the modules' natural
+one-round forcing advances (after any fourth-seat adaptation), reusing the
+opener rule builder with overcaller-specific strength and support requirements.
+
+The runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
 

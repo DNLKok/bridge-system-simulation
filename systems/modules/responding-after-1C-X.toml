@@ -86,8 +86,9 @@ establishes_one_round_force = true
 opening_call = "1C"
 after_opening_calls = ["DOUBLE", "1S", "PASS"]
 call = "2H"
-min_hcp = 16
+min_hcp = 15
 suit_lengths = { clubs = { min = 5 }, hearts = { min = 4 } }
+dealer_constraint_only = true
 establishes_one_round_force = true
 
 [[rules]]

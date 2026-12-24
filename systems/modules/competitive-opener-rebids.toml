@@ -1,0 +1,83 @@
+schema_version = 1
+kind = "module"
+id = "competitive-opener-rebids"
+version = "1.0.0"
+name = "Opener rebids after interference"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+competitive_new_suit_rebids = [
+  { auction = ["1C", "1H", "2D"], responder_min_hcp = 10 },
+  { auction = ["1C", "1S", "2D"], responder_min_hcp = 10 },
+  { auction = ["1C", "1S", "2H"], responder_min_hcp = 10 },
+  { auction = ["1D", "1H", "2C"], responder_min_hcp = 10 },
+  { auction = ["1D", "1S", "2C"], responder_min_hcp = 10 },
+  { auction = ["1D", "1S", "2H"], responder_min_hcp = 10 },
+  { auction = ["1D", "2C", "2H"], responder_min_hcp = 10 },
+  { auction = ["1D", "2C", "2S"], responder_min_hcp = 10 },
+  { auction = ["1C", "2D", "2H"], responder_min_hcp = 9 },
+  { auction = ["1C", "2D", "2S"], responder_min_hcp = 9 },
+  { auction = ["1C", "2H", "2S"], responder_min_hcp = 9 },
+  { auction = ["1D", "2H", "2S"], responder_min_hcp = 9 },
+  { auction = ["1H", "1S", "2C"], responder_min_hcp = 9 },
+  { auction = ["1H", "1S", "2D"], responder_min_hcp = 9 },
+  { auction = ["1H", "2C", "2D"], responder_min_hcp = 9 },
+  { auction = ["1H", "2C", "2S"], responder_min_hcp = 9 },
+  { auction = ["1H", "2D", "2S"], responder_min_hcp = 9 },
+  { auction = ["1S", "2C", "2D"], responder_min_hcp = 9 },
+  { auction = ["1S", "2C", "2H"], responder_min_hcp = 9 },
+  { auction = ["1S", "2D", "2H"], responder_min_hcp = 9 },
+]
+competitive_minor_cue_raises = [
+  { auction = ["1C", "1D", "2D"], responder_min_hcp = 10 },
+  { auction = ["1C", "1H", "2H"], responder_min_hcp = 10 },
+  { auction = ["1C", "1S", "2S"], responder_min_hcp = 10 },
+  { auction = ["1D", "1H", "2H"], responder_min_hcp = 10 },
+  { auction = ["1D", "1S", "2S"], responder_min_hcp = 10 },
+]
+
+# Reused continuations have priority over the local defaults.
+[[imports]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "dutch-doubleton.toml"
+rule_id_prefix = "club-overcall-spade-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "PASS", "1S", "PASS"], to = ["1D", "1H", "PASS", "1S", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "dutch-doubleton.toml"
+rule_id_prefix = "club-doubled-spade-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "PASS", "1S", "PASS"], to = ["DOUBLE", "1H", "PASS", "1S", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "1m-1M"
+version = "1.1.0"
+path = "1m-1M.toml"
+rule_id_prefix = "diamond-doubled-spade-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "PASS", "1S", "PASS"], to = ["DOUBLE", "1H", "PASS", "1S", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true }
+
+[[imports]]
+id = "responder-rebids-on-2-lower-ranking-suit"
+version = "1.0.0"
+path = "responder-rebids-on-2-lower-ranking-suit.toml"
+rule_id_prefix = "diamond-over-heart-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "PASS", "2C", "PASS"], to = ["1H", "1S", "PASS", "2C", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "responder-rebids-on-2-lower-ranking-suit"
+version = "1.0.0"
+path = "responder-rebids-on-2-lower-ranking-suit.toml"
+rule_id_prefix = "diamond-over-spade-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "PASS", "2C", "PASS"], to = ["1S", "DOUBLE", "PASS", "2C", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+rule_id_prefix = "diamond-doubled-heart-reverse-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "PASS", "2H", "PASS"], to = ["DOUBLE", "1S", "PASS", "2H", "PASS"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true }
+
+[[imports]]
+id = "competitive-opener-rebid-rules"
+version = "1.0.0"
+path = "competitive-opener-rebid-rules.toml"

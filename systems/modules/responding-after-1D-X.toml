@@ -9,13 +9,29 @@ partner_opening_calls = ["1C", "1D", "1H", "1S"]
 opening_call = "1D"
 after_opening_calls = ["DOUBLE"]
 call = "1H"
-uncontested_continuation = true
+establishes_one_round_force = true
 
 [[public_signals]]
 opening_call = "1D"
 after_opening_calls = ["DOUBLE"]
 call = "1S"
+establishes_one_round_force = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["DOUBLE", "1H", "PASS"]
+call = "1NT"
 uncontested_continuation = true
+suit_lengths = { hearts = { max = 3 }, spades = { max = 3 } }
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1D"
+after_opening_calls = ["DOUBLE", "1S", "PASS"]
+call = "1NT"
+uncontested_continuation = true
+suit_lengths = { spades = { max = 3 } }
+dealer_constraint_only = true
 
 [[public_signals]]
 opening_call = "1D"

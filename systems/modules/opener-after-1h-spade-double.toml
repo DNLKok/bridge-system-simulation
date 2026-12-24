@@ -1,0 +1,50 @@
+schema_version = 1
+kind = "module"
+id = "opener-after-1h-spade-double"
+version = "1.0.0"
+name = "Opener rebids after 1H (1S) double"
+partner_opening_calls = ["1H"]
+
+public_signals = [
+  { opening_call = "1H", after_opening_calls = ["1S"], call = "DOUBLE", rejects_fit = "hearts", min_hcp = 6, suit_lengths = { hearts = { max = 2 }, clubs = { min = 4 }, diamonds = { min = 4 } } },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "2C", establishes_fit = "clubs", max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "2D", establishes_fit = "diamonds", max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "3C", establishes_fit = "clubs", min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "3D", establishes_fit = "diamonds", min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 4 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "2S", establishes_game_force = true, min_hcp = 18, dealer_constraint_only = true },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "1NT", max_hcp = 15, suit_lengths = { hearts = { min = 5, max = 5 }, clubs = { max = 3 }, diamonds = { max = 3 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "2NT", establishes_game_force = true, min_hcp = 18, max_hcp = 19, suit_lengths = { hearts = { min = 5, max = 5 }, clubs = { max = 3 }, diamonds = { max = 3 } }, dealer_constraint_only = true },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "2H", max_hcp = 14, suit_lengths = { hearts = { min = 6 }, clubs = { max = 3 }, diamonds = { max = 3 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "3H", min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 6 }, clubs = { max = 3 }, diamonds = { max = 3 } }, dealer_constraint_only = true, add_tags = ["limited_hand"] },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], call = "PASS", min_hcp = 16, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 5, max = 5 }, clubs = { max = 3 }, diamonds = { max = 3 } }, dealer_constraint_only = true },
+  # Only opener's fit confirmation or correction sets the public fit.
+  { opening_call = "1H", after_opening_calls_any = [["1S", "DOUBLE", "PASS", "2S", "PASS", "3C", "PASS"], ["1S", "DOUBLE", "PASS", "2S", "PASS", "3D", "PASS"]], call = "4C", establishes_fit = "clubs", suit_lengths = { clubs = { min = 4 } }, dealer_constraint_only = true },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS", "3C", "PASS"], call = "3D", establishes_fit = "diamonds", suit_lengths = { diamonds = { min = 4 } }, dealer_constraint_only = true },
+  { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS", "3D", "PASS"], call = "4D", establishes_fit = "diamonds", suit_lengths = { diamonds = { min = 4 } }, dealer_constraint_only = true },
+]
+
+rules = [
+  # A known minor fit takes priority over notrump or a heart rebid.
+  { id = "two-clubs", call = "2C", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 4 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "two-diamonds", call = "2D", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+  { id = "three-clubs", call = "3C", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 4 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "three-diamonds", call = "3D", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+  { id = "game-force-with-clubs", call = "2S", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 4 } } } },
+  { id = "game-force-with-diamonds", call = "2S", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { diamonds = { min = 4 } } } },
+
+  { id = "convert-with-four-spades", call = "PASS", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 16, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 5, max = 5 }, clubs = { max = 3 }, diamonds = { max = 3 } } } },
+  { id = "one-notrump-with-four-spades", call = "1NT", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], max_hcp = 15, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 5, max = 5 }, clubs = { max = 3 }, diamonds = { max = 3 } } } },
+  { id = "balanced-one-notrump", call = "1NT", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 12, max_hcp = 14, shapes = ["5332"], suit_lengths = { hearts = { min = 5, max = 5 } } } },
+  { id = "balanced-two-notrump", call = "2NT", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 18, max_hcp = 19, shapes = ["5332"], suit_lengths = { hearts = { min = 5, max = 5 } } } },
+  { id = "two-hearts", call = "2H", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { hearts = { min = 6 }, clubs = { max = 3 }, diamonds = { max = 3 } } } },
+  { id = "three-hearts", call = "3H", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 15, max_hcp = 17, suit_lengths = { hearts = { min = 6 }, clubs = { max = 3 }, diamonds = { max = 3 } } } },
+  { id = "long-hearts-game-choice", evaluate_calls = ["3NT", "4H"], dealer_constraint_from_when = true, when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { hearts = { min = 6 }, clubs = { max = 3 }, diamonds = { max = 3 } } } },
+
+  { id = "prefer-clubs", call = "3C", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS"], suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "prefer-diamonds", call = "3D", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS"], suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+
+  { id = "choose-notrump-with-spade-stopper", call = "3NT", when = { opening_call = "1H", after_opening_calls_any = [["1S", "DOUBLE", "PASS", "2S", "PASS", "3C", "PASS"], ["1S", "DOUBLE", "PASS", "2S", "PASS", "3D", "PASS"]], stopper_suit = "spades", has_stopper = true } },
+  { id = "confirm-or-correct-to-clubs", call = "4C", when = { opening_call = "1H", after_opening_calls_any = [["1S", "DOUBLE", "PASS", "2S", "PASS", "3C", "PASS"], ["1S", "DOUBLE", "PASS", "2S", "PASS", "3D", "PASS"]], suit_lengths = { clubs = { min = 4 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { id = "correct-to-diamonds", call = "3D", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS", "3C", "PASS"], suit_lengths = { diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+  { id = "confirm-diamonds", call = "4D", when = { opening_call = "1H", after_opening_calls = ["1S", "DOUBLE", "PASS", "2S", "PASS", "3D", "PASS"], suit_lengths = { diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+]

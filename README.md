@@ -365,6 +365,56 @@ the three level with 15-17, or with 18+ as 2D after 1C and 3NT after 1D.
 Earlier rebids retain priority; the 1C-1M-2D rebid is game-forcing and need not
 show diamonds. The standard 2/1 GF system
 includes this module before the generic game-force continuation.
+
+The Dutch Doubleton [competitive opener rebids](systems/modules/competitive-opener-rebids.toml)
+apply after the listed one-level overcalls and negative doubles, or after an
+opposing double and a natural one-level major response, when opener's RHO
+passes. Opener shows a known major fit first, using 2M through 14 HCP and a
+forcing cue with extras where available. Without a cue, 3M shows 15-17 and
+4M shows 18+; after `1C-(1D)-X`, 2D is not used as a cue. Responder uses
+2M as the signoff if available over a fit cue, or simulates 3M versus 4M
+if the cue has passed 2M.
+
+Without a known major fit, opener shows a cheap unbid four-card major,
+then balanced 1NT (12-14) or 2NT (18-19), then a natural second suit or a
+rebid with genuine opening-suit length. Natural reverses force one round,
+not game. If no earlier rebid applies, opener passes with 15+ and an
+exactly five-card opening minor. The specified cheap 1S and 2C rebids reuse
+their uncontested continuations, including fourth-suit game forcing.
+
+The module also covers natural, one-round-forcing two-level new suits after
+an overcall, when fourth seat passes. With three-card support for responder's
+major, opener raises to 3M through 14 HCP; with 15+, opener cues below 3M
+if possible, and responder simulates 3M versus 4M. If no such cue is
+available, opener makes that simulation instead.
+Without a major fit, opener bids 2NT with 12-14 balanced and 3NT with 18-19
+balanced. On unbalanced hands, opener shows a four-card unbid major cheaply
+if it doesn't bypass notrump or either partnership suit. A costlier major
+requires 15+ below three of both partnership suits, or a combined minimum of
+24 HCP at or beyond the lower of those bids. It establishes a game force when
+the auction promises at least 24 combined HCP. A cheap four-card second suit
+comes next. Otherwise, opener rebids the opening suit through 14, cues a
+game-forcing raise with 15+ and three-card support for responder's minor, or
+bids 3NT with extras even without a stopper.
+
+The natural-response rebids also apply after `1C-(2D)-2H/2S`,
+`1C-(2H)-2S` and `1D-(2H)-2S`, where responder promises 9+ HCP and five
+cards. After a two-level cue raise of opener's minor, balanced 12-14
+rebids 2NT with a stopper in the overcalled suit or 3m without one;
+balanced 18-19 bids 3NT with a stopper or makes a game-forcing return
+cue without one. On unbalanced hands, the same natural-suit priorities
+apply before 3m with a minimum or a game-forcing return cue with extras.
+
+After [`1H-(1S)-X`](systems/modules/opener-after-1h-spade-double.toml),
+responder shows both minors. Opener shows a four-card minor at the two level
+through 14, the three level with 15-17, or via the game-forcing 2S cue with
+18+. Over the cue, responder prefers the longer minor (clubs on a tie);
+opener confirms or corrects the fit, or chooses 3NT with a spade stopper.
+Without a four-card minor, balanced hands rebid notrump and six-card heart
+hands rebid hearts or simulate 3NT versus 4H with 18+. With exactly four
+spades, five hearts, and neither minor four cards long, opener bids 1NT
+through 15 and passes for penalties with 16+.
+
 After 1X-1M; 2M, the raise is limited, not invitational. Responder uses the
 generic pass/blast/invite simulation and may initiate an invitation; opener
 uses limited-hand continuation over a conventionally invitational 3M. An
@@ -697,8 +747,8 @@ at least a half stopper in the major, at most 4 hearts over 1S; with 5-6 hearts 
 (6-9 HCP, exactly 3 diamonds or 5 clubs); 2NT (0-5 HCP, 4+ diamonds or 6+
 clubs); 3m (6-9 HCP, 4+ diamonds or 6+ clubs); otherwise pass. The one-level
 major, 2H, the double, the other minor, the cuebid and 2NT are forcing for one
-round, and opener always bids 3m over 2NT; other continuations are not yet
-defined.
+round. Opener always bids 3m over 2NT; see the competitive opener rebids
+above for continuations after the natural new-suit responses, cue raises and doubles.
 The [bidding over preempts module](systems/modules/bidding-over-preempts.toml)
 covers our call after an opposing 2D-5D opening, in the direct or balancing
 seat. Priority: 2NT/3NT (balanced 16-19 with a stopper); a double with 19+ HCP;
@@ -727,8 +777,9 @@ and 13+ 5431 doubles require 11+; the former 11+ and 12+ takeout doubles
 require 10+. Other hands pass. There are no upper HCP limits on natural
 suit bids or strong doubles. This module is included in Dutch Doubleton;
 the direct defence to preempts is unchanged. Opener's rebids after a
-one-round-forcing suit response or a double are not yet defined; game
-forces use the shared GF continuation. Responses after overcalls of 4S or
+one-round-forcing suit response use the shared competitive rebids above;
+rebids after a takeout double remain open. Game forces use the shared
+GF continuation. Responses after overcalls of 4S or
 higher remain outside this module's scope.
 The [responding after a 1D opening and jump overcall module](systems/modules/responding-after-1D-jump-overcall.toml)
 handles 1D-(2H/2S/3C/3H/3S/4C/4H), prioritizing major bids and shape-based
@@ -748,8 +799,8 @@ outcomes establish a game force, but only 4D establishes the diamond fit.
 Over 4C, 4D shows 11+ and 3+ diamonds, game forcing; over 4H the equivalent
 raise is 5D. Club bids retain their 12+ game-forcing meanings. The module
 is included in Dutch Doubleton; 1D-(2C) and 4S+ overcalls are unchanged.
-Opener's one-round forcing and takeout-double continuations are not yet
-defined; game forces use the shared GF continuation.
+Opener uses the shared competitive rebids after the forcing 2S response;
+rebids after a takeout double remain open. Game forces use the shared GF continuation.
 The [responding after a 1D opening and 2C overcall module](systems/modules/responding-after-1D-2C-overcall.toml)
 handles responder after 1D-(2C). Priority: 2M (5+ cards, 10+ HCP; longest
 major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
@@ -757,7 +808,12 @@ major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
 HCP, 3+ diamonds); 3D (6-9 HCP, 4+ diamonds); 2D (6-9 HCP, exactly 3
 diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
 2NT are forcing for one round; 2D, 3D, 3C and 2NT establish the diamond fit.
-Opener always bids 3D over 2NT; other continuations are not yet defined.
+Opener always bids 3D over 2NT. Over a natural 2M followed by a pass, opener
+uses the competitive new-suit rebids described above. Over 3C followed
+by a pass, opener bids 3D through 14 HCP. With 15+, opener shows a four-card
+major (longer first, hearts on a tie), bids 3NT with a club stopper, or
+bids 4D otherwise. All four extra-strength bids are game forcing. The
+rebid after responder's negative double remains undefined.
 The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
 handles responder after partner opens 1C and RHO overcalls 1D. Priority: double
 (4=4 in the majors, 6+ HCP); weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+
@@ -795,8 +851,8 @@ spades if hearts are unavailable and both majors are held), followed by an
 eligible 2NT or 3D, then a simulation of only legal 3NT/5D contracts. If no
 defined bid is available, the overcaller passes. After 2M, advancer's existing
 fit, signoff, and simulation responses also apply when the original responder
-passes; after 2NT or 3D, the limited-hand logic applies. Rebids after a forcing
-1M response remain to be defined. After RHO doubles,
+passes; after 2NT or 3D, the limited-hand logic applies. A forcing natural 1M
+advance uses the shared overcaller rebids below. After RHO doubles,
 the pass system applies unchanged. After RHO bids 1NT, 2M shows 5+ cards and
 4+ HCP, non-forcing. Over RHO's 1M, double shows exactly 4 cards in the other
 major and 8+ HCP, forcing; bidding that major at its cheapest level shows 5+
@@ -820,8 +876,9 @@ non-jump overcall in a different suit (1H-(1S/2C/2D) or 1S-(2C/2D/2H)).
 It defines weak and strong major raises, cue-bids, notrump support, takeout
 doubles, and forcing new-suit responses; remaining 11+ HCP hands without
 another defined response bid 3NT. It is included in the
-[Dutch Doubleton system](systems/dutch-doubleton.toml). Responses after minor
-openings are not covered yet.
+[Dutch Doubleton system](systems/dutch-doubleton.toml). Over natural,
+one-round-forcing new suits followed by a pass, opener uses the competitive
+new-suit rebids described above.
 The [responding after a major opening and jump overcall module](systems/modules/responding-after-1M-jump-overcall.toml)
 covers single jumps (1H-(2S/3C/3D), 1S-(3C/3D/3H)) and double jumps
 (1H-(3S/4C/4D), 1S-(4C/4D/4H)). Over 1H-(2S): 3S is a splinter, 2NT is a
@@ -864,8 +921,8 @@ shows six or more cards and 6+ HCP, nonforcing. Over the strong 3X cue,
 partner rebids 3M with up to 11 HCP when legal, otherwise comparing legal
 3NT and 4M. Over responder's 3C or higher, advancer compares pass, 4M in
 partner's major, and game in any other unbid suit with five or more cards,
-excluding unavailable contracts. Continuations after forcing natural
-new-suit advances or further interference by responder are not yet defined.
+excluding unavailable contracts. When the next opponent passes over a
+forcing natural new-suit advance, use the shared overcaller rebids below.
 
 The Dutch Doubleton [minor-overcall advancing module](systems/modules/advancing-2m-overcall.toml)
 covers `(1D)-2C` and `(1M)-2C/2D` when the overcall is non-jump. An unbid
@@ -881,8 +938,23 @@ game in each unbid major where advancer has 5+ cards, using only legal calls.
 After the strong cue, the overcaller prefers 2NT with 11-13 HCP and a stopper
 in opener's suit, otherwise rebids 3m with up to 11 HCP or compares 3NT and
 5m with more. Skip rebids blocked by opener; pass if none applies. Limited
-2NT and 3m calls use the limited-hand simulations. The overcaller's rebids
-after forcing natural major advances are not yet defined.
+2NT and 3m calls use the limited-hand simulations.
+
+After a natural, one-round-forcing new-suit advance and a pass by the next
+opponent, the overcaller uses the same priorities as opener, with these
+differences. A known major fit takes priority and is raised one level through
+12 HCP; with 13+, cue below the simple raise if available, otherwise jump
+or simulate 3M versus 4M if the simple raise is already at the three level.
+Confirm eight combined cards from the advance's minimum length: four-card
+support for a four-card promise, or three for a five-card promise. Without a
+major fit, cheapest NT shows 12-14 balanced and needs no stopper. On an
+unbalanced hand, show an unbid four-card suit cheaply if it doesn't bypass
+either partnership suit; an unavailable NT rebid does not count as a cutoff.
+Costlier new majors use the opener's tests with advancer's promised HCP
+minimum. With 13+ and support for advancer's minor, a cue below 3m forces
+only to 3m. Otherwise rebid the overcalled suit at the cheapest level, even
+with extras. These rules also apply to the corresponding fourth-seat
+advances; the existing cue-raise and forcing 2NT advances are unchanged.
 
 The Dutch Doubleton [2H-over-1S advancing module](systems/modules/advancing-1S-2H-overcall.toml)
 gives raises priority after `(1S)-2H`. After responder passes or doubles,

@@ -8,9 +8,9 @@ partner_opening_calls = ["1C"]
 # Reuse the preempt-defence shapes and suit preferences with responder strengths.
 # Priority: stopped balanced NT, natural suits, strong double, other takeout doubles.
 public_signals = [
-  { opening_call = "1C", after_opening_calls = ["2D"], call = "2H", establishes_one_round_force = true },
-  { opening_call = "1C", after_opening_calls = ["2D"], call = "2S", establishes_one_round_force = true },
-  { opening_call = "1C", after_opening_calls = ["2H"], call = "2S", establishes_one_round_force = true },
+  { opening_call = "1C", after_opening_calls = ["2D"], call = "2H", establishes_one_round_force = true, min_hcp = 9, suit_lengths = { hearts = { min = 5 } }, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["2D"], call = "2S", establishes_one_round_force = true, min_hcp = 9, suit_lengths = { spades = { min = 5 } }, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["2H"], call = "2S", establishes_one_round_force = true, min_hcp = 9, suit_lengths = { spades = { min = 5 } }, dealer_constraint_only = true },
   { opening_call = "1C", after_opening_calls = ["2D"], call = "2NT", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["2H"], call = "2NT", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["2S"], call = "2NT", add_tags = ["limited_hand"] },
