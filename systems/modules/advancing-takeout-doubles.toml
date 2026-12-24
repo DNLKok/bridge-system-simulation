@@ -18,3 +18,13 @@ path = "advancing-takeout-double-over-1M.toml"
 id = "advancing-takeout-double-over-2X"
 version = "1.0.0"
 path = "advancing-takeout-double-over-2X.toml"
+
+[[imports]]
+id = "advancing-takeout-double-over-3X"
+version = "1.0.0"
+path = "advancing-takeout-double-over-3X.toml"
+
+[[imports]]
+id = "advancing-takeout-double-over-4X"
+version = "1.0.0"
+path = "advancing-takeout-double-over-4X.toml"

@@ -171,6 +171,52 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction):
                 self.assertIsNone(module.choose(context(auction, HandProfile(8, (4, 3, 3, 3)))))
 
+    def test_high_level_doubles_compare_only_eligible_contracts(self) -> None:
+        for opening, shape, candidates, winner, expected in (
+            ("3C", (4, 4, 4, 1), "PASS 3D 3H 3S 3NT 4H 4S 5D", "4S", "4C"),
+            ("3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "4H", "4D"),
+            ("3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "3NT", "3NT"),
+            ("3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "3S", "3S"),
+            ("3D", (4, 4, 1, 4), "PASS 3H 3S 4C 3NT 4H 4S 5C", "PASS", "PASS"),
+            ("3D", (4, 3, 2, 4), "PASS 3S 4C 3NT 4S 5C", "4S", "4S"),
+            ("3H", (4, 5, 4, 0), "PASS 3S 4D 3NT 4S 5D", "4D", "4D"),
+            ("3S", (1, 4, 4, 4), "PASS 4C 4D 3NT 4H 5C 5D", "5C", "5C"),
+            ("3S", (4, 3, 3, 3), "PASS 3NT", "3NT", "3NT"),
+            ("4C", (4, 4, 4, 1), "PASS 4D 4H 4S 5D", "4D", "4D"),
+            ("4D", (4, 4, 1, 4), "PASS 4H 4S 5C", "4H", "4H"),
+            ("4H", (4, 5, 4, 0), "PASS 4S 5D", "PASS", "PASS"),
+            ("4S", (1, 4, 4, 4), "PASS 5C 5D 5H", "5H", "5H"),
+            ("4S", (4, 3, 3, 3), "PASS", "PASS", "PASS"),
+        ):
+            for auction in (f"{opening} X P", f"{opening} P P X P"):
+                with self.subTest(auction=auction, shape=shape, winner=winner):
+                    def evaluate(calls):
+                        self.assertEqual(tuple(map(str, calls)), tuple(candidates.split()))
+                        return next(call for call in calls if str(call) == winner)
+
+                    decision = replace(
+                        context(auction, HandProfile(10, shape)), simulation_evaluator=evaluate
+                    )
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_three_level_minor_cue_signals_both_majors_and_doubler_chooses(self) -> None:
+        for auction in ("3C X P 4C P", "3D P P X P 4D P"):
+            for shape, expected in (((4, 4, 2, 3), "4H"), ((5, 4, 2, 2), "4S"), ((3, 4, 3, 3), "4H")):
+                with self.subTest(auction=auction, shape=shape):
+                    decision = context(auction, HandProfile(13, shape))
+                    public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                    self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+                    for suit in (Denomination.HEARTS, Denomination.SPADES):
+                        self.assertEqual(public.fit_states[suit].partner_length.minimum, 4)
+                    self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_high_level_advances_do_not_interpret_responder_interference(self) -> None:
+        for level in (3, 4):
+            module = load_module(ROOT / f"systems/modules/advancing-takeout-double-over-{level}X.toml")
+            for auction in (f"{level}C X XX", f"{level}D X {level}H", f"{level}C P P X {level}D"):
+                with self.subTest(auction=auction):
+                    self.assertIsNone(module.choose(context(auction, HandProfile(12, (4, 4, 3, 2)))))
+
     def test_quiet_major_opening_advances(self) -> None:
         for opening, hcp, shape, expected in (
             ("1H", 8, (4, 3, 3, 3), "1S"),

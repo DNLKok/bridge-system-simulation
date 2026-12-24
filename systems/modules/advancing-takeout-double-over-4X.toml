@@ -1,0 +1,12 @@
+schema_version = 1
+kind = "module"
+id = "advancing-takeout-double-over-4X"
+version = "1.0.0"
+name = "Advancing takeout doubles of four-level suit openings"
+
+rules = [
+  { id = "four-clubs-compare-contracts", evaluate_calls = ["PASS", "4D", "4H", "4S", "5D"], evaluate_suit_lengths = { diamonds = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "4C", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "four-diamonds-compare-contracts", evaluate_calls = ["PASS", "4H", "4S", "5C"], evaluate_suit_lengths = { clubs = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "4D", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "four-hearts-compare-contracts", evaluate_calls = ["PASS", "4S", "5C", "5D"], evaluate_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "4H", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "four-spades-compare-contracts", evaluate_calls = ["PASS", "5C", "5D", "5H"], evaluate_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, hearts = { min = 4 } }, when = { opening_call = "4S", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+]

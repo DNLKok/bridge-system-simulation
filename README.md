@@ -1012,6 +1012,22 @@ auctions. The module defines three HCP ranges: weak (0-8), invitational
 References: [Lebensohl against weak-two openings](https://msgltd.uk/Convent/Reference/LebensohlAfterWeak2Double.pdf)
 and [Lebensohl over weak twos](https://www.acblunit390.org/Simon/laura/lebw2.htm).
 
+After a direct or balancing takeout double of a three-level suit opening
+and a pass, the [three-level submodule](systems/modules/advancing-takeout-double-over-3X.toml)
+compares defending the doubled preempt, `3NT`, and the cheapest legal
+partscore and game in each unbid suit where advancer has 4+ cards. Over
+`3C` or `3D`, if advancer is at least 4-4 in the majors and a major game
+wins the overall simulation over the major partscores, advancer cues
+`4C` or `4D` respectively. The cue is game forcing and shows both majors.
+Doubler bids the longer major, choosing hearts with equal lengths.
+
+The [four-level submodule](systems/modules/advancing-takeout-double-over-4X.toml)
+uses the same simulation after direct and balancing doubles followed by a
+pass. It compares defending the doubled preempt with the cheapest legal
+contract and any separately available game in each unbid suit with 4+ cards.
+Over `4S`, this includes `5H` with 4+ hearts. There is no notrump candidate
+and no both-majors cue over a four-level minor.
+
 The [fourth-seat interference module](systems/modules/fourth-seat-interference.toml)
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of

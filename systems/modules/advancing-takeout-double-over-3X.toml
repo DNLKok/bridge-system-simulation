@@ -1,0 +1,25 @@
+schema_version = 1
+kind = "module"
+id = "advancing-takeout-double-over-3X"
+version = "1.0.0"
+name = "Advancing takeout doubles of three-level suit openings"
+
+rules = [
+  { id = "three-clubs-compare-with-both-majors", evaluate_calls = ["PASS", "3D", "3H", "3S", "3NT", "4H", "4S", "5D"], evaluate_suit_lengths = { diamonds = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, simulated_call_map = { "4H" = "4C", "4S" = "4C" }, when = { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]], suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } } } },
+  { id = "three-diamonds-compare-with-both-majors", evaluate_calls = ["PASS", "3H", "3S", "4C", "3NT", "4H", "4S", "5C"], evaluate_suit_lengths = { clubs = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, simulated_call_map = { "4H" = "4D", "4S" = "4D" }, when = { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]], suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } } } },
+
+  { id = "three-clubs-compare-contracts", evaluate_calls = ["PASS", "3D", "3H", "3S", "3NT", "4H", "4S", "5D"], evaluate_suit_lengths = { diamonds = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "three-diamonds-compare-contracts", evaluate_calls = ["PASS", "3H", "3S", "4C", "3NT", "4H", "4S", "5C"], evaluate_suit_lengths = { clubs = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "three-hearts-compare-contracts", evaluate_calls = ["PASS", "3S", "4C", "4D", "3NT", "4S", "5C", "5D"], evaluate_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "3H", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+  { id = "three-spades-compare-contracts", evaluate_calls = ["PASS", "4C", "4D", "3NT", "4H", "5C", "5D"], evaluate_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, hearts = { min = 4 } }, when = { opening_call = "3S", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]] } },
+
+  { id = "three-clubs-cue-choose-spades", call = "4S", when = { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "PASS", "4C", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS", "4C", "PASS"]], suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "three-clubs-cue-choose-hearts", call = "4H", when = { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "PASS", "4C", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS", "4C", "PASS"]] } },
+  { id = "three-diamonds-cue-choose-spades", call = "4S", when = { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "PASS", "4D", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS", "4D", "PASS"]], suit_length_comparisons = [{ suit = "spades", comparison = ">", other_suit = "hearts" }] } },
+  { id = "three-diamonds-cue-choose-hearts", call = "4H", when = { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "PASS", "4D", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS", "4D", "PASS"]] } },
+]
+
+public_signals = [
+  { opening_call = "3C", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]], call = "4C", suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } }, establishes_game_force = true },
+  { opening_call = "3D", after_opening_calls_any = [["DOUBLE", "PASS"], ["PASS", "PASS", "DOUBLE", "PASS"]], call = "4D", suit_lengths = { hearts = { min = 4 }, spades = { min = 4 } }, establishes_game_force = true },
+]
