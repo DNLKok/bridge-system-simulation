@@ -131,8 +131,9 @@ def rate_candidate_calls(
     unconstrained_entries: Sequence[int] = (),
     opposite_hcp_range: tuple[int, int] | None = None,
     bid_declarer: Seat | None = None,
+    allow_hypothetical_contracts: bool = False,
 ) -> tuple[CallRating, ...]:
-    """Rate only the supplied legal calls against par on a sampled auction."""
+    """Rate supplied calls against par; opt in to scoring unavailable contracts."""
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ValueError("seed must be a non-negative integer.")
     if not candidates or len(set(candidates)) != len(candidates):
@@ -147,7 +148,11 @@ def rate_candidate_calls(
         dealer,
         perspective,
     )
-    illegal_candidates = set(candidates) - legal_calls
+    illegal_candidates = {
+        call for call in candidates
+        if call not in legal_calls
+        and not (allow_hypothetical_contracts and isinstance(call, Bid))
+    }
     if illegal_candidates:
         raise ValueError(
             "Cannot simulate illegal call(s): "
@@ -670,6 +675,8 @@ def run_model_assistant(
         candidates: Sequence[Call],
         opposite_hcp_range: tuple[int, int] | None,
         bid_declarer: Seat | None = None,
+        *,
+        allow_hypothetical_contracts: bool = False,
     ) -> Call:
         try:
             ratings = rate_candidate_calls(
@@ -689,6 +696,7 @@ def run_model_assistant(
                 unconstrained_entries=unconstrained_entries,
                 opposite_hcp_range=opposite_hcp_range,
                 bid_declarer=bid_declarer,
+                allow_hypothetical_contracts=allow_hypothetical_contracts,
             )
         except NoDealsGeneratedError:
             _warn_no_compatible_deals()
@@ -698,6 +706,11 @@ def run_model_assistant(
     def evaluate_candidates_for_partner(candidates: Sequence[Call]) -> Call:
         return evaluate_candidates_with_opposite_hcp(
             candidates, None, perspective.next.next
+        )
+
+    def evaluate_hypothetical_contracts(candidates: Sequence[Call]) -> Call:
+        return evaluate_candidates_with_opposite_hcp(
+            candidates, None, allow_hypothetical_contracts=True,
         )
 
     def evaluate_pass_blast_invite(
@@ -783,6 +796,7 @@ def run_model_assistant(
                 evaluate_candidates_with_opposite_hcp
             ),
             partner_declarer_simulation_evaluator=evaluate_candidates_for_partner,
+            hypothetical_contract_evaluator=evaluate_hypothetical_contracts,
             pass_blast_invite_evaluator=evaluate_pass_blast_invite,
             pass_blast_notrump_evaluator=evaluate_pass_blast_notrump,
             pass_blast_response_evaluator=evaluate_pass_blast_response,

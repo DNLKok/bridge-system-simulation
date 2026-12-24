@@ -96,6 +96,7 @@ class DecisionContext:
         Callable[[Sequence[Call], tuple[int, int]], Call] | None
     ) = None
     partner_declarer_simulation_evaluator: Callable[[Sequence[Call]], Call] | None = None
+    hypothetical_contract_evaluator: Callable[[Sequence[Call]], Call] | None = None
     partner_hcp_range: tuple[int, int] | None = None
     pass_blast_invite_evaluator: (
         Callable[[Sequence[Call], Denomination, tuple[int, int] | None], tuple[Call, Call]]
@@ -700,12 +701,13 @@ class BiddingRule:
     evaluate_suit_lengths: tuple[tuple[Denomination, int | None, int | None], ...] = ()
     map_to_cheapest_legal: bool = False
     two_level_preempt_response: bool = False
+    simulate_hypothetical_contracts: bool = False
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
         bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
         candidates: list[Call] = []
         for call in self.preferred_calls:
-            if call not in context.legal_calls:
+            if not self.simulate_hypothetical_contracts and call not in context.legal_calls:
                 continue
             if isinstance(call, Bid) and call.denomination in bounds:
                 minimum, maximum = bounds[call.denomination]
@@ -881,7 +883,14 @@ class BiddingRule:
                 candidates = (*candidates[:1], *extra_calls, *candidates[1:])
             if not candidates:
                 return None
-            if self.simulate_partner_declarer:
+            if self.simulate_hypothetical_contracts:
+                evaluator = context.hypothetical_contract_evaluator
+                if evaluator is None:
+                    raise RuntimeError(
+                        f"Rule {self.rule_id!r} requires a hypothetical contract evaluator."
+                    )
+                call = evaluator(candidates)
+            elif self.simulate_partner_declarer:
                 evaluator = context.partner_declarer_simulation_evaluator
                 if evaluator is None:
                     raise RuntimeError(
@@ -904,7 +913,7 @@ class BiddingRule:
                     )
                 call = context.simulation_evaluator(candidates)
             if call not in candidates and (
-                self.simulated_call_map
+                (self.simulated_call_map and not self.simulate_hypothetical_contracts)
                 or call is not PassCall.PASS
                 or call not in context.legal_calls
             ):
@@ -2341,6 +2350,7 @@ def _parse_rule(
         "map_to_cheapest_legal",
         "two_level_preempt_response",
         "simulate_partner_declarer",
+        "simulate_hypothetical_contracts",
         "dealer_constraint_from_when",
         "explanation",
     }
@@ -2599,6 +2609,21 @@ def _parse_rule(
         raise ValueError(
             f"Module rule {index} map_to_cheapest_legal requires a same-strain bid map."
         )
+    simulate_hypothetical_contracts = value.get("simulate_hypothetical_contracts", False)
+    if not isinstance(simulate_hypothetical_contracts, bool):
+        raise ValueError(f"Module rule {index} simulate_hypothetical_contracts must be a boolean.")
+    if simulate_hypothetical_contracts and (
+        not simulated_call_map
+        or {source for source, _ in simulated_call_map} != set(preferred_calls)
+        or any(not isinstance(call, Bid) for call in preferred_calls)
+        or simulate_partner_declarer
+        or opposite_hcp_range is not None
+        or map_to_cheapest_legal
+    ):
+        raise ValueError(
+            f"Module rule {index} simulate_hypothetical_contracts requires a fixed "
+            "call mapping for every candidate contract and cannot use other simulation modes."
+        )
     if condition.suit_opening_min_lengths:
         opening_suits = {
             call.denomination
@@ -2643,6 +2668,7 @@ def _parse_rule(
         evaluate_suit_lengths,
         map_to_cheapest_legal,
         two_level_preempt_response,
+        simulate_hypothetical_contracts,
     )
 
 

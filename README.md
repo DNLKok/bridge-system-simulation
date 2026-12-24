@@ -853,6 +853,21 @@ in opener's suit, otherwise rebids 3m with up to 11 HCP or compares 3NT and
 2NT and 3m calls use the limited-hand simulations. The overcaller's rebids
 after forcing natural major advances are not yet defined.
 
+The Dutch Doubleton [2H-over-1S advancing module](systems/modules/advancing-1S-2H-overcall.toml)
+gives raises priority after `(1S)-2H`. After responder passes or doubles,
+2S shows 10+ HCP and exactly three hearts, and 2NT shows 10+ and four or
+more hearts. Over responder's 2S, 2NT shows 10+ and three or more hearts.
+In all three cases, 3H shows 6-9 with three or more hearts; weak support
+passes. The overcaller compares 3H and 4H after a strong 2S or 2NT raise
+without a separate strength or stopper test.
+
+Over responder's 2NT or higher, advancer with three or more hearts compares
+3H and 4H. A partscore winner bids 3H if legal and otherwise passes. A
+game winner bids artificial 3S, establishing a heart fit and game force,
+or bids 4H if 3S is blocked and 4H is legal. If neither heart contract can
+be reached, pass. Natural 3C and 3D show 5+ cards and 12+ HCP and are game
+forcing. Otherwise 3NT shows 12+ when available.
+
 The [simple overcalls module](systems/modules/simple-overcalls.toml) handles
 1C-2S suit openings, including calls that may be artificial in a particular
 opponent system. Its standalone system is in

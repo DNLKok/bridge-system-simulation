@@ -523,6 +523,41 @@ class ModelAssistantTests(unittest.TestCase):
         self.assertEqual(tuple(rating.call for rating in ratings), candidates)
         self.assertIn("produce 1", provider.script or "")
 
+    def test_hypothetical_contract_can_be_scored_after_it_is_blocked(self) -> None:
+        board = self.preempt_board((2, 3, 4, 4))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.SPADES)),
+            AuctionEntry(Seat.EAST, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.SOUTH, Bid(3, Denomination.SPADES)),
+        )
+        candidates = (Bid(3, Denomination.HEARTS), Bid(4, Denomination.HEARTS))
+        table = {suit: {seat: 0 for seat in Seat} for suit in Denomination}
+        table[Denomination.HEARTS][Seat.EAST] = 9
+
+        def rate(*, hypothetical: bool) -> tuple[CallRating, ...]:
+            return rate_candidate_calls(
+                perspective=Seat.WEST,
+                hand=board.hands[Seat.WEST],
+                auction=auction,
+                partner_system=PASSOUT_SYSTEM,
+                opponent_system=PASSOUT_SYSTEM,
+                dealer=board.dealer,
+                vulnerability=board.vulnerability,
+                candidates=candidates,
+                n=1,
+                seed=20261127,
+                dealer_provider=FakeDealerProvider((board,)),
+                dds_solver=FakeDDS(table=table),
+                unconstrained_entries=(0, 1, 2),
+                allow_hypothetical_contracts=hypothetical,
+            )
+
+        with self.assertRaisesRegex(ValueError, "Cannot simulate illegal call"):
+            rate(hypothetical=False)
+        partscore, game = rate(hypothetical=True)
+        self.assertEqual((partscore.call, game.call), candidates)
+        self.assertGreater(partscore.expected_imps, game.expected_imps)
+
     def test_advanced_mode_uses_partner_basic_rating_for_non_pass_calls(self) -> None:
         system_config = """\
 schema_version = 2

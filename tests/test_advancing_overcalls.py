@@ -16,11 +16,13 @@ from bridge_sim.model import (
     Seat,
 )
 from bridge_sim.systems import (
+    AuctionStrength,
     DecisionContext,
     PrivateFitState,
     PublicFitState,
     SuitFitAssessment,
     SuitLengthRange,
+    _context_with_public_signals,
     load_module,
     load_system,
 )
@@ -872,14 +874,6 @@ class AdvancingMinorOvercallTests(unittest.TestCase):
                         context = respond(opening, f"2{minor}", hcp, shape, responder_call=DoubleCall.DOUBLE)
                         self.assertEqual(str(self.system.choose_call(context)), expected)
 
-        for opening, hcp, shape, expected in (
-            ("1D", 8, (5, 2, 2, 4), "2S"),
-            ("1D", 7, (5, 2, 2, 4), "3C"),
-            ("1D", 8, (4, 3, 2, 4), "3C"),
-            ("1S", 10, (5, 2, 2, 4), "2S"),
-        ):
-            with self.subTest(opening=opening, hcp=hcp, shape=shape):
-                    self.assertEqual(str(self.system.choose_call(respond(opening, "2C", hcp, shape))), expected)
 
     def test_notrump_requires_stopper_only_in_the_lower_range(self) -> None:
         for hcp, stopper, expected in (
@@ -981,3 +975,93 @@ class AdvancingMinorOvercallTests(unittest.TestCase):
                         simulation_evaluator=evaluate,
                     )
                     self.assertEqual(str(self.system.choose_call(context)), expected)
+
+class AdvancingAfterOneSpadeTwoHeartsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+
+    def test_raises_have_priority_and_natural_minors_show_game_values(self) -> None:
+        for response, hcp, shape, expected in (
+            (PassCall.PASS, 12, (2, 3, 2, 6), "2S"),
+            (DoubleCall.DOUBLE, 12, (2, 4, 2, 5), "2NT"),
+            (bid("2S"), 10, (2, 3, 2, 6), "2NT"),
+            (bid("2S"), 6, (2, 3, 2, 6), "3H"),
+            (PassCall.PASS, 9, (2, 4, 2, 5), "3H"),
+            (PassCall.PASS, 5, (2, 4, 2, 5), "PASS"),
+            (PassCall.PASS, 11, (3, 2, 2, 6), "PASS"),
+            (PassCall.PASS, 12, (3, 2, 3, 5), "3C"),
+            (bid("3C"), 12, (2, 2, 5, 4), "3D"),
+            (bid("3D"), 12, (2, 2, 6, 3), "3NT"),
+            (bid("3C"), 12, (3, 2, 4, 4), "3NT"),
+        ):
+            with self.subTest(response=response, hcp=hcp, shape=shape):
+                        context = respond("1S", "2H", hcp, shape, responder_call=response)
+                        self.assertEqual(str(self.system.choose_call(context)), expected)
+
+    def test_contested_fit_compares_partscore_even_when_blocked(self) -> None:
+        for response, winner, expected in (
+            ("2NT", "3H", "3H"), ("3D", "4H", "3S"),
+            ("3H", "3H", "PASS"), ("3H", "4H", "3S"),
+            ("3S", "3H", "PASS"), ("3S", "4H", "4H"),
+            ("4D", "4H", "4H"), ("4H", None, "PASS"),
+        ):
+            with self.subTest(response=response, winner=winner):
+                        seen = []
+
+                        def evaluate(calls: Sequence[Call]) -> Call:
+                            seen.append(tuple(map(str, calls)))
+                            assert winner is not None
+                            return bid(winner)
+
+                        context = respond("1S", "2H", 8, (3, 3, 4, 3), responder_call=bid(response))
+                        self.assertEqual(str(self.system.choose_call(replace(
+                            context, simulation_evaluator=evaluate,
+                            hypothetical_contract_evaluator=evaluate,
+                        ))), expected)
+                        self.assertEqual(seen, [("3H", "4H")] if winner else [])
+
+    def test_artificial_three_spades_establishes_game_force_and_heart_fit(self) -> None:
+        context = respond("1S", "2H", 11, (2, 5, 3, 3), responder_call=bid("3D"))
+        context = replace(
+            context,
+            auction=(*context.auction, AuctionEntry(Seat.WEST, bid("3S")),
+                             AuctionEntry(Seat.NORTH, PassCall.PASS)),
+            seat=Seat.EAST,
+            legal_calls=_legal_calls(bid("3S"), Seat.WEST, 1, Seat.EAST),
+        )
+        public = _context_with_public_signals(context, self.system.modules)
+        self.assertIs(public.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIs(public.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_ESTABLISHED)
+
+    def test_overcaller_compares_three_and_four_hearts_after_each_strong_raise(self) -> None:
+        for response, advance, hcp, winner in (
+            (PassCall.PASS, "2S", 9, "3H"),
+            (DoubleCall.DOUBLE, "2NT", 14, "4H"),
+            (bid("2S"), "2NT", 11, "4H"),
+        ):
+            with self.subTest(response=response, advance=advance):
+                        context = respond("1S", "2H", hcp, (2, 5, 3, 3), responder_call=response)
+                        chosen_advance = bid(advance)
+
+                        def evaluate(calls: Sequence[Call]) -> Call:
+                            self.assertEqual(tuple(map(str, calls)), ("3H", "4H"))
+                            return bid(winner)
+
+                        self.assertEqual(self.system.choose_call(replace(
+                            context,
+                            auction=(*context.auction, AuctionEntry(Seat.WEST, chosen_advance),
+                                     AuctionEntry(Seat.NORTH, PassCall.PASS)),
+                            seat=Seat.EAST,
+                            legal_calls=_legal_calls(chosen_advance, Seat.WEST, 1, Seat.EAST),
+                            simulation_evaluator=evaluate,
+                        )), bid(winner))
+
+        for opening, hcp, shape, expected in (
+            ("1D", 8, (5, 2, 2, 4), "2S"),
+            ("1D", 7, (5, 2, 2, 4), "3C"),
+            ("1D", 8, (4, 3, 2, 4), "3C"),
+            ("1S", 10, (5, 2, 2, 4), "2S"),
+        ):
+            with self.subTest(opening=opening, hcp=hcp, shape=shape):
+                    self.assertEqual(str(self.system.choose_call(respond(opening, "2C", hcp, shape))), expected)
