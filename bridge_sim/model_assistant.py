@@ -193,7 +193,7 @@ def rate_pass_blast_invite(
     dealer: Seat,
     vulnerability: Vulnerability,
     candidates: Sequence[Call],
-    major: Denomination,
+    fit_suit: Denomination,
     partner_hcp_range: tuple[int, int] | None,
     n: int,
     seed: int,
@@ -203,10 +203,21 @@ def rate_pass_blast_invite(
     unconstrained_entries: Sequence[int] = (),
 ) -> tuple[Call, Call]:
     legal_calls, standing_contract = _auction_state(auction, dealer, perspective)
-    if len(candidates) != 2 or not set(candidates) <= legal_calls:
-        raise ValueError("Pass-blast-invite requires two legal candidate calls.")
-    if major not in (Denomination.HEARTS, Denomination.SPADES):
-        raise ValueError("Pass-blast-invite requires a major suit.")
+    if fit_suit in (Denomination.HEARTS, Denomination.SPADES):
+        expected_candidates = {
+            Bid(2, fit_suit),
+            Bid(4, fit_suit),
+        }
+    elif fit_suit is Denomination.DIAMONDS:
+        expected_candidates = {
+            PassCall.PASS,
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.DIAMONDS),
+        }
+    else:
+        raise ValueError("Pass-blast-invite requires a major or diamond fit.")
+    if set(candidates) != expected_candidates or not set(candidates) <= legal_calls:
+        raise ValueError("Pass-blast-invite candidate calls must be legal for the fit.")
     _validate_opposite_hcp_range(partner_hcp_range)
     provider = dealer_provider if dealer_provider is not None else DealerProvider()
     solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
@@ -255,13 +266,13 @@ def rate_pass_blast_invite(
                 entry.seat for entry in auction
                 if (entry.seat in (Seat.NORTH, Seat.SOUTH)) is declaring_side
                 and isinstance(entry.call, Bid)
-                and entry.call.denomination is major
+                and entry.call.denomination is fit_suit
             ),
             perspective,
         )
         ordered = sorted(
             zip(boards, tables, strict=True),
-            key=lambda item: item[1][major][declarer],
+            key=lambda item: item[1][fit_suit][declarer],
         )
         half = (len(ordered) + 1) // 2
         groups = (ordered[:half], ordered[-half:])
@@ -690,14 +701,14 @@ def run_model_assistant(
         )
 
     def evaluate_pass_blast_invite(
-        candidates: Sequence[Call], major: Denomination,
+        candidates: Sequence[Call], fit_suit: Denomination,
         hcp_range: tuple[int, int] | None,
     ) -> tuple[Call, Call]:
         return rate_pass_blast_invite(
             perspective=perspective, hand=hand, auction=auction,
             partner_system=partner_system, opponent_system=opponent_system,
             dealer=dealer, vulnerability=vulnerability, candidates=candidates,
-            major=major, partner_hcp_range=hcp_range, n=n, seed=seed,
+            fit_suit=fit_suit, partner_hcp_range=hcp_range, n=n, seed=seed,
             generate=generate, dealer_provider=provider, dds_solver=solver,
             unconstrained_entries=unconstrained_entries,
         )

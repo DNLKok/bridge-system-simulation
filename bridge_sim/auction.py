@@ -150,7 +150,7 @@ def run_auction(
             return evaluate_candidate_calls(candidates, None, current_seat.next.next)
 
         def evaluate_pass_blast_invite(
-            candidates: Sequence[Call], major: Denomination,
+            candidates: Sequence[Call], fit_suit: Denomination,
             hcp_range: tuple[int, int] | None,
         ) -> tuple[Call, Call]:
             if not isinstance(deal, PBNBoard):
@@ -170,7 +170,7 @@ def run_auction(
                 perspective=current_seat, hand=deal.hands[current_seat],
                 auction=auction, partner_system=system,
                 opponent_system=opponent_system, dealer=dealer,
-                vulnerability=vulnerability, candidates=candidates, major=major,
+                vulnerability=vulnerability, candidates=candidates, fit_suit=fit_suit,
                 partner_hcp_range=hcp_range, n=simulation_n,
                 seed=resolved_simulation_seed,
             )

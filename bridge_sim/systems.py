@@ -772,9 +772,16 @@ class BiddingRule:
             if not _pass_blast_applies(context):
                 return None
             known_fits = [
-                suit for suit in (Denomination.HEARTS, Denomination.SPADES)
+                suit for suit in (
+                    Denomination.HEARTS, Denomination.SPADES,
+                )
                 if context.fit_states[suit].private is PrivateFitState.FIT
             ]
+            if (
+                _pass_blast_diamond_context(context)
+                and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
+            ):
+                known_fits.append(Denomination.DIAMONDS)
             if not known_fits:
                 possible = tuple(
                     suit for suit in (Denomination.HEARTS, Denomination.SPADES)
@@ -792,26 +799,36 @@ class BiddingRule:
                     Bid(2, Denomination.NOTRUMP)
                 )
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
-            major = _pass_blast_major(context)
-            if major is None:
+            fit_suit = _pass_blast_fit_suit(context)
+            if fit_suit is None:
                 return None
-            partscore = Bid(2, major)
-            if partscore not in context.legal_calls:
+            if fit_suit is Denomination.DIAMONDS:
                 partscore = PassCall.PASS
-            game = Bid(4, major)
-            candidates = (partscore, game)
+                game_calls = (
+                    Bid(3, Denomination.NOTRUMP),
+                    Bid(5, Denomination.DIAMONDS),
+                )
+                invitation = Bid(3, Denomination.DIAMONDS)
+                candidates = (partscore, *game_calls)
+            else:
+                partscore = Bid(2, fit_suit)
+                if partscore not in context.legal_calls:
+                    partscore = PassCall.PASS
+                game_calls = (Bid(4, fit_suit),)
+                invitation = Bid(3, fit_suit)
+                candidates = (partscore, *game_calls)
             evaluator = context.pass_blast_invite_evaluator
             if evaluator is None:
                 raise RuntimeError(
                     f"Rule {self.rule_id!r} requires a pass-blast-invite simulation evaluator."
                 )
-            minimum, maximum = evaluator(candidates, major, context.partner_hcp_range)
+            minimum, maximum = evaluator(candidates, fit_suit, context.partner_hcp_range)
             if minimum not in candidates or maximum not in candidates:
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} returned an unconfigured call."
                 )
-            call = game if minimum == game else (
-                partscore if maximum == partscore else Bid(3, major)
+            call = minimum if minimum in game_calls else (
+                partscore if maximum == partscore else invitation
             )
         elif self.after_partner_limited:
             if not _partner_limited_applies(context):
@@ -5207,8 +5224,15 @@ def _pass_blast_applies(context: DecisionContext) -> bool:
 
 def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
     if not isinstance(call, Bid) or call.denomination not in (
-        Denomination.HEARTS, Denomination.SPADES,
-    ) or call.level not in (2, 3, 4):
+        Denomination.DIAMONDS, Denomination.HEARTS, Denomination.SPADES,
+    ):
+        return False
+    if call.denomination is Denomination.DIAMONDS:
+        if call.level not in (3, 5):
+            return False
+        if not _pass_blast_diamond_context(context):
+            return False
+    elif call.level not in (2, 3, 4):
         return False
     partscore = Bid(2, call.denomination)
     standing = next(
@@ -5228,16 +5252,22 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
     )
 
 
-def _pass_blast_major(context: DecisionContext) -> Denomination | None:
+def _pass_blast_fit_suit(context: DecisionContext) -> Denomination | None:
     if not _pass_blast_applies(context):
         return None
     fits = [
         suit for suit in (Denomination.HEARTS, Denomination.SPADES)
         if context.fit_states[suit].private is PrivateFitState.FIT
     ]
+    if (
+        not fits
+        and _pass_blast_diamond_context(context)
+        and context.fit_states[Denomination.DIAMONDS].private is PrivateFitState.FIT
+    ):
+        fits.append(Denomination.DIAMONDS)
     if not fits:
         return None
-    major = max(
+    fit_suit = max(
         fits,
         key=lambda suit: (
             max(
@@ -5250,9 +5280,34 @@ def _pass_blast_major(context: DecisionContext) -> Denomination | None:
     standing = next(
         entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)
     )
-    if Bid(2, major) not in context.legal_calls and standing != Bid(2, major):
+    if fit_suit is Denomination.DIAMONDS:
+        if not {
+            Bid(3, Denomination.DIAMONDS),
+            Bid(3, Denomination.NOTRUMP),
+            Bid(5, Denomination.DIAMONDS),
+        } <= context.legal_calls:
+            return None
+    elif Bid(2, fit_suit) not in context.legal_calls and standing != Bid(2, fit_suit):
         return None
-    return major
+    return fit_suit
+
+
+def _pass_blast_diamond_context(context: DecisionContext) -> bool:
+    calls = tuple(entry.call for entry in context.auction)
+    opening_index = next(
+        (index for index, call in enumerate(calls) if isinstance(call, Bid)),
+        None,
+    )
+    return (
+        opening_index is not None
+        and calls[opening_index] == Bid(1, Denomination.CLUBS)
+        and calls[opening_index + 1:] == (
+            Bid(1, Denomination.DIAMONDS),
+            PassCall.PASS,
+            Bid(2, Denomination.DIAMONDS),
+            PassCall.PASS,
+        )
+    )
 
 
 def _pass_blast_invitation_response(context: DecisionContext, rule_id: str) -> Call:

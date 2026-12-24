@@ -727,18 +727,29 @@ diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
 2NT are forcing for one round; 2D, 3D, 3C and 2NT establish the diamond fit.
 Opener always bids 3D over 2NT; other continuations are not yet defined.
 The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
-handles responder after 1C-(1D). Priority: double (4=4 in the majors, 6+ HCP);
-weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+ HCP); 1NT (6-9 HCP, no 4-card
-major, at most 5 clubs, at least a half diamond stopper); 2D (5+ clubs, 10+
-HCP); 2C (5+ clubs, 6-9 HCP); 2NT (5+ clubs, 0-5 HCP); otherwise pass. The
-double, 1M, 2D and 2NT are forcing for one round; 1NT, 2C and 2M are limited.
-Opener always bids 3C over 2NT and reuses the uncontested 1C-1M first-round
-rebids over 1M; responder's second round is not yet defined. Over the double,
-opener bids the longest 4+ card major (hearts if equal) at the 2-level with up
-to 14 HCP, the 3-level with 15-17 and the 4-level with 18+. Without a major
-opener bids 1NT with a balanced 14 or fewer, 2NT with a balanced 18-19, 2C/3C/3NT
-with 6+ clubs (14 or fewer / 15-17 / 18+), and 1NT with 5+ clubs and 4+
-diamonds and 14 or fewer (15+ passes). Everything else passes.
+handles responder after partner opens 1C and RHO overcalls 1D. Priority: double
+(4=4 in the majors, 6+ HCP); weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+
+HCP); 1NT (6-9 HCP, no 4-card major, at most 5 clubs, at least a half diamond
+stopper); 2D (5+ clubs, 10+ HCP); 2C (5+ clubs, 6-9 HCP); 2NT (5+ clubs, 0-5
+HCP); otherwise pass. The double, 1M, 2D and 2NT are forcing for one round;
+1NT, 2C and 2M are limited. Opener always bids 3C over 2NT and reuses the
+uncontested 1C-1M first-round rebids over 1M; responder's second round is not
+yet defined. Over the double, opener bids the longest 4+ card major (hearts if
+equal) at the 2-level with up to 14 HCP, the 3-level with 15-17 and the 4-level
+with 18+. Without a major opener bids 1NT with a balanced 14 or fewer, 2NT
+with a balanced 18-19, 2C/3C/3NT with 6+ clubs (14 or fewer / 15-17 / 18+),
+and 1NT with 5+ clubs and 4+ diamonds and 14 or fewer (15+ passes). Everything
+else passes.
+The [advancing after a 1C opening and partner's 1D overcall module](systems/modules/advancing-1C-1D-overcall.toml)
+handles the fourth-seat auction (1C)-1D-P. Priority: weak 2M (6+ cards,
+4-8 HCP); 1M (4+ cards, 6+ HCP, forcing for one round); 3D (4+ diamonds,
+0-5 HCP); 3C (4+ diamonds, 6-9 HCP); 2D (exactly 3 diamonds, 6-9 HCP); 2C
+(3+ diamonds, 10+ HCP, forcing); 1NT (9-11 HCP); 3NT (12+ HCP, game forcing);
+otherwise pass. Diamond raises establish a fit; 1NT and the raises are limited.
+Over 3C, opener compares 3D, 3NT and 5D. Over 2D, pass/blast/invite compares
+Pass, 3NT and 5D with 3D as the invitation; over 1NT, opener also uses
+pass/blast/invite. Over 2C, opener bids 2D with 11 or fewer HCP; other
+continuations and rebids after 1M remain to be defined.
 The [responding after a minor opening and 1NT overcall module](systems/modules/responding-after-1m-NT-overcall.toml)
 handles responder after partner opens 1C or 1D and RHO overcalls 1NT. In
 priority order: a double shows 9+ HCP and is for penalties; 2H/2S show 6+

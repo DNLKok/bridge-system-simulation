@@ -1467,7 +1467,11 @@ path = "{ROOT / 'systems/modules/pass-blast-invite.toml'}"
             self.assertEqual(system.choose_call(response(smolen, 10, (5, 4, 1, 3))),
                              Bid(3, Denomination.HEARTS))
             smolen += (Bid(3, Denomination.HEARTS), p)
-            self.assertEqual(system.choose_call(response(smolen, 15, (2, 3, 4, 4))),
+            context_with_evaluator = replace(
+                response(smolen, 15, (2, 3, 4, 4)),
+                simulation_evaluator=lambda candidates: Bid(3, Denomination.NOTRUMP),
+            )
+            self.assertEqual(system.choose_call(context_with_evaluator),
                              Bid(3, Denomination.NOTRUMP))
 
         transfer = prefix + (Bid(2, Denomination.HEARTS), p)

@@ -41,6 +41,11 @@ version = "1.0.0"
 path = "modules/responding-after-1C-1D-overcall.toml"
 
 [[modules]]
+id = "advancing-1C-1D-overcall"
+version = "1.0.0"
+path = "modules/advancing-1C-1D-overcall.toml"
+
+[[modules]]
 id = "responding-after-1m-NT-overcall"
 version = "1.0.0"
 path = "modules/responding-after-1m-NT-overcall.toml"

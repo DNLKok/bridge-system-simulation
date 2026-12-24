@@ -35,6 +35,7 @@ from bridge_sim.systems import (
 ROOT = Path(__file__).resolve().parents[1]
 H = Denomination.HEARTS
 S = Denomination.SPADES
+D = Denomination.DIAMONDS
 P = PassCall.PASS
 
 
@@ -123,6 +124,39 @@ class PassBlastInviteTests(unittest.TestCase):
         ):
             with self.subTest(auction=item.auction, strength=item.auction_strength):
                 self.assertIsNone(self.module.choose(item))
+
+    def test_diamond_fit_considers_pass_notrump_and_diamond_game(self) -> None:
+        initial = context((bid("1C"), bid("1D"), P, bid("2D"), P))
+        fits = dict(initial.fit_states)
+        fits[D] = SuitFitAssessment(
+            private=PrivateFitState.FIT,
+            public=PublicFitState.FIT_ESTABLISHED,
+            partner_length=SuitLengthRange(3, 5),
+        )
+        for minimum, maximum, expected in (
+            (bid("3NT"), P, bid("3NT")),
+            (P, P, P),
+            (P, bid("5D"), bid("3D")),
+            (bid("5D"), bid("3NT"), bid("5D")),
+        ):
+            seen = []
+
+            def evaluate(candidates, fit_suit, hcp):
+                seen.append((candidates, fit_suit, hcp))
+                return minimum, maximum
+
+            with self.subTest(minimum=minimum, maximum=maximum):
+                decision = self.module.choose(replace(
+                    initial, fit_states=fits, partner_hcp_range=(10, 14),
+                    pass_blast_invite_evaluator=evaluate,
+                ))
+                self.assertIsNotNone(decision)
+                assert decision is not None
+                self.assertEqual(decision.call, expected)
+                self.assertEqual(
+                    seen,
+                    [((P, bid("3NT"), bid("5D")), D, (10, 14))],
+                )
 
     def test_no_known_fit_outcomes_and_possible_majors(self) -> None:
         initial = context((bid("1D"), P))
@@ -1264,8 +1298,34 @@ class PassBlastSimulationTests(unittest.TestCase):
             partner_system=str(ROOT / "systems/passout-cheapest-call.toml"),
             opponent_system=str(ROOT / "systems/passout-cheapest-call.toml"),
             dealer=Seat.NORTH, vulnerability=Vulnerability.NONE, candidates=self.candidates,
-            major=H, n=5, seed=7, partner_hcp_range=partner_hcp_range,
+            fit_suit=H, n=5, seed=7, partner_hcp_range=partner_hcp_range,
         )
+
+    def test_diamond_candidates_are_rated_together(self) -> None:
+        auction = (
+            AuctionEntry(Seat.NORTH, bid("1C")),
+            AuctionEntry(Seat.EAST, bid("1D")),
+            AuctionEntry(Seat.SOUTH, P),
+            AuctionEntry(Seat.WEST, bid("2D")),
+            AuctionEntry(Seat.NORTH, P),
+        )
+        candidates = (P, bid("3NT"), bid("5D"))
+        ratings = tuple(
+            CallRating(call, index)
+            for index, call in enumerate(candidates, start=1)
+        )
+        with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
+            result = rate_pass_blast_invite(
+                perspective=Seat.EAST, hand=self.board.hands[Seat.EAST],
+                auction=auction,
+                partner_system=str(ROOT / "systems/passout-cheapest-call.toml"),
+                opponent_system=str(ROOT / "systems/passout-cheapest-call.toml"),
+                dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+                candidates=candidates, fit_suit=D, n=5, seed=7,
+                partner_hcp_range=(10, 13),
+            )
+        self.assertEqual(result, (bid("5D"), bid("5D")))
+        self.assertEqual(rate.call_count, 2)
 
     def test_exact_hcp_endpoints(self) -> None:
         ratings = (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 2))
