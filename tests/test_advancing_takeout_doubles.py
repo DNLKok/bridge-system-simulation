@@ -71,18 +71,110 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 self.assertEqual(str(self.system.choose_call(context(auction, HandProfile(hcp, shape)))), expected)
 
-    def test_minor_submodule_does_not_activate_outside_direct_minor_doubles(self) -> None:
+    def test_minor_submodule_does_not_activate_outside_supported_minor_doubles(self) -> None:
         module = load_module(ROOT / "systems/modules/advancing-takeout-double-over-1m.toml")
         hand = HandProfile(10, (4, 3, 3, 3))
-        for auction in ("1H X P", "2D X P", "1H X 1NT", "2D X XX", "1D P P X P"):
+        for auction in ("1H X P", "2D X P", "1H X 1NT", "2D X XX", "1D P 1H X P"):
             with self.subTest(auction=auction):
                 self.assertIsNone(module.choose(context(auction, hand)))
 
-    def test_major_submodule_does_not_activate_after_fourth_seat_doubles(self) -> None:
+    def test_fourth_seat_advances_do_not_activate_for_undefined_doubles(self) -> None:
         hand = HandProfile(10, (4, 3, 3, 3))
-        for auction in ("1H P P X P", "1H P 1NT X 2D", "1S P 1NT X XX"):
+        for auction in ("1D P 2C X P", "1H P 2D X P", "1S P 2H X XX", "2H P 3H X P"):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.module.choose(context(auction, hand)))
+
+    def test_fourth_seat_advances_simulate_all_unbid_suits_together(self) -> None:
+        for auction, shape, candidates, low, high, expected in (
+            ("1C P 1D X P", (4, 4, 3, 2), "1H 1S 4H 4S", "1H", "4S", "3S"),
+            ("1H P 1S X XX", (2, 2, 4, 5), "2C 2D 5C 5D", "2C", "5D", "3D"),
+            ("1C P 1D X P", (4, 4, 3, 2), "1H 1S 4H 4S", "1H", "1S", "1H"),
+            ("1D P 1H X 2C", (4, 2, 2, 5), "2S 4S", "4S", "4S", "4S"),
+            ("1S P 2S X P", (2, 4, 4, 3), "3D 3H 4H 5D", "3H", "5D", "5D"),
+        ):
+            with self.subTest(auction=auction):
+                def pass_blast(calls, suit, bounds):
+                    self.assertIsNone(suit)
+                    self.assertEqual(tuple(map(str, calls)), tuple(candidates.split()))
+                    return tuple(next(call for call in calls if str(call) == target) for target in (low, high))
+
+                def evaluate(calls):
+                    self.assertEqual(tuple(map(str, calls)), tuple(candidates.split()))
+                    return next(call for call in calls if str(call) == high)
+
+                decision = replace(
+                    context(auction, HandProfile(10, shape)),
+                    pass_blast_invite_evaluator=pass_blast if auction != "1S P 2S X P" else None,
+                    simulation_evaluator=evaluate if auction == "1S P 2S X P" else None,
+                )
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_fourth_seat_advances_use_natural_nonforcing_notrump_only_when_available(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("1C P 1H X P", 10, (3, 4, 2, 4), "1NT"),
+            ("1C P 1H X P", 9, (3, 4, 2, 4), "PASS"),
+            ("1H P 1NT X P", 12, (3, 4, 3, 3), "PASS"),
+            ("1C P 1H X 1S", 10, (4, 4, 2, 3), "1NT"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp):
+                decision = context(auction, HandProfile(hcp, shape))
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+        decision = context("1C P 1H X P 1NT P", HandProfile(12, (4, 1, 4, 4)))
+        public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+        self.assertEqual(public.partner_hcp_range, (10, 37))
+        self.assertFalse(public.one_round_forcing)
+
+    def test_fourth_seat_public_invites_do_not_claim_hcp_bounds(self) -> None:
+        for auction, invited in (
+            ("1C P 1D X P 3S P", True),
+            ("1C P 1D X P 1S P", False),
+            ("1S P 2S X P 3H P", False),
+        ):
+            with self.subTest(auction=auction):
+                decision = context(auction, HandProfile(14, (4, 4, 1, 4)))
+                public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                self.assertEqual(public.invitation, invited)
+                self.assertLess(public.partner_hcp_range[0], 8)
+                self.assertGreater(public.partner_hcp_range[1], 7)
+
+    def test_one_level_passout_doubles_use_direct_advances(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("1C P P X P", 7, (4, 4, 2, 3), "1S"),
+            ("1D P P X P", 10, (4, 3, 3, 3), "2D"),
+            ("1H P P X P", 9, (4, 3, 3, 3), "2S"),
+            ("1S P P X P", 9, (3, 4, 3, 3), "3H"),
+            ("1C P P X 1H", 0, (4, 4, 4, 1), "2S"),
+            ("1S P P X 2D", 0, (1, 4, 2, 6), "2H"),
+            ("1H P P X XX", 0, (4, 1, 4, 4), "1S"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                decision = context(auction, HandProfile(hcp, shape))
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+    def test_one_level_passout_doubles_keep_cue_and_limited_continuations(self) -> None:
+        for auction, hcp, shape, expected in (
+            ("1D P P X P 2D P", 13, (4, 4, 2, 3), "2H"),
+            ("1S P P X P 2S P", 13, (3, 3, 4, 3), "3D"),
+        ):
+            with self.subTest(auction=auction):
+                decision = context(auction, HandProfile(hcp, shape))
+                public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+                self.assertTrue(public.one_round_forcing)
+                self.assertEqual(str(self.system.choose_call(decision)), expected)
+
+        decision = context("1D P P X P 2D P 2H P 2S P", HandProfile(13, (2, 4, 3, 4)))
+        public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
+        self.assertTrue(public.has_tag(decision.seat.next.next, "limited_hand"))
+
+        def evaluate(candidates, bounds):
+            self.assertIn(PassCall.PASS, candidates)
+            self.assertEqual(bounds, (10, 12))
+            return PassCall.PASS
+
+        self.assertIs(self.system.choose_call(replace(
+            decision, opposite_hcp_simulation_evaluator=evaluate,
+        )), PassCall.PASS)
 
     def test_lebensohl_separates_weak_invitational_and_forcing_advances(self) -> None:
         for auction, hcp, shape, honors, expected in (

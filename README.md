@@ -927,8 +927,12 @@ if necessary, while a strong four-card raise uses 2NT. Jump overcalls and
 new three-level overcall advances are outside this module.
 
 The [takeout-double advancing module](systems/modules/advancing-takeout-doubles.toml)
-covers direct doubles of one-level suit openings. Over 1C or 1D, when
-responder passes, a cheapest natural advance shows
+covers direct and passout-seat doubles of one-level suit openings.
+After `(1X)-Pass-(Pass)-X`, use the same advances and continuations as
+after a direct double: opener's pass, rebid, or redouble is treated like
+responder's action over the direct double. This does not cover doubles
+after LHO has already responded. Over 1C or 1D, when the opponent after
+the double passes, a cheapest natural advance shows
 0-9 HCP and four or more cards, choosing the longest suit and then the
 highest. A single jump takes priority over a simple advance or cue-bid and
 shows 9-11 HCP and five or more cards, preferring the longest suit, then a
@@ -954,7 +958,7 @@ rebid, the normal no-fit continuations are 3S and 3NT. The shared
 limited-hand continuation also handles single-jump advances in a minor
 and the limited 2S and 2NT pulls.
 
-Over either a minor or a major opening, if responder bids, advancer
+Over either a minor or a major opening, if the opponent after the double bids, advancer
 chooses an unbid suit at the two level with
 four or more cards, or, if none qualifies, at the three level with five
 or more. At either level, prefer majors to minors, then longer suits,
@@ -965,8 +969,9 @@ cheapest unbid three-card suit. Neither competitive sequence has an HCP
 requirement; pass if no suit qualifies.
 
 The [major-opening submodule](systems/modules/advancing-takeout-double-over-1M.toml)
-covers direct doubles of `1M`, including the interference rules above.
-When responder passes, with four or more cards in the other major,
+covers direct and passout-seat doubles of `1M`, including the
+interference rules above. After a pass over the double, with four or
+more cards in the other major,
 the jump (`2S` over `1H`, `3H` over `1S`) shows 9-11 HCP; bid game
 with 12+. The cheapest heart advance over `1S` is 0-8. `1NT` shows
 8-10 with neither four cards in the other major nor five in a minor;
@@ -1045,6 +1050,23 @@ systemic preemptive jump overcalls. It also defines takeout doubles in the confi
 the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.
+
+The [fourth-seat takeout-double advances](systems/modules/advancing-fourth-seat-takeout-doubles.toml)
+apply only after a one-level suit opening, our pass, and a response for
+which the system defines a fourth-seat double: the six one-level new-suit
+responses, four `1NT` responses, and four simple raises. They apply after
+opener passes, bids, or redoubles. No new doubles are defined over two-over-one
+responses or preempts.
+
+With 4+ cards in any unbid suit, compare the cheapest legal partscore and
+game in all qualifying suits together. Bid game when it wins opposite the
+lower-strength sample; when only the upper-strength sample prefers game,
+invite in that suit at the three level if this is a jump. If an invitation
+is unavailable, choose the simulation winner without an invitation.
+Suit advances show 4+ cards but carry no fixed HCP bounds. With no
+four-card unbid suit, bid natural, nonforcing `1NT` with 10+ HCP if legal;
+otherwise pass.
+
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
 in slam with 14+. Overcaller's 15 HCP is a minimum and 16-18 is a maximum for

@@ -33,3 +33,8 @@ path = "advancing-takeout-double-over-4X.toml"
 id = "advancing-competitive-takeout-doubles"
 version = "1.0.0"
 path = "advancing-competitive-takeout-doubles.toml"
+
+[[imports]]
+id = "advancing-fourth-seat-takeout-doubles"
+version = "1.0.0"
+path = "advancing-fourth-seat-takeout-doubles.toml"
