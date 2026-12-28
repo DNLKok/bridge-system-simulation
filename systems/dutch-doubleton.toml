@@ -31,6 +31,11 @@ version = "1.0.0"
 path = "modules/opener-after-three-level-jump-double.toml"
 
 [[modules]]
+id = "opener-reopening"
+version = "1.0.0"
+path = "modules/opener-reopening.toml"
+
+[[modules]]
 id = "responding-after-double"
 version = "1.0.0"
 path = "modules/responding-after-double.toml"
