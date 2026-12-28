@@ -90,7 +90,11 @@ class RespondingAfterOneDiamondTwoClubsTests(unittest.TestCase):
                 assert decision is not None
                 self.assertEqual(str(decision.call), expected)
 
-    def test_opener_bids_three_diamonds_over_two_notrump(self) -> None:
+    def test_opener_compares_contracts_over_two_notrump(self) -> None:
+        def evaluate(candidates):
+            self.assertEqual(tuple(map(str, candidates)), ("3D", "5D", "3NT"))
+            return bid("3NT")
+
         for hcp in (11, 17):
             context = DecisionContext(
                 hand=HandProfile(
@@ -107,7 +111,8 @@ class RespondingAfterOneDiamondTwoClubsTests(unittest.TestCase):
                 seat=Seat.NORTH,
                 dealer=Seat.NORTH,
                 vulnerability=Vulnerability.NONE,
+                simulation_evaluator=evaluate,
             )
             decision = self.module.choose(context)
             assert decision is not None
-            self.assertEqual(str(decision.call), "3D")
+            self.assertEqual(str(decision.call), "3NT")

@@ -994,7 +994,7 @@ when = { opening_call = "1S", after_opening_calls = ["PASS"], max_hcp = 5 }
 
 [[rules]]
 id = "one-diamond-two-notrump-relay"
-call = "3D"
+evaluate_calls = ["3D", "5D", "3NT"]
 when = { opening_call = "1D", after_opening_calls = ["PASS", "2NT", "PASS"] }
 
 [[rules]]

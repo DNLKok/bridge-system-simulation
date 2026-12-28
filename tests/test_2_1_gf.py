@@ -1225,20 +1225,29 @@ class TwoOverOneGFTests(unittest.TestCase):
         self.assertTrue(state.game_reached)
         self.assertIsNone(generic.choose(state))
 
-    def test_one_diamond_two_notrump_signs_off_in_three_diamonds(self) -> None:
+    def test_one_diamond_two_notrump_compares_contracts(self) -> None:
         system = load_system(SYSTEM_PATH)
         for prefix in ((), (PassCall.PASS, PassCall.PASS)):
-            for hcp, shape in ((9, (1, 1, 6, 5)), (14, (2, 2, 5, 4)), (21, (2, 2, 5, 4))):
+            for hcp, shape, winner in (
+                (9, (1, 1, 6, 5), "3D"),
+                (14, (2, 2, 5, 4), "5D"),
+                (21, (2, 2, 5, 4), "3NT"),
+            ):
                 with self.subTest(passed=bool(prefix), opener_hcp=hcp):
                     context = _context(
                         prefix + (_bid("1D"), PassCall.PASS, _bid("2NT"), PassCall.PASS),
                         HandProfile(hcp, shape),
                     )
+                    def evaluate(candidates):
+                        self.assertEqual(tuple(map(str, candidates)), ("3D", "5D", "3NT"))
+                        return _bid(winner)
+
+                    context = replace(context, simulation_evaluator=evaluate)
                     decision = self.module.choose(context)
                     self.assertIsNotNone(decision)
                     assert decision is not None
-                    self.assertEqual(str(decision.call), "3D")
-                    self.assertEqual(str(system.choose_call(context)), "3D")
+                    self.assertEqual(str(decision.call), winner)
+                    self.assertEqual(str(system.choose_call(context)), winner)
             for hcp in (0, 5):
                 with self.subTest(passed=bool(prefix), responder_hcp=hcp):
                     context = _context(

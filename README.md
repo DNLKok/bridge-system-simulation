@@ -273,7 +273,8 @@ simulates passing 1NT against rebidding 2C; neither choice establishes a game
 force. After the 2C choice, an unpassed responder always passes. With 14+ HCP,
 opener establishes a game force: bid 2NT when balanced,
 otherwise the cheapest unbid four-card suit, or 3C if none is available.
-After 1C-2NT, opener bids 3C and responder passes. After 1C-3C, opener
+After the weak 1C-2NT raise, opener simulates 3C, 5C and 3NT and bids the
+winner. Responder passes over 3C. After 1C-3C, opener
 simulates passing, 3NT and 5C.
 After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
 fit and a game force; the generic game-force module handles the continuation.
@@ -747,7 +748,8 @@ at least a half stopper in the major, at most 4 hearts over 1S; with 5-6 hearts 
 (6-9 HCP, exactly 3 diamonds or 5 clubs); 2NT (0-5 HCP, 4+ diamonds or 6+
 clubs); 3m (6-9 HCP, 4+ diamonds or 6+ clubs); otherwise pass. The one-level
 major, 2H, the double, the other minor, the cuebid and 2NT are forcing for one
-round. Opener always bids 3m over 2NT; see the competitive opener rebids
+round. Opener simulates 3m, 5m and 3NT over the weak 2NT raise followed by
+a pass; see the competitive opener rebids
 above for continuations after the natural new-suit responses, cue raises and doubles.
 The [bidding over preempts module](systems/modules/bidding-over-preempts.toml)
 covers our call after an opposing 2D-5D opening, in the direct or balancing
@@ -811,7 +813,8 @@ diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
 The direct 2D and 3D raises are tagged `limited_hand`. After a pass, 2D
 can use pass/blast/invite; over 3D, the shared limited-hand simulation
 compares pass, 3NT and 5D.
-Opener always bids 3D over 2NT. Over a natural 2M followed by a pass, opener
+Over the weak 2NT raise followed by a pass, opener simulates 3D, 5D and
+3NT. Over a natural 2M followed by a pass, opener
 uses the competitive new-suit rebids described above. Over 3C followed
 by a pass, opener bids 3D through 14 HCP. With 15+, opener shows a four-card
 major (longer first, hearts on a tie), bids 3NT with a club stopper, or
@@ -854,7 +857,8 @@ handles responder after partner opens 1C and RHO overcalls 1D. Priority: double
 HCP); 1NT (6-9 HCP, no 4-card major, at most 5 clubs, at least a half diamond
 stopper); 2D (5+ clubs, 10+ HCP); 2C (5+ clubs, 6-9 HCP); 2NT (5+ clubs, 0-5
 HCP); otherwise pass. The double, 1M, 2D and 2NT are forcing for one round;
-1NT, 2C and 2M are limited. Opener always bids 3C over 2NT and reuses the
+1NT, 2C and 2M are limited. Opener simulates 3C, 5C and 3NT over the weak
+2NT raise followed by a pass, and reuses the
 uncontested 1C-1M first-round rebids over 1M; responder's second round is not
 yet defined. Over the double, opener bids the longest 4+ card major (hearts if
 equal) at the 2-level with up to 14 HCP, the 3-level with 15-17 and the 4-level
@@ -1496,8 +1500,8 @@ meanings; some are weak rather than invitational in strength.
 The weak jump shifts 1D-2H/2S and 1H-2S instead use pass/blast/invite.
 In Dutch Doubleton, 1C-2D/2H/2S does likewise. All six responses carry
 `limited_hand`.
-After the 0-5 HCP 1D-2NT response with four or more diamonds, opener bids
-3D and responder passes.
+After the 0-5 HCP 1D-2NT response with four or more diamonds, opener
+simulates 3D, 5D and 3NT and bids the winner. Responder passes over 3D.
 
 The reusable [after-partner-limited-the-hand module](systems/modules/after-partner-limited-the-hand.toml)
 is enabled by partner's `limited_hand` tag and on the legacy auctions listed in the [standard 2/1 GF](systems/standard-2-1-gf.toml),
