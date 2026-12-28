@@ -23,8 +23,10 @@ The report predates the new weak-two inquiry sampling cutoff.
   continue over a stolen-bid double when the original overcaller passes.
   Reopening after a blocked pass and other fourth-seat interference
   remain open. Rebids after `2M` and `3C` and the `2NT-3D` relay are defined.
-- **Opener after takeout doubles of jump overcalls.** Specify rebids such
-  as after `1S-(3D)-X`, including which passes are intentional. On **474**,
+- **Opener after takeout doubles of other jump overcalls.** Rebid and
+  defensive-pass choices are defined after a one-level suit opening and
+  a natural three-level suit jump overcall, including advancer interference.
+  Review the two- and four-level jump continuations separately. On **474**,
   the former `1H-(4D)-X` with six spades and 10 HCP is no longer available
   under the five-card cap, while a direct `4S` still requires 11 HCP.
 - **Second-round calls after `1C-(1D)`.** First-round rebids over `1M`,

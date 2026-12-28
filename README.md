@@ -929,6 +929,22 @@ lowest 4-level minor new suit shows 6+ cards and 11+ HCP and is game forcing.
 3NT shows 11+ with a half stopper (K, Qx, Jxx, Txxx;
 `stopper_strength = "half"`). Priority: 3-level new suit, then 3NT, then a
 4-level new suit, then the double. There is no cuebid after 1H-(3S).
+
+After any one-level suit opening and a natural three-level jump overcall
+in a different suit, the [opener rebid module](systems/modules/opener-after-three-level-jump-double.toml)
+handles responder's double without changing its meaning. Opener compares
+the cheapest rebid and game in every qualifying suit: a four-card unbid
+major, a six-card opening suit, or a five-card unbid minor. With none,
+opener compares Pass (four cards in their suit, or three with a balanced
+hand) and 3NT (with a stopper), when eligible. If neither qualifies,
+opener retries with a four-card unbid minor, then falls back to the cheapest
+rebid of a five-card opening suit.
+If advancer bids or redoubles, opener still evaluates the same intended
+calls: make a legal bid, double if advancer bid that exact contract, or pass
+if the intended bid is too low. A defensive Pass is scored against the
+actual standing contract. A stolen-bid double shows the intended call;
+a blocked pass does not identify it.
+
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
 advances. When the original responder passes or doubles, with exactly

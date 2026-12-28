@@ -119,31 +119,6 @@ class RespondingAfterJumpOvercallTests(unittest.TestCase):
             seen.append(tuple(str(call) for call in candidates))
             return candidates[0]
 
-        def decide(auction, last_bid, multiplier):
-            context = DecisionContext(
-                hand=HandProfile(
-                    15, (1, 6, 3, 3), suit_honors=("", "AK", "", ""),
-                    suit_intermediates=("", "", "", ""),
-                ),
-                auction=auction,
-                legal_calls=_legal_calls(last_bid, Seat.SOUTH, multiplier, Seat.SOUTH),
-                seat=Seat.SOUTH,
-                dealer=Seat.SOUTH,
-                vulnerability=Vulnerability.NONE,
-                simulation_evaluator=evaluator,
-            )
-            system.choose_call(context)
-
-        doubled = (
-            AuctionEntry(Seat.SOUTH, bid("1H")),
-            AuctionEntry(Seat.WEST, bid("3S")),
-            AuctionEntry(Seat.NORTH, DoubleCall.DOUBLE),
-            AuctionEntry(Seat.EAST, PassCall.PASS),
-        )
-        decide(doubled, bid("3S"), 2)
-        self.assertEqual(seen[-1][0], "PASS")
-        self.assertGreater(len(seen[-1]), 1)
-
         over_four_diamonds = (
             AuctionEntry(Seat.SOUTH, bid("1H")),
             AuctionEntry(Seat.WEST, bid("4D")),

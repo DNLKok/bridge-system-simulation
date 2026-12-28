@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "opener-after-three-level-jump-double"
+version = "1.0.0"
+name = "Opener after responder doubles a three-level jump overcall"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+opener_after_three_level_jump_double = true
