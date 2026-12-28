@@ -2,8 +2,8 @@
 
 Analysis as of 2026-11-29.
 
-The original audit found **70 distinct first-gap auctions**. The unresolved
-rows below retain that audit's scope; later gaps exposed by newly defined
+The original audit found **70 distinct first-gap auctions**. The rows
+below retain that audit's scope; later gaps exposed by newly defined
 continuations have not been audited. Opponents pass throughout; a
 fallback pass counts as undefined, even after game. Each branch stops at its
 first gap.
@@ -11,17 +11,12 @@ first gap.
 Unless noted, the gap applies to **every hand consistent with the preceding
 calls**. Slash-separated calls are alternatives.
 
-## After 1C-1D
-
-| Auction | Missing action |
-|---|---|
-| 1C-1D; 2D | Responder |
-| 1C-1D; 1H-1S; 2H/2S | Responder |
-
 ## Solved from the original audit
 
 | Auction | Defined action |
 |---|---|
+| 1C-1D; 2D | Responder simulates with an eight-card major, shows other five-card majors with a forcing 2M, uses Lebensohl with 0-6 HCP, or bids a natural 3m or 3NT with 7+ HCP. |
+| 1C-1D; 1H-1S; 2H/2S | Responder simulates partscore versus game with a known major fit; otherwise uses the same reverse structure when legal. |
 | 1C-1H; 1S | Responder raises or splinters with spade support, otherwise invites or bids game-forcing 2D; opener has defined rebids over 2D. |
 | 1C-1D/1H/1S; 2C | Responder uses third-suit game forcing, including an explicit pass with at most 8 HCP when no higher-priority bid applies. |
 | 1C-1D; 2NT | Responder simulates pass, 3C, 3NT and 5C. |

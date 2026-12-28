@@ -462,8 +462,6 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         reverse_relay = {
             auction("1D", "1S", "2H", "2NT", "3D"),
             *(auction("1D", "1NT", rebid, "2NT", "3D") for rebid in ("2H", "2S")),
-            auction("1C", "1D", "2D", "2NT", "3C"),
-            *(auction("1C", "1D", "1H", "1S", rebid, "2NT", "3C") for rebid in ("2H", "2S")),
         }
         strong_diamond_raise = {
             *(

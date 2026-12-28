@@ -985,28 +985,6 @@ class PassBlastInviteTests(unittest.TestCase):
         )), P)
         self.assertEqual(len(seen), 1)
 
-        for sequence, fit_shape, fit_bid in (
-            (sequences[3], (1, 8, 2, 2), "3H"),
-            (sequences[4], (3, 4, 3, 3), "3H"),
-            (sequences[5], (4, 3, 3, 3), "3S"),
-        ):
-            calls = tuple(call for text in sequence for call in (bid(text), P))
-            for passed in (False, True):
-                with self.subTest(sequence=sequence, passed=passed):
-                    prefix = (P, P) if passed else ()
-                    seen.clear()
-                    self.assertEqual(system.choose_call(replace(
-                        context(prefix + calls, (3, 2, 3, 5)),
-                        opposite_hcp_simulation_evaluator=evaluate,
-                    )), P)
-                    self.assertEqual(len(seen), 1)
-                    seen.clear()
-                    self.assertEqual(system.choose_call(replace(
-                        context(prefix + calls, fit_shape),
-                        opposite_hcp_simulation_evaluator=evaluate,
-                    )), bid(fit_bid))
-                    self.assertEqual(seen, [])
-
     def test_conflicting_call_meanings_do_not_leak_a_tag(self) -> None:
         other_opening = BiddingModule("other", "1", "other", (
             BiddingRule("open", RuleCondition(no_contract_bid=True), (bid("1NT"),)),

@@ -424,23 +424,41 @@ support; a major fit is confirmed only when known suit lengths total at least
 eight.
 
 The [reverses module](systems/modules/reverses.toml) handles 1D-1S; 2H,
-1D-1NT; 2H/2S, 1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S. With a known major fit, responder
-simulates 3M versus 4M: game selects a game-forcing 3M, announcing 10 HCP
-after 1D-1S or 9 HCP after 1D-1NT or a club opening; otherwise 2NT relays
-to 3M. Over 1C-1D; 2D an eight-card major bids game directly if game
-wins, as does a spade fit over the final 2S. With two fits, both majors are
+1D-1NT; 2H/2S, 1C-1D; 2D, and 1C-1D; 1H-1S; 2H/2S.
+On the 1D auctions, with a known major fit responder simulates 3M versus 4M:
+game selects a game-forcing 3M, announcing 10 HCP after 1D-1S or 9 HCP
+after 1D-1NT; otherwise 2NT relays to 3M. With two fits, both majors are
 compared; after a 2NT relay they are compared again. Over 2NT, opener bids
-3NT with at least three HCP above the promised minimum, otherwise three of
-the opened minor; responder with an invitational major fit corrects 3NT to 4M.
+3NT with at least three HCP above the promised minimum, otherwise 3D;
+responder with an invitational major fit corrects 3NT to 4M.
 After 1D-1S; 2H-2NT; 3D, responder without a known major fit uses the
 limited-hand simulation, with opener's 15-17 HCP range. The same applies
 after 1D-1NT; 2H/2S-2NT; 3D, with opener's 16-18 HCP range.
 
-Without a major fit, responder bids an available five-card major at the
+On those 1D auctions without a major fit, responder bids an available five-card major at the
 two level, choosing the longer major and hearts with equal length. Otherwise,
 with at least 25 HCP including opener's minimum, responder bids three of
 opener's first suit with three-card support, then three of opener's second
 suit with four-card support, or 3NT; with less, responder bids 2NT.
+
+On the three club reverses, responder with a known major fit simulates
+3M versus 4M, including both majors if both fit. A partscore winner uses
+2NT and then 3M, publicly showing 0-6 HCP. A game winner shows 7+ HCP
+through a game-forcing 3M after 2H/2S, or a direct 4M with a self-supporting
+eight-card major after 2D. These are public meanings, not HCP restrictions
+on the simulation. Without a known fit, 2M over 2D or 2S over 2H shows a
+five-card major and is forcing for one round (longer major first, hearts
+on a tie where both bids are available).
+
+On all three club auctions, if none of those major bids applies, responder
+with 7+ HCP bids natural, game-forcing 3C with 3+ clubs, otherwise 3D with
+4+ diamonds, or 3NT without a stopper requirement. With 0-6 HCP responder
+uses the 2NT Lebensohl relay. Opener rebids 3D after the 2D reverse with
+6+ clubs and 5+ diamonds; otherwise opener breaks to 3NT with 20+ HCP or
+bids 3C. Over 3C, responder signs off in a known major fit if applicable,
+corrects to 3D with 4+ diamonds and at most two clubs, or passes. Over
+opener's 3D or 3NT, responder passes without a known major fit or corrects
+to 3M or 4M respectively with a fit.
 
 After responder bids a major at the two level, opener raises with three-card
 support: to 3M in a game force or with 15-17 HCP, otherwise to 4M. Without
