@@ -1400,6 +1400,13 @@ appropriate suit bid or takeout double applies.
   9+ HCP, bid the longest available 4+ card side suit at the three-level,
   game-forcing, preferring the other major on ties and then the cheapest bid.
 
+After a fourth-seat bid over 2NT or a response of 3D or higher, opener
+keeps the usual contract choices but simulates only legal ones; if no bid
+is available, opener passes. After the minor transfers (2S for clubs, 3C
+for diamonds), opener makes the intended reply if legal and otherwise
+passes. After opener and the next opponent both pass, responder compares
+Pass, 3NT and five of the transferred minor, excluding blocked bids.
+
 Weak hands without another response pass. With six or more diamonds and a
 four-card major, a weak responder transfers with 3C and passes 3D; an
 applicable five-card-major transfer retains priority. Weak responders also

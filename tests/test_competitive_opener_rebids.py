@@ -110,6 +110,58 @@ class CompetitiveOpenerTests(unittest.TestCase):
         self.assertEqual(state.partner_hcp_range, (7, 8))
         self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
 
+    def test_fourth_seat_notrump_higher_responses_simulate_only_legal_contracts(self):
+        for auction, winner, candidates, invitational in (
+            ("1NT P 3H 4C", "5D", ("4S", "5C", "5D"), False),
+            ("1NT P 3S 5C", "5D", ("5D",), False),
+            ("1NT P 3S 5D", "P", (), False),
+            ("1NT P 4D 4H", "P", (), False),
+            ("1NT P 2NT 3C", "3NT", ("P", "3NT"), True),
+            ("1NT P 2NT 3NT", "P", (), True),
+            ("1NT P 3D 4S", "5D", ("P", "5D"), True),
+            ("1NT P 3D 5D", "P", (), True),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 17, (3, 3, 4, 3))
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(turn, simulation_evaluator=evaluate, opposite_hcp_simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(winner))
+                if candidates:
+                    calls = tuple(map(call, candidates))
+                    if invitational:
+                        evaluate.assert_called_once_with(calls, (8, 8))
+                    else:
+                        evaluate.assert_called_once_with(calls)
+                else:
+                    evaluate.assert_not_called()
+
+    def test_fourth_seat_notrump_minor_transfers_keep_the_intended_reply(self):
+        for auction, clubs, expected in (
+            ("1NT P 2S 2NT", "Q54", "P"),
+            ("1NT P 2S 2NT", "J54", "3C"),
+            ("1NT P 3C 3D", "J54", "P"),
+        ):
+            with self.subTest(auction=auction, clubs=clubs):
+                hand = CardHand(("AQ3", "K73", "KQ98", clubs)).profile
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_fourth_seat_notrump_responder_simulates_after_blocked_minor_transfer(self):
+        for auction, shape, winner, candidates in (
+            ("1NT P 2S 2NT P P", (2, 2, 2, 7), "3NT", ("P", "3NT", "5C")),
+            ("1NT P 3C 3H P P", (2, 2, 7, 2), "5D", ("P", "3NT", "5D")),
+            ("1NT P 2S 4H P P", (2, 2, 2, 7), "5C", ("P", "5C")),
+            ("1NT P 3C 5D P P", (2, 2, 7, 2), "P", ()),
+        ):
+            with self.subTest(auction=auction):
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(context(auction, 8, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(winner))
+                if candidates:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+
     def test_opener_reopening_suit_choices(self):
         for auction, cards, expected in (
             ("1S 2C P P", ("KJ9753", "Q873", "A8", "4"), "2H"),

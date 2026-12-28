@@ -2269,11 +2269,71 @@ def _fourth_seat_notrump(module: BiddingModule) -> BiddingModule:
             if three_nt.order > overcall.order:
                 add(strong, three_nt)
             add(base, passed)
+    _add_higher_fourth_seat_notrump_rules(module, rules, prefixes)
     return replace(
         module, module_id="fourth-seat-notrump", name="Fourth-seat interference after 1NT",
         rules=tuple(rules), public_signals=tuple(signals), activation_prefixes=frozenset(prefixes),
         uncontested_partner_opening=False, fourth_seat_notrump=True,
     )
+
+
+def _add_higher_fourth_seat_notrump_rules(
+    module: BiddingModule, rules: list[BiddingRule], prefixes: set[tuple[Call, ...]],
+) -> None:
+    passed = PassCall.PASS
+    clubs, diamonds, nt = Denomination.CLUBS, Denomination.DIAMONDS, Denomination.NOTRUMP
+    opening, three_nt = Bid(1, nt), Bid(3, nt)
+    minor_transfers = {Bid(2, Denomination.SPADES): clubs, Bid(3, clubs): diamonds}
+    invitations = {Bid(2, nt): (passed, three_nt), Bid(3, diamonds): (passed, three_nt, Bid(5, diamonds))}
+    bids = tuple(
+        bid for level in range(2, 8) for suit in Denomination
+        if (bid := Bid(level, suit)).order >= Bid(2, Denomination.SPADES).order
+    )
+    for request in bids:
+        quiet = (passed, request, passed)
+        normal_replies = tuple(rule for rule in module.rules if rule.condition.after_opening_calls == quiet)
+        for overcall in bids:
+            if overcall.order <= request.order:
+                continue
+            prefix = (passed, request, overcall)
+            prefixes.add((opening, *prefix))
+            base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
+            stem = f"higher-{request}-over-{overcall}"
+            if request in invitations:
+                candidates = tuple(
+                    call for call in invitations[request]
+                    if not isinstance(call, Bid) or call.order > overcall.order
+                )
+                if len(candidates) > 1:
+                    rules.append(BiddingRule(
+                        f"{stem}-invitation", base, candidates, evaluate_calls=True, opposite_hcp_range=(8, 8),
+                    ))
+                else:
+                    rules.append(BiddingRule(f"{stem}-pass", base, (passed,)))
+                continue
+            for rule in normal_replies:
+                candidates = tuple(
+                    call for call in rule.preferred_calls
+                    if not isinstance(call, Bid) or call.order > overcall.order
+                )
+                if not candidates:
+                    if request not in minor_transfers:
+                        continue
+                    candidates = (passed,)
+                rules.append(replace(
+                    rule, rule_id=f"{rule.rule_id}-over-{overcall}",
+                    condition=replace(rule.condition, after_opening_calls=prefix),
+                    preferred_calls=candidates,
+                ))
+            rules.append(BiddingRule(f"{stem}-pass", base, (passed,)))
+            if request in minor_transfers:
+                minor_game = Bid(5, minor_transfers[request])
+                candidates = (passed, *(bid for bid in (three_nt, minor_game) if bid.order > overcall.order))
+                rules.append(BiddingRule(
+                    f"{stem}-minor-transfer-choice",
+                    replace(base, after_opening_calls=(*prefix, passed, passed)),
+                    candidates, evaluate_calls=len(candidates) > 1,
+                ))
 
 
 def _reopening_suit_overcalls() -> tuple[tuple[Bid, Bid], ...]:
@@ -5746,11 +5806,11 @@ def _uncontested_continuation_context(
     ):
         request, overcall, reply = context.auction[opening_index + 2:opening_index + 5]
         if (
-            isinstance(overcall.call, Bid) and overcall.call.denomination is not Denomination.NOTRUMP
+            isinstance(overcall.call, Bid)
             and isinstance(reply.call, Bid)
             and any(
                 rule.condition.after_opening_calls == (PassCall.PASS, request.call, overcall.call)
-                and rule.preferred_calls == (reply.call,)
+                and reply.call in rule.preferred_calls
                 for module in modules if module.fourth_seat_notrump for rule in module.rules
             )
         ):

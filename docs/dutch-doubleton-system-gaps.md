@@ -44,8 +44,8 @@ response remains a separate gap.
   pass-or-correct continuations after `2D` are defined in
   [Multi-Landy](../systems/modules/multi-landy.toml). Review remaining
   fourth-seat continuations and escapes after direct interference over our
-  1NT opening. Fourth-seat suit bids over Stayman and Jacoby major
-  transfers are covered.
+  1NT opening. Fourth-seat bids over responses to 1NT are covered for
+  Stayman, transfers, invitations, and three-level or higher responses.
 - **Uncontested suit sequences.** Review later
   [reverse continuations](../systems/modules/reverses.toml), the strength
   split on `1D-1S; 2C` (**258**, 17 opposite 9), and discovery of second suits
