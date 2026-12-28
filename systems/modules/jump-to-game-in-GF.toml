@@ -3,6 +3,18 @@ kind = "module"
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 name = "Jump to game in a game force"
+stolen_bid_after = ["1D", "2C"]
+
+[[rules]]
+id = "choose-game-after-competitive-six-card-diamond-rebid"
+evaluate_calls = ["3NT", "5D"]
+simulated_call_map = { "3NT" = "3NT", "5D" = "5D" }
+dealer_constraint_from_when = true
+
+[rules.when]
+opening_call = "1D"
+after_opening_calls = ["2C", "DOUBLE", "PASS", "3D", "PASS"]
+auction_strength = "game_forcing"
 
 [[rules]]
 id = "describe-suit-before-choosing-game"
