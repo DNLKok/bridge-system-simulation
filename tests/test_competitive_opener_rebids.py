@@ -50,6 +50,79 @@ class CompetitiveOpenerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
+
+    def test_opener_reopening_suit_choices(self):
+        for auction, cards, expected in (
+            ("1S 2C P P", ("KJ9753", "Q873", "A8", "4"), "2H"),
+            ("1S 2C P P", ("AKJ753", "Q873", "A8", "4"), "2H"),
+            ("1H 2S P P", ("4", "AJ953", "KQ874", "A6"), "3D"),
+            ("1H 2S P P", ("4", "AJ953", "KQ8", "A762"), "3C"),
+            ("1D 1S P P", ("4", "72", "AJ9853", "KQ87"), "2D"),
+            ("1H 3S P P", ("4", "AJ953", "KQ874", "76"), "P"),
+            ("1H 3S P P", ("4", "AK953", "KQ874", "76"), "4D"),
+            ("1H 3S P P", ("42", "AQJ53", "KQ87", "76"), "4D"),
+            ("1H 3S P P", ("4", "AK953", "QJ87", "A76"), "X"),
+            ("1H 3S P P", ("42", "KJ953", "QJ87", "AK"), "P"),
+            ("1H 3S P P", ("42", "KQ9532", "AJ8", "K7"), "4H"),
+            ("1H 3S P P", ("42", "KJ9532", "AQ8", "K7"), "P"),
+            ("1H 3S P P", ("KQ4", "AQ953", "A874", "7"), "P"),
+            ("1H 3S P P", ("KQ4", "AK953", "AJ87", "7"), "3NT"),
+        ):
+            with self.subTest(auction=auction, cards=cards):
+                hand = CardHand(cards).profile
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                decision = self.reopening.choose(turn)
+                assert decision is not None
+                self.assertEqual(decision.call, call(expected))
+
+    def test_opener_reopening_balanced_exceptions(self):
+        for auction, cards, expected in (
+            ("1C 1D P P", ("AK32", "K73", "876", "K54"), "X"),
+            ("1C 2D P P", ("AK32", "K73", "87", "KJ54"), "X"),
+            ("1C 2D P P", ("A932", "K73", "K7", "KJ54"), "P"),
+            ("1C 1S P P", ("J32", "AQ73", "876", "KQ4"), "P"),
+            ("1C 2S P P", ("J2", "AQ73", "K76", "KJ54"), "X"),
+            ("1C 2S P P", ("Q2", "AQ73", "K76", "KJ54"), "P"),
+            ("1C 3S P P", ("J2", "AQ73", "K76", "KJ54"), "P"),
+            ("1D 2S P P", ("82", "AQ73", "KJ76", "K54"), "P"),
+            ("1C 1S P P", ("AQ3", "K73", "KQ8", "A754"), "1NT"),
+            ("1C 2S P P", ("AQ3", "K73", "KQ8", "A754"), "2NT"),
+            ("1C 3S P P", ("AQ3", "K73", "KQ8", "A754"), "3NT"),
+            ("1D 2S P P", ("832", "AKJ", "KQJ8", "A75"), "X"),
+        ):
+            with self.subTest(auction=auction, cards=cards):
+                hand = CardHand(cards).profile
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                decision = self.reopening.choose(turn)
+                assert decision is not None
+                self.assertEqual(decision.call, call(expected))
+
+    def test_reopening_notrump_reuses_shifted_stayman_and_transfers(self):
+        for auction, cards, expected in (
+            ("1C 1S P P 1NT P", ("Q52", "KJ732", "876", "54"), "2D"),
+            ("1C 1S P P 1NT P", ("QJ52", "K873", "876", "54"), "2C"),
+            ("1C 2S P P 2NT P", ("Q52", "KJ732", "J876", "4"), "3D"),
+            ("1C 2S P P 2NT P", ("QJ52", "KJ73", "K876", "4"), "3C"),
+        ):
+            with self.subTest(auction=auction, cards=cards):
+                hand = CardHand(cards).profile
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.partner_hcp_range, (17, 19))
+
+    def test_reopening_scope_and_dealer_honor_requirement(self):
+        for auction in ("1C 1NT P P", "1H 2H P P", "1H 4S P P", "1D 2C X P", "1C 3S P P 3NT P"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(self.reopening.choose(context(auction, 13, (2, 4, 3, 4))))
+
+        replay = context("1H 3S P P", 13, (3, 3, 3, 4))
+        condition = self.system.dealer_call_condition(replay, call("4D"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("hascard(north, KD) && hascard(north, QD)", " ".join(condition.expressions))
 
     def test_three_level_jump_double_compares_all_qualifying_suits(self):
         turn = context("1S 3D X P", 14, (6, 4, 2, 1))

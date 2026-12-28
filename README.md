@@ -945,6 +945,33 @@ if the intended bid is too low. A defensive Pass is scored against the
 actual standing contract. A stolen-bid double shows the intended call;
 a blocked pass does not identify it.
 
+The [opener reopening module](systems/modules/opener-reopening.toml) covers
+`1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below
+three of opener's suit, an unbalanced opener can show a new 4+ card suit
+or repeat a 6+ card opening suit. Prefer the cheapest qualifying major,
+otherwise the longest qualifying suit (cheapest on ties). Without a
+qualifying suit, double with at most two cards in theirs.
+
+Above three of opener's suit, unbalanced hands short in their suit pass
+with at most 11 HCP. With 12+, bid a new 5+ card suit (or four with two
+of A/K/Q), or repeat a 7+ card opening suit (or six with two of A/K/Q).
+Absent a qualifying rebid, double only with 3+ cards in both unbid suits.
+Unbalanced hands with 3+ in their suit and no qualifying rebid (or above
+three of opener's suit) bid the cheapest NT with 17-19 and a stopper;
+otherwise they pass.
+
+Balanced 18-19 bids the cheapest NT with a stopper, or doubles without
+one. Other balanced hands pass, except that `1C` can double a one- or
+two-level overcall with 12-14: over a major, exactly two in their suit
+and four in the other major; over diamonds, at least 4-3 in the majors.
+At the two-level both exceptions require exactly two cards with at most
+1 HCP in their suit.
+
+After a reopening 1NT or 2NT and an opposing pass, system is on
+regardless of opener's shape. Over 1NT, responder uses the same ranges
+as after the quiet `1C-1D; 1NT` rebid. Over 2NT, 0-6 is weak, 7-11 is
+game-forcing, and 12+ shows slam interest. No system is on over 3NT.
+
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
 advances. When the original responder passes or doubles, with exactly

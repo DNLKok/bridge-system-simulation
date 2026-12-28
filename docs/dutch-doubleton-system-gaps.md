@@ -17,6 +17,10 @@ The report predates the new weak-two inquiry sampling cutoff.
 
 ### Other items to review
 
+Opener's [passout-seat reopening rules](../systems/modules/opener-reopening.toml)
+now cover a direct natural suit overcall through the three-level after a
+one-level suit opening and two passes. Fourth-seat interference after a
+response remains a separate gap.
 
 - **Other `1D-(2C)` continuations.** Opener's rebids after the negative
   double are defined even if advancer bids or redoubles. Responder can

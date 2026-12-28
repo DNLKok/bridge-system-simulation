@@ -210,6 +210,7 @@ class RuleCondition:
     min_suit_hcp: int | None = None
     max_suit_hcp: int | None = None
     has_ace_or_king: bool | None = None
+    min_top_three_honors: int | None = None
     max_outside_major_length: int | None = None
     longest_qualifying_suit_min_length: int | None = None
     suit_tie_order: tuple[Denomination, ...] | None = None
@@ -380,6 +381,11 @@ class RuleCondition:
                     )
                 honors = context.hand.suit_honors[suit_index]
                 if ("A" in honors or "K" in honors) is not self.has_ace_or_king:
+                    return False
+            if self.min_top_three_honors is not None:
+                if context.hand.suit_honors is None:
+                    raise ValueError("This bidding rule requires suit honors.")
+                if sum(rank in context.hand.suit_honors[suit_index] for rank in "AKQ") < self.min_top_three_honors:
                     return False
             if self.max_outside_major_length is not None:
                 if any(
@@ -627,6 +633,13 @@ class RuleCondition:
                     f"hascard({seat_name}, K{suit_code}))"
                 )
                 expressions.append(honor if self.has_ace_or_king else f"!({honor})")
+            if self.min_top_three_honors is not None:
+                suit_code = _SUIT_CARD_CODES[self.suit]
+                alternatives = (
+                    "(" + " && ".join(f"hascard({seat_name}, {rank}{suit_code})" for rank in ranks) + ")"
+                    for ranks in combinations("AKQ", self.min_top_three_honors)
+                )
+                expressions.append("(" + " || ".join(alternatives) + ")")
             if self.max_outside_major_length is not None:
                 expressions.extend(
                     f"({major_name}({seat_name}) <= "
@@ -1854,6 +1867,7 @@ def _load_module(
         "competitive_new_suit_rebids",
         "competitive_minor_cue_raises",
         "opener_after_three_level_jump_double",
+        "opener_reopening",
         "stolen_bid_after",
     }
     expected_keys = module_keys | (optional_keys & set(config))
@@ -1922,6 +1936,12 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
+    if "opener_reopening" in config:
+        if config["opener_reopening"] is not True:
+            raise ValueError("opener_reopening must be true.")
+        added_rules, prefixes = _opener_reopening_rules()
+        rules.extend(added_rules)
+        activation_prefixes.update(prefixes)
     if "opener_after_three_level_jump_double" in config:
         added_rules, added_signals, prefixes = _opener_after_three_level_jump_double(
             config["opener_after_three_level_jump_double"],
@@ -2134,6 +2154,102 @@ def _stolen_bid_advancer_calls(overcall: Bid) -> tuple[Call, ...]:
         *(bid for level in range(overcall.level, 8) for suit in Denomination
           if (bid := Bid(level, suit)).order > overcall.order),
     )
+
+
+def _reopening_suit_overcalls() -> tuple[tuple[Bid, Bid], ...]:
+    return tuple(
+        (Bid(1, own), overcall)
+        for own in _SUIT_ORDER
+        for level in range(1, 4)
+        for enemy in _SUIT_ORDER
+        if enemy is not own and (overcall := Bid(level, enemy)).order > Bid(1, own).order
+    )
+
+
+def _opener_reopening_rules() -> tuple[list[BiddingRule], set[tuple[Call, ...]]]:
+    passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
+    majors = (Denomination.HEARTS, Denomination.SPADES)
+    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
+    rules: list[BiddingRule] = []
+    prefixes: set[tuple[Call, ...]] = set()
+    for opening, overcall in _reopening_suit_overcalls():
+        own, enemy = opening.denomination, overcall.denomination
+        prefix = (overcall, passed, passed)
+        prefixes.add((opening, *prefix))
+        base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
+        high = overcall.order > Bid(3, own).order
+        unbid = tuple(suit for suit in _SUIT_ORDER if suit not in (own, enemy))
+        nt = Bid(overcall.level, Denomination.NOTRUMP)
+
+        def add(call: Call, condition: RuleCondition) -> None:
+            rules.append(BiddingRule(f"{opening}-{overcall}-reopen-{len(rules) + 1}", condition, (call,)))
+
+        strong_balanced = replace(base, shapes=balanced, min_hcp=18, max_hcp=19, stopper_suit=enemy)
+        add(nt, replace(strong_balanced, has_stopper=True))
+        add(doubled, replace(strong_balanced, has_stopper=False))
+        if own is Denomination.CLUBS and overcall.level <= 2:
+            weak_balanced = replace(base, shapes=balanced, min_hcp=12, max_hcp=14)
+            if overcall.level == 2:
+                weak_balanced = replace(
+                    weak_balanced, suit=enemy, min_suit_length=2, max_suit_length=2, max_suit_hcp=1,
+                )
+            if enemy in majors:
+                other = next(suit for suit in majors if suit is not enemy)
+                add(doubled, replace(weak_balanced, suit_lengths=((enemy, 2, 2), (other, 4, 4))))
+            else:
+                for first, second in (majors, majors[::-1]):
+                    add(doubled, replace(weak_balanced, suit_lengths=((first, 4, None), (second, 3, None))))
+        add(passed, replace(base, shapes=balanced))
+
+        unbalanced = replace(base, excluded_shapes=balanced)
+        short = ((enemy, None, 2),)
+        suit_base = replace(unbalanced, min_hcp=12, suit_lengths=short) if high else unbalanced
+        bids = sorted(
+            (Bid(overcall.level + (Bid(overcall.level, suit).order <= overcall.order), suit)
+             for suit in (*unbid, own)),
+            key=lambda bid: bid.order,
+        )
+
+        def add_suit(bid: Bid, length: int, quality: bool = False) -> None:
+            add(bid, replace(
+                suit_base,
+                suit=bid.denomination,
+                min_suit_length=length,
+                min_top_three_honors=2 if quality else None,
+            ))
+
+        def length_threshold(bid: Bid) -> int:
+            return (7 if high else 6) if bid.denomination is own else (5 if high else 4)
+
+        for bid in bids:
+            if bid.denomination in majors:
+                minimum = length_threshold(bid)
+                add_suit(bid, minimum)
+                if high:
+                    add_suit(bid, minimum - 1, quality=True)
+        minors = [bid for bid in bids if bid.denomination not in majors]
+        if len(minors) == 1:
+            bid = minors[0]
+            minimum = length_threshold(bid)
+            add_suit(bid, minimum)
+            if high:
+                add_suit(bid, minimum - 1, quality=True)
+        else:
+            for length in range(13, 3, -1):
+                for bid in minors:
+                    minimum = length_threshold(bid)
+                    if length >= minimum:
+                        add_suit(bid, length)
+                    elif high and length == minimum - 1:
+                        add_suit(bid, length, quality=True)
+        double_shape = (*short, *((suit, 3, None) for suit in unbid)) if high else short
+        add(doubled, replace(unbalanced, min_hcp=12 if high else None, suit_lengths=double_shape))
+        add(nt, replace(
+            unbalanced, suit_lengths=((enemy, 3, None),), min_hcp=17, max_hcp=19,
+            stopper_suit=enemy, has_stopper=True,
+        ))
+        add(passed, base)
+    return rules, prefixes
 
 
 def _opener_after_three_level_jump_double(
@@ -2950,6 +3066,7 @@ def _load_module_reference(
         reference_keys.update(
             key for key in (
                 "strength_ranges", "after_opening_prefix",
+                "after_reopening_notrump",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
                 "exclude_rule_ids", "rule_call_overrides", "after_opponent_opening_overcall",
                 "fourth_seat_advances", "also_after_jump_overcall",
@@ -3246,16 +3363,41 @@ def _load_module_reference(
                 for signal in module.public_signals
             ),
         )
-    if "after_opening_prefix" in reference:
-        raw_prefix = reference["after_opening_prefix"]
-        if not isinstance(raw_prefix, list) or not raw_prefix or len(raw_prefix) % 2:
-            raise ValueError(f"{label} auction prefix must contain complete call pairs.")
-        prefix = tuple(_parse_call(call) for call in raw_prefix)
+    reopening_nt = "after_reopening_notrump" in reference
+    if "after_opening_prefix" in reference or reopening_nt:
+        routes: tuple[tuple[Bid | None, tuple[Call, ...]], ...]
+        if reopening_nt:
+            if (
+                reference["after_reopening_notrump"] is not True
+                or "after_opening_prefix" in reference
+                or module.partner_opening_calls not in (
+                    frozenset({Bid(1, Denomination.NOTRUMP)}),
+                    frozenset({Bid(2, Denomination.NOTRUMP)}),
+                )
+            ):
+                raise ValueError(f"{label} after_reopening_notrump requires a 1NT or 2NT response module.")
+            assert module.partner_opening_calls is not None
+            nt = next(iter(module.partner_opening_calls))
+            routes = tuple(
+                (opening, (overcall, PassCall.PASS, PassCall.PASS, nt))
+                for opening, overcall in _reopening_suit_overcalls() if overcall.level == nt.level
+            )
+            partner_openings = frozenset(Bid(1, suit) for suit in _SUIT_ORDER)
+        else:
+            raw_prefix = reference["after_opening_prefix"]
+            if not isinstance(raw_prefix, list) or not raw_prefix or len(raw_prefix) % 2:
+                raise ValueError(f"{label} auction prefix must contain complete call pairs.")
+            prefix = tuple(_parse_call(call) for call in raw_prefix)
+            if (
+                any(prefix[index] is not PassCall.PASS for index in range(0, len(prefix), 2))
+                or any(not isinstance(prefix[index], Bid) for index in range(1, len(prefix), 2))
+                or module.partner_opening_calls != frozenset((prefix[-1],))
+            ):
+                raise ValueError(f"{label} cannot adapt this module to the auction prefix.")
+            routes = ((None, prefix),)
+            partner_openings = _parse_partner_opening_calls(reference["partner_opening_calls"])
         if (
-            any(prefix[index] is not PassCall.PASS for index in range(0, len(prefix), 2))
-            or any(not isinstance(prefix[index], Bid) for index in range(1, len(prefix), 2))
-            or module.partner_opening_calls != frozenset((prefix[-1],))
-            or module.opponent_opening_calls is not None
+            module.opponent_opening_calls is not None
             or not module.uncontested_partner_opening
             or module.unpassed_responder
             or module.allow_opening
@@ -3270,10 +3412,16 @@ def _load_module_reference(
             raise ValueError(f"{label} cannot adapt this module to the auction prefix.")
         module = replace(
             module,
-            partner_opening_calls=_parse_partner_opening_calls(reference["partner_opening_calls"]),
+            partner_opening_calls=partner_openings,
+            uncontested_partner_opening=not reopening_nt,
+            activation_prefixes=frozenset(
+                (opening, *prefix[:3]) for opening, prefix in routes if opening is not None
+            ) if reopening_nt else module.activation_prefixes,
             rules=tuple(
-                replace(rule, condition=replace(
+                replace(rule, rule_id=f"{opening}-{prefix[0]}-{rule.rule_id}" if opening else rule.rule_id,
+                        condition=replace(
                     rule.condition,
+                    opening_call=opening,
                     after_opening_calls=(
                         prefix + rule.condition.after_opening_calls
                         if rule.condition.after_opening_calls is not None else None
@@ -3283,11 +3431,12 @@ def _load_module_reference(
                         if rule.condition.after_opening_calls_any is not None else None
                     ),
                 ))
-                for rule in module.rules
+                for opening, prefix in routes for rule in module.rules
             ),
             public_signals=tuple(
                 replace(
                     signal,
+                    opening_call=opening,
                     after_opening_calls=(
                         prefix + signal.after_opening_calls
                         if signal.after_opening_calls_any is None
@@ -3298,7 +3447,7 @@ def _load_module_reference(
                         if signal.after_opening_calls_any is not None else None
                     ),
                 )
-                for signal in module.public_signals
+                for opening, prefix in routes for signal in module.public_signals
             ),
         )
     if "fourth_seat_advances" in reference:
