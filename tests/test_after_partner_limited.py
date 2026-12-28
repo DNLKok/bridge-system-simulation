@@ -463,6 +463,20 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
             auction("1D", "1S", "2H", "2NT", "3D"),
             *(auction("1D", "1NT", rebid, "2NT", "3D") for rebid in ("2H", "2S")),
         }
+        club_over_diamonds_jump_raises = {
+            (bid("1C"), bid("1D"), DoubleCall.DOUBLE, PassCall.PASS, bid(rebid), PassCall.PASS)
+            for rebid in ("3H", "3S")
+        }
+        club_over_diamonds = club_over_diamonds_jump_raises | {
+            (bid("1C"), bid("1D"), response, PassCall.PASS, bid(rebid), PassCall.PASS)
+            for response, rebids in (
+                (DoubleCall.DOUBLE, ("1NT", "2C", "2H", "2S", "3C")),
+                (bid("1H"), ("1NT", "2C", "2H", "3C")),
+                (bid("1S"), ("1NT", "2C", "2S", "3C")),
+                (bid("2D"), ("2NT", "3C")),
+            )
+            for rebid in rebids
+        }
         strong_diamond_raise = {
             *(
                 (
@@ -532,7 +546,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         }
         for system_file, expected in (
             ("standard-2-1-gf.toml", xynt | minor_rebids | lower_suit_rebids),
-            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay | strong_diamond_raise),
+            ("dutch-doubleton.toml", xynt | dutch | adapted_notrump | direct_notrump | minor_rebids | lower_suit_rebids | reverse_relay | strong_diamond_raise | club_over_diamonds),
         ):
             system = load_system(ROOT / "systems" / system_file)
             system = replace(system, modules=tuple(
@@ -543,7 +557,7 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                 if module.module_id == "after-partner-limited-the-hand"
             )
             self.assertEqual(set(limited_module.enabled_auctions or ()), expected)
-            for calls in expected - adapted_notrump - direct_notrump - reverse_relay:
+            for calls in expected - adapted_notrump - direct_notrump - reverse_relay - club_over_diamonds_jump_raises:
                 if AuctionPatternToken.ANY_BID in calls:
                     continue
                 seen: list[tuple[int, int]] = []
@@ -554,9 +568,10 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
                     return PassCall.PASS
 
                 with self.subTest(system=system_file, calls=calls):
-                    decision = system.choose_call(replace(
-                        context(calls, None), opposite_hcp_simulation_evaluator=evaluate,
-                    ))
+                    turn = context(calls, None)
+                    if calls in club_over_diamonds:
+                        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "A", "")))
+                    decision = system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate))
                     self.assertIs(decision, PassCall.PASS)
                     self.assertEqual(len(seen), 1)
 

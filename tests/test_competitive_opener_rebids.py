@@ -425,6 +425,98 @@ class CompetitiveOpenerTests(unittest.TestCase):
         self.assertEqual(self.system.choose_call(replace(cue, simulation_evaluator=evaluate)), call("5D"))
         evaluate.assert_called_once_with([call("3NT"), call("5D")])
 
+    def test_club_over_diamonds_jump_raises_compare_only_partscore_and_game(self):
+        for major in ("H", "S"):
+            for winner in ("P", f"4{major}"):
+                with self.subTest(major=major, winner=winner):
+                    turn = context(f"1C 1D X P 3{major} P", 7, (4, 4, 2, 3))
+                    state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                    self.assertIsNot(state.auction_strength, AuctionStrength.GAME_FORCING)
+                    evaluate = Mock(return_value=call(winner))
+                    reply = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+                    self.assertEqual(self.system.choose_call(reply), call(winner))
+                    evaluate.assert_called_once_with((PassCall.PASS, call(f"4{major}")), (15, 17))
+
+    def test_club_over_diamonds_game_forcing_rebids_use_generic_continuation(self):
+        generic = next(module for module in self.system.modules if module.module_id == "jump-to-game-in-GF")
+        for response, rebid, shape, expected in (
+            ("X", "2NT", (4, 4, 3, 2), "3H"),
+            ("1H", "2NT", (2, 4, 4, 3), "3NT"),
+            ("1S", "2NT", (4, 2, 4, 3), "3NT"),
+            ("2D", "3D", (3, 3, 2, 5), "5C"),
+            ("2D", "3NT", (3, 3, 2, 5), "P"),
+        ):
+            with self.subTest(response=response, rebid=rebid):
+                turn = context(f"1C 1D {response} P {rebid} P", 10, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "A", "")))
+                evaluate = Mock(return_value=call(expected))
+                limited = Mock()
+                turn = replace(turn, simulation_evaluator=evaluate, opposite_hcp_simulation_evaluator=limited)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                decision = generic.choose(state)
+                self.assertIsNotNone(decision)
+                if decision is not None:
+                    self.assertEqual(decision.call, call(expected))
+                evaluate.reset_mock()
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                limited.assert_not_called()
+                if rebid == "3D":
+                    evaluate.assert_called_once_with([call("3NT"), call("5C")])
+
+    def test_club_over_diamonds_minimum_cue_rebids_use_public_ranges(self):
+        for rebid, expected_range in (("2NT", (12, 14)), ("3C", (7, 14))):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C 1D 2D P {rebid} P", 10, (3, 3, 2, 5))
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "A", "")))
+                evaluate = Mock(return_value=PassCall.PASS)
+                reply = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+                self.assertIs(self.system.choose_call(reply), PassCall.PASS)
+                candidates, hcp_range = evaluate.call_args.args
+                self.assertIn(call("5C"), candidates)
+                self.assertIn(call("3NT"), candidates)
+                self.assertIn(PassCall.PASS, candidates)
+                self.assertEqual(hcp_range, expected_range)
+
+    def test_club_over_diamonds_cue_raise_major_rebids_are_game_forcing_from_fourteen(self):
+        for major, shape in (("2H", (1, 4, 2, 6)), ("2S", (4, 1, 2, 6))):
+            with self.subTest(major=major):
+                auction = "1C 1D 2D P"
+                self.assertEqual(self.system.choose_call(context(auction, 13, shape)), call("3C"))
+                self.assertEqual(self.system.choose_call(context(auction, 14, shape)), call(major))
+                reply = context(f"{auction} {major} P", 10, (3, 3, 2, 5))
+                reply = replace(reply, hand=replace(reply.hand, suit_honors=("", "", "A", "")))
+                state = _context_with_public_signals(reply, self.system.modules, self.system.fallback)
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertEqual(state.partner_hcp_range[0], 14)
+                evaluate = Mock(return_value=call("5C"))
+                self.assertEqual(self.system.choose_call(replace(reply, simulation_evaluator=evaluate)), call("5C"))
+                self.assertIn(call("5C"), evaluate.call_args.args[0])
+
+    def test_club_cue_raise_first_notrump_requires_a_diamond_stopper(self):
+        for auction, evaluator, winner, needs_stopper in (
+            ("1C 1D 2D P 2H P", "simulation_evaluator", "5C", True),
+            ("1C 1D 2D P 2H 3D", "simulation_evaluator", "5C", True),
+            ("1C 1D 2D P 3C X", "opposite_hcp_simulation_evaluator", "P", True),
+            ("1C 1D 2D P 3C 3D", "opposite_hcp_simulation_evaluator", "P", True),
+            ("1C 1D 2D P 2NT X", "opposite_hcp_simulation_evaluator", "P", False),
+        ):
+            for honors in ("A", "K", "Q"):
+                with self.subTest(auction=auction, honors=honors):
+                    turn = context(auction, 10, (3, 3, 2, 5))
+                    turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", honors, "")))
+                    evaluate = Mock(return_value=call(winner))
+                    self.assertEqual(self.system.choose_call(replace(turn, **{evaluator: evaluate})), call(winner))
+                    candidates = evaluate.call_args.args[0]
+                    self.assertEqual(call("3NT") in candidates, not needs_stopper or honors in ("A", "K"))
+                    condition = self.system.dealer_call_condition(turn, call("3NT"))
+                    self.assertTrue(condition.selects_call)
+                    stopper = f"hascard({turn.seat.name.lower()}, AD)"
+                    self.assertEqual(any(stopper in expr for expr in condition.expressions), needs_stopper)
+                    if needs_stopper:
+                        seat = turn.seat.name.lower()
+                        self.assertIn(f"(diamonds({seat}) >= 2) && hascard({seat}, KD)", " ".join(condition.expressions))
+
     def test_opener_rebids_on_all_two_level_minor_cue_raises(self):
         for auction, stopper_index, minor, cue in (
             ("1C 1D 2D P", 2, "3C", "3D"),

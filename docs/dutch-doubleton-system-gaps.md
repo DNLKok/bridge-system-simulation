@@ -33,9 +33,12 @@ response remains a separate gap.
   Review the two- and four-level jump continuations separately. On **474**,
   the former `1H-(4D)-X` with six spades and 10 HCP is no longer available
   under the five-card cap, while a direct `4S` still requires 11 HCP.
-- **Second-round calls after `1C-(1D)`.** First-round rebids over `1M`,
-  double and the forcing `2D` raise are defined, as are the fourth-suit
-  and reverse continuations. Review responder's other second-round calls.
+- **Second-round calls after `1C-(1D)`.** With no further interference,
+  the limited and game-forcing opener rebids after `1M`, double and the
+  forcing `2D` raise have generic continuations. The fourth-suit and
+  reverse continuations are defined. After the forcing `2D` raise,
+  opener's `2H` or `2S` shows 14+ HCP and uses the generic game force.
+  Further interference remains a separate case.
 - **Other preempt interference.** Responder modules are now enabled after
   jump overcalls of both minors and majors. Review the remaining high-level
   auctions and opener's follow-ups rather than treating responder's entire
