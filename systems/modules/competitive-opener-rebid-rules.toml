@@ -38,16 +38,19 @@ public_signals = [
   { opening_call = "1C", after_opening_calls = ["1D", "1S", "PASS"], call = "3NT", establishes_game_force = true },
   # 1C - 1D - X
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
-  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3H", establishes_fit = "hearts", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3H", establishes_fit = "hearts", add_tags = ["limited_hand", "limited_major_raise"] },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "4H", establishes_fit = "hearts", establishes_game_force = true },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
-  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3S", establishes_fit = "spades", establishes_game_force = true },
+  { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3S", establishes_fit = "spades", add_tags = ["limited_hand", "limited_major_raise"] },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "4S", establishes_fit = "spades", establishes_game_force = true },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "1NT", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2NT", establishes_game_force = true },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "2C", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3C", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["1D", "X", "PASS"], call = "3NT", establishes_game_force = true },
+  # 1C - 1D - 2D: ranges and game forces come from the shared minor-cue rules.
+  { opening_call = "1C", after_opening_calls = ["1D", "2D", "PASS"], call = "2NT", add_tags = ["limited_hand"] },
+  { opening_call = "1C", after_opening_calls = ["1D", "2D", "PASS"], call = "3C", add_tags = ["limited_hand"] },
   # 1C - 1H - 1S
   { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2S", establishes_fit = "spades", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["1H", "1S", "PASS"], call = "2H", establishes_fit = "spades", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_spades"] },

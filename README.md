@@ -376,6 +376,12 @@ forcing cue with extras where available. Without a cue, 3M shows 15-17 and
 2M as the signoff if available over a fit cue, or simulates 3M versus 4M
 if the cue has passed 2M.
 
+After `1C-(1D)-X/1M` and a pass, opener's 1NT, 2M, 2C and 3C give
+responder the generic limited-hand continuation. After the double,
+opener's 3M is also limited (15-17); responder compares passing with
+raising to 4M. Opener's 2NT (18-19 balanced) after either response uses
+the generic game-force continuation.
+
 Without a known major fit, opener shows a cheap unbid four-card major,
 then balanced 1NT (12-14) or 2NT (18-19), then a natural second suit or a
 rebid with genuine opening-suit length. Natural reverses force one round,
@@ -397,6 +403,13 @@ the auction promises at least 24 combined HCP. A cheap four-card second suit
 comes next. Otherwise, opener rebids the opening suit through 14, cues a
 game-forcing raise with 15+ and three-card support for responder's minor, or
 bids 3NT with extras even without a stopper.
+
+After the forcing club raise `1C-(1D)-2D` and a pass, opener's 2NT and
+3C use the generic limited-hand continuation. Opener's 2H/2S shows
+14+ HCP and four or more cards in that major on an unbalanced hand;
+2H/2S, 3D and 3NT use the generic game-force continuation.
+On this club-raise branch, the first partnership notrump bid requires
+a full diamond stopper. Later notrump bids can rely on the first one.
 
 The natural-response rebids also apply after `1C-(2D)-2H/2S`,
 `1C-(2H)-2S` and `1D-(2H)-2S`, where responder promises 9+ HCP and five

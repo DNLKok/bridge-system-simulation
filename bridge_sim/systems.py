@@ -1156,6 +1156,8 @@ class BiddingRule:
             candidates = _limited_hand_response_calls(
                 context, self.preferred_calls, all_possible_fits=True,
             )
+            if observed_call == Bid(3, Denomination.NOTRUMP) and observed_call in candidates:
+                return _first_notrump_dealer_condition(context)
             if (
                 self.condition.invitation is True and observed_call in candidates
                 and observed_call not in self.preferred_calls
@@ -1250,7 +1252,7 @@ class BiddingRule:
                 is PublicFitState.FIT_ESTABLISHED
                 for suit in (Denomination.HEARTS, Denomination.SPADES)
             ):
-                return DealerCallCondition(selects_call=True)
+                return _first_notrump_dealer_condition(context)
             if isinstance(observed_call, Bid) and observed_call in (
                 Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
             ):
@@ -2535,6 +2537,7 @@ class _CompetitiveNewSuitAuction:
     responder_min_hcp: int
     support_length: int
     known_minor_fit: bool = False
+    major_rebids_game_forcing: bool = False
 
 
 def _competitive_new_suit_rebids(
@@ -2550,7 +2553,13 @@ def _competitive_new_suit_rebids(
     for row in config:
         if not isinstance(row, dict):
             raise ValueError(f"{source} entries must be tables.")
-        _require_keys(row, {"auction", "responder_min_hcp"}, source)
+        keys = {"auction", "responder_min_hcp"}
+        if minor_cue_raises and "major_rebids_game_forcing" in row:
+            keys.add("major_rebids_game_forcing")
+        _require_keys(row, keys, source)
+        major_rebids_game_forcing = row.get("major_rebids_game_forcing", False)
+        if not isinstance(major_rebids_game_forcing, bool):
+            raise ValueError(f"{source} major_rebids_game_forcing must be a boolean.")
         raw_auction = row["auction"]
         if not isinstance(raw_auction, list) or len(raw_auction) != 3:
             raise ValueError(f"{source} requires [opening, overcall, response].")
@@ -2580,6 +2589,7 @@ def _competitive_new_suit_rebids(
         auctions.append(_CompetitiveNewSuitAuction(
             opening, (overcall, response, PassCall.PASS), own_suit, cue_suit,
             unbid, response, responder_min, 3, known_minor_fit=minor_cue_raises,
+            major_rebids_game_forcing=major_rebids_game_forcing,
         ))
     return _new_suit_rebid_rules(auctions)
 
@@ -2743,13 +2753,16 @@ def _new_suit_rebid_rules(
                 overcaller or natural.order < cheapest_nt.order
             )
             unbalanced = replace(base, excluded_shapes=balanced, suit_lengths=lengths)
-            if cheap:
+            if cheap and not (auction.major_rebids_game_forcing and unbid in majors):
                 add(f"cheap-{unbid}", natural, unbalanced)
                 describe(natural, lengths=lengths)
             elif unbid in majors:
                 gf_min = 24 - auction.responder_min_hcp
                 three_of_ours = min(Bid(3, own_suit).order, Bid(3, response_suit).order)
-                minimum = 15 if natural.order < three_of_ours else gf_min
+                minimum = (
+                    15 if natural.order < three_of_ours and not auction.major_rebids_game_forcing
+                    else gf_min
+                )
                 add(f"costly-{unbid}", natural, replace(unbalanced, min_hcp=minimum))
                 describe(natural, minimum=minimum, lengths=lengths, gf=minimum >= gf_min)
 
@@ -7724,6 +7737,9 @@ def _limited_hand_response_calls(
         if cheapest is not None:
             candidates.append(cheapest)
     candidates.extend(Bid(5, suit) for suit in fits if suit in suits[2:])
+    three_nt = Bid(3, Denomination.NOTRUMP)
+    if not all_possible_fits and three_nt in context.legal_calls and not _can_bid_first_notrump(context):
+        candidates = [call for call in candidates if call != three_nt]
     return tuple(dict.fromkeys(call for call in candidates if call in context.legal_calls))
 
 
@@ -8223,13 +8239,7 @@ def _jump_to_game_in_gf(
     context: DecisionContext,
     rule_id: str,
 ) -> Call | None:
-    game_calls = [
-        Bid(3, Denomination.NOTRUMP),
-        Bid(4, Denomination.HEARTS),
-        Bid(4, Denomination.SPADES),
-        Bid(5, Denomination.CLUBS),
-        Bid(5, Denomination.DIAMONDS),
-    ]
+    three_nt = Bid(3, Denomination.NOTRUMP)
     game_calls_by_suit = {
         Denomination.HEARTS: Bid(4, Denomination.HEARTS),
         Denomination.SPADES: Bid(4, Denomination.SPADES),
@@ -8305,11 +8315,13 @@ def _jump_to_game_in_gf(
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None
+    notrump = [three_nt] if three_nt in context.legal_calls and _can_bid_first_notrump(context) else []
+    game_calls = [*notrump, *game_calls_by_suit.values()]
     if major_fits:
         candidates = major_game_candidates
     elif minor_fits:
         candidates = [
-            Bid(3, Denomination.NOTRUMP),
+            *notrump,
             *major_game_candidates,
             *(
                 game_calls_by_suit[suit]
@@ -8318,7 +8330,7 @@ def _jump_to_game_in_gf(
             ),
         ]
     else:
-        candidates = [Bid(3, Denomination.NOTRUMP), *major_game_candidates]
+        candidates = [*notrump, *major_game_candidates]
     legal_candidates = [
         call for call in candidates if call in context.legal_calls
     ]
@@ -8548,6 +8560,36 @@ def _same_partnership(left: Seat, right: Seat) -> bool:
     )
 
 
+def _first_notrump_needs_diamond_stopper(context: DecisionContext) -> bool:
+    return any(
+        context.has_tag(seat, "first_notrump_needs_diamond_stopper")
+        for seat in (context.seat, context.seat.next.next)
+    ) and not any(
+        isinstance(entry.call, Bid)
+        and entry.call.denomination is Denomination.NOTRUMP
+        and _same_partnership(entry.seat, context.seat)
+        for entry in context.auction
+    )
+
+
+def _can_bid_first_notrump(context: DecisionContext) -> bool:
+    if not _first_notrump_needs_diamond_stopper(context):
+        return True
+    if context.hand.suit_honors is None:
+        raise ValueError("The first notrump bid requires suit honors to check the diamond stopper.")
+    index = _SUIT_ORDER.index(Denomination.DIAMONDS)
+    return _has_stopper(context.hand.suit_honors[index], context.hand.shape[index])
+
+
+def _first_notrump_dealer_condition(context: DecisionContext) -> DealerCallCondition:
+    if _first_notrump_needs_diamond_stopper(context):
+        return DealerCallCondition(
+            (_dealer_stopper_expression(_SEAT_NAMES[context.seat], Denomination.DIAMONDS),),
+            selects_call=True,
+        )
+    return DealerCallCondition(selects_call=True)
+
+
 def _has_stopper(
     honors: str,
     suit_length: int,
@@ -8598,7 +8640,8 @@ def _dealer_stopper_expression(
     return "(" + " || ".join(
         (
             f"hascard({seat_name}, A{suit_code})",
-            f"hascard({seat_name}, K{suit_code})",
+            f"(({suit_name}({seat_name}) >= 2) && "
+            f"hascard({seat_name}, K{suit_code}))",
             f"(({suit_name}({seat_name}) >= 3) && "
             f"hascard({seat_name}, Q{suit_code}))",
             f"(({suit_name}({seat_name}) >= 4) && "

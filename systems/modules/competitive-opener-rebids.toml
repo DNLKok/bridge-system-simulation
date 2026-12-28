@@ -27,7 +27,7 @@ competitive_new_suit_rebids = [
   { auction = ["1S", "2D", "2H"], responder_min_hcp = 9 },
 ]
 competitive_minor_cue_raises = [
-  { auction = ["1C", "1D", "2D"], responder_min_hcp = 10 },
+  { auction = ["1C", "1D", "2D"], responder_min_hcp = 10, major_rebids_game_forcing = true },
   { auction = ["1C", "1H", "2H"], responder_min_hcp = 10 },
   { auction = ["1C", "1S", "2S"], responder_min_hcp = 10 },
   { auction = ["1D", "1H", "2H"], responder_min_hcp = 10 },
