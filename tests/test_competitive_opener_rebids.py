@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from bridge_sim.auction import _legal_calls
 from bridge_sim.deals import CardHand, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat
 from bridge_sim.systems import (
     AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals, load_system,
 )
@@ -19,6 +19,8 @@ def call(text):
         return PassCall.PASS
     if text == "X":
         return DoubleCall.DOUBLE
+    if text == "XX":
+        return RedoubleCall.REDOUBLE
     return Bid(int(text[0]), Denomination(text[1:]))
 
 
@@ -34,6 +36,8 @@ def context(auction, hcp, shape):
             standing, bidder, multiplier = bid, seat, 1
         elif bid is DoubleCall.DOUBLE:
             multiplier = 2
+        elif bid is RedoubleCall.REDOUBLE:
+            multiplier = 4
         seat = seat.next
     return DecisionContext(
         hand=HandProfile(hcp, shape), auction=tuple(entries), seat=seat,
@@ -307,6 +311,63 @@ class CompetitiveOpenerTests(unittest.TestCase):
         turn = context("1D 2C X P 3S P 4D P", 15, (4, 3, 5, 1))
         state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
         self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_opener_keeps_or_translates_intended_rebid_after_advancer_acts(self):
+        for advancer, hcp, shape, expected in (
+            ("XX", 13, (3, 4, 5, 1), "2H"),
+            ("2H", 13, (4, 3, 5, 1), "2S"),
+            ("2H", 13, (4, 4, 4, 1), "X"),
+            ("2S", 13, (4, 4, 4, 1), "P"),
+            ("3H", 14, (4, 4, 4, 1), "X"),
+            ("3S", 14, (4, 4, 4, 1), "P"),
+        ):
+            with self.subTest(advancer=advancer, hcp=hcp):
+                turn = context(f"1D 2C X {advancer}", hcp, shape)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_responder_continues_after_interference_or_a_stolen_bid_double(self):
+        for auction, hcp, shape, expected in (
+            ("1D 2C X XX 2H P", 11, (4, 4, 3, 2), "3H"),
+            ("1D 2C X 2D 2H P", 11, (4, 4, 3, 2), "3H"),
+            ("1D 2C X 2H X P", 11, (4, 4, 3, 2), "3H"),
+            ("1D 2C X 3H X P", 8, (3, 4, 4, 2), "4H"),
+            ("1D 2C X 3D X P", 8, (4, 3, 4, 2), "5D"),
+        ):
+            with self.subTest(auction=auction):
+                evaluate = Mock(return_value=call("5D"))
+                turn = replace(context(auction, hcp, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                if expected == "5D":
+                    evaluate.assert_called_once_with((call("3NT"), call("5D")))
+
+        turn = context("1D 2C X 3H X P", 8, (3, 4, 4, 2))
+        signals = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        hearts = signals.fit_states[Denomination.HEARTS]
+        self.assertIs(signals.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIsNot(hearts.public, PublicFitState.FIT_ESTABLISHED)
+        self.assertEqual(hearts.partner_length.minimum, 4)
+        dealer = self.system.dealer_call_condition(context("1D 2C X 3H", 14, (3, 4, 5, 1)), DoubleCall.DOUBLE)
+        self.assertTrue(dealer.selects_call)
+        self.assertTrue(any("hearts(north) >= 4" in constraint for constraint in dealer.expressions))
+
+    def test_club_simulation_preserves_both_candidates_after_advancer_acts(self):
+        for advancer, winner, expected, hypothetical in (
+            ("XX", "P", "P", False),
+            ("XX", "3NT", "3NT", False),
+            ("2H", "P", "P", False),
+            ("3NT", "P", "P", True),
+            ("3NT", "3NT", "X", True),
+            ("4C", "3NT", "P", True),
+        ):
+            with self.subTest(advancer=advancer, winner=winner):
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(
+                    context(f"1D 2C X {advancer}", 13, (1, 4, 4, 4)),
+                    simulation_evaluator=None if hypothetical else evaluate,
+                    hypothetical_contract_evaluator=evaluate if hypothetical else None,
+                )
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                evaluate.assert_called_once_with((call("P"), call("3NT")))
 
     def test_natural_two_level_major_after_jump_overcall_uses_shared_rebid(self):
         for auction, shape, expected in (

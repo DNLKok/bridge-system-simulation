@@ -3,6 +3,7 @@ kind = "module"
 id = "jump-to-game-in-GF"
 version = "1.0.0"
 name = "Jump to game in a game force"
+stolen_bid_after = ["1D", "2C"]
 
 [[rules]]
 id = "choose-game-after-competitive-six-card-diamond-rebid"

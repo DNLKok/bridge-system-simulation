@@ -4,6 +4,7 @@ id = "responding-after-1D-2C-overcall"
 version = "1.0.0"
 name = "Responding after a 1D opening and 2C overcall"
 partner_opening_calls = ["1D"]
+stolen_bid_after = ["1D", "2C"]
 
 # Priority: 2M, double, 3C, 3D, 2D, 2NT, pass.
 # Forcing for one round: 2M, double, 3C, 2NT. Limited: 2D, 3D.

@@ -823,6 +823,14 @@ balanced hands, with a club stopper opener bids 2NT through 14 HCP or 3NT
 with 18–19; without a stopper the corresponding bids are 2D and 3C. The
 18–19 rebids are game forcing.
 
+If advancer bids or redoubles, choose opener's intended action using the
+same priorities. A legal bid is unchanged; double replaces the exact bid
+advancer made, and pass replaces a bid below advancer's. Responder treats
+the stolen-bid double as the bid it replaced if the original overcaller
+passes; a blocked pass does not identify the intended bid. With 4+ clubs,
+the simulation compares 3NT with passing the actual opposing contract,
+including its redouble when applicable.
+
 Over 2M, responder with four-card support invites at 11 HCP or raises to
 game with 12+. Without a raise, responder can correct 2H to 2S with four
 spades. Otherwise, with 11 HCP responder prefers 3D with 3+ diamonds, then

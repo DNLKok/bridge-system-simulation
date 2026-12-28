@@ -187,6 +187,7 @@ class PublicAuctionSignal:
     preempt_response_stage: str | None = None
     after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     also_after_jump_overcall: bool = False
+    stolen_bid: bool = False
 
 
 @dataclass(frozen=True)
@@ -1850,6 +1851,7 @@ def _load_module(
         "advance_over_preempts",
         "competitive_new_suit_rebids",
         "competitive_minor_cue_raises",
+        "stolen_bid_after",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1991,6 +1993,11 @@ def _load_module(
             )
         rules_by_id = {rule.rule_id: rule for rule in rules}
         rules = [rules_by_id[rule_id] for rule_id in rule_order]
+    if "stolen_bid_after" in config:
+        rules, public_signals = _expand_stolen_bid_auction(
+            config["stolen_bid_after"], rules, public_signals,
+        )
+        all_rules_imported_with_prefixes = False
     return BiddingModule(
         module_id,
         version,
@@ -2005,6 +2012,114 @@ def _load_module(
         allow_opening=allow_opening,
         activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
     )
+
+
+def _expand_stolen_bid_auction(
+    config: object,
+    rules: list[BiddingRule],
+    signals: list[PublicAuctionSignal],
+) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
+    if not isinstance(config, list) or len(config) != 2:
+        raise ValueError("stolen_bid_after requires [opening, overcall].")
+    opening, overcall = map(_parse_call, config)
+    if not isinstance(opening, Bid) or not isinstance(overcall, Bid) or opening.order >= overcall.order:
+        raise ValueError("stolen_bid_after requires an opening and a higher overcall.")
+    source = (overcall, DoubleCall.DOUBLE, PassCall.PASS)
+    advancer_calls: tuple[Call, ...] = (
+        RedoubleCall.REDOUBLE,
+        *(bid for level in range(overcall.level, 8) for suit in Denomination
+          if (bid := Bid(level, suit)).order > overcall.order),
+    )
+
+    def rebid_after(intended: Call, interference: Call) -> Call:
+        if not isinstance(intended, Bid) or not isinstance(interference, Bid):
+            return intended
+        if intended == interference:
+            return DoubleCall.DOUBLE
+        return PassCall.PASS if intended.order < interference.order else intended
+
+    def variants(
+        pattern: tuple[AuctionPatternCall, ...], advancer: Call,
+    ) -> tuple[AuctionPatternCall, ...] | None:
+        if pattern[:len(source)] != source:
+            return None
+        suffix = pattern[len(source):]
+        if suffix and isinstance(suffix[0], Bid):
+            rebid = rebid_after(suffix[0], advancer)
+            if rebid is PassCall.PASS:
+                return None
+            suffix = (rebid, *suffix[1:])
+        return (overcall, DoubleCall.DOUBLE, advancer, *suffix)
+
+    expanded_rules: list[BiddingRule] = []
+    for rule in rules:
+        expanded_rules.append(rule)
+        condition = rule.condition
+        if condition.opening_call not in (None, opening):
+            continue
+        patterns = condition.after_opening_calls_any or (condition.after_opening_calls or (),)
+        groups: dict[tuple[tuple[Call, ...], tuple[tuple[Call, Call], ...], bool],
+                     list[tuple[AuctionPatternCall, ...]]] = {}
+        for pattern in patterns:
+            if pattern == source and not (
+                rule.evaluate_calls and rule.dealer_constraint_from_when
+                or not rule.evaluate_calls and len(rule.preferred_calls) == 1
+            ):
+                raise ValueError("stolen_bid_after requires fixed or Dealer-constrained simulated rebids.")
+            for advancer in advancer_calls:
+                variant = variants(pattern, advancer)
+                if variant is None:
+                    continue
+                preferred, mapping, hypothetical = (
+                    rule.preferred_calls, rule.simulated_call_map, rule.simulate_hypothetical_contracts,
+                )
+                if pattern == source:
+                    if rule.evaluate_calls:
+                        intended_calls = dict(mapping)
+                        translated = tuple(
+                            (call, rebid_after(intended_calls.get(call, call), advancer))
+                            for call in preferred
+                        )
+                        if any(call != mapped for call, mapped in translated):
+                            mapping, hypothetical = translated, True
+                    else:
+                        preferred = tuple(rebid_after(call, advancer) for call in preferred)
+                groups.setdefault((preferred, mapping, hypothetical), []).append(variant)
+        for index, ((preferred, mapping, hypothetical), group) in enumerate(groups.items(), start=1):
+            expanded_rules.append(replace(
+                rule,
+                rule_id=f"{rule.rule_id}-advancer-{index}",
+                condition=replace(
+                    condition, opening_call=opening, after_opening_calls=None,
+                    after_opening_calls_any=tuple(group),
+                ),
+                preferred_calls=preferred, simulated_call_map=mapping,
+                simulate_hypothetical_contracts=hypothetical,
+            ))
+
+    expanded_signals = list(signals)
+    for signal in signals:
+        if signal.opening_call not in (None, opening):
+            continue
+        groups: dict[Call | None, list[tuple[AuctionPatternCall, ...]]] = {}
+        for pattern in signal.after_opening_calls_any or (signal.after_opening_calls,):
+            for advancer in advancer_calls:
+                variant = variants(pattern, advancer)
+                if variant is None:
+                    continue
+                call = signal.call
+                if call is not None and pattern == source:
+                    call = rebid_after(call, advancer)
+                    if call is PassCall.PASS:
+                        continue
+                groups.setdefault(call, []).append(variant)
+        for call, group in groups.items():
+            expanded_signals.append(replace(
+                signal, opening_call=opening, after_opening_calls=(),
+                after_opening_calls_any=tuple(group), call=call,
+                stolen_bid=call is DoubleCall.DOUBLE and isinstance(signal.call, Bid),
+            ))
+    return expanded_rules, expanded_signals
 
 
 @dataclass(frozen=True)
@@ -5423,11 +5538,18 @@ class AuctionStateGenerator:
                 )
                 if shapes is not None:
                     self._opening_shapes[entry.seat] = shapes
+        inferred_ranges: dict[Denomination, SuitLengthRange] = {}
+        if isinstance(entry.call, Bid):
             inferred_ranges = _infer_public_suit_lengths(
                 before_call,
                 self.modules,
                 entry.call,
             )
+        elif entry.call is DoubleCall.DOUBLE:
+            _apply_public_suit_length_signals(
+                before_call, self.modules, entry.call, inferred_ranges, stolen_only=True,
+            )
+        if inferred_ranges or isinstance(entry.call, Bid):
             for suit, inferred_range in inferred_ranges.items():
                 current_range = self._advertised_lengths[entry.seat][suit]
                 minimum = max(current_range.minimum, inferred_range.minimum)
@@ -6083,6 +6205,43 @@ def _infer_public_suit_lengths(
         )
         for suit in _SUIT_ORDER
     } if alternatives else {}
+    _apply_public_suit_length_signals(context, modules, observed_call, inferred)
+    if _pass_blast_public_signal(context, modules, observed_call):
+        assessment = context.fit_states[observed_call.denomination]
+        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
+            current = inferred.get(observed_call.denomination, SuitLengthRange())
+            inferred[observed_call.denomination] = SuitLengthRange(
+                max(current.minimum, 8 - assessment.partner_length.minimum),
+                current.maximum,
+            )
+    if _pass_blast_response_signal(context, modules, observed_call):
+        assessment = context.fit_states[observed_call.denomination]
+        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
+            current = inferred.get(observed_call.denomination, SuitLengthRange())
+            inferred[observed_call.denomination] = SuitLengthRange(
+                max(current.minimum, 8 - assessment.partner_length.minimum),
+                current.maximum,
+            )
+    if _pass_blast_notrump_signal(context, modules, observed_call):
+        for suit in (Denomination.HEARTS, Denomination.SPADES):
+            assessment = context.fit_states[suit]
+            if assessment.public is PublicFitState.FIT_REJECTED:
+                continue
+            current = inferred.get(suit, SuitLengthRange())
+            inferred[suit] = SuitLengthRange(
+                current.minimum, min(current.maximum, 7 - assessment.partner_length.minimum),
+            )
+    return inferred
+
+
+def _apply_public_suit_length_signals(
+    context: DecisionContext,
+    modules: Sequence[BiddingModule],
+    observed_call: Call,
+    inferred: dict[Denomination, SuitLengthRange],
+    *,
+    stolen_only: bool = False,
+) -> None:
     for module in modules:
         if not _matches_module_opening(context, module):
             continue
@@ -6090,6 +6249,7 @@ def _infer_public_suit_lengths(
             _preempt_reply_signal(signal, context, observed_call)
             for signal in module.public_signals
             if (signal.suit_lengths or signal.preempt_response_stage == "opener")
+            and (not stolen_only or signal.stolen_bid)
             and _public_signal_matches(context, observed_call, signal)
         ]
         if not matching:
@@ -6125,32 +6285,6 @@ def _infer_public_suit_lengths(
                         f"public {suit.value} length constraints."
                     )
                 inferred[suit] = SuitLengthRange(minimum, maximum)
-    if _pass_blast_public_signal(context, modules, observed_call):
-        assessment = context.fit_states[observed_call.denomination]
-        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
-            current = inferred.get(observed_call.denomination, SuitLengthRange())
-            inferred[observed_call.denomination] = SuitLengthRange(
-                max(current.minimum, 8 - assessment.partner_length.minimum),
-                current.maximum,
-            )
-    if _pass_blast_response_signal(context, modules, observed_call):
-        assessment = context.fit_states[observed_call.denomination]
-        if assessment.public is not PublicFitState.FIT_ESTABLISHED:
-            current = inferred.get(observed_call.denomination, SuitLengthRange())
-            inferred[observed_call.denomination] = SuitLengthRange(
-                max(current.minimum, 8 - assessment.partner_length.minimum),
-                current.maximum,
-            )
-    if _pass_blast_notrump_signal(context, modules, observed_call):
-        for suit in (Denomination.HEARTS, Denomination.SPADES):
-            assessment = context.fit_states[suit]
-            if assessment.public is PublicFitState.FIT_REJECTED:
-                continue
-            current = inferred.get(suit, SuitLengthRange())
-            inferred[suit] = SuitLengthRange(
-                current.minimum, min(current.maximum, 7 - assessment.partner_length.minimum),
-            )
-    return inferred
 
 
 def _opening_call_shapes(
