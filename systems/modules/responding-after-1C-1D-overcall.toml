@@ -7,7 +7,7 @@ partner_opening_calls = ["1C"]
 
 # Priority: double, weak 2M, 1M, 1NT, 2D, 2C, 2NT, pass.
 # Forcing for one round: double, 1M, 2D, 2NT. Limited: 1NT, 2C, 2M.
-# Opener: 2NT is always answered 3C; the double and 1M first-round rebids follow
+# Opener compares 3C, 5C and 3NT over 2NT; the double and 1M first-round rebids follow
 # the uncontested 1C-1M rebids (imports below). Second-round rebids are not yet defined.
 public_signals = [
   { opening_call = "1C", after_opening_calls = ["1D"], call = "DOUBLE", establishes_one_round_force = true, min_hcp = 6, suit_lengths = { spades = { min = 4, max = 4 }, hearts = { min = 4, max = 4 } } },
@@ -51,7 +51,7 @@ rules = [
   { id = "x-long-clubs-strong", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } } } },
   { id = "x-clubs-diamonds-minimum", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"], max_hcp = 14, suit_lengths = { clubs = { min = 5 }, diamonds = { min = 4 } } } },
   { id = "x-other-hands-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["1D", "DOUBLE", "PASS"] } },
-  { id = "two-notrump-three-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["1D", "2NT", "PASS"] } },
+  { id = "two-notrump-contract-choice", evaluate_calls = ["3C", "5C", "3NT"], when = { opening_call = "1C", after_opening_calls = ["1D", "2NT", "PASS"] } },
 ]
 
 [strength_ranges]

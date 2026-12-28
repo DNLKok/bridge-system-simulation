@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction import _legal_calls
@@ -126,13 +127,16 @@ class RespondingAfterOneClubOneDiamondTests(unittest.TestCase):
             vulnerability=Vulnerability.NONE,
         )
 
-    def test_opener_over_two_notrump_bids_three_clubs(self) -> None:
+    def test_opener_over_two_notrump_compares_contracts(self) -> None:
+        def evaluate(candidates):
+            self.assertEqual(tuple(map(str, candidates)), ("3C", "5C", "3NT"))
+            return bid("5C")
+
         for hcp in (11, 17):
-            decision = self.module.choose(
-                self.opener_context(bid("2NT"), hcp, (3, 3, 3, 4), 1)
-            )
+            context = self.opener_context(bid("2NT"), hcp, (3, 3, 3, 4), 1)
+            decision = self.module.choose(replace(context, simulation_evaluator=evaluate))
             assert decision is not None
-            self.assertEqual(str(decision.call), "3C")
+            self.assertEqual(str(decision.call), "5C")
 
     def test_opener_over_double(self) -> None:
         cases = (

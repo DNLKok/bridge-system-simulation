@@ -182,7 +182,7 @@ add_tags = ["limited_hand"]
 
 [[rules]]
 id = "one-club-two-notrump-relay"
-call = "3C"
+evaluate_calls = ["3C", "5C", "3NT"]
 when = { after_opening_calls = ["PASS", "2NT", "PASS"] }
 
 [[rules]]

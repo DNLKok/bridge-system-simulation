@@ -108,8 +108,15 @@ class RespondingAfterMinorMajorOvercallTests(unittest.TestCase):
                 assert decision is not None
                 self.assertEqual(str(decision.call), expected)
 
-    def test_opener_bids_three_of_the_minor_over_two_notrump(self) -> None:
-        for opening, overcall in (("1C", "1H"), ("1D", "1S")):
+    def test_opener_compares_contracts_over_two_notrump(self) -> None:
+        for opening, overcall, winner in (
+            ("1C", "1H", "5C"), ("1C", "1S", "3C"),
+            ("1D", "1H", "3NT"), ("1D", "1S", "5D"),
+        ):
+            def evaluate(candidates):
+                self.assertEqual(tuple(map(str, candidates)), ("3" + opening[1], "5" + opening[1], "3NT"))
+                return bid(winner)
+
             context = DecisionContext(
                 hand=HandProfile(
                     13, (3, 3, 4, 3),
@@ -125,7 +132,8 @@ class RespondingAfterMinorMajorOvercallTests(unittest.TestCase):
                 seat=Seat.NORTH,
                 dealer=Seat.NORTH,
                 vulnerability=Vulnerability.NONE,
+                simulation_evaluator=evaluate,
             )
             decision = self.module.choose(context)
             assert decision is not None
-            self.assertEqual(str(decision.call), "3" + opening[1])
+            self.assertEqual(str(decision.call), winner)

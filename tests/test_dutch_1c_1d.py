@@ -352,20 +352,23 @@ path = "{module_path}"
         for passed in (False, True):
             before = (PassCall.PASS, PassCall.PASS) if passed else ()
             for hcp in (12, 19):
-                for response, expected in (("2NT", "3C"), ("3C", "5C")):
+                for response, expected, contracts in (
+                    ("2NT", "3NT", ("3C", "5C", "3NT")),
+                    ("2NT", "5C", ("3C", "5C", "3NT")),
+                    ("3C", "5C", ("PASS", "3NT", "5C")),
+                ):
                     calls = (*before, bid("1C"), PassCall.PASS, bid(response), PassCall.PASS)
                     ctx = context(calls, HandProfile(hcp, (3, 3, 3, 4)))
                     candidates: list[tuple[str, ...]] = []
                     def evaluate(options: Sequence[Call]) -> Call:
                         choices = tuple(options)
                         candidates.append(tuple(str(call) for call in choices))
-                        return choices[-1]
+                        return bid(expected)
                     decision = self.module.choose(replace(ctx, simulation_evaluator=evaluate))
                     self.assertIsNotNone(decision)
                     assert decision is not None
                     self.assertEqual(str(decision.call), expected)
-                    if response == "3C":
-                        self.assertEqual(candidates, [("PASS", "3NT", "5C")])
+                    self.assertEqual(candidates, [contracts])
             calls = (*before, bid("1C"), PassCall.PASS, bid("2NT"), PassCall.PASS, bid("3C"), PassCall.PASS)
             self.assert_decision(calls, 0, (1, 2, 4, 6), "PASS")
 

@@ -41,7 +41,7 @@ calls**. Slash-separated calls are alternatives.
 | 1C-1D; 1NT-2C; 2S-2NT | Opener uses the limited-hand simulation. |
 | 1C-1D; 1NT-2D; 2H-2NT | Opener uses the limited-hand simulation. |
 | 1C-1D; 1NT-2H; 2S-2NT | Opener uses the limited-hand simulation. |
-| 1C-2NT | Opener bids 3C; responder passes. |
+| 1C-2NT | Opener simulates 3C, 5C and 3NT; responder passes over 3C. |
 | 1C-3C | Opener simulates pass, 3NT and 5C. |
 | 1C-1NT; 2C | Unpassed responder passes. |
 | 1C-1H; 3H/3S/4C/4D/4H | Heart fit and game force; generic game-force continuation applies. |
