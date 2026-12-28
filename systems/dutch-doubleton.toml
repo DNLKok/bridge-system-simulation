@@ -26,6 +26,11 @@ version = "1.0.0"
 path = "modules/competitive-opener-rebids.toml"
 
 [[modules]]
+id = "opener-after-three-level-jump-double"
+version = "1.0.0"
+path = "modules/opener-after-three-level-jump-double.toml"
+
+[[modules]]
 id = "responding-after-double"
 version = "1.0.0"
 path = "modules/responding-after-double.toml"

@@ -51,6 +51,55 @@ class CompetitiveOpenerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
 
+    def test_three_level_jump_double_compares_all_qualifying_suits(self):
+        turn = context("1S 3D X P", 14, (6, 4, 2, 1))
+        evaluate = Mock(return_value=call("4S"))
+        self.assertEqual(self.system.choose_call(replace(turn, simulation_evaluator=evaluate)), call("4S"))
+        evaluate.assert_called_once_with(tuple(map(call, ("3H", "4H", "3S", "4S"))))
+
+    def test_three_level_jump_double_defense_and_fallbacks(self):
+        for auction, cards, candidates, winner in (
+            ("1S 3C X XX", ("AQJ84", "K7", "862", "QJ7"), ("P", "3NT"), "P"),
+            ("1S 3C X P", ("AQJ84", "K73", "Q86", "72"), (), "3S"),
+            ("1S 3C X P", ("AQJ84", "K7", "Q986", "72"), ("3D", "5D"), "5D"),
+            ("1D 3C X P", ("Q63", "K73", "AQJ84", "72"), (), "3D"),
+            ("1H 3S X P", ("72", "AQJ842", "K73", "Q8"), (), "4H"),
+        ):
+            with self.subTest(auction=auction, cards=cards):
+                hand = CardHand(cards).profile
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand, simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(winner))
+                if candidates:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+                if auction.startswith("1H"):
+                    state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                    self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_three_level_jump_double_translates_the_simulated_winner(self):
+        for advancer, expected in (("XX", "4H"), ("4H", "X"), ("4S", "P")):
+            with self.subTest(advancer=advancer):
+                turn = context(f"1S 3D X {advancer}", 14, (6, 4, 2, 1))
+                evaluate = Mock(return_value=call("4H"))
+                turn = replace(
+                    turn,
+                    simulation_evaluator=evaluate if advancer == "XX" else None,
+                    hypothetical_contract_evaluator=evaluate if advancer != "XX" else None,
+                )
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                evaluate.assert_called_once_with(tuple(map(call, ("3H", "4H", "3S", "4S"))))
+
+        replay = context("1S 3D X 4H", 14, (5, 2, 3, 3))
+        condition = self.system.dealer_call_condition(replay, call("X"))
+        self.assertTrue(condition.selects_call)
+        self.assertTrue(any("hearts(north) >= 4" in expr for expr in condition.expressions))
+        for auction, minimum in (("1S 3D X 4H X P", 4), ("1S 3D X 4S P P", 0)):
+            turn = context(auction, 11, (1, 4, 3, 5))
+            state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+            self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, minimum)
+
     def test_major_fit_uses_actual_responder_promise(self):
         for auction, hcp, shape, expected in (
             ("1C 1H 1S P", 14, (3, 2, 3, 5), "2S"),
