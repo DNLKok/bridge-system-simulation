@@ -808,6 +808,9 @@ major, hearts if equal); double (8+ HCP, 4-3 or longer in the majors and at most
 HCP, 3+ diamonds); 3D (6-9 HCP, 4+ diamonds); 2D (6-9 HCP, exactly 3
 diamonds); 2NT (0-5 HCP, 4+ diamonds); otherwise pass. 2M, the double, 3C and
 2NT are forcing for one round; 2D, 3D, 3C and 2NT establish the diamond fit.
+The direct 2D and 3D raises are tagged `limited_hand`. After a pass, 2D
+can use pass/blast/invite; over 3D, the shared limited-hand simulation
+compares pass, 3NT and 5D.
 Opener always bids 3D over 2NT. Over a natural 2M followed by a pass, opener
 uses the competitive new-suit rebids described above. Over 3C followed
 by a pass, opener bids 3D through 14 HCP. With 15+, opener shows a four-card

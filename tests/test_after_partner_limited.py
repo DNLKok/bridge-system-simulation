@@ -697,6 +697,38 @@ after_partner_limited_the_hand_auctions = [["1NT", "PASS"]]
         self.assertEqual(decision, bid("4H"))
         self.assertEqual(seen, [(("PASS", "3NT", "4H"), (4, 8))])
 
+    def test_direct_diamond_raises_over_two_clubs_activate_limited_continuations(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        initial = context((bid("1D"), bid("2C"), bid("3D"), PassCall.PASS), None)
+        seen = []
+
+        def evaluate(candidates: Sequence[Call], hcp: tuple[int, int]) -> Call:
+            seen.append((tuple(str(call) for call in candidates), hcp))
+            return bid("5D")
+
+        decision = system.choose_call(replace(
+            initial, hand=HandProfile(15, (1, 4, 6, 2)),
+            opposite_hcp_simulation_evaluator=evaluate,
+        ))
+        self.assertEqual(decision, bid("5D"))
+        self.assertEqual(seen, [(("PASS", "3NT", "5D"), (6, 9))])
+
+        notrump_ranges: list[tuple[int, int] | None] = []
+
+        def evaluate_notrump(
+            _majors: Sequence[Denomination], hcp: tuple[int, int] | None,
+        ) -> tuple[bool, bool]:
+            notrump_ranges.append(hcp)
+            return True, False
+
+        initial = context((bid("1D"), bid("2C"), bid("2D"), PassCall.PASS), None)
+        decision = system.choose_call(replace(
+            initial, hand=HandProfile(15, (1, 4, 6, 2)),
+            pass_blast_notrump_evaluator=evaluate_notrump,
+        ))
+        self.assertEqual(decision, bid("3NT"))
+        self.assertEqual(notrump_ranges, [(6, 9)])
+
     def test_real_auction_passes_inferred_range_to_simulation(self) -> None:
         system = CompositeBiddingSystem(
             "limited-test", "1.0.0", "Limited test",
