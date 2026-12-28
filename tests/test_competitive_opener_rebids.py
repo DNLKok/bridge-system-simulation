@@ -52,6 +52,64 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_fourth_seat_notrump_preserves_normal_replies_and_continuations(self):
+        for auction, hcp, shape, expected in (
+            ("1NT P 2C 2D", 15, (4, 3, 3, 3), "2S"),
+            ("1NT P 2C 2H", 16, (4, 4, 3, 2), "P"),
+            ("1NT P 2D 2H", 15, (3, 4, 3, 3), "P"),
+            ("1NT P 2D 2H", 15, (3, 4, 4, 2), "3H"),
+            ("1NT P 2C 2D 2H P", 8, (3, 4, 3, 3), "3H"),
+            ("1NT P 2H 2S 2NT P", 8, (5, 3, 3, 2), "3H"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                turn = context(auction, hcp, shape)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                self.assertTrue(self.system.dealer_call_condition(turn, call(expected)).selects_call)
+
+    def test_fourth_seat_notrump_stayman_after_a_blocked_reply(self):
+        for auction, hcp, shape, expected in (
+            ("1NT P 2C 2S P P", 8, (4, 5, 2, 2), "P"),
+            ("1NT P 2C 2S P P", 9, (4, 5, 2, 2), "3H"),
+            ("1NT P 2C 2S P P", 9, (5, 4, 2, 2), "3S"),
+            ("1NT P 2C 2S P P", 9, (4, 4, 2, 3), "3H"),
+            ("1NT P 2C 3H P P", 9, (3, 4, 3, 3), "3NT"),
+            ("1NT P 2C 3S P P", 9, (4, 4, 2, 3), "X"),
+            ("1NT P 2C 3S P P X P", 15, (4, 4, 3, 2), "4H"),
+            ("1NT P 2C 2S P P 3H P", 15, (4, 2, 4, 3), "3S"),
+            ("1NT P 2C 2S P P 3H P", 15, (3, 3, 4, 3), "3NT"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                turn = context(auction, hcp, shape)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+        turn = context("1NT P 2C 3S P P X P", 15, (4, 3, 3, 3))
+        evaluate = Mock(return_value=call("3NT"))
+        self.assertEqual(self.system.choose_call(replace(turn, simulation_evaluator=evaluate)), call("3NT"))
+        evaluate.assert_called_once_with((call("P"), call("3NT")))
+
+    def test_fourth_seat_notrump_jacoby_after_a_blocked_reply(self):
+        for auction, hcp, shape, winner, candidates in (
+            ("1NT P 2D 2H P P", 6, (2, 6, 3, 2), "P", ()),
+            ("1NT P 2D 2H P P", 7, (2, 6, 3, 2), "3H", ("3H", "4H")),
+            ("1NT P 2D 2H P P", 9, (2, 6, 3, 2), "4H", ()),
+            ("1NT P 2D 3H P P", 8, (2, 6, 3, 2), "P", ("P", "4H")),
+            ("1NT P 2D 3H P P", 9, (2, 6, 3, 2), "4H", ("P", "4H")),
+            ("1NT P 2D 2H P P", 9, (4, 5, 0, 4), "3S", ()),
+            ("1NT P 2D 2H P P", 9, (4, 4, 0, 5), "3C", ()),
+            ("1NT P 2H 3H P P", 9, (5, 2, 3, 3), "3NT", ()),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                turn = context(auction, hcp, shape)
+                evaluate = Mock(return_value=call(winner))
+                self.assertEqual(self.system.choose_call(replace(turn, simulation_evaluator=evaluate)), call(winner))
+                if candidates:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+        turn = context("1NT P 2D 2H P P 3H P", 16, (3, 3, 4, 3))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.partner_hcp_range, (7, 8))
+        self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
+
     def test_opener_reopening_suit_choices(self):
         for auction, cards, expected in (
             ("1S 2C P P", ("KJ9753", "Q873", "A8", "4"), "2H"),

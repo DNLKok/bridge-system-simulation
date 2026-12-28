@@ -1589,6 +1589,7 @@ class BiddingModule:
     game_force_activation_after_game_openings: frozenset[Bid] = frozenset()
     enabled_by_tags: tuple[tuple[str, frozenset[str]], ...] = ()
     activation_prefixes: frozenset[tuple[Call, ...]] = frozenset()
+    fourth_seat_notrump: bool = False
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -2153,6 +2154,125 @@ def _stolen_bid_advancer_calls(overcall: Bid) -> tuple[Call, ...]:
         RedoubleCall.REDOUBLE,
         *(bid for level in range(overcall.level, 8) for suit in Denomination
           if (bid := Bid(level, suit)).order > overcall.order),
+    )
+
+
+def _fourth_seat_notrump(module: BiddingModule) -> BiddingModule:
+    passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
+    nt = Denomination.NOTRUMP
+    hearts, spades = Denomination.HEARTS, Denomination.SPADES
+    opening, three_nt = Bid(1, nt), Bid(3, nt)
+    rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
+    prefixes: set[tuple[Call, ...]] = set()
+    overcalls = tuple(Bid(level, suit) for level in range(2, 8) for suit in _SUIT_ORDER)
+    for request, major in ((Bid(2, Denomination.CLUBS), None), (Bid(2, Denomination.DIAMONDS), hearts),
+                           (Bid(2, hearts), spades)):
+        quiet = (passed, request, passed)
+        normal_replies = tuple(rule for rule in module.rules if rule.condition.after_opening_calls == quiet)
+        if not normal_replies or any(
+            len(rule.preferred_calls) != 1 or not isinstance(rule.preferred_calls[0], Bid)
+            or rule.evaluate_calls for rule in normal_replies
+        ):
+            raise ValueError(f"Cannot adapt the normal 1NT replies to {request}.")
+        for overcall in overcalls:
+            if overcall.order <= request.order:
+                continue
+            prefix = (passed, request, overcall)
+            prefixes.add((opening, *prefix))
+            for rule in normal_replies:
+                reply = rule.preferred_calls[0]
+                assert isinstance(reply, Bid)
+                rules.append(replace(
+                    rule, rule_id=f"{rule.rule_id}-over-{overcall}",
+                    condition=replace(rule.condition, after_opening_calls=prefix),
+                    preferred_calls=(reply if reply.order > overcall.order else passed,),
+                ))
+            blocked = (*prefix, passed, passed)
+            base = RuleCondition(opening_call=opening, after_opening_calls=blocked)
+
+            def add(condition: RuleCondition, *calls: Call, simulate: bool = False) -> None:
+                rules.append(BiddingRule(
+                    f"blocked-{request}-{overcall}-{len(rules)}", condition, calls,
+                    evaluate_calls=simulate, dealer_constraint_from_when=simulate,
+                    simulated_call_map=tuple((call, call) for call in calls) if simulate else (),
+                ))
+
+            def describe(call: Call, suit: Denomination, minimum: int, *, game_force: bool = False,
+                         limited: bool = False, show_on_double: bool = False) -> None:
+                signals.append(PublicAuctionSignal(
+                    blocked, call, None, None, None,
+                    AuctionStrength.GAME_FORCING if game_force else None, False,
+                    opening_call=opening, suit_lengths=((suit, minimum, None),),
+                    min_hcp=7 if limited else 9, max_hcp=8 if limited else None,
+                    add_tags=frozenset({"limited_hand"}) if limited else frozenset(),
+                    stolen_bid=show_on_double,
+                ))
+
+            strong = replace(base, min_hcp=9)
+            if major is None:
+                shown = tuple(suit for suit in (hearts, spades) if Bid(3, suit).order > overcall.order)
+                unavailable = tuple(
+                    suit for suit in (hearts, spades) if suit not in shown and suit is not overcall.denomination
+                )
+                for suit in shown:
+                    other = spades if suit is hearts else hearts
+                    add(replace(
+                        strong, suit_lengths=((suit, 4, None),),
+                        suit_length_comparisons=((suit, ">=" if suit is hearts else ">", other, 4, 0),)
+                        if other in shown else (),
+                    ), Bid(3, suit))
+                    describe(Bid(3, suit), suit, 4, game_force=True)
+                    reply = replace(base, after_opening_calls=(*blocked, Bid(3, suit), passed))
+                    add(replace(reply, suit_lengths=((suit, 4, None),)), Bid(4, suit))
+                    if suit is hearts:
+                        add(replace(reply, suit_lengths=((spades, 4, None), (hearts, None, 3))), Bid(3, spades))
+                    add(reply, three_nt)
+                for suit in unavailable:
+                    add(replace(strong, suit_lengths=((suit, 4, None),)), doubled)
+                    describe(doubled, suit, 4, show_on_double=True)
+                if unavailable:
+                    double_reply = replace(base, after_opening_calls=(*blocked, doubled, passed))
+                    for suit in unavailable:
+                        if Bid(4, suit).order > overcall.order:
+                            add(replace(double_reply, suit_lengths=((suit, 4, None),)), Bid(4, suit))
+                    if three_nt.order > overcall.order:
+                        add(double_reply, passed, three_nt, simulate=True)
+                    else:
+                        add(double_reply, passed)
+            else:
+                three, game = Bid(3, major), Bid(4, major)
+                six = replace(base, suit_lengths=((major, 6, None),))
+                invite = replace(six, min_hcp=7, max_hcp=8)
+                if three.order > overcall.order:
+                    add(invite, three, game, simulate=True)
+                    add(replace(six, min_hcp=9), game)
+                    describe(three, major, 6, limited=True)
+                elif game.order > overcall.order:
+                    add(replace(six, min_hcp=7), passed, game, simulate=True)
+                else:
+                    add(replace(six, min_hcp=7), passed)
+                sides = tuple(
+                    suit for suit in sorted(_SUIT_ORDER, key=lambda suit: (
+                        suit not in (hearts, spades), Bid(3, suit).order,
+                    )) if suit is not major and Bid(3, suit).order > overcall.order
+                )
+                for index, suit in enumerate(sides):
+                    add(replace(
+                        strong, suit_lengths=((major, None, 5), (suit, 4, None)),
+                        suit_length_comparisons=tuple(
+                            (suit, ">=" if index < other_index else ">", other, 4, 0)
+                            for other_index, other in enumerate(sides) if other is not suit
+                        ),
+                    ), Bid(3, suit))
+                    describe(Bid(3, suit), suit, 4, game_force=True)
+            if three_nt.order > overcall.order:
+                add(strong, three_nt)
+            add(base, passed)
+    return replace(
+        module, module_id="fourth-seat-notrump", name="Fourth-seat interference after 1NT",
+        rules=tuple(rules), public_signals=tuple(signals), activation_prefixes=frozenset(prefixes),
+        uncontested_partner_opening=False, fourth_seat_notrump=True,
     )
 
 
@@ -3086,6 +3206,8 @@ def _load_module_reference(
         reference_keys.add("overcaller_new_suit_rebids")
     if allow_game_force_activation and "mark_limited_major_raises" in reference:
         reference_keys.add("mark_limited_major_raises")
+    if allow_game_force_activation and "fourth_seat_notrump" in reference:
+        reference_keys.add("fourth_seat_notrump")
     _require_keys(reference, reference_keys, label)
     module_id = reference["id"]
     module_version = reference["version"]
@@ -3471,6 +3593,10 @@ def _load_module_reference(
         if reference["mark_limited_major_raises"] is not True:
             raise ValueError(f"{label} mark_limited_major_raises must be true.")
         module = _mark_limited_major_raises(module)
+    if "fourth_seat_notrump" in reference:
+        if reference["fourth_seat_notrump"] is not True or module_id != "1nt-system":
+            raise ValueError(f"{label} fourth_seat_notrump requires the 1NT system module.")
+        module = replace(module, fourth_seat_notrump=True)
     if "overcaller_new_suit_rebids" in reference:
         if reference["overcaller_new_suit_rebids"] is not True:
             raise ValueError(f"{label} overcaller_new_suit_rebids must be true.")
@@ -3552,6 +3678,7 @@ def _load_composite_system(
         raise ValueError("System modules must be an array of tables.")
 
     modules: list[BiddingModule] = []
+    fourth_seat_notrump: BiddingModule | None = None
     seen_ids: set[str] = set()
     for index, reference in enumerate(raw_modules):
         module = _load_module_reference(
@@ -3562,8 +3689,13 @@ def _load_composite_system(
             raise ValueError(
                 f"System includes module {module.module_id!r} more than once."
             )
+        if module.fourth_seat_notrump:
+            fourth_seat_notrump = _fourth_seat_notrump(module)
+            module = replace(module, fourth_seat_notrump=False)
         modules.append(module)
         seen_ids.add(module.module_id)
+    if fourth_seat_notrump is not None:
+        modules.insert(0, fourth_seat_notrump)
 
     return CompositeBiddingSystem(
         system_id=system_id,
@@ -5605,10 +5737,28 @@ def _uncontested_continuation_context(
     if opening_index is None or len(context.auction) < opening_index + 3:
         return context
     opening, interference = context.auction[opening_index:opening_index + 2]
+    if not _same_partnership(context.seat, opening.seat):
+        return context
     if (
-        interference.call is not DoubleCall.DOUBLE
-        or not _same_partnership(context.seat, opening.seat)
+        opening.call == Bid(1, Denomination.NOTRUMP)
+        and interference.call is PassCall.PASS
+        and len(context.auction) >= opening_index + 5
     ):
+        request, overcall, reply = context.auction[opening_index + 2:opening_index + 5]
+        if (
+            isinstance(overcall.call, Bid) and overcall.call.denomination is not Denomination.NOTRUMP
+            and isinstance(reply.call, Bid)
+            and any(
+                rule.condition.after_opening_calls == (PassCall.PASS, request.call, overcall.call)
+                and rule.preferred_calls == (reply.call,)
+                for module in modules if module.fourth_seat_notrump for rule in module.rules
+            )
+        ):
+            # Keep real legality and scoring while restoring the convention's normal auction.
+            entries = list(context.auction)
+            entries[opening_index + 3] = replace(overcall, call=PassCall.PASS)
+            return replace(context, auction=tuple(entries))
+    if interference.call is not DoubleCall.DOUBLE:
         return context
     for module in modules:
         for signal in module.public_signals:

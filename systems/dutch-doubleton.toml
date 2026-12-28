@@ -402,6 +402,7 @@ after_partner_limited_the_hand_auctions = [
 id = "1nt-system"
 version = "1.6.0"
 path = "modules/1nt-system.toml"
+fourth_seat_notrump = true
 
 [[modules]]
 id = "pass-blast-invite"
