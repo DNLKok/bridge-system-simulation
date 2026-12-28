@@ -236,6 +236,78 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 state = _context_with_public_signals(reply, self.system.modules, self.system.fallback)
                 self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, expected != "3D")
 
+    def test_opener_rebids_after_negative_double_of_two_clubs(self):
+        auction = "1D 2C X P"
+        for hcp, shape, clubs, expected in (
+            (13, (4, 4, 4, 1), "", "2H"),
+            (14, (4, 4, 4, 1), "", "3H"),
+            (13, (5, 4, 4, 0), "", "2S"),
+            (14, (4, 3, 6, 0), "", "3S"),
+            (13, (2, 3, 6, 2), "", "2D"),
+            (17, (2, 3, 6, 2), "", "3D"),
+            (14, (3, 2, 5, 3), "K", "2NT"),
+            (14, (3, 2, 5, 3), "", "2D"),
+            (18, (3, 2, 5, 3), "K", "3NT"),
+            (19, (3, 2, 5, 3), "", "3C"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape, clubs=clubs):
+                turn = context(auction, hcp, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", clubs)))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+        turn = context(auction, 13, (1, 4, 4, 4))
+        for winner in ("P", "3NT"):
+            with self.subTest(winner=winner):
+                evaluate = Mock(return_value=call(winner))
+                self.assertEqual(self.system.choose_call(replace(turn, simulation_evaluator=evaluate)), call(winner))
+                evaluate.assert_called_once_with((call("P"), call("3NT")))
+        dealer = self.system.dealer_call_condition(turn, PassCall.PASS)
+        self.assertTrue(dealer.selects_call)
+        self.assertTrue(any("clubs(north) >= 4" in constraint for constraint in dealer.expressions))
+
+    def test_responder_after_rebids_on_negative_double_of_two_clubs(self):
+        for rebid, hcp, shape, clubs, winner, expected in (
+            ("2H", 10, (4, 4, 3, 2), "", None, "P"),
+            ("2H", 10, (4, 2, 4, 3), "", None, "2S"),
+            ("2H", 11, (4, 4, 3, 2), "", None, "3H"),
+            ("2S", 12, (4, 4, 3, 2), "", None, "4S"),
+            ("2S", 11, (2, 4, 3, 4), "K", None, "3D"),
+            ("2S", 11, (2, 5, 2, 4), "K", None, "2NT"),
+            ("2S", 12, (2, 4, 3, 4), "K", None, "3NT"),
+            ("2S", 12, (2, 4, 3, 4), "", None, "3D"),
+            ("3H", 8, (3, 4, 4, 2), "", None, "4H"),
+            ("3H", 8, (4, 3, 4, 2), "", None, "3S"),
+            ("3S", 11, (2, 4, 3, 4), "K", "3NT", "3NT"),
+            ("3S", 11, (2, 4, 3, 4), "K", "5D", "4D"),
+            ("3S", 11, (2, 4, 3, 4), "", "3NT", "4D"),
+            ("2D", 10, (4, 2, 3, 4), "K", None, "P"),
+            ("2D", 11, (4, 2, 3, 4), "K", None, "3D"),
+            ("2D", 11, (5, 2, 2, 4), "K", None, "2NT"),
+            ("2D", 11, (5, 2, 2, 4), "", None, "P"),
+            ("2D", 12, (4, 2, 3, 4), "K", "3NT", "3NT"),
+            ("2D", 12, (4, 2, 3, 4), "", "3NT", "3C"),
+            ("2D", 12, (4, 2, 3, 4), "", "5D", "5D"),
+            ("3D", 8, (4, 3, 4, 2), "", "3NT", "3NT"),
+            ("3D", 8, (4, 3, 4, 2), "", "5D", "5D"),
+        ):
+            with self.subTest(rebid=rebid, hcp=hcp, expected=expected):
+                turn = context(f"1D 2C X P {rebid} P", hcp, shape)
+                evaluate = Mock(return_value=call(winner)) if winner is not None else None
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", clubs)),
+                               simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                if evaluate is not None:
+                    evaluate.assert_called_once_with((call("3NT"), call("5D")))
+
+        turn = context("1D 2C X P 3H P", 10, (4, 3, 3, 3))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertIsNot(state.fit_states[Denomination.HEARTS].public, PublicFitState.FIT_ESTABLISHED)
+
+        turn = context("1D 2C X P 3S P 4D P", 15, (4, 3, 5, 1))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
     def test_natural_two_level_major_after_jump_overcall_uses_shared_rebid(self):
         for auction, shape, expected in (
             ("1C 2D 2H P", (2, 3, 2, 6), "3H"),

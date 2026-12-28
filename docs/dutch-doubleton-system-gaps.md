@@ -18,9 +18,9 @@ The report predates the new weak-two inquiry sampling cutoff.
 ### Other items to review
 
 
-- **Opener after `1D-(2C)-X`.** Responder's one-round-forcing negative
-  double remains open. Opener's rebids after `2M` and `3C`, and the
-  `2NT-3D` relay, are defined.
+- **Other `1D-(2C)` continuations.** Opener's rebids after the negative
+  double followed by a pass are defined, as are the rebids after `2M` and
+  `3C` and the `2NT-3D` relay. Fourth-seat interference remains open.
 - **Opener after takeout doubles of jump overcalls.** Specify rebids such
   as after `1S-(3D)-X`, including which passes are intentional. On **474**,
   the former `1H-(4D)-X` with six spades and 10 HCP is no longer available

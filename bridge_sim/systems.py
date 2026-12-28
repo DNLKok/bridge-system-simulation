@@ -725,13 +725,18 @@ class BiddingRule:
     invite_in_unbid_suits: bool = False
     allow_forcing_pass: bool = False
 
+    def _allows_call(self, context: DecisionContext, call: Call) -> bool:
+        return call in context.legal_calls or (
+            call is PassCall.PASS and context.one_round_forcing and self.allow_forcing_pass
+        )
+
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
         if self.evaluate_unbid_suit_min_length is not None:
             return self._unbid_suit_simulation_candidates(context, self.evaluate_unbid_suit_min_length)
         bounds = {suit: (minimum, maximum) for suit, minimum, maximum in self.evaluate_suit_lengths}
         candidates: list[Call] = []
         for call in self.preferred_calls:
-            if not self.simulate_hypothetical_contracts and call not in context.legal_calls:
+            if not self.simulate_hypothetical_contracts and not self._allows_call(context, call):
                 continue
             if isinstance(call, Bid) and call.denomination in bounds:
                 minimum, maximum = bounds[call.denomination]
@@ -1043,7 +1048,7 @@ class BiddingRule:
                     f"unconfigured call {call!s}."
                 )
             call = self._mapped_simulation_call(context, call)
-            if call not in context.legal_calls:
+            if not self._allows_call(context, call):
                 raise RuntimeError(
                     f"Simulation for rule {self.rule_id!r} mapped to illegal "
                     f"call {call!s}."
@@ -1317,9 +1322,7 @@ class BiddingRule:
             (
                 call
                 for call in self.preferred_calls
-                if (call in context.legal_calls or (
-                    call is PassCall.PASS and context.one_round_forcing and self.allow_forcing_pass
-                ))
+                if self._allows_call(context, call)
                 and _call_matches_rule(context, call, self.condition)
             ),
             None,
@@ -3648,9 +3651,18 @@ def _parse_rule(
         raise ValueError(f"Module rule {index} explanation must be a string.")
     allow_forcing_pass = value.get("allow_forcing_pass", False)
     if not isinstance(allow_forcing_pass, bool) or (
-        allow_forcing_pass and ("call" not in value or preferred_calls != (PassCall.PASS,))
+        allow_forcing_pass and not (
+            ("call" in value and preferred_calls == (PassCall.PASS,))
+            or (
+                evaluate_calls and PassCall.PASS in preferred_calls
+                and not simulated_call_map and evaluate_unbid_suit_min_length is None
+            )
+        )
     ):
-        raise ValueError(f"Module rule {index} allow_forcing_pass requires a fixed Pass call.")
+        raise ValueError(
+            f"Module rule {index} allow_forcing_pass requires a fixed Pass call "
+            "or a direct simulation including Pass."
+        )
     return BiddingRule(
         rule_id,
         condition,

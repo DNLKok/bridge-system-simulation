@@ -812,8 +812,31 @@ Opener always bids 3D over 2NT. Over a natural 2M followed by a pass, opener
 uses the competitive new-suit rebids described above. Over 3C followed
 by a pass, opener bids 3D through 14 HCP. With 15+, opener shows a four-card
 major (longer first, hearts on a tie), bids 3NT with a club stopper, or
-bids 4D otherwise. All four extra-strength bids are game forcing. The
-rebid after responder's negative double remains undefined.
+bids 4D otherwise. All four extra-strength bids are game forcing.
+
+After the negative double and a pass, opener with 4+ clubs compares
+defending 2C doubled with bidding 3NT. Otherwise opener shows a four-card
+major (longer first, hearts on a tie), or 6+ diamonds without a four-card
+major. Through 13 HCP, opener bids at the two level; with 14+, the
+three-level rebid is game forcing without promising a fit. On the remaining
+balanced hands, with a club stopper opener bids 2NT through 14 HCP or 3NT
+with 18–19; without a stopper the corresponding bids are 2D and 3C. The
+18–19 rebids are game forcing.
+
+Over 2M, responder with four-card support invites at 11 HCP or raises to
+game with 12+. Without a raise, responder can correct 2H to 2S with four
+spades. Otherwise, with 11 HCP responder prefers 3D with 3+ diamonds, then
+2NT with a club stopper; with 12+, responder prefers 3NT with a stopper,
+then 3D with 3+ diamonds. Over 3M, responder raises to game with four-card
+support or corrects 3H to 3S with four spades. Otherwise responder
+compares 3NT with 5D: 3NT is chosen only if it wins and responder has a
+club stopper; the alternative is game-forcing 4D. The generic GF module
+compares 3NT and 5D over opener's 3D.
+
+Over 2D, responder passes through 10 HCP. With 11, responder bids 3D with
+3+ diamonds, 2NT with a club stopper and fewer diamonds, or passes.
+With 12+, responder compares 3NT and 5D: if 5D wins, bid it; otherwise bid
+3NT with a club stopper or the game-forcing 3C without one.
 The [responding after a 1C opening and 1D overcall module](systems/modules/responding-after-1C-1D-overcall.toml)
 handles responder after partner opens 1C and RHO overcalls 1D. Priority: double
 (4=4 in the majors, 6+ HCP); weak 2M (6+ cards, 4-8 HCP); 1M (4+ cards, 6+

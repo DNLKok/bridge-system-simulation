@@ -1,0 +1,282 @@
+evidence,work_item,opening,opener_lho,responder,opener_rho,boards_reaching_opener_turn,missing_actions,unresolved_one_round_forces,witness_source,witness_board,witness_prior_passes,witness_opener_hcp,witness_opener_shape_SHDC
+archive replay,Both opponents act,1C,1D,1H,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,437,2,11,4-3-1-5
+archive replay,Both opponents act,1C,1D,1H,1S,7,7,0,reports/20261224_NS-DD_EW-DD_1024.pbn,663,1,16,2-3-2-6
+archive replay,Both opponents act,1C,1D,1H,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,412,2,11,4-1-3-5
+archive replay,Both opponents act,1C,1D,1H,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,858,0,18,2-2-4-5
+archive replay,Both opponents act,1C,1D,1H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,260,0,12,2-3-1-7
+archive replay,Both opponents act,1C,1D,1H,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,867,2,17,2-4-1-6
+archive replay,Both opponents act,1C,1D,1H,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,12,1,12,4-1-3-5
+archive replay,Both opponents act,1C,1D,1NT,2H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,460,1,14,3-3-3-4
+archive replay,Both opponents act,1C,1D,1S,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,981,2,12,2-4-4-3
+archive replay,Both opponents act,1C,1D,1S,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,355,0,14,3-4-2-4
+archive replay,Both opponents act,1C,1D,1S,2D,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,617,3,14,3-4-3-3
+archive replay,Both opponents act,1C,1D,1S,2H,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,43,0,13,3-4-2-4
+archive replay,Both opponents act,1C,1D,1S,3C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,678,3,14,3-4-3-3
+archive replay,Both opponents act,1C,1D,1S,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,158,1,15,4-3-1-5
+archive replay,Both opponents act,1C,1D,1S,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,191,0,12,3-4-3-3
+archive replay,Both opponents act,1C,1D,2S,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,181,1,12,3-4-3-3
+archive replay,Both opponents act,1C,1D,P,1H,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,787,1,19,4-3-4-2
+archive replay,Both opponents act,1C,1D,P,1S,7,7,0,reports/20261224_NS-DD_EW-DD_512.pbn,56,0,15,2-3-2-6
+archive replay,Both opponents act,1C,1D,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,390,1,13,3-2-2-6
+archive replay,Both opponents act,1C,1D,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,698,0,14,1-4-3-5
+archive replay,Both opponents act,1C,1D,X,1H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,907,2,13,3-3-3-4
+archive replay,Both opponents act,1C,1D,X,1S,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,66,2,14,3-3-1-6
+archive replay,Both opponents act,1C,1D,X,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,626,1,13,4-3-1-5
+archive replay,Both opponents act,1C,1H,1NT,2H,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,481,0,17,4-1-3-5
+archive replay,Both opponents act,1C,1H,1NT,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,471,0,12,4-4-3-2
+archive replay,Both opponents act,1C,1H,1S,2H,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,374,3,18,4-3-2-4
+archive replay,Both opponents act,1C,1H,2S,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,775,1,12,3-3-4-3
+archive replay,Both opponents act,1C,1H,P,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,252,1,13,4-4-3-2
+archive replay,Both opponents act,1C,1H,P,1S,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,838,0,13,4-2-4-3
+archive replay,Both opponents act,1C,1H,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,759,0,12,3-3-3-4
+archive replay,Both opponents act,1C,1H,P,2H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,489,1,20,4-0-4-5
+archive replay,Both opponents act,1C,1H,P,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,60,0,12,3-3-4-3
+archive replay,Both opponents act,1C,1H,P,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,488,0,12,4-1-2-6
+archive replay,Both opponents act,1C,1H,P,3H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,440,2,11,4-1-3-5
+archive replay,Both opponents act,1C,1H,P,3NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,504,0,13,4-2-3-4
+archive replay,Both opponents act,1C,1H,X,1S,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,708,3,13,2-3-2-6
+archive replay,Both opponents act,1C,1H,X,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,382,0,11,1-2-4-6
+archive replay,Both opponents act,1C,1H,X,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,152,2,12,4-3-3-3
+archive replay,Both opponents act,1C,1H,X,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,310,2,11,2-4-2-5
+archive replay,Both opponents act,1C,1H,X,3C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,391,0,12,3-3-4-3
+archive replay,Both opponents act,1C,1H,X,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,843,1,14,3-0-4-6
+archive replay,Both opponents act,1C,1NT,P,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,28,1,14,4-1-3-5
+archive replay,Both opponents act,1C,1NT,P,2H,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,61,0,13,4-4-2-3
+archive replay,Both opponents act,1C,1NT,P,3C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,253,0,16,4-4-1-4
+archive replay,Both opponents act,1C,1NT,P,3NT,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,444,0,13,2-4-4-3
+archive replay,Both opponents act,1C,1S,1NT,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,997,0,12,3-4-3-3
+archive replay,Both opponents act,1C,1S,1NT,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,15,0,15,0-4-3-6
+archive replay,Both opponents act,1C,1S,1NT,2H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,210,1,14,3-2-4-4
+archive replay,Both opponents act,1C,1S,1NT,2S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,943,0,12,2-3-1-7
+archive replay,Both opponents act,1C,1S,2D,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,97,3,11,2-5-0-6
+archive replay,Both opponents act,1C,1S,2H,3S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,51,1,15,4-4-1-4
+archive replay,Both opponents act,1C,1S,P,1NT,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,312,1,14,3-3-4-3
+archive replay,Both opponents act,1C,1S,P,2C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,35,1,13,2-4-3-4
+archive replay,Both opponents act,1C,1S,P,2D,4,4,0,reports/20261224_NS-DD_EW-DD_512.pbn,487,0,14,4-2-4-3
+archive replay,Both opponents act,1C,1S,P,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_512.pbn,463,0,14,2-3-3-5
+archive replay,Both opponents act,1C,1S,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,420,0,13,3-4-3-3
+archive replay,Both opponents act,1C,1S,P,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,321,0,13,2-3-3-5
+archive replay,Both opponents act,1C,1S,P,3NT,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,408,0,12,4-2-2-5
+archive replay,Both opponents act,1C,1S,X,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,790,2,13,3-2-4-4
+archive replay,Both opponents act,1C,1S,X,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,864,0,12,1-4-2-6
+archive replay,Both opponents act,1C,1S,X,2S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,372,1,13,2-4-4-3
+archive replay,Both opponents act,1C,1S,X,3C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,695,1,14,1-3-4-5
+archive replay,Both opponents act,1C,2D,2H,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,650,1,15,4-1-3-5
+archive replay,Both opponents act,1C,2D,2S,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,223,2,15,2-3-2-6
+archive replay,Both opponents act,1C,2D,P,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,598,2,15,2-4-2-5
+archive replay,Both opponents act,1C,2H,2S,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,953,1,18,4-1-4-4
+archive replay,Both opponents act,1C,2H,P,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,242,1,14,4-3-4-2
+archive replay,Both opponents act,1C,2H,X,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,835,1,13,3-3-3-4
+archive replay,Both opponents act,1C,2S,P,2NT,5,5,0,reports/20261224_NS-DD_EW-DD_1024.pbn,117,1,20,2-4-2-5
+archive replay,Both opponents act,1C,X,1D,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,32,1,11,2-2-4-5
+archive replay,Both opponents act,1C,X,1H,2D,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,854,2,13,3-3-3-4
+archive replay,Both opponents act,1C,X,1NT,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,385,1,12,2-4-2-5
+archive replay,Both opponents act,1C,X,1S,2D,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,753,1,13,1-3-3-6
+archive replay,Both opponents act,1C,X,1S,2H,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,59,0,12,1-3-4-5
+archive replay,Both opponents act,1C,X,2NT,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,851,2,12,4-4-2-3
+archive replay,Both opponents act,1C,X,2NT,3S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,431,2,13,4-3-1-5
+archive replay,Both opponents act,1C,X,P,1H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,148,1,14,3-2-4-4
+archive replay,Both opponents act,1C,X,P,1S,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,917,2,19,2-4-3-4
+archive replay,Both opponents act,1C,X,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,694,1,13,3-4-2-4
+archive replay,Both opponents act,1C,X,P,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,807,0,14,2-4-4-3
+archive replay,Both opponents act,1D,1H,1NT,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,232,3,10,5-1-6-1
+archive replay,Both opponents act,1D,1H,1NT,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,935,2,16,4-2-5-2
+archive replay,Both opponents act,1D,1H,1S,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,580,0,14,0-4-6-3
+archive replay,Both opponents act,1D,1H,1S,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_512.pbn,152,2,12,2-3-5-3
+archive replay,Both opponents act,1D,1H,2D,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,164,1,14,4-1-5-3
+archive replay,Both opponents act,1D,1H,2S,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,262,0,13,1-3-7-2
+archive replay,Both opponents act,1D,1H,P,1S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,122,2,15,4-3-5-1
+archive replay,Both opponents act,1D,1H,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,392,1,16,2-2-6-3
+archive replay,Both opponents act,1D,1H,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,329,1,14,2-4-6-1
+archive replay,Both opponents act,1D,1H,X,1S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,379,2,11,2-2-6-3
+archive replay,Both opponents act,1D,1H,X,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,455,0,13,4-2-5-2
+archive replay,Both opponents act,1D,1H,X,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,586,0,11,1-3-7-2
+archive replay,Both opponents act,1D,1H,X,2H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,41,1,13,3-3-5-2
+archive replay,Both opponents act,1D,1H,X,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,137,2,15,4-2-5-2
+archive replay,Both opponents act,1D,1H,X,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,766,1,12,3-1-6-3
+archive replay,Both opponents act,1D,1NT,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,478,1,11,3-2-6-2
+archive replay,Both opponents act,1D,1NT,P,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,870,2,19,3-3-5-2
+archive replay,Both opponents act,1D,1S,1NT,2D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,178,1,11,0-3-5-5
+archive replay,Both opponents act,1D,1S,1NT,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,839,0,11,2-4-5-2
+archive replay,Both opponents act,1D,1S,1NT,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,1022,0,14,1-4-4-4
+archive replay,Both opponents act,1D,1S,2C,3S,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,263,1,12,1-3-7-2
+archive replay,Both opponents act,1D,1S,2D,3S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,455,2,12,1-3-6-3
+archive replay,Both opponents act,1D,1S,2H,3S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,978,3,14,2-3-5-3
+archive replay,Both opponents act,1D,1S,2NT,3S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,836,0,15,2-4-5-2
+archive replay,Both opponents act,1D,1S,2S,3S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,729,3,13,1-2-6-4
+archive replay,Both opponents act,1D,1S,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,53,0,17,3-1-5-4
+archive replay,Both opponents act,1D,1S,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,57,1,15,4-1-5-3
+archive replay,Both opponents act,1D,1S,P,3D,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,974,0,15,2-2-5-4
+archive replay,Both opponents act,1D,1S,P,3S,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,117,0,13,1-3-5-4
+archive replay,Both opponents act,1D,1S,X,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,882,3,13,4-1-5-3
+archive replay,Both opponents act,1D,1S,X,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,814,0,11,4-1-5-3
+archive replay,Both opponents act,1D,1S,X,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,208,1,13,3-3-5-2
+archive replay,Both opponents act,1D,1S,X,2S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,499,2,16,2-4-5-2
+archive replay,Both opponents act,1D,1S,X,3S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,175,1,12,1-3-5-4
+archive replay,Both opponents act,1D,2C,2D,3C,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,493,1,15,4-4-4-1
+archive replay,Both opponents act,1D,2C,2NT,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,750,0,18,4-2-5-2
+archive replay,Both opponents act,1D,2C,P,2D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,475,0,10,2-4-6-1
+archive replay,Both opponents act,1D,2C,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,780,1,14,4-2-6-1
+archive replay,Both opponents act,1D,2C,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,41,1,14,3-4-5-1
+archive replay,Both opponents act,1D,X,1H,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,365,1,11,2-3-6-2
+archive replay,Both opponents act,1D,X,1H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,398,2,11,4-1-6-2
+archive replay,Both opponents act,1D,X,1S,2H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,332,0,13,3-1-6-3
+archive replay,Both opponents act,1D,X,2D,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,578,0,12,3-2-5-3
+archive replay,Both opponents act,1D,X,2NT,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,1017,0,13,2-2-6-3
+archive replay,Both opponents act,1D,X,2NT,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,302,0,12,1-2-6-4
+archive replay,Both opponents act,1D,X,P,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,517,1,12,4-3-6-0
+archive replay,Both opponents act,1D,X,P,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,624,1,13,4-0-6-3
+archive replay,Both opponents act,1D,X,XX,1H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,96,0,13,2-2-6-3
+archive replay,Both opponents act,1H,1NT,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,49,0,12,3-5-4-1
+archive replay,Both opponents act,1H,1NT,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,557,2,11,1-5-4-3
+archive replay,Both opponents act,1H,1S,1NT,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,171,1,10,1-7-4-1
+archive replay,Both opponents act,1H,1S,2H,3S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,923,0,17,0-7-1-5
+archive replay,Both opponents act,1H,1S,2S,3S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,785,1,12,2-5-3-3
+archive replay,Both opponents act,1H,1S,P,1NT,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,313,1,18,1-5-3-4
+archive replay,Both opponents act,1H,1S,P,2C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,330,0,14,3-5-3-2
+archive replay,Both opponents act,1H,1S,P,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,774,0,12,3-5-1-4
+archive replay,Both opponents act,1H,1S,P,2NT,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,163,1,16,1-5-3-4
+archive replay,Both opponents act,1H,1S,P,2S,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,231,0,14,2-5-5-1
+archive replay,Both opponents act,1H,1S,P,3H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,333,0,21,3-6-3-1
+archive replay,Both opponents act,1H,1S,X,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,167,0,15,4-5-1-3
+archive replay,Both opponents act,1H,1S,X,3S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,564,0,17,1-5-3-4
+archive replay,Both opponents act,1H,2C,2H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,76,0,11,2-5-5-1
+archive replay,Both opponents act,1H,2C,2H,3C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,318,0,12,2-5-5-1
+archive replay,Both opponents act,1H,2C,P,3C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,229,0,15,1-7-2-3
+archive replay,Both opponents act,1H,2D,2H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,174,1,16,2-6-3-2
+archive replay,Both opponents act,1H,2D,2H,3D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,110,1,15,2-6-0-5
+archive replay,Both opponents act,1H,2D,2NT,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,400,2,9,1-7-1-4
+archive replay,Both opponents act,1H,2D,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,605,0,10,2-5-1-5
+archive replay,Both opponents act,1H,2D,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,618,1,10,4-6-1-2
+archive replay,Both opponents act,1H,2D,P,3D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,918,0,18,3-7-1-2
+archive replay,Both opponents act,1H,X,1NT,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,381,2,10,1-8-2-2
+archive replay,Both opponents act,1H,X,1S,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,123,0,10,2-7-4-0
+archive replay,Both opponents act,1H,X,2H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,804,0,12,4-5-1-3
+archive replay,Both opponents act,1H,X,2H,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,994,0,10,0-6-5-2
+archive replay,Both opponents act,1H,X,2H,3D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,109,3,12,2-6-2-3
+archive replay,Both opponents act,1H,X,2NT,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,628,2,13,3-5-2-3
+archive replay,Both opponents act,1H,X,P,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,159,2,17,3-5-4-1
+archive replay,Both opponents act,1H,X,P,1S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,145,0,18,3-6-0-4
+archive replay,Both opponents act,1H,X,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,238,0,12,1-6-3-3
+archive replay,Both opponents act,1H,X,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,316,1,9,0-6-1-6
+archive replay,Competition after our 1NT opening,1NT,2C,P,2D,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,184,0,16,3-2-3-5
+archive replay,Competition after our 1NT opening,1NT,2C,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,986,0,15,4-3-4-2
+archive replay,Competition after our 1NT opening,1NT,2D,P,2H,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,179,0,17,4-3-3-3
+archive replay,Competition after our 1NT opening,1NT,2D,P,2S,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,58,1,16,3-5-3-2
+archive replay,Competition after our 1NT opening,1NT,2D,P,3S,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,461,1,16,2-4-4-3
+archive replay,Competition after our 1NT opening,1NT,2H,P,3H,5,5,0,reports/20261224_NS-DD_EW-DD_1024.pbn,565,2,16,4-3-3-3
+archive replay,Competition after our 1NT opening,1NT,2S,P,3C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,591,1,16,3-4-2-4
+archive replay,Competition after our 1NT opening,1NT,2S,P,3S,6,6,0,reports/20261224_NS-DD_EW-DD_1024.pbn,352,2,17,2-3-4-4
+archive replay,Both opponents act,1S,2C,2S,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,235,2,11,5-3-4-1
+archive replay,Both opponents act,1S,2C,2S,3C,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,247,1,14,5-4-3-1
+archive replay,Both opponents act,1S,2C,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,956,2,15,5-3-4-1
+archive replay,Both opponents act,1S,2D,2S,3D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,276,2,16,5-2-2-4
+archive replay,Both opponents act,1S,2D,P,3D,3,3,0,reports/20261224_NS-DD_EW-DD_512.pbn,197,1,15,6-2-2-3
+archive replay,Both opponents act,1S,2H,2S,2NT,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,102,1,11,5-1-3-4
+archive replay,Both opponents act,1S,2H,P,2NT,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,914,2,18,5-2-3-3
+archive replay,Both opponents act,1S,2H,P,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,253,2,17,6-2-3-2
+archive replay,Both opponents act,1S,X,1NT,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,1013,0,10,7-3-2-1
+archive replay,Both opponents act,1S,X,2S,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,515,0,10,5-1-5-2
+archive replay,Both opponents act,1S,X,P,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,292,0,12,7-1-2-3
+archive replay,Both opponents act,1S,X,P,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,168,1,13,5-2-3-3
+archive replay,Both opponents act,1S,X,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,442,1,12,5-3-1-4
+archive replay,Reopening after direct intervention,1C,1D,P,P,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,722,2,19,3-4-3-3
+archive replay,Responder acts after direct intervention,1C,1H,3NT,P,4,4,0,reports/20261224_NS-DD_EW-DD_512.pbn,375,0,14,2-3-2-6
+archive replay,Reopening after direct intervention,1C,1H,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,71,1,13,2-1-4-6
+archive replay,Reopening after direct intervention,1C,1NT,P,P,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,148,0,13,2-3-3-5
+archive replay,Responder acts after direct intervention,1C,1NT,X,P,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,19,0,12,2-4-3-4
+archive replay,Reopening after direct intervention,1C,1S,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,990,0,17,2-4-2-5
+archive replay,Reopening after direct intervention,1C,3H,P,P,4,4,0,reports/20261224_NS-DD_EW-DD_512.pbn,406,1,19,3-3-4-3
+archive replay,Responder doubles a suit overcall,1C,3S,X,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,857,0,12,2-1-4-6
+archive replay,Responder acts after direct intervention,1D,1H,3D,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,895,2,14,5-1-6-1
+archive replay,Reopening after direct intervention,1D,1NT,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,529,2,12,2-4-5-2
+archive replay,Responder acts after direct intervention,1D,1NT,X,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,64,0,11,1-2-6-4
+archive replay,Responder acts after direct intervention,1D,1S,3D,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,584,0,14,4-1-5-3
+archive replay,Responder acts after direct intervention,1D,1S,3NT,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,779,0,12,0-4-5-4
+archive replay,Reopening after direct intervention,1D,1S,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,194,0,15,4-2-6-1
+archive replay,Responder acts after direct intervention,1D,2C,3D,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,255,0,15,1-4-6-2
+archive replay,Reopening after direct intervention,1D,2C,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,45,2,13,2-3-5-3
+archive replay,Responder doubles a suit overcall,1D,2C,X,P,1,1,1,reports/20261224_NS-DD_EW-DD_1024.pbn,762,3,17,2-3-6-2
+archive replay,Reopening after direct intervention,1D,3S,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,267,0,10,1-2-5-5
+archive replay,Reopening after direct intervention,1H,1NT,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,349,1,12,3-5-4-1
+archive replay,Responder acts after direct intervention,1H,1S,3H,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,215,0,18,3-6-3-1
+archive replay,Responder acts after direct intervention,1H,1S,4H,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,954,0,12,2-6-1-4
+archive replay,Responder acts after direct intervention,1H,2C,4H,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,886,0,18,4-5-2-2
+archive replay,Reopening after direct intervention,1H,2C,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,652,0,18,0-5-5-3
+archive replay,Responder acts after direct intervention,1H,2D,3H,P,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,399,0,13,4-5-1-3
+archive replay,Responder acts after direct intervention,1H,2D,4H,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,178,0,12,3-6-4-0
+archive replay,Reopening after direct intervention,1H,2D,P,P,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,450,0,21,4-5-2-2
+archive replay,Responder acts after direct intervention,1H,3C,3NT,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,320,1,16,3-7-0-3
+archive replay,Responder acts after direct intervention,1H,3C,4H,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,417,0,10,1-7-5-0
+archive replay,Reopening after direct intervention,1H,3C,P,P,3,3,0,reports/20261224_NS-DD_EW-DD_512.pbn,359,1,15,3-5-4-1
+archive replay,Responder doubles a suit overcall,1H,3C,X,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,522,0,16,2-5-4-2
+archive replay,Responder acts after direct intervention,1H,3D,4H,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,331,0,11,2-6-2-3
+archive replay,Responder acts after direct intervention,1H,3S,4H,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,213,0,15,0-5-5-3
+archive replay,Reopening after direct intervention,1H,4D,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,474,1,16,4-5-1-3
+archive replay,Responder acts after direct intervention,1H,X,3H,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,39,2,16,2-6-2-3
+archive replay,Reopening after direct intervention,1H,X,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,80,0,12,3-5-3-2
+archive replay,Competition after our 1NT opening,1NT,2H,P,P,5,5,0,reports/20261224_NS-DD_EW-DD_512.pbn,208,2,17,3-4-3-3
+archive replay,Competition after our 1NT opening,1NT,2S,P,P,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,232,0,17,4-3-3-3
+archive replay,Competition after our 1NT opening,1NT,X,P,P,5,5,0,reports/20261224_NS-DD_EW-DD_1024.pbn,100,1,16,3-3-4-3
+archive replay,Responder acts after direct intervention,1S,1NT,4S,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,297,0,13,5-3-3-2
+archive replay,Reopening after direct intervention,1S,1NT,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,832,1,12,5-4-4-0
+archive replay,Responder acts after direct intervention,1S,1NT,X,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,291,0,13,5-2-3-3
+archive replay,Reopening after direct intervention,1S,2C,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,852,1,16,5-4-3-1
+archive replay,Responder acts after direct intervention,1S,2D,3S,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,177,0,16,5-4-2-2
+archive replay,Reopening after direct intervention,1S,2D,P,P,3,3,0,reports/20261224_NS-DD_EW-DD_1024.pbn,931,0,17,5-2-4-2
+archive replay,Responder acts after direct intervention,1S,2H,3S,P,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,448,0,14,5-4-2-2
+archive replay,Responder acts after direct intervention,1S,2H,4S,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,816,0,14,5-2-4-2
+archive replay,Reopening after direct intervention,1S,2H,P,P,4,4,0,reports/20261224_NS-DD_EW-DD_512.pbn,512,2,15,5-1-2-5
+archive replay,Responder acts after direct intervention,1S,3C,4S,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,668,0,11,6-1-4-2
+archive replay,Reopening after direct intervention,1S,3C,P,P,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,226,0,20,5-1-5-2
+archive replay,Reopening after direct intervention,1S,3D,P,P,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,656,0,12,5-4-2-2
+archive replay,Responder acts after direct intervention,1S,X,3S,P,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,741,2,15,5-3-1-4
+archive replay,Fourth-seat intervention,1C,P,1D,1H,12,12,0,reports/20261224_NS-DD_EW-DD_1024.pbn,685,2,17,4-1-4-4
+archive replay,Fourth-seat intervention,1C,P,1D,1S,13,13,0,reports/20261224_NS-DD_EW-DD_1024.pbn,4,1,21,3-2-2-6
+archive replay,Fourth-seat intervention,1C,P,1D,3H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,38,0,12,3-3-3-4
+archive replay,Fourth-seat intervention,1C,P,1D,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,331,2,18,3-3-4-3
+archive replay,Fourth-seat intervention,1C,P,1H,1S,7,7,0,reports/20261224_NS-DD_EW-DD_1024.pbn,222,2,18,3-4-4-2
+archive replay,Fourth-seat intervention,1C,P,1H,2D,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,608,1,17,2-4-0-7
+archive replay,Fourth-seat intervention,1C,P,1H,3S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,653,0,13,3-3-3-4
+archive replay,Fourth-seat intervention,1C,P,1S,2D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,350,0,16,2-4-2-5
+archive replay,Fourth-seat intervention,1C,P,1S,2H,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,10,1,13,2-1-3-7
+archive replay,Fourth-seat intervention,1C,P,2C,2H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,414,3,17,4-0-4-5
+archive replay,Fourth-seat intervention,1C,P,P,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,460,0,13,2-3-4-4
+archive replay,Fourth-seat intervention,1C,P,P,X,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,158,0,14,3-3-2-5
+archive replay,Fourth-seat intervention,1D,P,1H,1S,7,7,0,reports/20261224_NS-DD_EW-DD_1024.pbn,24,1,18,3-3-5-2
+archive replay,Fourth-seat intervention,1D,P,1NT,2H,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,302,0,12,1-1-8-3
+archive replay,Fourth-seat intervention,1D,P,1NT,X,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,2,0,15,4-2-5-2
+archive replay,Fourth-seat intervention,1D,P,1S,3C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,547,0,18,2-4-5-2
+archive replay,Fourth-seat intervention,1D,P,1S,X,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,37,0,13,3-3-5-2
+archive replay,Fourth-seat intervention,1D,P,P,1NT,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,980,0,11,1-4-5-3
+archive replay,Fourth-seat intervention,1D,P,P,1S,5,5,0,reports/20261224_NS-DD_EW-DD_1024.pbn,480,2,20,4-3-5-1
+archive replay,Fourth-seat intervention,1D,P,P,X,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,29,0,16,3-2-6-2
+archive replay,Fourth-seat intervention,1H,P,1NT,X,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,173,0,11,3-6-1-3
+archive replay,Fourth-seat intervention,1H,P,1S,2C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,118,0,11,2-5-4-2
+archive replay,Fourth-seat intervention,1H,P,1S,2D,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,228,0,11,1-5-2-5
+archive replay,Fourth-seat intervention,1H,P,1S,3C,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,860,0,14,2-5-3-3
+archive replay,Fourth-seat intervention,1H,P,1S,3D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,23,0,12,3-5-2-3
+archive replay,Fourth-seat intervention,1H,P,1S,5C,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,257,0,18,4-6-2-1
+archive replay,Fourth-seat intervention,1H,P,2H,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,993,0,13,2-5-2-4
+archive replay,Fourth-seat intervention,1H,P,2H,3C,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,55,2,14,2-6-3-2
+archive replay,Fourth-seat intervention,1H,P,2H,X,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,66,0,13,4-6-1-2
+archive replay,Fourth-seat intervention,1H,P,P,1S,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,298,0,14,2-6-2-3
+archive replay,Fourth-seat intervention,1H,P,P,2D,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,414,0,14,3-5-2-3
+archive replay,Competition after our 1NT opening,1NT,P,P,2C,9,9,0,reports/20261224_NS-DD_EW-DD_1024.pbn,687,2,17,2-3-4-4
+archive replay,Competition after our 1NT opening,1NT,P,P,2D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,157,0,16,3-3-2-5
+archive replay,Competition after our 1NT opening,1NT,P,P,2H,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,236,1,17,5-3-3-2
+archive replay,Competition after our 1NT opening,1NT,P,P,2S,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,560,0,16,2-3-4-4
+archive replay,Competition after our 1NT opening,1NT,P,P,X,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,394,0,16,4-2-3-4
+archive replay,Fourth-seat intervention,1S,P,1NT,2H,2,2,0,reports/20261224_NS-DD_EW-DD_512.pbn,358,0,11,5-1-3-4
+archive replay,Fourth-seat intervention,1S,P,1NT,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,817,0,16,6-3-2-2
+archive replay,Fourth-seat intervention,1S,P,2S,3D,2,2,0,reports/20261224_NS-DD_EW-DD_1024.pbn,229,0,13,6-3-2-2
+archive replay,Fourth-seat intervention,1S,P,2S,3H,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,939,0,12,5-4-0-4
+archive replay,Fourth-seat intervention,1S,P,P,2D,1,1,0,reports/20261224_NS-DD_EW-DD_512.pbn,14,0,15,5-2-2-4
+archive replay,Fourth-seat intervention,1S,P,P,2H,4,4,0,reports/20261224_NS-DD_EW-DD_1024.pbn,959,0,18,5-1-2-5
+archive replay,Fourth-seat intervention,1S,P,P,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,562,0,13,7-2-3-1
+targeted Dealer replay,Responder doubles a suit overcall,1S,3D,X,P,1,1,0,"Dealer seed 29027, constrained to major opening and diamond preempt",11,0,15,6-5-2-0
+targeted Dealer replay,Responder doubles a suit overcall,1H,3D,X,P,1,1,0,"Dealer seed 29027, constrained to major opening and diamond preempt",12,0,13,2-6-2-3
+archived deal with specified opponent call,Competition after our 1NT opening,1NT,P,2C,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,71,,15,
+archived deal with specified opponent call,Competition after our 1NT opening,1NT,P,2D,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,184,,16,
+archived deal with specified opponent call,Competition after our 1NT opening,1NT,P,2H,X,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,85,,16,
+archived deal with specified opponent call,Competition after our 1NT opening,1NT,P,2C,2D,1,1,0,reports/20261224_NS-DD_EW-DD_1024.pbn,664,,15,
