@@ -1381,6 +1381,32 @@ and 3♠ are evaluated with sampled deals and double-dummy scores against par.
 Over a 2♦ or 2♥ transfer, opener's 2NT rebid with 16-17 HCP and 3M rebid with
 15 HCP require at least four cards in the transferred major and exclude 4333
 hands.
+
+In Dutch Doubleton, when fourth seat bids a suit over Stayman or a Jacoby
+major transfer, opener makes the normal reply if it is still legal and
+passes otherwise. After an opener bid, normal continuations apply. After
+two passes, responder with 9+ HCP can bid 3NT without a stopper if no
+appropriate suit bid or takeout double applies.
+
+- After Stayman, show a 4+ card major at the three-level, longest first
+  with hearts on ties. With no such bid, double to show a blocked unbid
+  major. Opener raises a three-level major with four-card support, shows
+  four spades over 3H without heart support, or bids 3NT. Over the double,
+  opener bids a legal game in a shown major with four-card support;
+  otherwise compare Pass and 3NT when available, or pass.
+- After Jacoby with six or more in the transfer major, 7-8 HCP compares
+  3M and 4M, while 9+ bids 4M. If 3M is blocked, both ranges compare Pass
+  and 4M when 4M is legal. With fewer than six in the transfer major and
+  9+ HCP, bid the longest available 4+ card side suit at the three-level,
+  game-forcing, preferring the other major on ties and then the cheapest bid.
+
+After a fourth-seat bid over 2NT or a response of 3D or higher, opener
+keeps the usual contract choices but simulates only legal ones; if no bid
+is available, opener passes. After the minor transfers (2S for clubs, 3C
+for diamonds), opener makes the intended reply if legal and otherwise
+passes. After opener and the next opponent both pass, responder compares
+Pass, 3NT and five of the transferred minor, excluding blocked bids.
+
 Weak hands without another response pass. With six or more diamonds and a
 four-card major, a weak responder transfers with 3C and passes 3D; an
 applicable five-card-major transfer retains priority. Weak responders also
