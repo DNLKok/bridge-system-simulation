@@ -19,11 +19,16 @@ and board metadata from dealer output while exposing the same hand-profile
 interface. The project reuses `dealer` rather than implementing a deal
 generator.
 
-Run the tests with:
+Install the test dependencies and run the full suite with:
 
 ```sh
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
+
+The project defaults to eight pytest-xdist workers, including **Run All Tests**
+in VS Code when the selected interpreter has the test dependencies. To run a
+small selection serially, pass `-n 0` and the test file or node ID.
 
 Install the PDF-rendering dependency with:
 
