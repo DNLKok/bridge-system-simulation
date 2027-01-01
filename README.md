@@ -164,7 +164,10 @@ An `auction_remap` import selects rules and signals for one exact opening and
 auction suffix, then substitutes a suffix with the same seat alignment and the
 listed partner opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
-suffix as well.
+suffix as well. To reuse an opponent-opening continuation after our opening,
+`target_opening_call` changes the opening; the target suffix must include the
+original opposing opening and the source suffix at the same seats. Unbid-suit
+simulation in the imported rules starts at that original opposing opening.
 An import can add a stopper requirement to individual rules by original ID
 with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
 also applies to Dealer constraints. Modules may list four-call prefixes in
@@ -360,6 +363,21 @@ responder then uses the generic game-force continuation. After a 2D or 2H
 reverse, 2S is unavailable; use the normal reverse structure, with 3S for a
 game-forcing hand lacking a spade stopper and the other available bids. The
 1NT system remains on after opener's 1NT.
+
+After `1C-(P)-1D-(2H or higher suit bid)` through the four-level, opener's
+takeout double uses the corresponding preempt-opening double shapes, with at
+least 15 HCP and the existing higher minimum where applicable. Continuations
+are the same as after the preempt-opening double. With a stopper, 2NT when
+available shows 18-19 HCP and is limited.
+
+With 6+ clubs and 16-18 HCP, opener bids 3C when available. With 6+ clubs and
+19+, opener bids 3NT with a stopper or cues without one; both are game-forcing.
+Over 3C itself, a 16-18 HCP six-club hand passes unless another action applies.
+Above 3C, a 16+ HCP six-club hand compares pass, 3NT, 4C and 5C when legal.
+The simulated 3NT and 5C are game-forcing; 4C is limited and nonforcing.
+Six-club actions take priority over 2NT, which takes priority over double.
+Opposing notrump bids and bids at the five-level or higher are not covered by
+this treatment.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and

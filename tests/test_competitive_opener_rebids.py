@@ -1,4 +1,5 @@
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 import tempfile
 import unittest
@@ -55,6 +56,198 @@ class CompetitiveOpenerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
+
+    def test_dutch_one_diamond_preempt_openers_actions(self):
+        for overcall, hcp, shape, stopped, expected in (
+            ("2H", 14, (4, 1, 4, 4), False, "P"),
+            ("2H", 15, (4, 1, 4, 4), False, "X"),
+            ("2S", 15, (1, 4, 4, 4), False, "X"),
+            ("3H", 15, (3, 1, 5, 4), False, "X"),
+            ("3S", 15, (1, 3, 4, 5), False, "X"),
+            ("4D", 15, (4, 3, 1, 5), False, "X"),
+            ("4H", 15, (4, 2, 3, 4), False, "X"),
+            ("2H", 17, (3, 3, 3, 4), True, "P"),
+            ("2H", 18, (4, 2, 2, 5), True, "2NT"),
+            ("2S", 19, (2, 4, 2, 5), True, "2NT"),
+            ("2H", 20, (3, 3, 3, 4), True, "P"),
+            ("2H", 16, (2, 2, 3, 6), False, "3C"),
+            ("2S", 18, (2, 2, 3, 6), True, "3C"),
+            ("2H", 19, (2, 2, 3, 6), True, "3NT"),
+            ("2H", 19, (2, 2, 3, 6), False, "3H"),
+            ("2S", 19, (2, 2, 3, 6), False, "3S"),
+            ("3C", 18, (2, 2, 3, 6), False, "P"),
+            ("3C", 19, (2, 2, 3, 6), False, "3NT"),
+            ("3H", 19, (2, 5, 3, 3), False, "P"),
+        ):
+            with self.subTest(overcall=overcall, hcp=hcp, shape=shape, stopped=stopped):
+                turn = context(f"1C P 1D {overcall}", hcp, shape)
+                honors = ["", "", "", ""]
+                honors[1 if overcall.endswith("H") else 0] = "A" if stopped else ""
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=tuple(honors)))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_preempt_six_clubs_simulation(self):
+        for overcall, expected in (
+            ("3D", ("P", "3NT", "4C", "5C")),
+            ("3H", ("P", "3NT", "4C", "5C")),
+            ("3S", ("P", "3NT", "4C", "5C")),
+            ("4C", ("P", "5C")),
+            ("4D", ("P", "5C")),
+            ("4H", ("P", "5C")),
+            ("4S", ("P", "5C")),
+        ):
+            with self.subTest(overcall=overcall):
+                turn = context(f"1C P 1D {overcall}", 16, (2, 2, 3, 6))
+                evaluate = Mock(return_value=call("5C"))
+                self.assertEqual(self.system.choose_call(replace(turn, simulation_evaluator=evaluate)), call("5C"))
+                evaluate.assert_called_once_with(tuple(call(item) for item in expected))
+                self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
+                if overcall == "3H":
+                    conditions = _auction_conditions(
+                        turn.seat, turn.auction, Seat.NORTH, self.system, self.system,
+                        Vulnerability.NONE, frozenset(),
+                    )
+                    self.assertIn("west 3H", [label for label, _ in conditions])
+
+    def test_dutch_one_diamond_preempt_scope(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-preempt")
+        for overcall in ("1H", "1S", "2NT", "3NT", "5C", "5H", "6H"):
+            with self.subTest(overcall=overcall):
+                turn = context(f"1C P 1D {overcall}", 15, (4, 1, 4, 4))
+                self.assertIsNone(module.choose(turn))
+
+    def test_dutch_one_diamond_preempt_double_shapes_match_opening_defence(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-preempt")
+        original = next(m for m in self.system.modules if m.module_id == "bidding-over-preempts")
+        doubles = tuple(
+            rule for rule in original.rules
+            if rule.preferred_calls == (DoubleCall.DOUBLE,)
+            and not rule.rule_id.startswith("strong-double")
+        )
+        for overcall in ("2H", "2S", "3C", "3D", "3H", "3S", "4C", "4D", "4H", "4S"):
+            for hcp in (15, 16, 19):
+                direct = context(overcall, hcp, (4, 3, 3, 3))
+                competitive = context(f"1C P 1D {overcall}", hcp, (4, 3, 3, 3))
+                for spades, hearts, diamonds in product(range(8), repeat=3):
+                    clubs = 13 - spades - hearts - diamonds
+                    if not 0 <= clubs <= 5:
+                        continue
+                    hand = replace(
+                        direct.hand, shape=(spades, hearts, diamonds, clubs),
+                        suit_honors=("", "", "", ""),
+                    )
+                    decision = module.choose(replace(competitive, hand=hand))
+                    self.assertIsNotNone(decision)
+                    if decision.rule_id.startswith("notrump-"):
+                        continue
+                    expected = any(rule.condition.matches(replace(direct, hand=hand)) for rule in doubles)
+                    self.assertEqual(decision.call is DoubleCall.DOUBLE, expected, (overcall, hcp, hand.shape))
+
+    def test_dutch_one_diamond_preempt_public_meanings(self):
+        for auction, gf, limited, clubs in (
+            ("1C P 1D 2H 2NT P", False, True, False),
+            ("1C P 1D 2H 3C P", False, True, True),
+            ("1C P 1D 2H 3NT P", True, False, True),
+            ("1C P 1D 2H 3H P", True, False, True),
+            ("1C P 1D 3H 4C P", False, True, True),
+            ("1C P 1D 3H 5C P", True, False, True),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 8, (3, 3, 4, 3))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength is AuctionStrength.GAME_FORCING, gf)
+                self.assertEqual("limited_hand" in state.public_tags.get(Seat.NORTH, frozenset()), limited)
+                self.assertFalse(state.one_round_forcing)
+                if clubs:
+                    self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 6)
+
+    def test_dutch_one_diamond_preempt_limited_continuations(self):
+        for auction, expected_range in (
+            ("1C P 1D 2H 2NT P", (18, 19)),
+            ("1C P 1D 2H 3C P", (16, 18)),
+            ("1C P 1D 3H 4C P", (16, 37)),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 8, (3, 3, 3, 4))
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A", "", "")))
+                evaluate = Mock(return_value=call("P"))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call("P"),
+                )
+                self.assertEqual(evaluate.call_args.args[1], expected_range)
+
+    def test_dutch_one_diamond_preempt_double_continuations(self):
+        for overcall, hcp, shape in (
+            ("2H", 5, (4, 3, 3, 3)),
+            ("2S", 6, (3, 4, 3, 3)),
+        ):
+            with self.subTest(overcall=overcall):
+                direct = context(f"{overcall} X P", hcp, shape)
+                competitive = context(f"1C P 1D {overcall} X P", hcp, shape)
+                self.assertEqual(self.system.choose_call(competitive), self.system.choose_call(direct))
+
+        direct = context("2H X P 2NT P", 16, (4, 2, 3, 4))
+        competitive = context("1C P 1D 2H X P 2NT P", 16, (4, 2, 3, 4))
+        self.assertEqual(self.system.choose_call(competitive), self.system.choose_call(direct))
+        self.assertEqual(self.system.choose_call(competitive), call("3C"))
+
+        for overcall in ("3H", "4D"):
+            with self.subTest(overcall=overcall):
+                direct = context(f"{overcall} X P", 6, (2, 2, 4, 5))
+                competitive = context(f"1C P 1D {overcall} X P", 6, (2, 2, 4, 5))
+                direct_evaluate = Mock(return_value=call("5C"))
+                competitive_evaluate = Mock(return_value=call("5C"))
+                self.assertEqual(
+                    self.system.choose_call(replace(competitive, simulation_evaluator=competitive_evaluate)),
+                    self.system.choose_call(replace(direct, simulation_evaluator=direct_evaluate)),
+                )
+                self.assertEqual(competitive_evaluate.call_args, direct_evaluate.call_args)
+
+        for direct_auction, competitive_auction in (
+            ("2H X 3H", "1C P 1D 2H X 3H"),
+            ("P P 2H X 3H", "P P 1C P 1D 2H X 3H"),
+            ("3H X XX", "1C P 1D 3H X XX"),
+        ):
+            with self.subTest(auction=competitive_auction):
+                direct = context(direct_auction, 6, (2, 2, 4, 5))
+                competitive = context(competitive_auction, 6, (2, 2, 4, 5))
+                direct_evaluate = Mock(return_value=call("5C"))
+                competitive_evaluate = Mock(return_value=call("5C"))
+                self.assertEqual(
+                    self.system.choose_call(replace(competitive, simulation_evaluator=competitive_evaluate)),
+                    self.system.choose_call(replace(direct, simulation_evaluator=direct_evaluate)),
+                )
+                self.assertEqual(competitive_evaluate.call_args, direct_evaluate.call_args)
+                self.assertIn(call("5C"), competitive_evaluate.call_args.args[0])
+
+        direct = context("3D X P 4D P", 15, (3, 4, 2, 4))
+        competitive = context("1C P 1D 3D X P 4D P", 15, (3, 4, 2, 4))
+        self.assertEqual(self.system.choose_call(competitive), self.system.choose_call(direct))
+        self.assertEqual(self.system.choose_call(competitive), call("4H"))
+
+    def test_dutch_one_diamond_preempt_dealer_constraints(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-preempt")
+        for response, cards, expected in (
+            ("2NT", "SAK85, HA8, DQ2, CKQJ98", True),
+            ("2NT", "SK5, HK8, DAQ9, CKQJ987", False),
+            ("3C", "SK5, HK8, DAQ9, CKQJ987", True),
+        ):
+            with self.subTest(response=response, cards=cards), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 2H", 18, (3, 2, 3, 5))
+                condition = module.dealer_call_condition(turn, call(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "opener.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_dutch_one_diamond_after_one_spade_opener_rebids(self):
         for hcp, shape, stopped, expected in (

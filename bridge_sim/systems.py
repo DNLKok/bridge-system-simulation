@@ -821,6 +821,7 @@ class BiddingRule:
     describe_limited_game: bool = False
     reserved_descriptions: frozenset[Bid] = frozenset()
     evaluate_unbid_suit_min_length: int | None = None
+    unbid_suit_opening_offset: int = 0
     invite_in_unbid_suits: bool = False
     allow_forcing_pass: bool = False
     opener_double_reopening: bool = False
@@ -855,7 +856,7 @@ class BiddingRule:
     ) -> tuple[Call, ...]:
         partscores: list[Bid] = []
         games: list[Bid] = []
-        for suit in _unbid_suits(context):
+        for suit in _unbid_suits(context, self.unbid_suit_opening_offset):
             if context.hand.shape[_SUIT_ORDER.index(suit)] < minimum:
                 continue
             bids = sorted(
@@ -916,7 +917,7 @@ class BiddingRule:
         if not candidates:
             has_unbid_suit = any(
                 context.hand.shape[_SUIT_ORDER.index(suit)] >= 4
-                for suit in _unbid_suits(context)
+                for suit in _unbid_suits(context, self.unbid_suit_opening_offset)
             )
             one_nt = Bid(1, Denomination.NOTRUMP)
             return one_nt if (
@@ -1313,7 +1314,7 @@ class BiddingRule:
             if self.invite_in_unbid_suits:
                 if observed_call in (PassCall.PASS, Bid(1, Denomination.NOTRUMP)):
                     seat = _SEAT_NAMES[context.seat]
-                    unbid = _unbid_suits(context)
+                    unbid = _unbid_suits(context, self.unbid_suit_opening_offset)
                     one_nt_legal = Bid(1, Denomination.NOTRUMP) in context.legal_calls
                     if observed_call is not PassCall.PASS and not one_nt_legal:
                         return DealerCallCondition()
@@ -3493,7 +3494,10 @@ def _load_module_reference(
         if (
             not isinstance(remap, dict)
             or not required_fields <= set(remap)
-            or set(remap) - required_fields - {"include_descendants", "exclude_signal_calls", "include_unscoped"}
+            or set(remap) - required_fields - {
+                "include_descendants", "exclude_signal_calls", "include_unscoped",
+                "target_opening_call",
+            }
             or not isinstance(remap.get("include_descendants", False), bool)
             or not isinstance(remap.get("include_unscoped", False), bool)
         ):
@@ -3501,11 +3505,27 @@ def _load_module_reference(
         opening = _parse_call(remap["opening_call"])
         if not isinstance(opening, Bid):
             raise ValueError(f"{label} auction_remap opening_call must be a bid.")
+        target_opening = _parse_call(remap.get("target_opening_call", remap["opening_call"]))
+        if not isinstance(target_opening, Bid):
+            raise ValueError(f"{label} auction_remap target_opening_call must be a bid.")
         source, target = remap["from"], remap["to"]
-        if not isinstance(source, list) or not isinstance(target, list) or not source or not target or (len(source) - len(target)) % 4:
+        if not isinstance(source, list) or not isinstance(target, list) or not source or not target:
             raise ValueError(f"{label} auction_remap requires nonempty call arrays with matching seats.")
         source_calls = tuple(_parse_call(call) for call in source)
         target_calls = tuple(_parse_call(call) for call in target)
+        if target_opening == opening:
+            valid_seats = (len(source_calls) - len(target_calls)) % 4 == 0
+        else:
+            offset = len(target_calls) - len(source_calls)
+            valid_seats = (
+                offset > 0 and offset % 4 == 3
+                and target_calls[offset - 1] == opening
+                and target_calls[offset:] == source_calls
+                and module.partner_opening_calls is None
+                and target_opening in _parse_partner_opening_calls(remap["partner_opening_calls"])
+            )
+        if not valid_seats:
+            raise ValueError(f"{label} auction_remap requires nonempty call arrays with matching seats.")
         if (
             (module.partner_opening_calls is not None
              and opening not in module.partner_opening_calls)
@@ -3565,26 +3585,33 @@ def _load_module_reference(
             partner_opening_calls=_parse_partner_opening_calls(remap["partner_opening_calls"]),
             uncontested_partner_opening=False,
             rules=tuple(
-                replace(rule, condition=replace(
-                    rule.condition,
-                    opening_call=opening,
-                    after_opening_calls=(
-                        target_calls + rule.condition.after_opening_calls[len(source_calls):]
-                        if matches_source(rule.condition.after_opening_calls)
-                        and rule.condition.after_opening_calls is not None else None
+                replace(
+                    rule,
+                    unbid_suit_opening_offset=(
+                        len(target_calls) - len(source_calls)
+                        if target_opening != opening else rule.unbid_suit_opening_offset
                     ),
-                    after_opening_calls_any=tuple(
-                        target_calls + calls[len(source_calls):]
-                        for calls in rule.condition.after_opening_calls_any or ()
-                        if matches_source(calls)
-                    ) or None,
-                ))
+                    condition=replace(
+                        rule.condition,
+                        opening_call=target_opening,
+                        after_opening_calls=(
+                            target_calls + rule.condition.after_opening_calls[len(source_calls):]
+                            if matches_source(rule.condition.after_opening_calls)
+                            and rule.condition.after_opening_calls is not None else None
+                        ),
+                        after_opening_calls_any=tuple(
+                            target_calls + calls[len(source_calls):]
+                            for calls in rule.condition.after_opening_calls_any or ()
+                            if matches_source(calls)
+                        ) or None,
+                    ),
+                )
                 for rule in selected_rules
             ),
             public_signals=tuple(
                 replace(
                     signal,
-                    opening_call=opening,
+                    opening_call=target_opening,
                     after_opening_calls=(
                         target_calls + signal.after_opening_calls[len(source_calls):]
                         if matches_source(signal.after_opening_calls)
@@ -6872,9 +6899,17 @@ def _description_dealer_condition(
     return DealerCallCondition((selection,), selects_call=True)
 
 
-def _unbid_suits(context: DecisionContext) -> tuple[Denomination, ...]:
+def _unbid_suits(
+    context: DecisionContext, opening_offset: int = 0,
+) -> tuple[Denomination, ...]:
+    start = next(
+        (index for index, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),
+        0,
+    )
     bid_suits = {
-        entry.call.denomination for entry in context.auction if isinstance(entry.call, Bid)
+        entry.call.denomination
+        for entry in context.auction[start + opening_offset:]
+        if isinstance(entry.call, Bid)
     }
     return tuple(suit for suit in _SUIT_ORDER if suit not in bid_suits)
 
@@ -6900,7 +6935,10 @@ def _infer_public_suit_lengths(
     invite_rule = _unbid_suit_invite_rule(context, modules)
     if invite_rule is not None:
         if observed_call == Bid(1, Denomination.NOTRUMP):
-            return {suit: SuitLengthRange(0, 3) for suit in _unbid_suits(context)}
+            return {
+                suit: SuitLengthRange(0, 3)
+                for suit in _unbid_suits(context, invite_rule.unbid_suit_opening_offset)
+            }
         if (
             observed_call.denomination in _SUIT_ORDER
             and invite_rule.dealer_call_condition(

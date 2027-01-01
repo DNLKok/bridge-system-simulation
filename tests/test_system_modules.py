@@ -492,6 +492,42 @@ when = { min_hcp = 5 }
                     child_rule = next(rule for rule in module.rules if rule.rule_id == "child-rule")
                     self.assertEqual((child_rule.condition.min_hcp, child_rule.condition.max_hcp), (12, 14))
 
+    def test_opponent_opening_remap_rejects_misaligned_auction(self) -> None:
+        child = """\
+schema_version = 1
+kind = "module"
+id = "child"
+version = "1.0.0"
+name = "Child"
+[[rules]]
+id = "advance"
+call = "4C"
+when = { opening_call = "3H", after_opening_calls = ["DOUBLE", "PASS"] }
+"""
+        parent = """\
+schema_version = 1
+kind = "module"
+id = "parent"
+version = "1.0.0"
+name = "Parent"
+partner_opening_calls = ["1C"]
+[[imports]]
+id = "child"
+version = "1.0.0"
+path = "child.toml"
+auction_remap = { opening_call = "3H", target_opening_call = "1C", from = ["DOUBLE", "PASS"], to = TARGET, partner_opening_calls = ["1C"] }
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "child.toml").write_text(child, encoding="utf-8")
+            parent_path = path / "parent.toml"
+            for target in ('["PASS", "1D", "3S", "DOUBLE", "PASS"]',
+                           '["PASS", "1D", "3H", "DOUBLE"]'):
+                with self.subTest(target=target):
+                    parent_path.write_text(parent.replace("TARGET", target), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "matching seats"):
+                        load_module(parent_path)
+
     def test_alternative_after_opening_calls(self) -> None:
         condition = _parse_condition(
             {"after_opening_calls_any": [["PASS", "2C"], ["PASS", "2D"]]},
