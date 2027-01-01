@@ -63,18 +63,27 @@ def support_auction_prefixes() -> frozenset[tuple[Call, ...]]:
     return frozenset((opening, left, response, right) for opening, left, response, right, _ in _auctions())
 
 
-def _opponent_suits(left: Call, right: Call) -> tuple[Denomination, ...]:
-    return tuple(dict.fromkeys(
+def _opponent_suits(left: Call, right: Call, major: Denomination) -> tuple[Denomination, ...]:
+    suits = tuple(dict.fromkeys(
         bid.denomination for bid in (left, right)
         if isinstance(bid, Bid) and bid.denomination is not Denomination.NOTRUMP
     ))
+    if not suits and left is _X and right is _X and major is Denomination.HEARTS:
+        return (Denomination.SPADES,)
+    return suits
+
+
+def _stopper_suits(left: Call, right: Call, major: Denomination) -> tuple[Denomination, ...]:
+    if isinstance(left, Bid) and left.denomination is not Denomination.NOTRUMP:
+        return (left.denomination,)
+    return _opponent_suits(left, right, major)
 
 
 def _cue(opening: Bid, major: Denomination, left: Call, right: Call) -> Bid | None:
     standing = right if isinstance(right, Bid) else _bid(1, major)
     if not isinstance(standing, Bid):
         raise RuntimeError("A support-double auction must have a standing bid.")
-    suits = _opponent_suits(left, right)
+    suits = _stopper_suits(left, right, major)
     candidates = [
         _bid(level, suit) for level in range(1, 5) for suit in suits
         if suit is not major
@@ -135,12 +144,12 @@ def _stoppers(context: DecisionContext, suits: Sequence[Denomination]) -> bool:
 
 def choose_response(context: DecisionContext, rule_id: str) -> Call:
     opening, left, right, major = _auction_details(context)
-    opponents = _opponent_suits(left, right)
+    opponents = _opponent_suits(left, right, major)
     cue = _cue(opening, major, left, right)
     hand = context.hand
     lengths = dict(zip(_SUITS, hand.shape, strict=True))
     balanced = hand.canonical_shape in ((4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2))
-    stopped = _stoppers(context, opponents)
+    stopped = _stoppers(context, _stopper_suits(left, right, major))
     notrump_suitable = (balanced and stopped) or (
         not opponents
         and (

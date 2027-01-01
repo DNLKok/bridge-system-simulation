@@ -201,14 +201,14 @@ def test_natural_responses_are_limited_and_nonforcing(system, auction, hcp_range
     assert not state.one_round_forcing
 
 
-def test_notrump_announces_shape_and_opponent_stoppers_to_dealer(system):
+def test_notrump_announces_shape_and_direct_overcall_stopper_to_dealer(system):
     turn = context("1C 1D 1H 1S X P", 12, (3, 4, 3, 3))
     condition = system.dealer_call_condition(turn, call("3NT"))
     assert condition.selects_call
     expression = " ".join(condition.expressions)
     assert "shape(south, any 4333 + any 4432 + any 5332)" in expression
-    assert "diamonds(south)" in expression
-    assert "spades(south)" in expression
+    assert "hascard(south, AD)" in expression
+    assert "hascard(south, AS)" not in expression
 
 
 def test_passing_denies_three_card_major_support(system):
@@ -231,15 +231,110 @@ def test_opener_does_not_rebid_a_suit_opponents_have_bid(system):
     assert system.choose_call(turn) == call("P")
 
 
-def test_strong_notrump_requires_stoppers_in_both_opposing_suits(system):
+def test_strong_notrump_requires_only_the_direct_overcall_stopper(system):
     turn = context("1C 1D 1H 1S", 18, (4, 2, 4, 3))
-    stopped = HandProfile(18, (4, 2, 4, 3), suit_honors=("K", "", "A", ""))
-    missing = HandProfile(18, (4, 2, 4, 3), suit_honors=("K", "", "", ""))
+    stopped = HandProfile(18, (4, 2, 4, 3), suit_honors=("", "", "A", ""))
+    missing = HandProfile(18, (4, 2, 4, 3), suit_honors=("A", "", "", ""))
     assert system.choose_call(replace(turn, hand=stopped)) == call("1NT")
     assert system.choose_call(replace(turn, hand=missing)) == call("P")
     expression = " ".join(system.dealer_call_condition(turn, call("1NT")).expressions)
-    assert "diamonds(north)" in expression
-    assert "spades(north)" in expression
+    assert "hascard(north, AD)" in expression
+    assert "hascard(north, AS)" not in expression
+
+
+@pytest.mark.parametrize("opening", ["1C", "1D"])
+def test_double_of_heart_response_claims_spades_for_opener(system, opening):
+    turn = context(f"{opening} X 1H X", 18, (4, 2, 3, 4))
+    for honors, expected in (("A", "1NT"), ("", "P")):
+        hand = replace(turn.hand, suit_honors=(honors, "", "", ""))
+        assert system.choose_call(replace(turn, hand=hand)) == call(expected)
+    assert system.choose_call(context(f"{opening} X 1H X", 12, (3, 3, 4, 3))) == call("XX")
+    expression = " ".join(system.dealer_call_condition(turn, call("1NT")).expressions)
+    assert "hascard(north, AS)" in expression
+
+
+@pytest.mark.parametrize(
+    ("auction", "shape", "honors", "expected"),
+    [
+        ("1C 1D 1H 1S", (1, 1, 3, 8), ("", "", "A", ""), "3NT"),
+        ("1C 1D 1H 1S", (1, 1, 3, 8), ("A", "", "", ""), "2D"),
+        ("1C X 1H X", (1, 1, 3, 8), ("", "", "", ""), "1S"),
+        ("1D X 1H X", (2, 1, 7, 3), ("", "", "", ""), "1S"),
+    ],
+)
+def test_strong_long_suit_uses_designated_stopper_or_cue(
+    system, auction, shape, honors, expected,
+):
+    turn = context(auction, 18, shape)
+    turn = replace(turn, hand=replace(turn.hand, suit_honors=honors))
+    assert system.choose_call(turn) == call(expected)
+    state = _context_with_public_signals(
+        context(f"{auction} {expected} P", 10, (4, 4, 3, 2)),
+        system.modules, system.fallback,
+    )
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+
+
+@pytest.mark.parametrize(
+    ("predeal", "observed", "possible"),
+    [
+        ("SK, H5, DAQJ62, CAKJ984", "3NT", True),
+        ("SK, H5, DAQJ62, CAKJ984", "2D", False),
+        ("SA, HA, D765, CAKQJ9876", "2D", True),
+        ("SA, HA, D765, CAKQJ9876", "3NT", False),
+    ],
+)
+def test_direct_overcall_stopper_is_enforced_in_dealer(
+    system, tmp_path, predeal, observed, possible,
+):
+    turn = context("1C 1D 1H 1S", 18, (1, 1, 3, 8))
+    condition = system.dealer_call_condition(turn, call(observed))
+    script = _conditional_dealer_script(
+        Seat.NORTH, Vulnerability.NONE, condition.expressions, generate=1000,
+    ).replace("vulnerable none", f"vulnerable none\npredeal north {predeal}")
+    path = tmp_path / "direct-stopper.dealer"
+    path.write_text(script, encoding="utf-8")
+    if possible:
+        assert len(tuple(DealerProvider().generate(path, seed=3))) == 1
+    else:
+        with pytest.raises(NoDealsGeneratedError):
+            tuple(DealerProvider().generate(path, seed=3))
+
+
+@pytest.mark.parametrize(
+    ("auction", "shape", "honors", "expected"),
+    [
+        ("1C 1D 1H 1S X P", (4, 4, 3, 2), ("", "", "A", ""), "3NT"),
+        ("1C 1D 1H 1S X P", (4, 4, 3, 2), ("A", "", "", ""), "2D"),
+        ("1D 1H X 2C X P", (4, 4, 2, 3), ("", "A", "", ""), "3NT"),
+        ("1D 1H X 2C X P", (4, 4, 2, 3), ("", "", "", "A"), "2H"),
+        ("1C X 1H X XX P", (4, 4, 3, 2), ("A", "", "", ""), "3NT"),
+        ("1C X 1H X XX P", (4, 4, 3, 2), ("", "", "", ""), "1S"),
+    ],
+)
+def test_responder_uses_the_designated_opponent_suit_for_notrump_and_cue(
+    system, auction, shape, honors, expected,
+):
+    turn = context(auction, 12, shape)
+    partscore = "2S" if auction.startswith("1D 1H X") else "2H"
+    turn = replace(
+        turn, hand=replace(turn.hand, suit_honors=honors),
+        preempt_response_evaluator=Mock(
+            return_value=(True, False, call("3NT"), call(partscore)),
+        ),
+    )
+    assert system.choose_call(turn) == call(expected)
+    state = _context_with_public_signals(
+        context(f"{auction} {expected} P", 15, (3, 3, 4, 3)),
+        system.modules, system.fallback,
+    )
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+
+
+@pytest.mark.parametrize("auction", ["1C 1D X 1H", "1D 2C X 2D"])
+def test_ambiguous_negative_double_is_outside_support_doubles(system, auction):
+    module = next(module for module in system.modules if module.module_id == "support-doubles")
+    assert module.choose(context(auction, 12, (3, 3, 4, 3))) is None
 
 
 @pytest.mark.parametrize(("honors", "expected"), [("A", "3NT"), ("", "2S")])
@@ -524,7 +619,13 @@ def test_minor_rebid_dealer_conditions_require_the_announced_fit(
 
 @pytest.mark.parametrize(
     "auction",
-    ["1C P 1H 1S X P", "1C 1H X 2C X P", "1C P 1H X XX P 1S P"],
+    [
+        "1C P 1H 1S X P",
+        "1C 1H X 2C X P",
+        "1C P 1H X XX P 1S P",
+        "1C 1D 1H 1S X P",
+        "1C X 1H X XX P",
+    ],
 )
 def test_support_simulations_retain_all_auction_calls(auction):
     turn = context(auction, 10, (3, 3, 3, 4))

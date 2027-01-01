@@ -551,16 +551,21 @@ in this family retain both opponents' actual calls.
 The [support-double module](systems/modules/support-doubles.toml) applies after
 a one-level opening and a one-level major response, or a negative double of a
 one-level major overcall showing the other major, when fourth seat doubles or
-bids below two of the shown major. With exactly three-card support, opener
+bids below two of the shown major. It does not cover `1C-(1D)-X` or
+`1D-(2C)-X`, where responder's double does not identify a single major.
+With exactly three-card support, opener
 must double a bid or redouble a double, regardless of strength. With four or
 more, opener bids 2M through 14 HCP, invitational 3M with 15–17, or 4M with
 18+. With at most two cards, opener uses natural rebids or passes.
 With 5422 or 5431 shape, a five-card rebid of opener's suit requires 15+ HCP;
 rebids with six or more cards are unchanged. A balanced
-notrump rebid shows 18–19 and uses the cheapest legal notrump; it requires a
-stopper in every suit bid by an opponent. A balanced minimum can pass instead.
-With 18+ HCP and six cards in the opening suit, opener bids 3NT with all
-opposing suits stopped. Without the stoppers, strong natural rebids, including
+notrump rebid shows 18–19 and uses the cheapest legal notrump. When opponents
+have shown two suits, only the direct overcall requires a stopper and serves
+as the cue; otherwise their one shown suit does. In particular, after
+`1m-(X)-1H-(X)`, the second double shows spades for this purpose, so 1S is
+the cue. A balanced minimum can pass instead.
+With 18+ HCP and six cards in the opening suit, opener bids 3NT with the
+relevant suit stopped. Without the stopper, strong natural rebids, including
 reverses, take priority over a game-forcing cue. This 3NT is not restricted
 to balanced 18–19.
 
@@ -576,10 +581,10 @@ opponents' suits are excluded, except for the shown major.
 
 Responder's 2NT and 3M are invitations, publicly 10–11; 3M requires five
 cards. Games publicly show 12+, and 4M requires five cards. Notrump invitations
-are balanced and require stoppers in opponents' suits. A 3NT game normally
+are balanced and require the relevant stopper. A 3NT game normally
 has the same requirements; when fourth seat bid 1NT, or after a heart opening
 and support redouble, it is also the fallback game force. Otherwise, when no
-other suitable game-forcing bid is available, the cheapest opponent-suit cue
+other suitable game-forcing bid is available, the cheapest relevant-suit cue
 is game-forcing. If there is no opponent suit after a minor opening and support
 redouble, 2S over 1H or 3H over 1S is the artificial game force. These
 responder HCP ranges are indicative public meanings; simulated choices are not
