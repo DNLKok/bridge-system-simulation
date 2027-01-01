@@ -317,15 +317,27 @@ four hearts pass. With 2=4=2=5, 17-19 bids 1NT and 20+ bids 3NT with a heart
 stopper; otherwise it passes. With no four-card major, 5C-4D bids 2D with 16+,
 or doubles with 12-15 and three spades; a doubleton spade passes. Six clubs
 rebid 2C through 14, 3C with 15-17, and with 18+ bid 2NT with a heart stopper
-or game-forcing 2H without one. Other strong hands with three spades and no
-natural action double.
+or game-forcing 2H without one. The 3C rebid is limited and uses the generic
+limited-hand continuation. Other strong hands with three spades and no natural
+action double.
+
+After `1C-(P)-1D-(1H); P-(P)`, responder bids 1S with 5+ HCP and four
+spades. Otherwise, with at least five diamonds and four clubs, responder bids
+2C with 5-9 or 3C with 10-11; with six diamonds, 9-11 bids 2D. In that
+order, 2C takes priority over 2D at 9 and 3C over 2D at 10-11. Without an
+earlier suit bid, 12+ bids game-forcing 3NT with a heart stopper or 2H without
+one. With 8-11 and at most two hearts, responder doubles; with 10-11 and no
+stopper, responder also doubles with longer hearts. Otherwise, responder bids
+2NT with 10-11 and a stopper, 1NT with 6-9 and a stopper, or passes. The
+minor-suit and natural notrump responses are limited.
 
 After the double, responder uses takeout-double-style advances, requiring five
 spades for a spade bid, cues with 11+, or passes with five hearts. After 1S or
 2C, responder's 2H is game-forcing; after 1NT, the 1NT system remains on,
-including transfers to either major. After the 2D reverse, 2H is unavailable.
-Natural notrump bids require a heart stopper; artificial notrump relays are
-unaffected.
+including transfers to either major, without requiring responder to have a
+heart stopper. After the 2D reverse, 2H is unavailable. Elsewhere in this
+sequence, responder's natural notrump rebids after 1S, 2C or 2D require a
+heart stopper; artificial notrump relays are unaffected.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and

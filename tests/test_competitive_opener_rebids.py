@@ -1,12 +1,14 @@
 from dataclasses import replace
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import Mock
 
 from bridge_sim.auction import _legal_calls, _simulation_unconstrained_entries
 from bridge_sim.auction_assistant import _auction_conditions
-from bridge_sim.deals import CardHand, Vulnerability
+from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals,
     _jump_to_game_in_gf, load_system,
@@ -89,6 +91,104 @@ class CompetitiveOpenerTests(unittest.TestCase):
         state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
         self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
 
+    def test_dutch_one_diamond_three_clubs_uses_limited_continuation(self):
+        turn = context("1C P 1D 1H 3C P", 15, (3, 3, 3, 4))
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A", "", "")))
+        evaluate = Mock(return_value=call("5C"))
+        turn = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+        self.assertEqual(self.system.choose_call(turn), call("5C"))
+        evaluate.assert_called_once_with((call("P"), call("3NT"), call("5C")), (15, 17))
+
+    def test_dutch_one_diamond_responder_after_opener_pass(self):
+        for hcp, shape, stopped, expected in (
+            (4, (4, 2, 3, 4), False, "P"),
+            (5, (4, 2, 3, 4), False, "1S"),
+            (12, (4, 1, 4, 4), True, "1S"),
+            (4, (2, 2, 5, 4), False, "P"),
+            (5, (2, 2, 5, 4), False, "2C"),
+            (9, (1, 2, 6, 4), False, "2C"),
+            (10, (1, 2, 6, 4), False, "3C"),
+            (11, (2, 2, 5, 4), False, "3C"),
+            (9, (2, 2, 6, 3), False, "2D"),
+            (11, (2, 2, 6, 3), False, "2D"),
+            (7, (3, 2, 4, 4), False, "P"),
+            (8, (3, 2, 4, 4), True, "X"),
+            (9, (3, 3, 4, 3), False, "P"),
+            (9, (3, 3, 4, 3), True, "1NT"),
+            (10, (3, 3, 4, 3), False, "X"),
+            (10, (3, 3, 3, 4), True, "2NT"),
+            (12, (3, 2, 4, 4), False, "2H"),
+            (12, (3, 2, 4, 4), True, "3NT"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape, stopped=stopped):
+                turn = context("1C P 1D 1H P P", hcp, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A" if stopped else "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_opener_pass_responder_signals(self):
+        for response, bounds in (("2C", (5, 9)), ("2D", (9, 11)), ("3C", (10, 11))):
+            with self.subTest(response=response):
+                turn = context(f"1C P 1D 1H P P {response} P", 13, (3, 3, 3, 4))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
+                self.assertEqual(state.partner_hcp_range, bounds)
+        for response in ("2H", "3NT"):
+            with self.subTest(response=response):
+                turn = context(f"1C P 1D 1H P P {response} P", 13, (3, 3, 3, 4))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+        turn = context("1C P 1D 1H P P 1S P", 13, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertGreaterEqual(state.fit_states[Denomination.SPADES].partner_length.minimum, 4)
+        turn = context("1C P 1D 1H P P X P", 13, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.partner_hcp_range, (8, 11))
+
+    def test_dutch_one_diamond_opener_pass_dealer_respects_priorities(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-heart")
+        for response, cards, expected in (
+            ("2C", "S9, H98, DAK9876, CQ987", True),
+            ("2D", "S9, H98, DAK9876, CQ987", False),
+            ("3C", "S9, H98, DAKJ987, CQ987", True),
+            ("2D", "S9, H98, DAKJ987, CQ987", False),
+            ("1S", "SAKQ9, H9, DAK987, C987", True),
+            ("2H", "SAKQ9, H9, DAK987, C987", False),
+        ):
+            with self.subTest(response=response, cards=cards), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 1H P P", 10, (3, 3, 4, 3))
+                condition = module.dealer_call_condition(turn, call(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal south {cards}",
+                )
+                path = Path(directory) / "responder.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_dutch_one_diamond_opener_pass_nine_hcp_example(self):
+        north = CardHand(("A54", "K43", "A96", "QJ96"))
+        east = CardHand(("T863", "5", "QT", "AK8732"))
+        south = CardHand(("KQ2", "872", "KJ83", "T54"))
+        west = CardHand(("J97", "AQJT96", "7542", ""))
+        cards = {(suit, rank) for hand in (north, east, south, west)
+                 for suit, ranks in enumerate(hand.suits) for rank in ranks}
+        self.assertEqual(len(cards), 52)
+        self.assertEqual(south.hcp, 9)
+        for auction, hand, expected in (
+            ("", north, "1C"),
+            ("1C P", south, "1D"),
+            ("1C P 1D 1H", north, "P"),
+            ("1C P 1D 1H P P", south, "P"),
+        ):
+            with self.subTest(auction=auction):
+                turn = replace(context(auction, hand.hcp, hand.shape), hand=hand.profile)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
     def test_dutch_one_diamond_after_one_heart_responder_continuations(self):
         for auction, hcp, shape, stopped, expected in (
             ("1C P 1D 1H X P", 6, (5, 2, 3, 3), False, "1S"),
@@ -122,20 +222,22 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 self.assertTrue(any("hascard(south, AH)" in expression for expression in condition.expressions))
 
     def test_dutch_one_diamond_game_force_excludes_unstopped_notrump_and_hearts(self):
-        turn = context("1C P 1D 1H 2H P", 8, (2, 3, 3, 5))
-        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "")))
-        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
-        candidates = []
+        for auction in ("1C P 1D 1H 2H P", "1C P 1D 1H P P 2H P"):
+            with self.subTest(auction=auction):
+                turn = context(auction, 8, (2, 3, 3, 5))
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "")))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                candidates = []
 
-        def evaluate(calls):
-            candidates.extend(calls)
-            return calls[-1]
+                def evaluate(calls):
+                    candidates.extend(calls)
+                    return calls[-1]
 
-        result = _jump_to_game_in_gf(replace(state, simulation_evaluator=evaluate), "test")
-        self.assertNotEqual(result, call("3NT"))
-        self.assertNotEqual(result, call("4H"))
-        self.assertNotIn(call("3NT"), candidates)
-        self.assertNotIn(call("4H"), candidates)
+                result = _jump_to_game_in_gf(replace(state, simulation_evaluator=evaluate), "test")
+                self.assertNotEqual(result, call("3NT"))
+                self.assertNotEqual(result, call("4H"))
+                self.assertNotIn(call("3NT"), candidates)
+                self.assertNotIn(call("4H"), candidates)
 
     def test_dutch_one_diamond_simulation_preserves_interference(self):
         turn = context("1C P 1D 1H 1S P", 8, (3, 3, 3, 4))
@@ -185,7 +287,8 @@ class CompetitiveOpenerTests(unittest.TestCase):
             ("1C P 1D 1H 2C P", 10, (3, 4, 5, 1), True, "2NT"),
             ("1C P 1D 1H 2C P", 10, (3, 4, 5, 1), False, "P"),
             ("1C P 1D 1H 1NT P", 6, (3, 3, 4, 3), True, "2NT"),
-            ("1C P 1D 1H 1NT P", 6, (3, 3, 4, 3), False, "P"),
+            ("1C P 1D 1H 1NT P", 6, (3, 3, 4, 3), False, "2NT"),
+            ("1C P 1D 1H 1NT P", 7, (3, 3, 4, 3), False, "3NT"),
         ):
             with self.subTest(auction=auction, stopped=stopped):
                 turn = context(auction, hcp, shape)
