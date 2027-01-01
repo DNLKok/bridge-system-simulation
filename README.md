@@ -316,6 +316,12 @@ a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
 16+ and at least 4D-5C, or with six clubs bids 2C with at most 14, 3C with
 15-17, and 2NT with 18+. These rules apply in that order.
 
+After `1C-(P)-1D-(X)`, ignore the double and use the constructive system.
+After `1C-(P)-1D-(1NT)`, opener doubles with 18+ HCP, bids 2C with 13-15
+and 6+ clubs, bids 3C with 16-17 and 6+ clubs, and passes otherwise. The double
+takes priority with 18 HCP and six clubs. Responder passes the double, uses
+pass/blast/invite after 2C, and uses the limited-hand continuation after 3C.
+
 After `1C-P-1D-(1H)`, 12-14 balanced passes; 18-19 balanced bids 1NT with a
 heart stopper and doubles without one, even with four or only two spades.
 Unbalanced hands with four spades bid 1S, except that exactly five clubs and

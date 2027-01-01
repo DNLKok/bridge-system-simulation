@@ -57,6 +57,103 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_dutch_one_diamond_double_keeps_constructive_system(self):
+        for suffix, hcp, shape in (
+            ("", 12, (3, 3, 3, 4)),
+            ("", 16, (2, 2, 4, 5)),
+            ("", 18, (3, 3, 3, 4)),
+            ("", 15, (2, 2, 3, 6)),
+            (" 1NT P", 7, (5, 2, 3, 3)),
+            (" 2C P", 12, (3, 3, 4, 3)),
+            (" 2D P", 5, (2, 2, 4, 5)),
+            (" 1H P 1S P", 12, (3, 3, 3, 4)),
+        ):
+            with self.subTest(suffix=suffix, hcp=hcp, shape=shape):
+                normal = context(f"1C P 1D P{suffix}", hcp, shape)
+                doubled = context(f"1C P 1D X{suffix}", hcp, shape)
+                self.assertEqual(self.system.choose_call(doubled), self.system.choose_call(normal))
+
+    def test_dutch_one_diamond_double_preserves_public_state(self):
+        for suffix in (" 1H P 2H P", " 2C P 2H P", " 1NT P 2H P"):
+            with self.subTest(suffix=suffix):
+                normal = context(f"1C P 1D P{suffix}", 12, (3, 3, 3, 4))
+                doubled = context(f"1C P 1D X{suffix}", 12, (3, 3, 3, 4))
+                normal_state = _context_with_public_signals(normal, self.system.modules, self.system.fallback)
+                doubled_state = _context_with_public_signals(doubled, self.system.modules, self.system.fallback)
+                self.assertEqual(doubled_state.invitation, normal_state.invitation)
+                self.assertEqual(doubled_state.auction_strength, normal_state.auction_strength)
+                self.assertEqual(doubled_state.one_round_forcing, normal_state.one_round_forcing)
+                self.assertEqual(doubled_state.partner_hcp_range, normal_state.partner_hcp_range)
+                self.assertEqual(doubled_state.fit_states, normal_state.fit_states)
+                self.assertEqual(_simulation_unconstrained_entries(doubled.auction, doubled.seat, self.system), ())
+
+    def test_dutch_one_diamond_one_notrump_opener_rebids(self):
+        for hcp, shape, expected in (
+            (12, (2, 2, 3, 6), "P"),
+            (13, (2, 2, 3, 6), "2C"),
+            (15, (2, 2, 3, 6), "2C"),
+            (16, (2, 2, 3, 6), "3C"),
+            (17, (2, 2, 3, 6), "3C"),
+            (18, (2, 2, 3, 6), "X"),
+            (19, (2, 2, 3, 6), "X"),
+            (15, (3, 3, 2, 5), "P"),
+            (17, (3, 3, 2, 5), "P"),
+            (18, (3, 3, 3, 4), "X"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context("1C P 1D 1NT", hcp, shape)), call(expected))
+
+    def test_dutch_one_diamond_one_notrump_responder_continuations(self):
+        for hcp in (0, 10, 20):
+            with self.subTest(double_hcp=hcp):
+                self.assertEqual(self.system.choose_call(context("1C P 1D 1NT X P", hcp, (3, 3, 4, 3))), call("P"))
+
+        for rebid, expected_range in (("2C", (13, 15)), ("3C", (16, 17))):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C P 1D 1NT {rebid} P", 8, (3, 3, 3, 4))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertIn("limited_hand", state.public_tags[Seat.NORTH])
+                self.assertEqual(state.partner_hcp_range, expected_range)
+                self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 6)
+                self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
+                limited = Mock(return_value=call("P"))
+                notrump = Mock(return_value=(False, False))
+                turn = replace(turn, opposite_hcp_simulation_evaluator=limited, pass_blast_notrump_evaluator=notrump)
+                result = self.system.choose_call(turn)
+                if rebid == "2C":
+                    self.assertEqual(result, call("2NT"))
+                    notrump.assert_called_once()
+                    limited.assert_not_called()
+                else:
+                    self.assertEqual(result, call("P"))
+                    self.assertEqual(limited.call_args.args[1], expected_range)
+                    notrump.assert_not_called()
+
+    def test_dutch_one_diamond_one_notrump_dealer_priorities(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-notrump")
+        for rebid, cards, expected in (
+            ("3C", "SK5, HQ8, DAJ9, CKQJ987", True),
+            ("3C", "SK5, HK8, DAJ9, CKQJ987", True),
+            ("3C", "SK5, HJ8, DAJ9, CKQJ987", False),
+            ("3C", "SK5, HK8, DAQ9, CKQJ987", False),
+            ("X", "SK5, HK8, DAQ9, CKQJ987", True),
+        ):
+            with self.subTest(rebid=rebid, cards=cards), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 1NT", 18, (2, 2, 3, 6))
+                condition = module.dealer_call_condition(turn, call(rebid))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "opener.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_dutch_one_diamond_preempt_openers_actions(self):
         for overcall, hcp, shape, stopped, expected in (
             ("2H", 14, (4, 1, 4, 4), False, "P"),
