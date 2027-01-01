@@ -56,6 +56,11 @@ version = "1.1.0"
 path = "modules/six-card-preempts.toml"
 
 [[modules]]
+id = "opener-after-double-jump"
+version = "1.0.0"
+path = "modules/opener-after-double-jump.toml"
+
+[[modules]]
 id = "high-level-interference"
 version = "1.0.0"
 path = "modules/high-level-interference.toml"

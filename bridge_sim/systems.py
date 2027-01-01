@@ -3601,6 +3601,13 @@ def _load_module_reference(
             module,
             partner_opening_calls=_parse_partner_opening_calls(remap["partner_opening_calls"]),
             uncontested_partner_opening=False,
+            activation_prefixes=(
+                frozenset(((target_opening, *target_calls[:3]),))
+                if module.activation_prefixes and len(target_calls) >= 3
+                else frozenset(((target_opening, target_calls[0]),))
+                if module.activation_prefixes
+                else frozenset()
+            ),
             rules=tuple(
                 replace(
                     rule,

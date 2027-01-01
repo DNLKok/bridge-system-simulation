@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from bridge_sim.auction import _simulation_unconstrained_entries
+from bridge_sim.auction_assistant import build_dealer_constraints
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
@@ -156,6 +157,156 @@ def test_simulations_keep_the_actual_interference():
     assert _simulation_unconstrained_entries(decision.auction, decision.seat) == ()
     outside_scope = turn("1C P 1H 3C", 9, (3, 4, 3, 3))
     assert _simulation_unconstrained_entries(outside_scope.auction, outside_scope.seat) == (1, 3)
+
+
+@pytest.mark.parametrize("auction", ["1C P 1H 2S", "1C 1D 1H 2S", "1C X 1H 2S"])
+def test_two_spade_interference_compares_fit_and_opening_suit(system, auction):
+    evaluate = Mock(return_value=call("3H"))
+    assert system.choose_call(replace(
+        turn(auction, 12, (2, 4, 3, 4)), simulation_evaluator=evaluate,
+    )) == call("3H")
+    assert evaluate.call_args.args[0] == (call("3H"), call("4H"))
+
+    evaluate = Mock(return_value=call("3C"))
+    assert system.choose_call(replace(
+        turn(auction, 12, (3, 2, 2, 6)), simulation_evaluator=evaluate,
+    )) == call("3C")
+    assert set(evaluate.call_args.args[0]) == {call("3C"), call("5C")}
+
+
+def test_overcall_suit_is_cue_and_stopper_not_weak_jump_suit(system):
+    auction = "1C 1D 1H 2S"
+    assert system.choose_call(turn(auction, 17, (3, 2, 3, 5), ("A", "", "", ""))) == call("3D")
+    assert system.choose_call(turn(auction, 16, (3, 2, 3, 5), ("A", "", "", ""))) is PassCall.PASS
+
+    evaluate = Mock(return_value=call("3NT"))
+    assert system.choose_call(replace(
+        turn(auction, 17, (3, 2, 3, 5), ("", "", "A", "")), simulation_evaluator=evaluate,
+    )) == call("3NT")
+    assert set(evaluate.call_args.args[0]) == {call("P"), call("3NT")}
+
+    state = _context_with_public_signals(
+        turn(auction + " 3D P", 8, (3, 5, 2, 3)), system.modules, system.fallback,
+    )
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+    assert state.partner_hcp_range[0] >= 17
+
+
+def test_two_spade_reference_retains_natural_new_suit(system):
+    auction = "1C P 1H 2S"
+    assert system.choose_call(turn(auction, 16, (2, 2, 5, 4))) == call("3D")
+    state = _context_with_public_signals(
+        turn(auction + " 3D P", 8, (3, 5, 2, 3)), system.modules, system.fallback,
+    )
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+    assert state.fit_states[call("1D").denomination].partner_length.minimum >= 4
+    assert system.choose_call(turn("1C X 1H 2S", 16, (2, 2, 5, 4))) == call("3D")
+
+
+def test_jump_after_double_preserves_opponent_calls_and_meaning(system):
+    decision = turn("1C X 1H 2S", 12, (2, 4, 3, 4))
+    assert _simulation_unconstrained_entries(decision.auction, decision.seat, system) == ()
+    assert system.choose_call(turn("1C X 1H", 15, (4, 2, 3, 4))) == call("2S")
+
+
+def test_indexed_import_remaps_short_activation_prefix(tmp_path):
+    (tmp_path / "source.toml").write_text(
+        'schema_version = 1\nkind = "module"\nid = "source"\nversion = "1.0.0"\n'
+        'name = "Source"\npartner_opening_calls = ["1C"]\nindex_exact_auctions = true\n'
+        'rules = [{ id = "response", call = "1H", when = { opening_call = "1C", '
+        'after_opening_calls = ["PASS"] } }]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "parent.toml").write_text(
+        'schema_version = 1\nkind = "module"\nid = "parent"\nversion = "1.0.0"\n'
+        'name = "Parent"\npartner_opening_calls = ["1C"]\n'
+        '[[imports]]\nid = "source"\nversion = "1.0.0"\npath = "source.toml"\n'
+        'auction_remap = { opening_call = "1C", from = ["PASS"], to = ["DOUBLE"], '
+        'partner_opening_calls = ["1C"] }\n',
+        encoding="utf-8",
+    )
+    module = load_module(tmp_path / "parent.toml")
+    assert module.choose(turn("1C X", 10, (3, 4, 3, 3))).call == call("1H")
+
+
+@pytest.mark.parametrize("auction", ["1C P 1H 2S", "1C 1D 1H 2S"])
+def test_two_spade_club_rebid_uses_invitation_continuation(system, auction):
+    reply = turn(auction + " 3C P", 10, (4, 4, 2, 3))
+    state = _context_with_public_signals(reply, system.modules, system.fallback)
+    assert state.invitation
+    assert state.partner_hcp_range == (14, 17)
+    evaluate = Mock(return_value=call("P"))
+    assert system.choose_call(replace(reply, opposite_hcp_simulation_evaluator=evaluate)) is PassCall.PASS
+
+
+def test_two_spade_double_continuation_does_not_offer_opponents_suit(system):
+    auction = "1C 1D 1H 2S"
+    assert system.choose_call(turn(auction, 15, (2, 3, 4, 4))) is DoubleCall.DOUBLE
+    evaluate = Mock(return_value=call("3C"))
+    decision = turn(auction + " X P", 8, (1, 5, 3, 4), ("", "", "A", ""))
+    assert system.choose_call(replace(decision, simulation_evaluator=evaluate)) == call("3C")
+    assert set(evaluate.call_args.args[0]) == {call("P"), call("3C"), call("3H"), call("4H"), call("5C"), call("3NT")}
+    assert _simulation_unconstrained_entries(decision.auction, decision.seat, system) == ()
+
+
+def test_original_auction_constrains_both_opponents_in_dealer(system):
+    decision = turn("1C 1D 1H 2S", 12, (2, 4, 3, 4))
+    constraints = build_dealer_constraints(
+        perspective=decision.seat, auction=decision.auction, partner_system=system,
+        opponent_system=system, dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
+        unconstrained_entries=_simulation_unconstrained_entries(decision.auction, decision.seat, system),
+    )
+    assert {"east 1D", "west 2S"} <= {label for label, _ in constraints}
+
+
+def test_two_spade_cue_takes_priority_in_dealer_constraints(system):
+    module = next(module for module in system.modules if module.module_id == "high-level-interference")
+    decision = turn("1C 1D 1H 2S", 17, (2, 2, 3, 6), ("A", "K", "", "AKQJ"))
+    assert system.choose_call(decision) == call("3D")
+    for action, possible in ((call("3D"), True), (call("3C"), False)):
+        condition = module.dealer_call_condition(decision, action)
+        assert condition.selects_call
+        with TemporaryDirectory() as directory:
+            script = _conditional_dealer_script(
+                Seat.NORTH, Vulnerability.NONE, condition.expressions, generate=1000,
+            ).replace("vulnerable none", "vulnerable none\npredeal north SA2, HK2, D432, CAKQJ32")
+            path = Path(directory) / "two-spade.dealer"
+            path.write_text(script, encoding="utf-8")
+            if possible:
+                assert len(tuple(DealerProvider().generate(path, seed=3))) == 1
+            else:
+                with pytest.raises(NoDealsGeneratedError):
+                    tuple(DealerProvider().generate(path, seed=3))
+
+
+def test_three_spade_jump_has_no_cue_above_three_notrump(system):
+    auction = "1C 1D 1H 3S"
+    assert system.choose_call(turn(auction, 17, (3, 2, 3, 5), ("A", "", "", ""))) is PassCall.PASS
+    evaluate = Mock(return_value=call("3NT"))
+    assert system.choose_call(replace(
+        turn(auction, 17, (3, 2, 3, 5), ("", "", "A", "")), simulation_evaluator=evaluate,
+    )) == call("3NT")
+    assert set(evaluate.call_args.args[0]) == {call("P"), call("3NT")}
+    reply = turn(auction + " X P", 8, (1, 5, 3, 4), ("", "", "A", ""))
+    evaluate = Mock(return_value=call("4C"))
+    assert system.choose_call(replace(reply, simulation_evaluator=evaluate)) == call("4C")
+    assert set(evaluate.call_args.args[0]) == {call("P"), call("4C"), call("4H"), call("5C"), call("3NT")}
+    assert _simulation_unconstrained_entries(reply.auction, reply.seat, system) == ()
+
+
+@pytest.mark.parametrize(("jump", "major", "minor"), [("4S", "5H", "5C"), ("5S", "6H", "6C")])
+def test_higher_spade_jumps_exclude_diamond_cues(system, jump, major, minor):
+    auction = f"1C 1D 1H {jump}"
+    evaluate = Mock(return_value=call(major))
+    assert system.choose_call(replace(
+        turn(auction, 12, (2, 4, 3, 4)), simulation_evaluator=evaluate,
+    )) == call(major)
+    assert set(evaluate.call_args.args[0]) == {call("P"), call(major)}
+    evaluate = Mock(return_value=call(minor))
+    assert system.choose_call(replace(
+        turn(auction, 12, (3, 2, 2, 6)), simulation_evaluator=evaluate,
+    )) == call(minor)
+    assert set(evaluate.call_args.args[0]) == {call("P"), call(minor)}
 
 
 def test_dealer_respects_takeout_priority(system):

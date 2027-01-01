@@ -548,6 +548,17 @@ with eligible suit contracts and stopped 3NT when legal. Responder needs 5+
 cards in their previously bid major and 4+ in another suit. All simulations
 in this family retain both opponents' actual calls.
 
+The same structure also handles `1C-(Pass)-1H-(2S)` and
+`1C-(X)-1H-(2S)`, without changing the meanings of the earlier calls. After
+`1C-(1D)-1H-(2S/3S/4S/5S)`, the direct diamond overcall determines the stopper
+requirement, and diamonds are not treated as a natural suit for our side.
+Over 2S, opener cues 3D with 17+ HCP and no diamond stopper, subject to the
+fit and takeout-double priorities; the cue is game-forcing. No stopper-asking
+cue is made above 3NT. Other two-sided jump auctions are not yet covered by
+this treatment. Dealer-based simulations still require the opponents' calls
+to have defined meanings; for example, the current opponent system does not
+define the jumps to 3S or higher in this auction.
+
 The [support-double module](systems/modules/support-doubles.toml) applies after
 a one-level opening and a one-level major response, or a negative double of a
 one-level major overcall showing the other major, when fourth seat doubles or

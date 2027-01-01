@@ -1,0 +1,14 @@
+schema_version = 1
+kind = "module"
+id = "opener-after-double-jump"
+version = "1.0.0"
+name = "Opener after a jump following a direct double"
+partner_opening_calls = ["1C"]
+simulation_preserve_opponents = [["1C", "DOUBLE", "1H", "2S"]]
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-two-spades-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "2S"], to = ["DOUBLE", "1H", "2S"], partner_opening_calls = ["1C"], include_descendants = true }
