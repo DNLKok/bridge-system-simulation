@@ -1031,6 +1031,25 @@ bids the next suit with fewer; opener always passes 2X. After a new suit and
 a pass, responder selects the longest average partnership fit in sampled
 auction-compatible deals, without bidding above 2X.
 
+After `1X-(4Y)-Pass-(Pass)` with a natural overcall in a different suit,
+opener doubles for takeout with at most two cards in Y, at least three in
+each other suit, and at least four in two of those suits. Otherwise, with
+a 6+ card suit or two 5+ card suits, opener compares passing with the
+cheapest contract in each qualifying suit. Takeout doubles take priority
+over these suit bids. Other hands pass. Suit quality affects the simulation,
+not eligibility; there is no hard HCP minimum for any of these actions.
+The double publicly suggests 12+ HCP; a natural suit bid suggests 12+ at
+the four level or 13+ at the five level, even when opener has fewer.
+Suit bids publicly show 5+ cards.
+
+After a takeout double and a pass, responder compares defending doubled
+with qualifying suit contracts. Responder needs 3+ cards to bid opener's
+major at the four level, 4+ to bid it at the five level, 4+ to bid another
+major at the four level, and 5+ for other suits. With no qualifying suit,
+responder passes without a simulation. Responder's suit bid promises no
+additional HCP; opener passes after an opposing pass. 4NT is not assigned
+by this treatment.
+
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
 advances. When the original responder passes or doubles, with exactly

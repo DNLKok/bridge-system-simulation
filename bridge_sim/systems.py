@@ -2523,6 +2523,106 @@ def _opener_reopening_rules() -> tuple[
             stopper_suit=enemy, has_stopper=True,
         ))
         add(passed, base)
+    for own in _SUIT_ORDER:
+        opening = Bid(1, own)
+        for enemy in _SUIT_ORDER:
+            if enemy is own:
+                continue
+            overcall = Bid(4, enemy)
+            prefix = (overcall, passed, passed)
+            prefixes.add((opening, *prefix))
+            base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
+            available = tuple(suit for suit in _SUIT_ORDER if suit is not enemy)
+            bids = {
+                suit: Bid(4 if Bid(4, suit).order > overcall.order else 5, suit)
+                for suit in available
+            }
+
+            def simulate_suits(stem: str, suits: tuple[Denomination, ...], condition: RuleCondition) -> None:
+                calls = tuple(sorted((bids[suit] for suit in suits), key=lambda bid: bid.order))
+                rules.append(BiddingRule(
+                    f"{opening}-{overcall}-{stem}",
+                    condition, (passed, *calls),
+                    evaluate_calls=True, dealer_constraint_from_when=True,
+                ))
+
+            for first, second in combinations(available, 2):
+                limits = tuple(
+                    (suit, 4 if suit in (first, second) else 3, None)
+                    for suit in available
+                )
+                rules.append(BiddingRule(
+                    f"{opening}-{overcall}-takeout-{first.value}{second.value}",
+                    replace(base, suit_lengths=((enemy, None, 2), *limits)),
+                    (doubled,),
+                ))
+            for first, second in combinations(available, 2):
+                simulate_suits(
+                    f"two-suits-{first.value}{second.value}", (first, second),
+                    replace(base, suit_lengths=((first, 5, None), (second, 5, None))),
+                )
+            for suit in available:
+                simulate_suits(
+                    f"six-{suit.value}", (suit,),
+                    replace(base, suit_lengths=((suit, 6, None),)),
+                )
+            rules.append(BiddingRule(f"{opening}-{overcall}-pass", base, (passed,)))
+            signals.append(PublicAuctionSignal(
+                after_opening_calls=prefix, call=doubled, call_above=None,
+                establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
+                establishes_invitation=False, opening_call=opening, min_hcp=12,
+                suit_lengths=((enemy, None, 2), *((suit, 3, None) for suit in available)),
+                dealer_constraint_only=True,
+            ))
+            for suit, bid in bids.items():
+                signals.append(PublicAuctionSignal(
+                    after_opening_calls=prefix, call=bid, call_above=None,
+                    establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
+                    establishes_invitation=False, opening_call=opening,
+                    min_hcp=12 if bid.level == 4 else 13,
+                    suit_lengths=((suit, 5, None),),
+                    dealer_constraint_only=True,
+                ))
+
+            response_prefix = (*prefix, doubled, passed)
+            response_bids = tuple(sorted(bids.values(), key=lambda bid: bid.order))
+            response_lengths = tuple(
+                (
+                    suit,
+                    (3 if bid.level == 4 else 4)
+                    if suit is own and own in majors else
+                    (4 if bid.level == 4 and suit in majors else 5),
+                    None,
+                )
+                for suit, bid in bids.items()
+            )
+            rules.append(BiddingRule(
+                f"{opening}-{overcall}-takeout-response-pass",
+                replace(
+                    base, after_opening_calls=response_prefix,
+                    suit_lengths=tuple((suit, None, minimum - 1) for suit, minimum, _ in response_lengths),
+                ),
+                (passed,),
+            ))
+            rules.append(BiddingRule(
+                f"{opening}-{overcall}-takeout-response",
+                replace(base, after_opening_calls=response_prefix),
+                (passed, *response_bids), evaluate_calls=True,
+                evaluate_suit_lengths=response_lengths,
+            ))
+            for suit, minimum, _ in response_lengths:
+                bid = bids[suit]
+                signals.append(PublicAuctionSignal(
+                    after_opening_calls=response_prefix, call=bid, call_above=None,
+                    establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
+                    establishes_invitation=False, opening_call=opening,
+                    suit_lengths=((suit, minimum, None),),
+                ))
+                rules.append(BiddingRule(
+                    f"{opening}-{overcall}-takeout-response-{bid}-pass",
+                    replace(base, after_opening_calls=(*response_prefix, bid, passed)),
+                    (passed,),
+                ))
     two_suit_shapes = frozenset({
         (5, 5, 3, 0), (5, 5, 2, 1), (6, 5, 2, 0), (6, 5, 1, 1),
         (6, 6, 1, 0), (7, 5, 1, 0), (7, 6, 0, 0), (8, 5, 0, 0),

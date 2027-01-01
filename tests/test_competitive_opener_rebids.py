@@ -225,7 +225,7 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 self.assertEqual(state.partner_hcp_range, (17, 19))
 
     def test_reopening_scope_and_dealer_honor_requirement(self):
-        for auction in ("1H 2H P P", "1H 4S P P", "1D 2C X P", "1C 3S P P 3NT P"):
+        for auction in ("1H 2H P P", "1D 2C X P", "1C 3S P P 3NT P"):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.reopening.choose(context(auction, 13, (2, 4, 3, 4))))
 
@@ -233,6 +233,78 @@ class CompetitiveOpenerTests(unittest.TestCase):
         condition = self.system.dealer_call_condition(replay, call("4D"))
         self.assertTrue(condition.selects_call)
         self.assertIn("hascard(north, KD) && hascard(north, QD)", " ".join(condition.expressions))
+
+    def test_four_level_reopening_covers_all_different_suits(self):
+        order = ("S", "H", "D", "C")
+        for own in order:
+            for enemy in order:
+                if own == enemy:
+                    continue
+                available = [suit for suit in order if suit not in (own, enemy)]
+                lengths = {own: 5, enemy: 1, available[0]: 4, available[1]: 3}
+                shape = tuple(lengths[suit] for suit in order)
+                auction = f"1{own} 4{enemy} P P"
+                with self.subTest(auction=auction):
+                    self.assertEqual(self.system.choose_call(context(auction, 10, shape)), call("X"))
+
+    def test_four_level_reopening_shape_and_competition(self):
+        for auction, shape, winner, expected, candidates in (
+            ("1H 4D P P", (2, 5, 3, 3), None, "P", ()),
+            ("1H 4D P P", (4, 6, 0, 3), None, "X", ()),
+            ("1H 4D P P", (2, 7, 1, 3), "P", "P", ("P", "4H")),
+            ("1H 4D P P", (2, 7, 1, 3), "4H", "4H", ("P", "4H")),
+            ("1H 4S P P", (2, 6, 2, 3), "5H", "5H", ("P", "5H")),
+            ("1H 4S P P", (1, 5, 5, 2), "5D", "5D", ("P", "5D", "5H")),
+            ("1H 4S P P", (1, 6, 5, 1), "5D", "5D", ("P", "5D", "5H")),
+        ):
+            with self.subTest(auction=auction, shape=shape, winner=winner):
+                evaluate = Mock(return_value=call(winner) if winner else None)
+                turn = replace(context(auction, 10, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                if candidates:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+
+    def test_four_level_takeout_response_and_opener_pass(self):
+        for auction, shape, winner, candidates in (
+            ("1H 4D P P X P", (4, 3, 2, 4), "4H", ("P", "4H", "4S")),
+            ("1H 4S P P X P", (1, 4, 5, 3), "5D", ("P", "5D", "5H")),
+            ("1C 4H P P X P", (4, 2, 3, 4), "4S", ("P", "4S")),
+            ("1C 4S P P X P", (2, 4, 4, 3), "P", ("P",)),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(context(auction, 0, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(winner))
+                if len(candidates) > 1:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+        self.assertEqual(
+            self.system.choose_call(context("1H 4S P P X P 5D P", 20, (1, 5, 4, 3))),
+            call("P"),
+        )
+
+    def test_four_level_reopening_public_strength_and_shape(self):
+        for auction, minimum, suit, length in (
+            ("1H 4D P P X P", 12, Denomination.DIAMONDS, 0),
+            ("1H 4D P P 4H P", 12, Denomination.HEARTS, 5),
+            ("1H 4S P P 5H P", 13, Denomination.HEARTS, 5),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 8, (3, 3, 3, 4))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.partner_hcp_range[0], minimum)
+                self.assertEqual(state.fit_states[suit].partner_length.minimum, length)
+        replay = context("1H 4D P P", 12, (3, 3, 3, 4))
+        condition = self.system.dealer_call_condition(replay, call("X"))
+        self.assertTrue(condition.selects_call)
+        self.assertIn("hcp(north) >= 12", " ".join(condition.expressions))
+        self.assertIn("diamonds(north) <= 2", " ".join(condition.expressions))
+        self.assertIn("spades(north) >= 4", " ".join(condition.expressions))
+        self.assertIn("hearts(north) >= 4", " ".join(condition.expressions))
+        self.assertIn("clubs(north) >= 4", " ".join(condition.expressions))
 
     def test_reopening_after_one_notrump_compares_long_suits(self):
         for auction, shape, winner, expected, candidates in (
