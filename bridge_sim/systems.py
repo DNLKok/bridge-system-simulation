@@ -2525,16 +2525,22 @@ def _opener_reopening_rules() -> tuple[
         add(passed, base)
     for own in _SUIT_ORDER:
         opening = Bid(1, own)
-        for enemy in _SUIT_ORDER:
-            if enemy is own:
-                continue
-            overcall = Bid(4, enemy)
+        overcalls = (
+            *(Bid(4, suit) for suit in _SUIT_ORDER if suit is not own),
+            Bid(5, Denomination.CLUBS),
+            Bid(5, Denomination.DIAMONDS),
+        )
+        for overcall in overcalls:
+            enemy = overcall.denomination
             prefix = (overcall, passed, passed)
             prefixes.add((opening, *prefix))
             base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
             available = tuple(suit for suit in _SUIT_ORDER if suit is not enemy)
             bids = {
-                suit: Bid(4 if Bid(4, suit).order > overcall.order else 5, suit)
+                suit: Bid(
+                    overcall.level + (Bid(overcall.level, suit).order <= overcall.order),
+                    suit,
+                )
                 for suit in available
             }
 

@@ -306,6 +306,41 @@ class CompetitiveOpenerTests(unittest.TestCase):
         self.assertIn("hearts(north) >= 4", " ".join(condition.expressions))
         self.assertIn("clubs(north) >= 4", " ".join(condition.expressions))
 
+    def test_five_minor_reopening_including_same_suit(self):
+        order = ("S", "H", "D", "C")
+        for own in order:
+            for enemy in ("C", "D"):
+                if own == enemy:
+                    continue
+                available = [suit for suit in order if suit not in (own, enemy)]
+                lengths = {own: 5, enemy: 1, available[0]: 4, available[1]: 3}
+                shape = tuple(lengths[suit] for suit in order)
+                auction = f"1{own} 5{enemy} P P"
+                with self.subTest(auction=auction):
+                    self.assertEqual(self.system.choose_call(context(auction, 10, shape)), call("X"))
+        self.assertEqual(self.system.choose_call(context("1C 5C P P", 13, (4, 4, 3, 2))), call("X"))
+        self.assertEqual(self.system.choose_call(context("1D 5D P P", 13, (4, 4, 4, 1))), call("P"))
+
+    def test_five_minor_reopening_and_response_can_bid_six(self):
+        evaluate = Mock(return_value=call("6C"))
+        turn = replace(context("1H 5D P P", 10, (1, 6, 1, 5)), simulation_evaluator=evaluate)
+        self.assertEqual(self.system.choose_call(turn), call("6C"))
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "5H", "6C"))))
+
+        evaluate = Mock(return_value=call("6C"))
+        turn = replace(context("1H 5D P P X P", 3, (3, 4, 1, 5)), simulation_evaluator=evaluate)
+        self.assertEqual(self.system.choose_call(turn), call("6C"))
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "5H", "6C"))))
+        self.assertEqual(
+            self.system.choose_call(context("1H 5D P P X P 6C P", 13, (4, 5, 1, 3))),
+            call("P"),
+        )
+
+        turn = context("1H 5D P P 6C P", 5, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.partner_hcp_range[0], 13)
+        self.assertEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 5)
+
     def test_reopening_after_one_notrump_compares_long_suits(self):
         for auction, shape, winner, expected, candidates in (
             ("1C 1NT P P", (3, 2, 2, 6), "P", "P", ("P", "2C", "5C")),

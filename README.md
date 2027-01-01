@@ -1039,13 +1039,17 @@ cheapest contract in each qualifying suit. Takeout doubles take priority
 over these suit bids. Other hands pass. Suit quality affects the simulation,
 not eligibility; there is no hard HCP minimum for any of these actions.
 The double publicly suggests 12+ HCP; a natural suit bid suggests 12+ at
-the four level or 13+ at the five level, even when opener has fewer.
+the four level or 13+ at the five or six level, even when opener has fewer.
 Suit bids publicly show 5+ cards.
+
+The same treatment applies after a natural `1X-(5C/5D)-Pass-(Pass)`,
+including an overcall in opener's minor. The cheapest qualifying suit
+contract can be at the six level.
 
 After a takeout double and a pass, responder compares defending doubled
 with qualifying suit contracts. Responder needs 3+ cards to bid opener's
-major at the four level, 4+ to bid it at the five level, 4+ to bid another
-major at the four level, and 5+ for other suits. With no qualifying suit,
+major at the four level, 4+ to bid it at the five or six level, 4+ to bid
+another major at the four level, and 5+ for other suits. With no qualifying suit,
 responder passes without a simulation. Responder's suit bid promises no
 additional HCP; opener passes after an opposing pass. 4NT is not assigned
 by this treatment.
