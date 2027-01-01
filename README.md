@@ -1012,6 +1012,14 @@ regardless of opener's shape. Over 1NT, responder uses the same ranges
 as after the quiet `1C-1D; 1NT` rebid. Over 2NT, 0-6 is weak, 7-11 is
 game-forcing, and 12+ shows slam interest. No system is on over 3NT.
 
+After `1X-(1NT)-Pass-(Pass)`, opener passes unless holding a 5-5 or longer
+two-suiter or at least six cards in the opening suit. With a qualifying hand,
+opener compares defending 1NT with the two-level contract and game in every
+5+ card suit, without 3NT. A game winner becomes a three-level bid in that
+suit, except that a seven-card or longer major is bid directly at game.
+After a three-level bid and a pass, responder uses the limited-hand
+simulation, assuming opener has 17+ HCP even when opener actually has less.
+
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
 advances. When the original responder passes or doubles, with exactly

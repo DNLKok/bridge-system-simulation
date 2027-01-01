@@ -1942,8 +1942,9 @@ def _load_module(
     if "opener_reopening" in config:
         if config["opener_reopening"] is not True:
             raise ValueError("opener_reopening must be true.")
-        added_rules, prefixes = _opener_reopening_rules()
+        added_rules, added_signals, prefixes = _opener_reopening_rules()
         rules.extend(added_rules)
+        public_signals.extend(added_signals)
         activation_prefixes.update(prefixes)
     if "opener_after_three_level_jump_double" in config:
         added_rules, added_signals, prefixes = _opener_after_three_level_jump_double(
@@ -2348,11 +2349,14 @@ def _reopening_suit_overcalls() -> tuple[tuple[Bid, Bid], ...]:
     )
 
 
-def _opener_reopening_rules() -> tuple[list[BiddingRule], set[tuple[Call, ...]]]:
+def _opener_reopening_rules() -> tuple[
+    list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]
+]:
     passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
     majors = (Denomination.HEARTS, Denomination.SPADES)
     balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
     rules: list[BiddingRule] = []
+    signals: list[PublicAuctionSignal] = []
     prefixes: set[tuple[Call, ...]] = set()
     for opening, overcall in _reopening_suit_overcalls():
         own, enemy = opening.denomination, overcall.denomination
@@ -2431,7 +2435,50 @@ def _opener_reopening_rules() -> tuple[list[BiddingRule], set[tuple[Call, ...]]]
             stopper_suit=enemy, has_stopper=True,
         ))
         add(passed, base)
-    return rules, prefixes
+    two_suit_shapes = frozenset({
+        (5, 5, 3, 0), (5, 5, 2, 1), (6, 5, 2, 0), (6, 5, 1, 1),
+        (6, 6, 1, 0), (7, 5, 1, 0), (7, 6, 0, 0), (8, 5, 0, 0),
+    })
+    games = tuple(sorted((_preempt_game(suit) for suit in _SUIT_ORDER), key=lambda bid: bid.order))
+    candidates = (passed, *(Bid(2, suit) for suit in reversed(_SUIT_ORDER)), *games)
+    lengths = tuple((suit, 5, None) for suit in _SUIT_ORDER)
+    for own in _SUIT_ORDER:
+        opening = Bid(1, own)
+        prefix = (Bid(1, Denomination.NOTRUMP), passed, passed)
+        prefixes.add((opening, *prefix))
+        base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
+        qualifying = (
+            replace(base, shapes=two_suit_shapes),
+            replace(base, suit_lengths=((own, 6, None),)),
+        )
+        for long_major in (*majors, None):
+            mapping = tuple(
+                (game, game if game.denomination is long_major else Bid(3, game.denomination))
+                for game in games
+            )
+            for condition in qualifying:
+                if long_major is not None:
+                    condition = replace(
+                        condition,
+                        suit_lengths=(*condition.suit_lengths, (long_major, 7, None)),
+                    )
+                rules.append(BiddingRule(
+                    f"{opening}-1NT-reopen-{len(rules) + 1}", condition, candidates,
+                    evaluate_calls=True, simulated_call_map=mapping,
+                    evaluate_suit_lengths=lengths, dealer_constraint_from_when=True,
+                ))
+        rules.append(BiddingRule(f"{opening}-1NT-reopen-pass", base, (passed,)))
+        for suit in _SUIT_ORDER:
+            for level in (2, 3):
+                signals.append(PublicAuctionSignal(
+                    opening_call=opening, after_opening_calls=prefix,
+                    call=Bid(level, suit), call_above=None, establishes_fit=None,
+                    rejects_fit=None, sets_auction_strength=None, establishes_invitation=False,
+                    min_hcp=17 if level == 3 else None,
+                    suit_lengths=((suit, 5, None),),
+                    add_tags=frozenset({"limited_hand"}) if level == 3 else frozenset(),
+                ))
+    return rules, signals, prefixes
 
 
 def _opener_after_three_level_jump_double(

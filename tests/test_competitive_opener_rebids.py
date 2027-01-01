@@ -225,7 +225,7 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 self.assertEqual(state.partner_hcp_range, (17, 19))
 
     def test_reopening_scope_and_dealer_honor_requirement(self):
-        for auction in ("1C 1NT P P", "1H 2H P P", "1H 4S P P", "1D 2C X P", "1C 3S P P 3NT P"):
+        for auction in ("1H 2H P P", "1H 4S P P", "1D 2C X P", "1C 3S P P 3NT P"):
             with self.subTest(auction=auction):
                 self.assertIsNone(self.reopening.choose(context(auction, 13, (2, 4, 3, 4))))
 
@@ -233,6 +233,58 @@ class CompetitiveOpenerTests(unittest.TestCase):
         condition = self.system.dealer_call_condition(replay, call("4D"))
         self.assertTrue(condition.selects_call)
         self.assertIn("hascard(north, KD) && hascard(north, QD)", " ".join(condition.expressions))
+
+    def test_reopening_after_one_notrump_compares_long_suits(self):
+        for auction, shape, winner, expected, candidates in (
+            ("1C 1NT P P", (3, 2, 2, 6), "P", "P", ("P", "2C", "5C")),
+            ("1C 1NT P P", (3, 2, 2, 6), "5C", "3C", ("P", "2C", "5C")),
+            ("1D 1NT P P", (1, 1, 6, 5), "2C", "2C", ("P", "2C", "2D", "5C", "5D")),
+            ("1H 1NT P P", (1, 6, 5, 1), "4H", "3H", ("P", "2D", "2H", "4H", "5D")),
+            ("1H 1NT P P", (1, 6, 5, 1), "5D", "3D", ("P", "2D", "2H", "4H", "5D")),
+            ("1H 1NT P P", (1, 7, 3, 2), "4H", "4H", ("P", "2H", "4H")),
+            ("1S 1NT P P", (5, 5, 2, 1), "4H", "3H", ("P", "2H", "2S", "4H", "4S")),
+            ("1S 1NT P P", (7, 1, 3, 2), "4S", "4S", ("P", "2S", "4S")),
+        ):
+            with self.subTest(auction=auction, shape=shape, winner=winner):
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(context(auction, 12, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                evaluate.assert_called_once_with(tuple(map(call, candidates)))
+
+    def test_reopening_after_one_notrump_passes_without_qualifying_shape(self):
+        for auction, shape in (
+            ("1C 1NT P P", (2, 3, 3, 5)),
+            ("P P 1D 1NT P P", (2, 4, 5, 2)),
+            ("P 1H 1NT P P", (3, 5, 4, 1)),
+            ("P 1S 1NT P P", (5, 4, 4, 0)),
+            ("1C 1NT P P", (1, 6, 2, 4)),
+            ("1S 1NT P P", (5, 4, 2, 2)),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                evaluate = Mock()
+                turn = replace(context(auction, 12, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call("P"))
+                decision = self.reopening.choose(turn)
+                self.assertIsNotNone(decision)
+                self.assertEqual(decision.call, call("P"))
+                evaluate.assert_not_called()
+
+    def test_reopening_three_level_uses_limited_hand_with_seventeen_plus(self):
+        for auction, shape in (
+            ("1C 1NT P P 3C P", (3, 3, 3, 4)),
+            ("1S 1NT P P 3H P", (2, 3, 4, 4)),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 5, shape)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
+                self.assertEqual(state.partner_hcp_range[0], 17)
+                evaluate = Mock(return_value=call("P"))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call("P"),
+                )
+                self.assertEqual(evaluate.call_args.args[1], state.partner_hcp_range)
 
     def test_three_level_jump_double_compares_all_qualifying_suits(self):
         turn = context("1S 3D X P", 14, (6, 4, 2, 1))

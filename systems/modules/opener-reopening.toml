@@ -2,7 +2,7 @@ schema_version = 1
 kind = "module"
 id = "opener-reopening"
 version = "1.0.0"
-name = "Opener reopening after a natural suit overcall"
+name = "Opener reopening after a suit or 1NT overcall"
 partner_opening_calls = ["1C", "1D", "1H", "1S"]
 opener_reopening = true
 
