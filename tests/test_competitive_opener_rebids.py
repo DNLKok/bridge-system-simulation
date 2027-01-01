@@ -644,6 +644,15 @@ class CompetitiveOpenerTests(unittest.TestCase):
             state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
             self.assertEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, minimum)
 
+    def test_jump_double_expansions_are_indexed_for_multiple_openings(self):
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "opener-after-three-level-jump-double"
+        )
+        for auction in ("1S 3D X 4H", "1D 3C X XX"):
+            self.assertIn(tuple(map(call, auction.split())), module.activation_prefixes)
+        self.assertNotIn(tuple(map(call, "1S 2D X P".split())), module.activation_prefixes)
+
     def test_major_fit_uses_actual_responder_promise(self):
         for auction, hcp, shape, expected in (
             ("1C 1H 1S P", 14, (3, 2, 3, 5), "2S"),

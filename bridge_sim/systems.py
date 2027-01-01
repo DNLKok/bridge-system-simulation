@@ -1961,7 +1961,6 @@ def _load_module(
         "advance_over_preempts",
         "competitive_new_suit_rebids",
         "competitive_minor_cue_raises",
-        "opener_after_three_level_jump_double",
         "opener_reopening",
         "stolen_bid_after",
         "support_doubles",
@@ -2061,13 +2060,6 @@ def _load_module(
         rules.extend(added_rules)
         public_signals.extend(added_signals)
         activation_prefixes.update(prefixes)
-    if "opener_after_three_level_jump_double" in config:
-        added_rules, added_signals, prefixes = _opener_after_three_level_jump_double(
-            config["opener_after_three_level_jump_double"],
-        )
-        rules.extend(added_rules)
-        public_signals.extend(added_signals)
-        activation_prefixes.update(prefixes)
     if "competitive_new_suit_rebids" in config:
         added_rules, added_signals = _competitive_new_suit_rebids(
             config["competitive_new_suit_rebids"],
@@ -2143,33 +2135,33 @@ def _load_module(
         rules_by_id = {rule.rule_id: rule for rule in rules}
         rules = [rules_by_id[rule_id] for rule_id in rule_order]
     if "stolen_bid_after" in config:
-        rules, public_signals = _expand_stolen_bid_auction(
-            config["stolen_bid_after"], rules, public_signals,
+        raw_stolen = config["stolen_bid_after"]
+        expansions = (
+            raw_stolen if isinstance(raw_stolen, list) and raw_stolen
+            and isinstance(raw_stolen[0], list) else [raw_stolen]
         )
+        for expansion in expansions:
+            rules, public_signals = _expand_stolen_bid_auction(
+                expansion, rules, public_signals,
+            )
         all_rules_imported_with_prefixes = False
     if "index_exact_auctions" in config:
         if config["index_exact_auctions"] is not True:
             raise ValueError("index_exact_auctions must be true.")
-        conditions = [rule.condition for rule in rules]
-        if any(
-            condition.opening_call is None or condition.after_opening_calls is None
-            or len(condition.after_opening_calls) < 3
-            for condition in conditions
-        ) or any(
-            signal.opening_call is None or signal.after_opening_calls_any is not None
-            or len(signal.after_opening_calls) < 3
-            for signal in public_signals
-        ):
-            raise ValueError("index_exact_auctions requires exact opening and auction prefixes.")
-        activation_prefixes.update(
-            (condition.opening_call, *condition.after_opening_calls[:3])
-            for condition in conditions
-            if condition.opening_call is not None and condition.after_opening_calls is not None
-        )
-        activation_prefixes.update(
-            (signal.opening_call, *signal.after_opening_calls[:3])
-            for signal in public_signals if signal.opening_call is not None
-        )
+        for item in [*(rule.condition for rule in rules), *public_signals]:
+            patterns = item.after_opening_calls_any or (
+                (item.after_opening_calls,) if item.after_opening_calls is not None else ()
+            )
+            if item.opening_call is None or not patterns or any(
+                len(pattern) < 3 or any(
+                    not isinstance(call, (Bid, PassCall, DoubleCall, RedoubleCall))
+                    for call in pattern[:3]
+                )
+                for pattern in patterns
+            ):
+                raise ValueError("index_exact_auctions requires exact opening and auction prefixes.")
+            for pattern in patterns:
+                activation_prefixes.add((item.opening_call, *pattern[:3]))
         all_rules_imported_with_prefixes = True
     return BiddingModule(
         module_id,
@@ -2867,98 +2859,6 @@ def _opener_reopening_rules() -> tuple[
             signal, after_opening_calls=fourth_seat(signal.after_opening_calls),
         ))
     prefixes.update((opening, passed, passed, overcall) for opening, overcall, _, _ in tuple(prefixes))
-    return rules, signals, prefixes
-
-
-def _opener_after_three_level_jump_double(
-    config: object,
-) -> tuple[list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]]:
-    if config is not True:
-        raise ValueError("opener_after_three_level_jump_double must be true.")
-    passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
-    three_nt = Bid(3, Denomination.NOTRUMP)
-    majors = (Denomination.HEARTS, Denomination.SPADES)
-    minors = (Denomination.CLUBS, Denomination.DIAMONDS)
-    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
-    rules: list[BiddingRule] = []
-    signals: list[PublicAuctionSignal] = []
-    prefixes: set[tuple[Call, ...]] = set()
-    for own in _SUIT_ORDER:
-        for enemy in _SUIT_ORDER:
-            if own is enemy:
-                continue
-            opening, overcall = Bid(1, own), Bid(3, enemy)
-            prefix = (overcall, doubled, passed)
-            base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
-            possible_majors = tuple(suit for suit in majors if suit not in (own, enemy))
-            possible_minors = tuple(suit for suit in minors if suit not in (own, enemy))
-            priorities = (
-                *((suit, 4) for suit in possible_majors),
-                (own, 6),
-                *((suit, 5) for suit in possible_minors),
-            )
-            cheapest = {
-                suit: Bid(3 if Bid(3, suit).order > overcall.order else 4, suit)
-                for suit, _ in priorities
-            }
-            auction_rules: list[BiddingRule] = []
-
-            def add_rule(condition: RuleCondition, calls: tuple[Call, ...]) -> None:
-                calls = tuple(dict.fromkeys(calls))
-                simulate = len(calls) > 1
-                auction_rules.append(BiddingRule(
-                    f"{opening}-{overcall}-negative-double-{len(auction_rules) + 1}",
-                    condition, calls, evaluate_calls=simulate,
-                    simulated_call_map=tuple((call, call) for call in calls) if simulate else (),
-                    dealer_constraint_from_when=simulate, allow_forcing_pass=passed in calls,
-                ))
-
-            def compare_suits(tiers: tuple[tuple[Denomination, int], ...]) -> None:
-                for size in range(len(tiers), 0, -1):
-                    for qualifying in combinations(tiers, size):
-                        chosen = set(qualifying)
-                        bounds = tuple(
-                            (suit, minimum, None) if (suit, minimum) in chosen
-                            else (suit, None, minimum - 1)
-                            for suit, minimum in tiers
-                        )
-                        if sum(minimum for _, minimum in qualifying) > 13:
-                            continue
-                        add_rule(
-                            replace(base, suit_lengths=bounds),
-                            tuple(call for suit, _ in qualifying
-                                  for call in (cheapest[suit], _preempt_game(suit))),
-                        )
-
-            compare_suits(priorities)
-            for penalty in (
-                replace(base, suit_lengths=((enemy, 4, None),)),
-                replace(base, shapes=balanced, suit_lengths=((enemy, 3, 3),)),
-            ):
-                add_rule(replace(penalty, stopper_suit=enemy, has_stopper=True), (passed, three_nt))
-                add_rule(replace(penalty, stopper_suit=enemy, has_stopper=False), (passed,))
-            add_rule(replace(base, stopper_suit=enemy, has_stopper=True), (three_nt,))
-            compare_suits(tuple((suit, 4) for suit in possible_minors))
-            add_rule(replace(base, suit_lengths=((own, 5, None),)), (cheapest[own],))
-
-            auction_signals = [
-                PublicAuctionSignal(
-                    prefix, call, None, None, None, None, False,
-                    opening_call=opening, suit_lengths=((
-                        suit, 6 if suit is own and call != cheapest[suit] else 5 if suit is own else 4, None,
-                    ),),
-                    dealer_constraint_only=True,
-                )
-                for suit, _ in priorities
-                for call in dict.fromkeys((cheapest[suit], _preempt_game(suit)))
-            ]
-            expanded_rules, expanded_signals = _expand_stolen_bid_auction(
-                [str(opening), str(overcall)], auction_rules, auction_signals,
-            )
-            rules.extend(expanded_rules)
-            signals.extend(expanded_signals)
-            prefixes.update((opening, overcall, doubled, advancer)
-                            for advancer in (passed, *_stolen_bid_advancer_calls(overcall)))
     return rules, signals, prefixes
 
 
@@ -4675,7 +4575,8 @@ def _parse_rule(
             ("call" in value and preferred_calls == (PassCall.PASS,))
             or (
                 evaluate_calls and PassCall.PASS in preferred_calls
-                and not simulated_call_map and evaluate_unbid_suit_min_length is None
+                and all(source == target for source, target in simulated_call_map)
+                and evaluate_unbid_suit_min_length is None
             )
         )
     ):
