@@ -28,8 +28,10 @@ from bridge_sim.model import (
 from bridge_sim.standard_test import (
     BoardAuction,
     _OpeningStatistics,
+    _AuctionCheckpoint,
     _ReportStatistic,
     _ReportScoreSummary,
+    _HandTypeStatistic,
     _board_html,
     _build_report_statistics,
     _auction_headers,
@@ -37,6 +39,9 @@ from bridge_sim.standard_test import (
     _auction_rows,
     _calculate_report_statistics,
     _calculate_report_score_summary,
+    _hand_type,
+    _hand_type_statistics,
+    _team_board_imps,
     _conditional_dealer_conditions,
     _conditional_dealer_script,
     _conditional_prefix_for_dealer,
@@ -296,11 +301,13 @@ class StandardTestReportTests(unittest.TestCase):
             ):
                 _run_standard_test(settings, output=output, resume=True)
                 dealer.assert_not_called()
-                bid_board.assert_called_once()
-                self.assertEqual(bid_board.call_args.args[0].board_number, 2)
+                self.assertEqual(bid_board.call_count, 2)
+                self.assertTrue(all(call.args[0].board_number == 2 for call in bid_board.call_args_list))
                 results = scoring.call_args.args[0]
                 self.assertEqual(results[0].auction, first_auction)
                 self.assertEqual(results[0].unresolved_forcing_passes, (2,))
+                self.assertEqual(results[0].second_auction, first_auction)
+                self.assertEqual(results[0].second_unresolved_forcing_passes, (2,))
                 self.assertIsNone(results[1].auction.contract)
                 bid_board.reset_mock()
                 _run_standard_test(settings, output=output, resume=True)
@@ -354,8 +361,8 @@ class StandardTestReportTests(unittest.TestCase):
                 patch("bridge_sim.standard_test._render_pdf"),
             ):
                 _run_standard_test(settings, output=output, resume=True)
-                bid_board.assert_called_once()
-                self.assertEqual(bid_board.call_args.args[0].board_number, 2)
+                self.assertEqual(bid_board.call_count, 2)
+                self.assertTrue(all(call.args[0].board_number == 2 for call in bid_board.call_args_list))
             self.assertEqual(len(generated_seeds), 2)
             self.assertGreater(generated_seeds[0], settings.seed)
             saved_first, saved_second = _load_report_deals(output.with_suffix(".pbn"))
@@ -386,6 +393,23 @@ class StandardTestReportTests(unittest.TestCase):
                 "[standard-test] Auction progress: 1/1 deals complete.",
             ],
         )
+
+    def test_teams_board_uses_both_seatings_with_same_deal_and_seed(self) -> None:
+        settings = replace(load_settings(CONFIG), deal_count=1, seed=123)
+        board = _statistics_board(1)
+        system1 = load_system(ROOT / "systems/always-pass.toml")
+        system2 = replace(system1, name="Second system")
+        auction = AuctionResult(_parse_auction_prefix(
+            ["N:PASS", "E:PASS", "S:PASS", "W:PASS"]
+        ), None)
+        with patch("bridge_sim.standard_test.run_auction", return_value=auction) as run:
+            results = _run_board_auctions((board,), settings, system1, system2)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args, (board, system1, system2))
+        self.assertEqual(run.call_args_list[1].args, (board, system2, system1))
+        self.assertEqual(run.call_args_list[0].kwargs["simulation_seed"], 123)
+        self.assertEqual(run.call_args_list[1].kwargs["simulation_seed"], 123)
+        self.assertEqual(results[0].second_auction, auction)
 
     def test_unresolved_forcing_pass_is_recorded_with_auction_prefix(self) -> None:
         settings = replace(load_settings(CONFIG), deal_count=1)
@@ -596,6 +620,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertEqual(settings.seed, 1_795_000_123)
         self.assertEqual(settings.decision_simulation_n, 64)
         self.assertFalse(settings.advanced_out_of_book)
+        self.assertEqual(settings.scoring_mode, "teams")
         self.assertEqual(
             settings.north_south_system,
             ROOT / "systems/standard-test.toml",
@@ -867,6 +892,32 @@ class StandardTestReportTests(unittest.TestCase):
             self.assertEqual(len(results), 4)
             self.assertEqual(conditions.call_count, 2)
 
+    def test_conditional_teams_prefix_is_required_only_at_first_table(self) -> None:
+        settings = replace(
+            load_settings(CONFIG), deal_count=1, seed=12345,
+            auction_prefix=_parse_auction_prefix(["N:PASS"]),
+        )
+        system = load_system(ROOT / "systems/always-pass.toml")
+        board = _statistics_board(1)
+        first = AuctionResult(_parse_auction_prefix(
+            ["N:PASS", "E:PASS", "S:PASS", "W:PASS"]
+        ), None)
+        second = AuctionResult(_parse_auction_prefix(
+            ["N:1C", "E:PASS", "S:PASS", "W:PASS"]
+        ), Contract(1, Denomination.CLUBS, Seat.NORTH))
+        with (
+            patch("bridge_sim.standard_test._standard_rotation", return_value=(Seat.NORTH, Vulnerability.NONE)),
+            patch("bridge_sim.standard_test._conditional_dealer_conditions", return_value=()),
+            patch("bridge_sim.standard_test._generate_conditional_deals",
+                  return_value=(replace(board, seed=settings.seed),)),
+            patch("bridge_sim.standard_test._matches_prefix_without_simulation", return_value=True),
+            patch("bridge_sim.standard_test.run_auction", side_effect=(first, second)),
+        ):
+            results, _ = _run_conditional_auctions(settings, system, system)
+        self.assertEqual(results[0].auction, first)
+        self.assertEqual(results[0].second_auction, second)
+        _validate_auction_prefix(results, settings.auction_prefix_options)
+
     def test_conditional_prefix_adds_leading_passes_for_rotated_dealers(self) -> None:
         settings = load_settings(CONDITIONAL_CONFIG)
         prefix = _conditional_prefix_for_dealer(
@@ -1053,7 +1104,7 @@ class StandardTestReportTests(unittest.TestCase):
                 Contract(1, Denomination.NOTRUMP, Seat.SOUTH),
             ),
         )
-        settings = load_settings(CONFIG)
+        settings = replace(load_settings(CONFIG), scoring_mode="par")
         statistics = (
             _ReportStatistic("Test statistic", 1, "deals", 1),
         )
@@ -1156,7 +1207,7 @@ class StandardTestReportTests(unittest.TestCase):
             html.index('<section class="auction">'),
         )
 
-        conditional_settings = load_settings(CONDITIONAL_CONFIG)
+        conditional_settings = replace(load_settings(CONDITIONAL_CONFIG), scoring_mode="par")
         conditional_html = _report_html(
             conditional_settings,
             load_system(conditional_settings.north_south_system),
@@ -1186,6 +1237,7 @@ class StandardTestReportTests(unittest.TestCase):
         settings = replace(
             load_settings(CONFIG), deal_count=512,
             north_south_system=system_path, east_west_system=system_path,
+            scoring_mode="par",
         )
         statistics = tuple(
             replace(statistic, occurrences=512, reference_count=512)
@@ -1241,6 +1293,131 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertAlmostEqual(summary.confidence_low, 0.868, places=3)
         self.assertAlmostEqual(summary.confidence_high, 3.132, places=3)
 
+    def test_teams_scoring_compares_both_tables_from_system_one_perspective(self) -> None:
+        board = _statistics_board(1)
+        first = AuctionResult((), Contract(1, Denomination.CLUBS, Seat.NORTH))
+        second = AuctionResult((), Contract(1, Denomination.HEARTS, Seat.EAST))
+        table = {denomination: {seat: 7 for seat in Seat} for denomination in Denomination}
+        result = BoardAuction(board, first, second_auction=second)
+        self.assertEqual(_team_board_imps(result, table), 4)
+        self.assertEqual(_team_board_imps(replace(result, auction=second, second_auction=first), table), -4)
+        self.assertEqual(_team_board_imps(replace(result, second_auction=first), table), 0)
+        self.assertEqual(
+            _calculate_report_score_summary((result,), {1: table}, "teams").average_per_deal, 4,
+        )
+        with self.assertRaisesRegex(ValueError, "missing its second auction"):
+            _team_board_imps(BoardAuction(board, first), table)
+
+    def test_scoring_mode_configuration_and_legacy_checkpoint(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "settings.toml"
+            original = CONFIG.read_text(encoding="utf-8")
+            config.write_text(original.replace("[simulation]", '[simulation]\nscoring_mode = "par"'))
+            settings = replace(load_settings(config), deal_count=1)
+            self.assertEqual(settings.scoring_mode, "par")
+            config.write_text(original.replace("[simulation]", '[simulation]\nscoring_mode = "invalid"'))
+            with self.assertRaisesRegex(ValueError, "scoring_mode"):
+                load_settings(config)
+
+            board = _statistics_board(1)
+            entries = _parse_auction_prefix(["N:PASS", "E:PASS", "S:PASS", "W:PASS"])
+            result = BoardAuction(board, AuctionResult(entries, None))
+            checkpoint = _AuctionCheckpoint(Path(directory) / "saved.checkpoint", settings)
+            checkpoint.create((board,))
+            checkpoint.save(1, result)
+            _, saved = checkpoint.load()
+            self.assertEqual(saved[0].auction, result.auction)
+            self.assertEqual(saved[0].board.hands, result.board.hands)
+            self.assertIsNone(saved[0].second_auction)
+            with self.assertRaisesRegex(ValueError, "settings do not match"):
+                _AuctionCheckpoint(checkpoint.path, replace(settings, scoring_mode="teams")).load()
+
+    def test_scoring_cli_override_selects_par(self) -> None:
+        with (
+            patch("bridge_sim.standard_test._run_standard_test", return_value=Path("/tmp/report.pdf")) as run,
+            redirect_stdout(StringIO()),
+        ):
+            main(["--scoring", "par"])
+        self.assertEqual(run.call_args.args[0].scoring_mode, "par")
+
+    def test_teams_hand_types_are_exclusive_and_use_project_opening_rule(self) -> None:
+        cases = (
+            (HandProfile(12, (4, 3, 3, 3)), ("Minimum opening", "Balanced")),
+            (HandProfile(11, (4, 3, 3, 3)), ("Below opening", "Balanced")),
+            (HandProfile(11, (5, 4, 2, 2)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(15, (5, 3, 3, 2)), ("15–17 HCP", "Balanced")),
+            (HandProfile(18, (5, 4, 4, 0)), ("18–21 HCP", "Three-suited")),
+            (HandProfile(22, (4, 4, 4, 1)), ("22+ HCP", "Three-suited")),
+            (HandProfile(12, (6, 4, 3, 0)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(12, (6, 3, 2, 2)), ("Minimum opening", "Single-suiter")),
+            (HandProfile(12, (5, 5, 2, 1)), ("Minimum opening", "Long two-suiter")),
+            (HandProfile(12, (7, 4, 1, 1)), ("Minimum opening", "Other")),
+        )
+        for hand, expected in cases:
+            with self.subTest(hand=hand):
+                self.assertEqual(_hand_type(hand), expected)
+
+    def test_teams_hand_statistics_deduplicate_partners_and_reverse_opponent_score(self) -> None:
+        hands = {
+            Seat.NORTH: HandProfile(12, (4, 3, 3, 3)),
+            Seat.SOUTH: HandProfile(13, (4, 4, 3, 2)),
+            Seat.EAST: HandProfile(11, (4, 3, 3, 3)),
+            Seat.WEST: HandProfile(11, (4, 3, 3, 3)),
+        }
+        board = SimpleNamespace(
+            board_number=1,
+            hand_for=lambda seat: hands[seat],
+        )
+        result = BoardAuction(board, AuctionResult((), None))
+        with patch("bridge_sim.standard_test._team_board_imps", return_value=4):
+            statistics = _hand_type_statistics((result,), {1: {}})
+        by_type = {(item.strength, item.shape): item for item in statistics}
+        self.assertEqual(by_type["Minimum opening", "Balanced"].frequency, 1)
+        self.assertEqual(by_type["Minimum opening", "Balanced"].total_imps, 4)
+        self.assertEqual(by_type["Below opening", "Balanced"].frequency, 1)
+        self.assertEqual(by_type["Below opening", "Balanced"].total_imps, -4)
+
+    def test_teams_report_has_second_statistics_page_and_both_auctions(self) -> None:
+        board = _statistics_board(1)
+        auction = AuctionResult((), None)
+        result = BoardAuction(board, auction, second_auction=auction)
+        settings = replace(load_settings(CONFIG), deal_count=1)
+        system = load_system(ROOT / "systems/always-pass.toml")
+        table = {denomination: {seat: 7 for seat in Seat} for denomination in Denomination}
+        document = _report_html(
+            settings, system, system, (result,), datetime.now().astimezone(),
+            statistics=(), trick_tables={1: table}, opening_statistics=None,
+            score_summary=_ReportScoreSummary(0, None, None, 1),
+        )
+        self.assertIn("Teams results by hand type", document)
+        self.assertIn("System 1: +0 IMPs", document)
+        self.assertIn("Table 1: System 1 NS, System 2 EW", document)
+        self.assertIn("Table 2: System 2 NS, System 1 EW", document)
+        self.assertEqual(len(HTML(string=document).render().pages), 3)
+
+    def test_teams_hand_type_ranking_uses_top_ten_absolute_totals(self) -> None:
+        board = _statistics_board(1)
+        result = BoardAuction(board, AuctionResult((), None), second_auction=AuctionResult((), None))
+        settings = replace(load_settings(CONFIG), deal_count=1)
+        system = load_system(ROOT / "systems/always-pass.toml")
+        table = {denomination: {seat: 7 for seat in Seat} for denomination in Denomination}
+        statistics = tuple(
+            _HandTypeStatistic(f"Category {index:02}", "Shape", 1, -index if index % 2 else index)
+            for index in range(1, 13)
+        )
+        with patch("bridge_sim.standard_test._hand_type_statistics", return_value=statistics):
+            document = _report_html(
+                settings, system, system, (result,), datetime.now().astimezone(),
+                statistics=(), trick_tables={1: table}, opening_statistics=None,
+            )
+        self.assertIn("Category 12 / Shape", document)
+        self.assertIn("Category 11 / Shape", document)
+        self.assertNotIn("Category 01 / Shape", document)
+        self.assertNotIn("Category 02 / Shape", document)
+        self.assertIn("-11</td>", document)
+        self.assertIn("+11</td>", document)
+        self.assertEqual(len(HTML(string=document).render().pages), 3)
+
     def test_report_score_summary_marks_single_deal_interval_unavailable(self) -> None:
         board = _statistics_board(1)
         result = BoardAuction(board, AuctionResult((), None))
@@ -1264,7 +1441,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIsNone(summary.confidence_high)
 
     def test_long_conditional_seed_list_moves_to_boards(self) -> None:
-        settings = replace(load_settings(CONDITIONAL_CONFIG), deal_count=64)
+        settings = replace(load_settings(CONDITIONAL_CONFIG), deal_count=64, scoring_mode="par")
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         result = BoardAuction(_statistics_board(1), AuctionResult((), None))
         trick_table = {

@@ -130,6 +130,7 @@ class StandardTestSettings:
     auction_prefix: tuple[AuctionEntry, ...] = ()
     auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
     east_west_uncontested_only: bool = False
+    scoring_mode: str = "teams"
 
     @property
     def auction_prefix_options(
@@ -147,6 +148,8 @@ class BoardAuction:
     board: PBNBoard
     auction: AuctionResult
     unresolved_forcing_passes: tuple[int, ...] = ()
+    second_auction: AuctionResult | None = None
+    second_unresolved_forcing_passes: tuple[int, ...] = ()
 
 
 _TrickTable = Mapping[Denomination, Mapping[Seat, int]]
@@ -173,6 +176,18 @@ class _ReportScoreSummary:
     confidence_low: float | None
     confidence_high: float | None
     deal_count: int
+
+
+@dataclass(frozen=True)
+class _HandTypeStatistic:
+    strength: str
+    shape: str
+    frequency: int
+    total_imps: int
+
+    @property
+    def average_imps(self) -> float:
+        return self.total_imps / self.frequency
 
 
 @dataclass(frozen=True)
@@ -208,7 +223,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
     systems = config["systems"]
     condition = config.get("condition")
     if not isinstance(simulation, dict) or set(simulation) - {
-        "pass_unresolved_forcing"
+        "pass_unresolved_forcing", "scoring_mode"
     } != {
         "deal_count",
         "seed",
@@ -297,6 +312,9 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
     simulate_unresolved = simulation.get("pass_unresolved_forcing", False)
     if not isinstance(simulate_unresolved, bool):
         raise ValueError("pass_unresolved_forcing must be a boolean.")
+    scoring_mode = simulation.get("scoring_mode", "teams")
+    if scoring_mode not in ("teams", "par"):
+        raise ValueError("scoring_mode must be 'teams' or 'par'.")
     advanced = simulation["advanced_out_of_book"]
     if not isinstance(advanced, bool):
         raise ValueError("advanced_out_of_book must be a boolean.")
@@ -336,6 +354,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         auction_prefix=auction_prefix,
         auction_prefix_alternatives=auction_prefix_alternatives,
         pass_unresolved_forcing=simulate_unresolved,
+        scoring_mode=scoring_mode,
     )
 
 
@@ -391,7 +410,7 @@ def _run_standard_test(
             or checkpoint.deal_text(predealt_boards) != checkpoint.deal_text(boards)
         ):
             raise ValueError("Replay deals do not match the checkpoint.")
-        _report_progress(f"Resuming with {len(completed)}/{settings.deal_count} auctions saved.")
+        _report_progress(f"Resuming with {len(completed)}/{settings.deal_count} boards saved.")
     else:
         if checkpoint.path.exists():
             raise FileExistsError(f"Checkpoint already exists: {checkpoint.path}; use --resume or a new output path.")
@@ -432,7 +451,7 @@ def _run_standard_test(
 
     trick_tables = _calculate_report_trick_tables(results)
     statistics = _calculate_report_statistics(results, trick_tables=trick_tables)
-    score_summary = _calculate_report_score_summary(results, trick_tables)
+    score_summary = _calculate_report_score_summary(results, trick_tables, settings.scoring_mode)
     opening_statistics = (
         _report_opening_statistics(
             north_south, east_west, results, settings.seed, dealer_timeout
@@ -501,7 +520,9 @@ def _run_board_auctions(
             simulation_seed=settings.seed,
             on_unresolved_forcing_pass=forcing_passes.append,
         )
-        result = BoardAuction(board, auction, tuple(forcing_passes))
+        result = _complete_board_auction(
+            board, auction, tuple(forcing_passes), settings, north_south, east_west,
+        )
         if checkpoint is not None:
             if settings.auction_prefix_options:
                 _validate_auction_prefix((result,), settings.auction_prefix_options)
@@ -512,8 +533,36 @@ def _run_board_auctions(
                 f"Board {board.board_number}: {len(forcing_passes)} "
                 "unresolved one-round forcing pass(es)."
             )
+        if result.second_unresolved_forcing_passes:
+            _report_progress(
+                f"Board {board.board_number} (second table): "
+                f"{len(result.second_unresolved_forcing_passes)} "
+                "unresolved one-round forcing pass(es)."
+            )
         _report_progress(f"Auction progress: {index}/{total} deals complete.")
     return tuple(results)
+
+
+def _complete_board_auction(
+    board: PBNBoard,
+    auction: AuctionResult,
+    forcing_passes: tuple[int, ...],
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> BoardAuction:
+    if settings.scoring_mode == "par":
+        return BoardAuction(board, auction, forcing_passes)
+    second_forcing_passes: list[int] = []
+    second = run_auction(
+        board, east_west, north_south,
+        dealer=board.dealer,
+        vulnerability=board.vulnerability,
+        simulation_n=settings.decision_simulation_n,
+        simulation_seed=settings.seed,
+        on_unresolved_forcing_pass=second_forcing_passes.append,
+    )
+    return BoardAuction(board, auction, forcing_passes, second, tuple(second_forcing_passes))
 
 
 def _write_forcing_passes(
@@ -521,10 +570,17 @@ def _write_forcing_passes(
 ) -> Path:
     lines = ["Passes caused by unresolved one-round forcing continuations:"]
     for result in results:
-        for index in result.unresolved_forcing_passes:
-            entries = result.auction.entries[: index + 1]
-            auction = " ".join(f"{entry.seat.value}:{entry.call}" for entry in entries)
-            lines.append(f"Board {result.board.board_number}: {auction}")
+        auctions = (
+            (result.auction, result.unresolved_forcing_passes, ""),
+            (result.second_auction, result.second_unresolved_forcing_passes, " (second table)"),
+        )
+        for played, indices, suffix in auctions:
+            if played is None:
+                continue
+            for index in indices:
+                entries = played.entries[: index + 1]
+                auction = " ".join(f"{entry.seat.value}:{entry.call}" for entry in entries)
+                lines.append(f"Board {result.board.board_number}{suffix}: {auction}")
     if len(lines) == 1:
         lines.append("None.")
     path = output_path.with_suffix(".forcing-passes.txt")
@@ -715,7 +771,7 @@ class _AuctionCheckpoint:
 
     def _manifest(self, *, fixed_deals: bool) -> dict[str, object]:
         settings = self.settings
-        return {
+        manifest: dict[str, object] = {
             "version": 1,
             "fixed_deals": fixed_deals,
             "seed": settings.seed,
@@ -727,6 +783,9 @@ class _AuctionCheckpoint:
             "pass_unresolved_forcing": settings.pass_unresolved_forcing,
             "auction_prefix": _auction_prefix_tag(settings),
         }
+        if settings.scoring_mode == "teams":
+            manifest["scoring_mode"] = "teams"
+        return manifest
 
     def deal_text(self, boards: Sequence[PBNBoard]) -> str:
         return "\n".join(_report_deal_record(board, self.settings) for board in boards)
@@ -741,13 +800,21 @@ class _AuctionCheckpoint:
         )
 
     def save(self, position: int, result: BoardAuction) -> None:
+        if self.settings.scoring_mode == "teams" and result.second_auction is None:
+            raise ValueError("Teams checkpoints require both auctions.")
+        record: dict[str, object] = {
+            "deal": _report_deal_record(result.board, self.settings),
+            "calls": [f"{entry.seat.value}:{entry.call}" for entry in result.auction.entries],
+            "forcing_passes": result.unresolved_forcing_passes,
+        }
+        if result.second_auction is not None:
+            record["second_calls"] = [
+                f"{entry.seat.value}:{entry.call}" for entry in result.second_auction.entries
+            ]
+            record["second_forcing_passes"] = result.second_unresolved_forcing_passes
         _write_text_atomically(
             self.path / f"auction-{position:08d}.json",
-            json.dumps({
-                "deal": _report_deal_record(result.board, self.settings),
-                "calls": [f"{entry.seat.value}:{entry.call}" for entry in result.auction.entries],
-                "forcing_passes": result.unresolved_forcing_passes,
-            }) + "\n",
+            json.dumps(record) + "\n",
         )
 
     def load(self) -> tuple[tuple[PBNBoard, ...] | None, tuple[BoardAuction, ...]]:
@@ -771,24 +838,32 @@ class _AuctionCheckpoint:
                     raise ValueError(f"Checkpoint auction deal does not match saved input: {path}")
             elif board.board_number != position or board.seed is None:
                 raise ValueError(f"Invalid generated deal in checkpoint: {path}")
-            entries = _parse_auction_prefix(record["calls"])
-            last = entries[-1]
-            legal_calls, contract = _auction_state(entries[:-1], board.dealer, last.seat)
-            pass_count = 4 if contract is None else 3
-            if (
-                last.call not in legal_calls
-                or len(entries) < pass_count
-                or any(entry.call is not PassCall.PASS for entry in entries[-pass_count:])
-            ):
-                raise ValueError(f"Checkpoint auction is not complete: {path}")
-            forcing_passes = tuple(record["forcing_passes"])
-            if any(
-                type(index) is not int or not 0 <= index < len(entries)
-                or entries[index].call is not PassCall.PASS
-                for index in forcing_passes
-            ):
-                raise ValueError(f"Invalid forcing-pass index in checkpoint: {path}")
-            results.append(BoardAuction(board, AuctionResult(entries, contract), forcing_passes))
+            def read_auction(calls_key: str, passes_key: str) -> tuple[AuctionResult, tuple[int, ...]]:
+                entries = _parse_auction_prefix(record[calls_key])
+                last = entries[-1]
+                legal_calls, contract = _auction_state(entries[:-1], board.dealer, last.seat)
+                pass_count = 4 if contract is None else 3
+                if (
+                    last.call not in legal_calls
+                    or len(entries) < pass_count
+                    or any(entry.call is not PassCall.PASS for entry in entries[-pass_count:])
+                ):
+                    raise ValueError(f"Checkpoint auction is not complete: {path}")
+                forcing_passes = tuple(record[passes_key])
+                if any(
+                    type(index) is not int or not 0 <= index < len(entries)
+                    or entries[index].call is not PassCall.PASS
+                    for index in forcing_passes
+                ):
+                    raise ValueError(f"Invalid forcing-pass index in checkpoint: {path}")
+                return AuctionResult(entries, contract), forcing_passes
+
+            auction, forcing_passes = read_auction("calls", "forcing_passes")
+            second, second_passes = (
+                read_auction("second_calls", "second_forcing_passes")
+                if self.settings.scoring_mode == "teams" else (None, ())
+            )
+            results.append(BoardAuction(board, auction, forcing_passes, second, second_passes))
         if self.settings.auction_prefix_options:
             _validate_auction_prefix(results, self.settings.auction_prefix_options)
         return boards, tuple(results)
@@ -934,13 +1009,21 @@ def _run_conditional_auctions(
                     continue
 
                 seen_deals.add(fingerprint)
-                result = BoardAuction(candidate, auction, tuple(forcing_passes))
+                result = _complete_board_auction(
+                    candidate, auction, tuple(forcing_passes), settings, north_south, east_west,
+                )
                 if checkpoint is not None:
                     checkpoint.save(board_number, result)
                 results.append(result)
                 if forcing_passes:
                     _report_progress(
                         f"Board {board_number}: {len(forcing_passes)} "
+                        "unresolved one-round forcing pass(es)."
+                    )
+                if result.second_unresolved_forcing_passes:
+                    _report_progress(
+                        f"Board {board_number} (second table): "
+                        f"{len(result.second_unresolved_forcing_passes)} "
                         "unresolved one-round forcing pass(es)."
                     )
                 _report_progress(
@@ -1320,28 +1403,22 @@ def _calculate_report_trick_tables(
 def _calculate_report_score_summary(
     results: Sequence[BoardAuction],
     trick_tables: _TrickTablesByBoard,
+    scoring_mode: str = "par",
 ) -> _ReportScoreSummary | None:
     imps_differences: list[int] = []
     for result in results:
         trick_table = trick_tables[result.board.board_number]
-        contract = result.auction.contract
-        actual_score_ns = 0
-        if contract is not None:
-            tricks = trick_table[contract.denomination][contract.declarer]
-            trick_delta = tricks - (contract.level + 6)
-            actual_score_ns = calculate_score_ns(
-                contract,
-                result.board.vulnerability,
-                trick_delta,
-            )
-        par_score_ns = calculate_par_result(
-            trick_table,
-            result.board.dealer,
-            result.board.vulnerability,
-        ).score_ns
-        imps_differences.append(
-            calculate_imps(actual_score_ns - par_score_ns)
-        )
+        if scoring_mode == "teams":
+            imps_differences.append(_team_board_imps(result, trick_table))
+        elif scoring_mode == "par":
+            par_score_ns = calculate_par_result(
+                trick_table, result.board.dealer, result.board.vulnerability,
+            ).score_ns
+            imps_differences.append(calculate_imps(
+                _auction_score_ns(result.auction, result.board.vulnerability, trick_table) - par_score_ns
+            ))
+        else:
+            raise ValueError(f"Unknown scoring mode: {scoring_mode}")
 
     if not imps_differences:
         return None
@@ -1356,6 +1433,73 @@ def _calculate_report_score_summary(
         average - margin,
         average + margin,
         len(imps_differences),
+    )
+
+
+def _auction_score_ns(
+    auction: AuctionResult, vulnerability: Vulnerability, trick_table: _TrickTable,
+) -> int:
+    contract = auction.contract
+    if contract is None:
+        return 0
+    tricks = trick_table[contract.denomination][contract.declarer]
+    return calculate_score_ns(contract, vulnerability, tricks - (contract.level + 6))
+
+
+def _team_board_imps(result: BoardAuction, trick_table: _TrickTable) -> int:
+    if result.second_auction is None:
+        raise ValueError(f"Board {result.board.board_number} is missing its second auction.")
+    return calculate_imps(
+        _auction_score_ns(result.auction, result.board.vulnerability, trick_table)
+        - _auction_score_ns(result.second_auction, result.board.vulnerability, trick_table)
+    )
+
+
+def _hand_type(hand: HandProfile) -> tuple[str, str]:
+    hcp = hand.hcp
+    lengths = sorted(hand.shape, reverse=True)
+    if hcp < 12 and hcp + sum(lengths[:2]) < 20:
+        strength = "Below opening"
+    elif hcp <= 14:
+        strength = "Minimum opening"
+    elif hcp <= 17:
+        strength = "15–17 HCP"
+    elif hcp <= 21:
+        strength = "18–21 HCP"
+    else:
+        strength = "22+ HCP"
+    if tuple(lengths) in ((4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)):
+        shape = "Balanced"
+    elif tuple(lengths) in ((4, 4, 4, 1), (5, 4, 4, 0)):
+        shape = "Three-suited"
+    elif lengths[0] >= 5 and lengths[1] >= 5:
+        shape = "Long two-suiter"
+    elif lengths[0] >= 6 and lengths[1] <= 3:
+        shape = "Single-suiter"
+    elif lengths[0] in (5, 6) and lengths[1] == 4:
+        shape = "Short two-suiter"
+    else:
+        shape = "Other"
+    return strength, shape
+
+
+def _hand_type_statistics(
+    results: Sequence[BoardAuction], trick_tables: _TrickTablesByBoard,
+) -> tuple[_HandTypeStatistic, ...]:
+    totals: dict[tuple[str, str], tuple[int, int]] = {}
+    for result in results:
+        imps = _team_board_imps(result, trick_tables[result.board.board_number])
+        for seats, signed_imps in (
+            ((Seat.NORTH, Seat.SOUTH), imps),
+            ((Seat.EAST, Seat.WEST), -imps),
+        ):
+            categories = {_hand_type(result.board.hand_for(seat)) for seat in seats}
+            for category in categories:
+                frequency, total = totals.get(category, (0, 0))
+                totals[category] = frequency + 1, total + signed_imps
+    return tuple(
+        _HandTypeStatistic(strength, shape, frequency, total)
+        for (strength, shape), (frequency, total) in totals.items()
     )
 
 
@@ -1737,11 +1881,11 @@ def _report_html(
         raise ValueError("Dealer seeds must match the number of report boards.")
     system_details = (
         _system_html(
-            "North-South",
+            "System 1 (North-South at table 1)" if settings.scoring_mode == "teams" else "North-South",
             north_south,
         ),
         _system_html(
-            "East-West",
+            "System 2 (East-West at table 1)" if settings.scoring_mode == "teams" else "East-West",
             east_west,
         ),
     )
@@ -1795,6 +1939,9 @@ def _report_html(
             "<th>Reference set</th><th>Percentage</th></tr></thead>"
         )
 
+    if settings.scoring_mode == "teams":
+        opening_note += "Outcome statistics describe table 1. "
+
     score_summary_html = ""
     if score_summary is not None:
         score_text = (
@@ -1807,10 +1954,55 @@ def _report_html(
                 f"{score_summary.confidence_high:+,.1f} IMPs"
             )
         )
+        score_label = (
+            f"Average {html.escape(north_south.name)} teams IMPs"
+            if settings.scoring_mode == "teams" else "Average NS IMPs vs PAR"
+        )
         score_summary_html = (
-            '<p class="score-summary"><strong>Average NS IMPs vs PAR:</strong> '
+            f'<p class="score-summary"><strong>{score_label}:</strong> '
             f"{score_summary.average_per_deal:+,.1f} IMPs per deal; "
             f"{score_text}.</p>"
+        )
+    hand_analysis = ""
+    if settings.scoring_mode == "teams":
+        hand_stats = _hand_type_statistics(results, trick_tables)
+
+        def ranking(title: str, sign: int) -> str:
+            ordered = sorted(
+                hand_stats,
+                key=lambda item: (
+                    -abs(item.total_imps), item.strength, item.shape,
+                ),
+            )[:10]
+            rows = "".join(
+                "<tr>"
+                f"<td>{html.escape(item.strength)} / {html.escape(item.shape)}</td>"
+                f'<td class="number">{item.frequency}</td>'
+                f'<td class="number">{100 * item.frequency / (2 * len(results)):.1f}%</td>'
+                f'<td class="number">{sign * item.total_imps:+d}</td>'
+                f'<td class="number">{sign * item.average_imps:+.2f}</td>'
+                "</tr>"
+                for item in ordered
+            )
+            return (
+                f"<h3>{html.escape(title)}</h3>"
+                '<table class="statistics-table"><thead><tr><th>Hand type</th>'
+                "<th>Partnerships</th><th>Frequency</th><th>Total IMPs</th>"
+                f"<th>IMPs per deal</th></tr></thead><tbody>{rows}</tbody></table>"
+            )
+
+        hand_analysis = (
+            '<section class="hand-analysis"><h2>Teams results by hand type</h2>'
+            '<p class="small">Exploratory rankings by absolute total IMPs, not a significance test. '
+            'Each matching partnership is counted once per deal; each system plays both '
+            'partnerships. Frequency is out of twice the number of deals. IMPs are '
+            'attributed to the system playing that partnership, compared with the other '
+            'system playing the same hands. Categories combine strength and shape. '
+            'Opening strength is 12+ HCP or the rule of 20; shapes are exclusive, '
+            'with balanced and three-suited taking priority over short two-suiters.</p>'
+            + ranking(f"System 1 ({north_south.name}): top 10", 1)
+            + ranking(f"System 2 ({east_west.name}): top 10", -1)
+            + "</section>"
         )
     condition_details = ""
     seed_label = "Dealer seed"
@@ -1871,6 +2063,10 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .statistics-table tbody tr {{ break-inside: avoid; page-break-inside: avoid; }}
 .statistics-table .number, .statistics-table .rate {{ text-align: right; white-space: nowrap; }}
 .score-summary {{ background: #edf5f9; border: 1px solid #a8c0cc; border-left: 4px solid #176b87; border-radius: 1.5mm; color: #123b5d; font-size: 10.5pt; font-weight: bold; margin: 2.5mm 0 0; padding: 2mm 3mm; }}
+.hand-analysis {{ break-after: page; page-break-after: always; }}
+.hand-analysis h3 {{ text-align: left; margin: 2mm 0 0; }}
+.hand-analysis .statistics-table {{ margin-top: 0.5mm; font-size: 8pt; }}
+.hand-analysis .statistics-table th, .hand-analysis .statistics-table td {{ padding: 0.5mm 1mm; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}
@@ -1891,6 +2087,8 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .double-dummy tbody th {{ text-align: center; }}
 .par-summary {{ margin: 2mm 0 0; max-width: 125mm; }}
 .auction {{ margin-top: 3mm; max-width: 125mm; }}
+.auction-pair {{ break-inside: avoid; display: flex; gap: 5mm; page-break-inside: avoid; }}
+.auction-pair .auction {{ flex: 1; }}
 .auction th.vulnerable {{ background: #b00020; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
 .contract {{ font-weight: bold; margin-top: 2mm; }}
 .small {{ color: #536978; font-size: 8.5pt; }}
@@ -1930,6 +2128,7 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
     {score_summary_html}
   </section>
 </header>
+{hand_analysis}
 {boards}
 </body>
 </html>
@@ -1981,6 +2180,33 @@ def _board_html(
         if dealer_seed is not None
         else ""
     )
+    auction_html = f"""\
+  <section class="auction">
+    <h3>{'Table 1: System 1 NS, System 2 EW' if result.second_auction is not None else 'Auction'}</h3>
+    <table>
+      <thead>{headers}</thead>
+      <tbody>{rows}</tbody>
+    </table>
+    <p class="contract">Result: {contract}</p>
+  </section>"""
+    if result.second_auction is not None:
+        second_contract = (
+            "Passed out" if result.second_auction.contract is None
+            else html.escape(str(result.second_auction.contract))
+        )
+        first_score = _auction_score_ns(result.auction, board.vulnerability, trick_table)
+        second_score = _auction_score_ns(result.second_auction, board.vulnerability, trick_table)
+        auction_html = f"""\
+  <p class="contract">System 1: {_team_board_imps(result, trick_table):+d} IMPs
+    (table 1 NS {first_score:+d}; table 2 NS {second_score:+d})</p>
+  <div class="auction-pair">
+    {auction_html}
+    <section class="auction">
+      <h3>Table 2: System 2 NS, System 1 EW</h3>
+      <table><thead>{headers}</thead><tbody>{_auction_rows(result.second_auction)}</tbody></table>
+      <p class="contract">Result: {second_contract}</p>
+    </section>
+  </div>"""
     return f"""\
 <article class="board{first_class}">
   <h2>Board {board.board_number}</h2>
@@ -1997,14 +2223,7 @@ def _board_html(
     {par_result.score_ns:+d}
     &nbsp; <strong>Contract(s):</strong> {par_contracts}
   </p>
-  <section class="auction">
-    <h3>Auction</h3>
-    <table>
-      <thead>{headers}</thead>
-      <tbody>{rows}</tbody>
-    </table>
-    <p class="contract">Result: {contract}</p>
-  </section>
+{auction_html}
 </article>
 """
 
@@ -2137,6 +2356,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="make East-West pass after any opposing non-pass call",
     )
+    parser.add_argument(
+        "--scoring", choices=("teams", "par"),
+        help="scoring mode: two-table teams (default) or IMPs versus par",
+    )
     parser.add_argument("--seed", type=int, help="reproducible simulation seed")
     parser.add_argument(
         "--dealer-timeout",
@@ -2177,6 +2400,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--resume requires the original --output path")
     settings = load_settings(arguments.config)
     overrides: dict[str, object] = {}
+    if arguments.scoring is not None:
+        overrides["scoring_mode"] = arguments.scoring
     if arguments.north_south_system is not None:
         system_path = arguments.north_south_system.expanduser().resolve()
         overrides["north_south_system"] = system_path
