@@ -370,6 +370,32 @@ reverse, 2S is unavailable; use the normal reverse structure, with 3S for a
 game-forcing hand lacking a spade stopper and the other available bids. The
 1NT system remains on after opener's 1NT.
 
+After `1C-(P)-1D-(2C)`, opener bids limited 2NT with 18-19 HCP, three or
+more clubs and a club stopper. Opener doubles with exactly two clubs, or with
+18-19 balanced, exactly three clubs, at least three cards in each major and
+no club stopper; other hands pass. After the double, responder compares pass,
+3NT and the two-level and game bids in diamonds, hearts and spades with at
+least four cards in the suit. After 2NT, responder uses limited-hand logic.
+
+After `1C-(P)-1D-(2D)`, opener doubles with at least 4-3 in the majors and
+at most two diamonds. Otherwise an unbalanced hand with 13+ and a four-card
+major bids that major at the two level, forcing one round. Otherwise, with
+six or more clubs, 15-17 bids limited 3C and 18+ bids game-forcing 3NT with
+a diamond stopper or 3D without one. Other hands pass. These actions have the
+priority stated; hearts precede spades when both major bids qualify.
+After the double, responder compares pass and 3NT with the cheapest and game
+bids in a major of four or more cards or clubs of three or more cards.
+
+After the 2H/2S rebid, responder uses the reverse structure, requiring 10 HCP
+to force game. Below 10, a fit simulation chooses a direct game if game wins
+and otherwise the weak 2NT relay. The 3D cue is game-forcing; responder's
+direct 3NT requires a diamond stopper. After the weak relay, use the normal
+reverse continuations.
+
+The Dutch Doubleton opponent system does not yet define the opposing 2C or 2D
+overcall in these auctions. Sampling therefore needs an opponent system that
+defines the bid, or an explicitly unconstrained overcall entry.
+
 After `1C-(P)-1D-(2H or higher suit bid)` through the four-level, opener's
 takeout double uses the corresponding preempt-opening double shapes, with at
 least 15 HCP and the existing higher minimum where applicable. Continuations

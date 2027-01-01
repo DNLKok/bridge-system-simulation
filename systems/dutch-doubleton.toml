@@ -6,6 +6,11 @@ name = "Standard openings + Dutch Doubleton and 2/1 GF"
 on_no_match = "PASS"
 
 [[modules]]
+id = "dutch-one-diamond-over-two-minor"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-two-minor.toml"
+
+[[modules]]
 id = "dutch-one-diamond-over-double"
 version = "1.0.0"
 path = "modules/dutch-one-diamond-over-double.toml"
