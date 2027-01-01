@@ -1945,6 +1945,14 @@ invites with 3M. These suit bids confirm the fit; 3M is invitational, and no
 numeric HCP range is promised. A pass does not itself confirm a fit, since
 the system fallback can also pass without one.
 
+After `1M-(PASS)-2M-(interference)`, when 3M is still available, opener
+compares passing the current contract with 4M and otherwise invites with
+3M. Pass defends an opposing contract, or leaves 2M doubled after a double;
+it is scored at the contract's actual multiplier. The opponent's 2NT has no
+defined meaning in these auctions, so its bidder is unconstrained in the
+simulation. At opener's decision, other opponent calls retain their system
+constraints.
+
 Without a known major fit, a suit remains possible if the bidder's length plus
 partner's publicly advertised maximum reaches eight and the fit has not been
 rejected. Shared fit inference combines suit-length bounds from every player's

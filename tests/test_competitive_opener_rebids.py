@@ -57,6 +57,65 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_competitive_simple_major_raise_pass_blast_invite(self):
+        auctions = (
+            ("1H P 2H X", "H"), ("1H P 2H 2S", "H"),
+            ("1H P 2H 2NT", "H"), ("1H P 2H 3C", "H"),
+            ("1H P 2H 3D", "H"), ("1S P 2S X", "S"),
+            ("1S P 2S 2NT", "S"), ("1S P 2S 3C", "S"),
+            ("1S P 2S 3D", "S"), ("1S P 2S 3H", "S"),
+        )
+        for auction, major in auctions:
+            shape = (3, 5, 3, 2) if major == "H" else (5, 3, 3, 2)
+            for minimum, maximum, expected in (
+                ("P", "P", "P"), ("P", f"4{major}", f"3{major}"),
+                (f"4{major}", "P", f"4{major}"),
+            ):
+                with self.subTest(auction=auction, expected=expected):
+                    evaluate = Mock(return_value=(call(minimum), call(maximum)))
+                    turn = replace(
+                        context(auction, 15, shape),
+                        pass_blast_invite_evaluator=evaluate,
+                    )
+                    self.assertEqual(self.system.choose_call(turn), call(expected))
+                    candidates, suit, _ = evaluate.call_args.args
+                    self.assertEqual(candidates, (call("P"), call(f"4{major}")))
+                    self.assertIs(suit, Denomination(major))
+
+            turn = context(f"{auction} 3{major} P", 8, (3, 3, 3, 4))
+            state = _context_with_public_signals(
+                turn, self.system.modules, self.system.fallback,
+            )
+            self.assertTrue(state.invitation, auction)
+            self.assertIs(
+                state.fit_states[Denomination(major)].public,
+                PublicFitState.FIT_ESTABLISHED,
+            )
+            evaluate = Mock(return_value=call(f"4{major}"))
+            self.assertEqual(
+                self.system.choose_call(replace(
+                    turn, opposite_hcp_simulation_evaluator=evaluate,
+                )),
+                call(f"4{major}"),
+            )
+
+    def test_competitive_simple_major_raise_does_not_apply_above_invitation(self):
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "pass-blast-invite"
+        )
+        for auction, shape in (
+            ("1H P 2H 3H", (3, 5, 3, 2)),
+            ("1S P 2S 3S", (5, 3, 3, 2)),
+            ("1H X 2H 2S", (3, 5, 3, 2)),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                state = _context_with_public_signals(
+                    turn, self.system.modules, self.system.fallback,
+                )
+                self.assertIsNone(module.choose(state))
+
     def test_dutch_one_diamond_two_minor_opener_rebids(self):
         for overcall, hcp, shape, stopped, expected in (
             ("2C", 18, (3, 3, 3, 4), True, "2NT"),

@@ -824,6 +824,7 @@ class BiddingRule:
     unbid_suit_opening_offset: int = 0
     invite_in_unbid_suits: bool = False
     allow_forcing_pass: bool = False
+    competitive_pass_blast: bool = False
     opener_double_reopening: bool = False
     expected_fit_runout: bool = False
     support_double_response: bool = False
@@ -1040,7 +1041,7 @@ class BiddingRule:
             if context.pass_blast_invitation:
                 call = _pass_blast_invitation_response(context, self.rule_id)
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
-            if not _pass_blast_applies(context):
+            if not _pass_blast_applies(context, competitive=self.competitive_pass_blast):
                 return None
             required_suit = self.condition.suit
             known_fits = [
@@ -1075,7 +1076,10 @@ class BiddingRule:
                     Bid(2, Denomination.NOTRUMP)
                 )
                 return ModuleDecision(call, module_id, self.rule_id, self.explanation)
-            fit_suit = _pass_blast_fit_suit(context, required_suit=required_suit)
+            fit_suit = _pass_blast_fit_suit(
+                context, required_suit=required_suit,
+                competitive=self.competitive_pass_blast,
+            )
             if fit_suit is None:
                 return None
             if fit_suit is Denomination.DIAMONDS:
@@ -1230,7 +1234,7 @@ class BiddingRule:
         if self.pass_blast_invite:
             if context.pass_blast_invitation:
                 return _pass_blast_response_dealer_condition(context, observed_call)
-            if not _pass_blast_applies(context):
+            if not _pass_blast_applies(context, competitive=self.competitive_pass_blast):
                 return DealerCallCondition()
             required_majors = {
                 suit for suit, minimum, _ in self.condition.suit_lengths
@@ -1266,7 +1270,9 @@ class BiddingRule:
                     if context.fit_states[suit].public is not PublicFitState.FIT_REJECTED
                 )
                 return DealerCallCondition(expressions, selects_call=True)
-            if not _pass_blast_public_call(context, observed_call):
+            if not _pass_blast_public_call(
+                context, observed_call, competitive=self.competitive_pass_blast,
+            ):
                 return DealerCallCondition()
             assert isinstance(observed_call, Bid)
             assessment = context.fit_states[observed_call.denomination]
@@ -4086,6 +4092,7 @@ def _parse_rule(
         "after_partner_limited",
         "describe_limited_game",
         "pass_blast_invite",
+        "competitive_pass_blast",
         "xynt_major_simulation",
         "private_only",
         "preemptive_opening",
@@ -4147,6 +4154,13 @@ def _parse_rule(
     pass_blast_invite = value.get("pass_blast_invite", False)
     if not isinstance(pass_blast_invite, bool):
         raise ValueError(f"Module rule {index} pass_blast_invite must be a boolean.")
+    competitive_pass_blast = value.get("competitive_pass_blast", False)
+    if not isinstance(competitive_pass_blast, bool) or (
+        competitive_pass_blast and not pass_blast_invite
+    ):
+        raise ValueError(
+            f"Module rule {index} competitive_pass_blast requires pass_blast_invite."
+        )
     xynt_major_simulation = value.get("xynt_major_simulation", False)
     private_only = value.get("private_only", False)
     if not isinstance(xynt_major_simulation, bool) or not isinstance(private_only, bool):
@@ -4486,6 +4500,7 @@ def _parse_rule(
         evaluate_unbid_suit_min_length=evaluate_unbid_suit_min_length,
         invite_in_unbid_suits=invite_in_unbid_suits,
         allow_forcing_pass=allow_forcing_pass,
+        competitive_pass_blast=competitive_pass_blast,
         require_configured_simulation=require_configured_simulation,
         expected_fit_runout="evaluate_expected_fit" in value,
         strength_simulation=(
@@ -7198,10 +7213,15 @@ def _infer_public_hcp_range(
                 possible = (
                     module_context.pass_blast_invitation
                     or (
-                        _pass_blast_applies(module_context)
+                        _pass_blast_applies(
+                            module_context, competitive=rule.competitive_pass_blast,
+                        )
                         and (
                             observed_call is PassCall.PASS
-                            or _pass_blast_public_call(module_context, observed_call)
+                            or _pass_blast_public_call(
+                                module_context, observed_call,
+                                competitive=rule.competitive_pass_blast,
+                            )
                             or observed_call in (
                                 Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP),
                             )
@@ -7381,11 +7401,18 @@ def _rule_may_select_public_call(
     if not rule.condition.matches_public_context(context):
         return False
     if rule.pass_blast_invite:
+        if (
+            rule.competitive_pass_blast and isinstance(observed_call, Bid)
+            and observed_call.denomination is not rule.condition.suit
+        ):
+            return False
         return context.pass_blast_invitation or (
-            _pass_blast_applies(context)
+            _pass_blast_applies(context, competitive=rule.competitive_pass_blast)
             and (
                 observed_call is PassCall.PASS
-                or _pass_blast_public_call(context, observed_call)
+                or _pass_blast_public_call(
+                    context, observed_call, competitive=rule.competitive_pass_blast,
+                )
                 or observed_call in (Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.NOTRUMP))
             )
         )
@@ -7442,12 +7469,28 @@ def _pass_blast_fit_cue(context: DecisionContext) -> Denomination | None:
     ), None)
 
 
-def _pass_blast_applies(context: DecisionContext) -> bool:
+def _pass_blast_applies(context: DecisionContext, *, competitive: bool = False) -> bool:
     if (
         (context.one_round_forcing and _pass_blast_fit_cue(context) is None)
         or context.invitation or not _partner_limited_applies(context)
     ):
         return False
+    if competitive:
+        standing = next(
+            (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)),
+            None,
+        )
+        return (
+            len(context.auction) >= 2
+            and context.auction[-2].seat is context.seat.next.next
+            and isinstance(context.auction[-2].call, Bid)
+            and context.auction[-2].call in (
+                Bid(2, Denomination.HEARTS), Bid(2, Denomination.SPADES),
+            )
+            and context.auction[-1].call is not PassCall.PASS
+            and standing is not None
+            and standing.order < Bid(3, context.auction[-2].call.denomination).order
+        )
     standing_index = next(
         (index for index in range(len(context.auction) - 1, -1, -1)
          if isinstance(context.auction[index].call, Bid)),
@@ -7464,7 +7507,9 @@ def _pass_blast_applies(context: DecisionContext) -> bool:
     )
 
 
-def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
+def _pass_blast_public_call(
+    context: DecisionContext, call: Call, *, competitive: bool = False,
+) -> bool:
     if not isinstance(call, Bid) or call.denomination not in (
         Denomination.DIAMONDS, Denomination.HEARTS, Denomination.SPADES,
     ):
@@ -7485,9 +7530,9 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
         None,
     )
     return (
-        _pass_blast_applies(context)
+        _pass_blast_applies(context, competitive=competitive)
         and standing is not None
-        and (partscore.order > standing.order or standing == partscore)
+        and (competitive or partscore.order > standing.order or standing == partscore)
         and context.fit_states[call.denomination].public is not PublicFitState.FIT_REJECTED
         and (
             context.fit_states[call.denomination].public is PublicFitState.FIT_ESTABLISHED
@@ -7499,8 +7544,9 @@ def _pass_blast_public_call(context: DecisionContext, call: Call) -> bool:
 
 def _pass_blast_fit_suit(
     context: DecisionContext, *, required_suit: Denomination | None = None,
+    competitive: bool = False,
 ) -> Denomination | None:
-    if not _pass_blast_applies(context):
+    if not _pass_blast_applies(context, competitive=competitive):
         return None
     cue_fit = _pass_blast_fit_cue(context)
     if cue_fit is not None:
@@ -7539,7 +7585,10 @@ def _pass_blast_fit_suit(
             Bid(5, Denomination.DIAMONDS),
         } <= context.legal_calls:
             return None
-    elif Bid(2, fit_suit) not in context.legal_calls and standing != Bid(2, fit_suit):
+    elif (
+        not competitive and Bid(2, fit_suit) not in context.legal_calls
+        and standing != Bid(2, fit_suit)
+    ):
         return None
     return fit_suit
 
@@ -7927,6 +7976,14 @@ def _pass_blast_public_signal(
 ) -> bool:
     modules = _pass_blast_priority_modules(context, modules)
     for index, module in enumerate(modules):
+        if _matches_module_opening(context, module) and any(
+            rule.competitive_pass_blast
+            and rule.condition.matches_public_context(context)
+            and isinstance(call, Bid) and call.denomination is rule.condition.suit
+            and _pass_blast_public_call(context, call, competitive=True)
+            for rule in module.rules
+        ):
+            return True
         if any(_is_generic_pass_blast_rule(rule) for rule in module.rules):
             return (
                 _matches_module_opening(context, module)
