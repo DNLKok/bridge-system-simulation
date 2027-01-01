@@ -108,30 +108,11 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
     for index, (opening, left, response, right, major) in enumerate(_auctions()):
         prefix = (left, response, right)
         support = _XX if right is _X else _X
-        three = ((major, 3, 3),)
-        four = ((major, 4, None),)
         short = ((major, None, 2),)
         rule_prefix = f"support-{index}"
 
         def fixed(name: str, action: Call, condition: RuleCondition) -> None:
             rules.append(BiddingRule(f"{rule_prefix}-{name}", condition, (action,)))
-
-        fixed("three", support, RuleCondition(
-            opening_call=opening, after_opening_calls=prefix, suit_lengths=three,
-        ))
-        signals.append(_signal(opening, prefix, support, suit_lengths=three, length_on_non_bid=True))
-        for level, minimum, maximum in ((2, None, 14), (3, 15, 17), (4, 18, None)):
-            action = _bid(level, major)
-            fixed(f"raise-{level}", action, RuleCondition(
-                opening_call=opening, after_opening_calls=prefix, suit_lengths=four,
-                min_hcp=minimum, max_hcp=maximum,
-            ))
-            signals.append(_signal(
-                opening, prefix, action, suit_lengths=four, min_hcp=minimum, max_hcp=maximum,
-                establishes_fit=major,
-                establishes_invitation=level == 3,
-                add_tags=frozenset({"limited_hand"}) if level < 4 else frozenset(),
-            ))
 
         standing = right if isinstance(right, Bid) else response
         assert isinstance(standing, Bid)

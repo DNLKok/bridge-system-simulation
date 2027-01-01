@@ -843,6 +843,8 @@ opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
 filter contract candidates without restricting the whole hand.
+Suit conditions may use `min_top_three_honors` to require a number of the
+ace, king and queen in the specified suit.
 `require_configured_simulation = true` rejects a result outside those
 candidates, including a fallback pass when passing was not offered.
 Mapped simulation rules with `dealer_constraint_from_when = true` also

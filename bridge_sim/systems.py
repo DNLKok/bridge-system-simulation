@@ -2604,87 +2604,9 @@ def _opener_reopening_rules() -> tuple[
 ]:
     passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
     majors = (Denomination.HEARTS, Denomination.SPADES)
-    balanced = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
     rules: list[BiddingRule] = []
     signals: list[PublicAuctionSignal] = []
     prefixes: set[tuple[Call, ...]] = set()
-    for opening, overcall in _reopening_suit_overcalls():
-        own, enemy = opening.denomination, overcall.denomination
-        prefix = (overcall, passed, passed)
-        prefixes.add((opening, *prefix))
-        base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
-        high = overcall.order > Bid(3, own).order
-        unbid = tuple(suit for suit in _SUIT_ORDER if suit not in (own, enemy))
-        nt = Bid(overcall.level, Denomination.NOTRUMP)
-
-        def add(call: Call, condition: RuleCondition) -> None:
-            rules.append(BiddingRule(f"{opening}-{overcall}-reopen-{len(rules) + 1}", condition, (call,)))
-
-        strong_balanced = replace(base, shapes=balanced, min_hcp=18, max_hcp=19, stopper_suit=enemy)
-        add(nt, replace(strong_balanced, has_stopper=True))
-        add(doubled, replace(strong_balanced, has_stopper=False))
-        if own is Denomination.CLUBS and overcall.level <= 2:
-            weak_balanced = replace(base, shapes=balanced, min_hcp=12, max_hcp=14)
-            if overcall.level == 2:
-                weak_balanced = replace(
-                    weak_balanced, suit=enemy, min_suit_length=2, max_suit_length=2, max_suit_hcp=1,
-                )
-            if enemy in majors:
-                other = next(suit for suit in majors if suit is not enemy)
-                add(doubled, replace(weak_balanced, suit_lengths=((enemy, 2, 2), (other, 4, 4))))
-            else:
-                for first, second in (majors, majors[::-1]):
-                    add(doubled, replace(weak_balanced, suit_lengths=((first, 4, None), (second, 3, None))))
-        add(passed, replace(base, shapes=balanced))
-
-        unbalanced = replace(base, excluded_shapes=balanced)
-        short = ((enemy, None, 2),)
-        suit_base = replace(unbalanced, min_hcp=12, suit_lengths=short) if high else unbalanced
-        bids = sorted(
-            (Bid(overcall.level + (Bid(overcall.level, suit).order <= overcall.order), suit)
-             for suit in (*unbid, own)),
-            key=lambda bid: bid.order,
-        )
-
-        def add_suit(bid: Bid, length: int, quality: bool = False) -> None:
-            add(bid, replace(
-                suit_base,
-                suit=bid.denomination,
-                min_suit_length=length,
-                min_top_three_honors=2 if quality else None,
-            ))
-
-        def length_threshold(bid: Bid) -> int:
-            return (7 if high else 6) if bid.denomination is own else (5 if high else 4)
-
-        for bid in bids:
-            if bid.denomination in majors:
-                minimum = length_threshold(bid)
-                add_suit(bid, minimum)
-                if high:
-                    add_suit(bid, minimum - 1, quality=True)
-        minors = [bid for bid in bids if bid.denomination not in majors]
-        if len(minors) == 1:
-            bid = minors[0]
-            minimum = length_threshold(bid)
-            add_suit(bid, minimum)
-            if high:
-                add_suit(bid, minimum - 1, quality=True)
-        else:
-            for length in range(13, 3, -1):
-                for bid in minors:
-                    minimum = length_threshold(bid)
-                    if length >= minimum:
-                        add_suit(bid, length)
-                    elif high and length == minimum - 1:
-                        add_suit(bid, length, quality=True)
-        double_shape = (*short, *((suit, 3, None) for suit in unbid)) if high else short
-        add(doubled, replace(unbalanced, min_hcp=12 if high else None, suit_lengths=double_shape))
-        add(nt, replace(
-            unbalanced, suit_lengths=((enemy, 3, None),), min_hcp=17, max_hcp=19,
-            stopper_suit=enemy, has_stopper=True,
-        ))
-        add(passed, base)
     for own in _SUIT_ORDER:
         opening = Bid(1, own)
         overcalls = (
@@ -5078,6 +5000,7 @@ def _parse_condition(
         "min_suit_hcp",
         "max_suit_hcp",
         "has_ace_or_king",
+        "min_top_three_honors",
         "max_outside_major_length",
         "longest_qualifying_suit_min_length",
         "longest_preempt_suit",
@@ -5187,6 +5110,7 @@ def _parse_condition(
         "max_suit_length": _parse_integer_condition(value, "max_suit_length", 0, 13),
         "min_suit_hcp": _parse_integer_condition(value, "min_suit_hcp", 0, 10),
         "max_suit_hcp": _parse_integer_condition(value, "max_suit_hcp", 0, 10),
+        "min_top_three_honors": _parse_integer_condition(value, "min_top_three_honors", 1, 3),
         "max_outside_major_length": _parse_integer_condition(
             value, "max_outside_major_length", 0, 13
         ),

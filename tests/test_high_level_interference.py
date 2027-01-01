@@ -195,6 +195,8 @@ def test_blocked_minor_rebid_is_an_invitation_when_below_game(system):
         'index_exact_auctions = true\nrules = [{ id = "r", call = "PASS", when = {} }]',
         'rules = [{ id = "r", call = "PASS", require_configured_simulation = true, when = {} }]',
         'public_signals = [{ after_opening_calls = [], call = "PASS", min_hcp = 1, dealer_excludes = [{}] }]',
+        'rules = [{ id = "r", call = "PASS", when = { min_top_three_honors = 2 } }]',
+        'rules = [{ id = "r", call = "PASS", when = { suit = "hearts", min_top_three_honors = 4 } }]',
     ],
 )
 def test_module_rejects_invalid_declarative_options(tmp_path, extra):
