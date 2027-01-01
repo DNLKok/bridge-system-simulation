@@ -1383,7 +1383,8 @@ The [fourth-seat interference module](systems/modules/fourth-seat-interference.t
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of
 systemic preemptive jump overcalls. It also defines takeout doubles in the configured response auctions;
-the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
+the 1m-P-1M takeout double takes priority over a natural 2om overcall, and
+1H-P-1S doubles showing both minors take priority over natural minor overcalls. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.
 

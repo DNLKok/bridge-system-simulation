@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from bridge_sim import (
     AuctionEntry,
@@ -13,6 +14,8 @@ from bridge_sim import (
     Vulnerability,
 )
 from bridge_sim.auction import _legal_calls
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import load_module, load_system
 
 
@@ -268,12 +271,23 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         )
         self.assertIsNotNone(decision)
         assert decision is not None
-        self.assertEqual(decision.call, _bid("2D"))
+        self.assertIs(decision.call, DoubleCall.DOUBLE)
 
         four_four_minors = HandProfile(11, (2, 3, 4, 4), (2, 2, 4, 3))
         self.assertIsNone(
             MODULE.choose(_fourth_seat_context(four_four_minors, "1H", "1S"))
         )
+
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        for hand, expected in (
+            (HandProfile(15, (1, 3, 4, 5), (0, 7, 6, 2)), DoubleCall.DOUBLE),
+            (HandProfile(12, (1, 2, 6, 4), (0, 1, 6, 5)), DoubleCall.DOUBLE),
+            (HandProfile(10, (1, 2, 6, 4), (0, 1, 6, 3)), _bid("2D")),
+            (HandProfile(12, (3, 2, 3, 5), (1, 1, 3, 7)), _bid("2C")),
+        ):
+            with self.subTest(hand=hand):
+                turn = _fourth_seat_context(hand, "1H", "1S")
+                self.assertEqual(system.choose_call(turn), expected)
 
         major_takeout = HandProfile(11, (4, 4, 3, 2), (4, 4, 3, 0))
         decision = MODULE.choose(
@@ -282,6 +296,24 @@ class FourthSeatInterferenceTests(unittest.TestCase):
         self.assertIsNotNone(decision)
         assert decision is not None
         self.assertIs(decision.call, DoubleCall.DOUBLE)
+
+    def test_minor_takeout_priority_is_reflected_in_dealer_conditions(self) -> None:
+        hand = HandProfile(15, (1, 3, 4, 5), (0, 7, 6, 2))
+        turn = _fourth_seat_context(hand, "1H", "1S")
+        for call, possible in ((DoubleCall.DOUBLE, True), (_bid("2C"), False)):
+            with self.subTest(call=call), TemporaryDirectory() as directory:
+                condition = MODULE.dealer_call_condition(turn, call)
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(
+                    Seat.WEST, Vulnerability.NONE, condition.expressions, generate=1000,
+                ).replace("vulnerable none", "vulnerable none\npredeal west S7, HAKT, DKQJ7, CQ9873")
+                path = Path(directory) / "minor-takeout.dealer"
+                path.write_text(script, encoding="utf-8")
+                if possible:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_minor_response_takeout_double_preempts_other_minor_overcall(self) -> None:
         hand = HandProfile(12, (4, 2, 5, 2), (4, 0, 8, 0))
