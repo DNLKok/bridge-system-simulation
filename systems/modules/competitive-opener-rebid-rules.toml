@@ -6,6 +6,15 @@ name = "Competitive opener rebid rules and public meanings"
 partner_opening_calls = ["1C", "1D", "1H", "1S"]
 
 public_signals = [
+  # Suit bids after responder doubles 1NT show four or more cards.
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "2C", suit_lengths = { clubs = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "2D", suit_lengths = { diamonds = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "2H", suit_lengths = { hearts = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "2S", suit_lengths = { spades = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "5C", suit_lengths = { clubs = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "5D", suit_lengths = { diamonds = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "4H", suit_lengths = { hearts = { min = 4 } } },
+  { after_opening_calls = ["1NT", "X", "PASS"], call = "4S", suit_lengths = { spades = { min = 4 } } },
   # 1C - 1D - 1H
   { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2H", establishes_fit = "hearts", add_tags = ["limited_hand"] },
   { opening_call = "1C", after_opening_calls = ["1D", "1H", "PASS"], call = "2D", establishes_fit = "hearts", establishes_one_round_force = true, add_tags = ["competitive_fit_cue_hearts"] },
@@ -240,6 +249,30 @@ public_signals = [
   { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3H", add_tags = ["limited_hand"] },
   { opening_call = "1H", after_opening_calls = ["X", "1S", "PASS"], call = "3NT", establishes_game_force = true },
 ]
+
+[[rules]]
+id = "compare-contracts-after-responder-doubles-notrump"
+evaluate_calls = ["PASS", "2C", "2D", "2H", "2S", "5C", "5D", "4H", "4S"]
+evaluate_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }
+
+[rules.when]
+after_opening_calls = ["1NT", "X", "PASS"]
+
+[[rules]]
+id = "pass-heart-game-raise-after-interference"
+call = "PASS"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls_any = [["X", "4H", "PASS"], ["1S", "4H", "PASS"], ["1NT", "4H", "PASS"], ["2C", "4H", "PASS"], ["2D", "4H", "PASS"], ["2S", "4H", "PASS"], ["3C", "4H", "PASS"], ["3D", "4H", "PASS"], ["3S", "4H", "PASS"], ["4C", "4H", "PASS"], ["4D", "4H", "PASS"]]
+
+[[rules]]
+id = "pass-spade-game-raise-after-interference"
+call = "PASS"
+
+[rules.when]
+opening_call = "1S"
+after_opening_calls_any = [["X", "4S", "PASS"], ["1NT", "4S", "PASS"], ["2C", "4S", "PASS"], ["2D", "4S", "PASS"], ["2H", "4S", "PASS"], ["3C", "4S", "PASS"], ["3D", "4S", "PASS"], ["3H", "4S", "PASS"], ["4C", "4S", "PASS"], ["4D", "4S", "PASS"], ["4H", "4S", "PASS"]]
 
 # 1C - 1D - 1H
 

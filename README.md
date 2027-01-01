@@ -381,6 +381,15 @@ forcing cue with extras where available. Without a cue, 3M shows 15-17 and
 2M as the signoff if available over a fit cue, or simulates 3M versus 4M
 if the cue has passed 2M.
 
+After `1D-(1H/1S)-3D` and weak three-level major raises over a direct
+double or one-level or two-level suit overcall, opener uses the generic
+limited-hand continuation. Opener passes a direct raise to major-suit game
+after interference; slam bidding is not yet implemented. After a minor
+opening and a 1M overcall, or `1H-(3C)`, a 3NT response uses the generic
+game-force continuation.
+After `1X-(1NT)-X-(P)`, opener simulates passing 1NT doubled against
+partscores and games in each suit of at least four cards, including X.
+
 After `1C-(1D)-X/1M` and a pass, opener's 1NT, 2M, 2C and 3C give
 responder the generic limited-hand continuation. After the double,
 opener's 3M is also limited (15-17); responder compares passing with

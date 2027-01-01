@@ -52,6 +52,93 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_competitive_limited_raises_use_generic_limited_continuation(self):
+        for auction, shape, hcp_range, game in (
+            ("1D 1H 3D P", (3, 3, 4, 3), (6, 9), "5D"),
+            ("1D 1S 3D P", (3, 3, 4, 3), (6, 9), "5D"),
+            ("1H 1S 3H P", (3, 5, 3, 2), (0, 5), "4H"),
+            ("1H 2D 3H P", (3, 5, 3, 2), (0, 5), "4H"),
+            ("1H X 3H P", (3, 5, 3, 2), (0, 5), "4H"),
+            ("1S 2D 3S P", (5, 3, 3, 2), (0, 5), "4S"),
+            ("1S 2H 3S P", (5, 3, 3, 2), (0, 5), "4S"),
+            ("1S X 3S P", (5, 3, 3, 2), (0, 5), "4S"),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 14, shape)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.partner_hcp_range, hcp_range)
+                self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
+                self.assertEqual(state.fit_states[call(game).denomination].public, PublicFitState.FIT_ESTABLISHED)
+                evaluate = Mock(return_value=call(game))
+                turn = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(game))
+                evaluate.assert_called_once_with((call("P"), call("3NT"), call(game)), hcp_range)
+
+    def test_competitive_major_game_raises_pass_explicitly(self):
+        module = next(m for m in self.system.modules if m.module_id == "competitive-opener-rebids")
+        for auction in (
+            "1H 1S 4H P", "1H 2C 4H P", "1H 2D 4H P",
+            "1H 3C 4H P", "1H 3D 4H P", "1H 3S 4H P",
+            "1S 1NT 4S P", "1S 2H 4S P", "1S 3C 4S P",
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 20, (5, 5, 2, 1))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                decision = module.choose(state)
+                self.assertIsNotNone(decision)
+                self.assertEqual(decision.call, call("P"))
+                self.assertTrue(decision.rule_id.startswith("pass-"))
+                self.assertEqual(self.system.choose_call(turn), call("P"))
+                self.assertTrue(self.system.dealer_call_condition(turn, call("P")).selects_call)
+
+    def test_competitive_three_notrump_uses_generic_game_force(self):
+        module = next(m for m in self.system.modules if m.module_id == "jump-to-game-in-GF")
+        for auction, shape, game in (
+            ("1C 1H 3NT P", (7, 2, 2, 2), "4S"),
+            ("1D 1S 3NT P", (7, 2, 4, 0), "4S"),
+            ("1H 3C 3NT P", (3, 7, 2, 1), "4H"),
+        ):
+            with self.subTest(auction=auction):
+                evaluate = Mock(return_value=call(game))
+                turn = replace(context(auction, 14, shape), simulation_evaluator=evaluate)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                decision = module.choose(state)
+                self.assertIsNotNone(decision)
+                self.assertEqual(decision.rule_id, "bid-game-after-public-game-force")
+                evaluate.reset_mock()
+                self.assertEqual(self.system.choose_call(turn), call(game))
+                evaluate.assert_called_once_with([call("P"), call(game)])
+
+    def test_opener_compares_defending_one_notrump_doubled_with_suit_contracts(self):
+        for auction, shape, winner, candidates in (
+            ("1C 1NT X P", (4, 4, 3, 2), "2H", ("P", "2H", "2S", "4H", "4S")),
+            ("1C 1NT X P", (2, 3, 4, 4), "2C", ("P", "2C", "2D", "5C", "5D")),
+            ("1D 1NT X P", (3, 3, 4, 3), "5D", ("P", "2D", "5D")),
+            ("1H 1NT X P", (3, 5, 3, 2), "4H", ("P", "2H", "4H")),
+            ("1S 1NT X P", (5, 3, 3, 2), "P", ("P", "2S", "4S")),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                evaluate = Mock(return_value=call(winner))
+                turn = replace(context(auction, 14, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(winner))
+                evaluate.assert_called_once_with(tuple(map(call, candidates)))
+
+    def test_doubled_notrump_suit_bids_advertise_length_to_dealer(self):
+        turn = context("1C 1NT X P", 14, (3, 3, 4, 3))
+        for bid, suit in (
+            ("2C", "clubs"), ("5C", "clubs"), ("2D", "diamonds"), ("5D", "diamonds"),
+            ("2H", "hearts"), ("4H", "hearts"), ("2S", "spades"), ("4S", "spades"),
+        ):
+            with self.subTest(bid=bid):
+                condition = self.system.dealer_call_condition(turn, call(bid))
+                self.assertTrue(condition.selects_call)
+                self.assertIn(f"({suit}(north) >= 4)", condition.expressions)
+        self.assertTrue(self.system.dealer_call_condition(turn, call("P")).selects_call)
+        continuation = context("1C 1NT X P 2C P", 10, (3, 3, 4, 3))
+        state = _context_with_public_signals(continuation, self.system.modules, self.system.fallback)
+        self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 4)
+
     def test_fourth_seat_notrump_preserves_normal_replies_and_continuations(self):
         for auction, hcp, shape, expected in (
             ("1NT P 2C 2D", 15, (4, 3, 3, 3), "2S"),

@@ -43,6 +43,7 @@ opening_call = "1H"
 after_opening_calls = ["DOUBLE"]
 call = "3H"
 establishes_fit = "hearts"
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1H"
@@ -68,6 +69,7 @@ opening_call = "1S"
 after_opening_calls = ["DOUBLE"]
 call = "3S"
 establishes_fit = "spades"
+add_tags = ["limited_hand"]
 
 [[public_signals]]
 opening_call = "1S"
