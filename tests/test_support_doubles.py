@@ -5,7 +5,9 @@ from unittest.mock import Mock
 import pytest
 
 from bridge_sim.auction import _simulation_unconstrained_entries
-from bridge_sim.model import Denomination, HandProfile
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
+from bridge_sim.model import Denomination, HandProfile, Seat
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength, PublicFitState, _context_with_public_signals, _matches_module_opening, load_system,
 )
@@ -246,6 +248,56 @@ def test_strong_six_card_opening_suit_uses_notrump_or_forcing_cue(system, honors
     )
     assert state.auction_strength is AuctionStrength.GAME_FORCING
     assert state.partner_hcp_range[0] >= 18
+
+
+@pytest.mark.parametrize(
+    ("auction", "hcp", "shape", "expected"),
+    [
+        ("1C P 1H 1S", 14, (2, 2, 4, 5), "P"),
+        ("1C P 1H 1S", 15, (2, 2, 4, 5), "2C"),
+        ("1C P 1H 1S", 14, (3, 1, 4, 5), "P"),
+        ("1C P 1H 1S", 15, (3, 1, 4, 5), "2C"),
+        ("1D P 1S 2C", 14, (2, 4, 5, 2), "P"),
+        ("1D P 1S 2C", 15, (2, 4, 5, 2), "2D"),
+        ("1C P 1H X", 14, (2, 2, 4, 5), "P"),
+        ("1C P 1H X", 15, (2, 2, 4, 5), "2C"),
+        ("1C 1H X 1S", 14, (2, 2, 4, 5), "P"),
+        ("1C 1H X 1S", 15, (2, 2, 4, 5), "2C"),
+        ("1D P 1H 1S", 14, (2, 2, 5, 4), "2C"),
+        ("1C P 1H 1S", 13, (3, 0, 5, 5), "2C"),
+    ],
+)
+def test_five_card_opening_suit_rebids_require_extras_with_5422_or_5431(
+    system, auction, hcp, shape, expected,
+):
+    assert system.choose_call(context(auction, hcp, shape)) == call(expected)
+
+
+@pytest.mark.parametrize(
+    ("predeal", "observed", "possible"),
+    [
+        ("SJ9, HT7, DAKJ7, CAJT32", "P", True),
+        ("SJ9, HT7, DAKJ7, CAJT32", "2C", False),
+        ("SJ9, HT7, DAKQ7, CAJT32", "P", False),
+        ("SJ9, HT7, DAKQ7, CAJT32", "2C", True),
+        ("SJ9, HT7, DAK7, CAJT632", "2C", True),
+    ],
+)
+def test_five_card_rebid_strength_is_reflected_in_dealer_constraints(
+    system, tmp_path, predeal, observed, possible,
+):
+    turn = context("1C P 1H 1S", 14, (2, 2, 4, 5))
+    condition = system.dealer_call_condition(turn, call(observed))
+    script = _conditional_dealer_script(
+        Seat.NORTH, Vulnerability.NONE, condition.expressions, generate=1000,
+    ).replace("vulnerable none", f"vulnerable none\npredeal north {predeal}")
+    path = tmp_path / "rebid.dealer"
+    path.write_text(script, encoding="utf-8")
+    if possible:
+        assert len(tuple(DealerProvider().generate(path, seed=3))) == 1
+    else:
+        with pytest.raises(NoDealsGeneratedError):
+            tuple(DealerProvider().generate(path, seed=3))
 
 
 @pytest.mark.parametrize(

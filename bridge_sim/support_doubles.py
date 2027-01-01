@@ -22,6 +22,7 @@ _P = PassCall.PASS
 _X = DoubleCall.DOUBLE
 _XX = RedoubleCall.REDOUBLE
 _BALANCED = frozenset({(4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)})
+_FIVE_CARD_REBID_EXTRAS = frozenset({(5, 4, 2, 2), (5, 4, 3, 1)})
 
 
 def _bid(level: int, suit: Denomination) -> Bid:
@@ -222,7 +223,12 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
                 fixed("five-rebid", rebid, RuleCondition(
                     opening_call=opening, after_opening_calls=prefix,
                     suit_lengths=(*short, (opening.denomination, 5, 5)),
-                    excluded_shapes=_BALANCED,
+                    excluded_shapes=_BALANCED | _FIVE_CARD_REBID_EXTRAS,
+                ))
+                fixed("five-rebid-with-extras", rebid, RuleCondition(
+                    opening_call=opening, after_opening_calls=prefix, min_hcp=15,
+                    suit_lengths=(*short, (opening.denomination, 5, 5)),
+                    shapes=_FIVE_CARD_REBID_EXTRAS,
                 ))
             fixed("minimum-rebid", rebid, RuleCondition(
                 opening_call=opening, after_opening_calls=prefix, max_hcp=14,

@@ -397,7 +397,9 @@ one-level major overcall showing the other major, when fourth seat doubles or
 bids below two of the shown major. With exactly three-card support, opener
 must double a bid or redouble a double, regardless of strength. With four or
 more, opener bids 2M through 14 HCP, invitational 3M with 15–17, or 4M with
-18+. With at most two cards, opener uses natural rebids or passes. A balanced
+18+. With at most two cards, opener uses natural rebids or passes.
+With 5422 or 5431 shape, a five-card rebid of opener's suit requires 15+ HCP;
+rebids with six or more cards are unchanged. A balanced
 notrump rebid shows 18–19 and uses the cheapest legal notrump; it requires a
 stopper in every suit bid by an opponent. A balanced minimum can pass instead.
 With 18+ HCP and six cards in the opening suit, opener instead bids 3NT with
