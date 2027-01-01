@@ -277,6 +277,26 @@ def run_auction(
                 vulnerability=vulnerability, n=simulation_n, seed=resolved_simulation_seed,
             )
 
+        def evaluate_expected_fit(candidates: Sequence[Call]) -> Call:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Expected-fit simulation requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Expected-fit simulation requires modular composite systems.")
+            from .model_assistant import rate_expected_fit
+
+            return rate_expected_fit(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system, opponent_system=opponent_system,
+                dealer=dealer, vulnerability=vulnerability, candidates=candidates,
+                n=simulation_n, seed=resolved_simulation_seed,
+                unconstrained_entries=tuple(
+                    index for index, entry in enumerate(entries)
+                    if _partnership(entry.seat) != _partnership(current_seat)
+                ),
+            )
+
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
             auction=tuple(entries),
@@ -296,6 +316,7 @@ def run_auction(
             xynt_major_evaluator=evaluate_xynt_majors,
             preempt_response_evaluator=evaluate_preempt_response,
             preempt_maximum_evaluator=evaluate_preempt_maximum,
+            expected_fit_evaluator=evaluate_expected_fit,
             on_unresolved_forcing_pass=(
                 (lambda: on_unresolved_forcing_pass(len(entries)))
                 if on_unresolved_forcing_pass is not None

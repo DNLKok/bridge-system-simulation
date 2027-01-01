@@ -1020,6 +1020,17 @@ suit, except that a seven-card or longer major is bid directly at game.
 After a three-level bid and a pass, responder uses the limited-hand
 simulation, assuming opener has 17+ HCP even when opener actually has less.
 
+After `1X-(Double)-Pass-(Pass)`, opener compares passing the doubled opening
+with the cheapest partscore in each other 4+ card suit; pass is considered only
+with 4+ cards in X. With no other 4+ card suit, opener passes. If another suit
+wins, opener redoubles with 3+ cards in at least three suits unless the highest
+unbid suit is tied for shortest; otherwise opener bids the winning suit.
+After a redouble and a pass, responder bids their longest suit at the cheapest
+level, choosing the cheapest suit on ties. Opener passes with 3+ cards, or
+bids the next suit with fewer; opener always passes 2X. After a new suit and
+a pass, responder selects the longest average partnership fit in sampled
+auction-compatible deals, without bidding above 2X.
+
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
 advances. When the original responder passes or doubles, with exactly

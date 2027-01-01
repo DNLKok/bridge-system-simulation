@@ -188,6 +188,63 @@ def rate_candidate_calls(
     )
 
 
+def rate_expected_fit(
+    *,
+    perspective: Seat,
+    hand: CardHand,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    opponent_system: str | Path | CompositeBiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    candidates: Sequence[Call],
+    n: int,
+    seed: int,
+    generate: int = DEFAULT_GENERATE_LIMIT,
+    dealer_provider: _BoardProvider | None = None,
+    unconstrained_entries: Sequence[int] = (),
+) -> Call:
+    """Choose the suit with the largest sampled average partnership length."""
+    legal_calls, _ = _auction_state(auction, dealer, perspective)
+    if not candidates or len(set(candidates)) != len(candidates) or any(
+        call not in legal_calls for call in candidates
+    ):
+        raise ValueError("Expected-fit candidates must be distinct legal calls.")
+    boards, _ = _sample_auction_boards(
+        perspective=perspective, hand=hand, auction=auction,
+        partner_system=partner_system, opponent_system=opponent_system,
+        dealer=dealer, vulnerability=vulnerability, n=n, seed=seed, generate=generate,
+        provider=dealer_provider if dealer_provider is not None else DealerProvider(),
+        solver=TablesPBN4Solver(), unconstrained_entries=unconstrained_entries,
+        solve_tables=False,
+    )
+    return _best_sampled_fit(boards, perspective, auction, candidates)
+
+
+def _best_sampled_fit(
+    boards: Sequence[PBNBoard], perspective: Seat,
+    auction: Sequence[AuctionEntry], candidates: Sequence[Call],
+) -> Call:
+    standing = next((entry for entry in reversed(auction) if isinstance(entry.call, Bid)), None)
+    if standing is None or standing.seat not in (perspective, perspective.next.next):
+        raise ValueError("Expected-fit selection requires a partnership contract.")
+    suits = (Denomination.SPADES, Denomination.HEARTS, Denomination.DIAMONDS, Denomination.CLUBS)
+    if not boards or not candidates:
+        raise ValueError("Expected-fit selection requires boards and candidate calls.")
+
+    def total_length(call: Call) -> int:
+        contract = standing.call if call is PassCall.PASS else call
+        if not isinstance(contract, Bid) or contract.denomination not in suits:
+            raise ValueError("Expected-fit candidates must be suit bids or pass.")
+        index = suits.index(contract.denomination)
+        return sum(
+            board.hands[perspective].shape[index] + board.hands[perspective.next.next].shape[index]
+            for board in boards
+        )
+
+    return max(candidates, key=total_length)
+
+
 def rate_pass_blast_invite(
     *,
     perspective: Seat,
@@ -819,6 +876,9 @@ def run_model_assistant(
             xynt_major_evaluator=evaluate_xynt_majors,
             preempt_response_evaluator=evaluate_preempt_response,
             preempt_maximum_evaluator=evaluate_preempt_maximum,
+            expected_fit_evaluator=lambda candidates: _best_sampled_fit(
+                boards, perspective, auction, candidates,
+            ),
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK
@@ -1001,6 +1061,7 @@ def _sample_auction_boards(
     solver: _TrickTableSolver,
     unconstrained_entries: Sequence[int],
     opposite_hcp_range: tuple[int, int] | None = None,
+    solve_tables: bool = True,
 ) -> tuple[
     tuple[PBNBoard, ...],
     tuple[TrickTable, ...],
@@ -1078,6 +1139,11 @@ def _sample_auction_boards(
         dealer=dealer,
         vulnerability=vulnerability,
     )
+    if not solve_tables:
+        if accepts is not None:
+            raise ValueError("Sampling this auction requires double-dummy filtering.")
+        return boards, ()
+
     def solve(batch: Sequence[PBNBoard]) -> tuple[TrickTable, ...]:
         tables = solver.solve_trick_tables(batch)
         if len(tables) != len(batch):

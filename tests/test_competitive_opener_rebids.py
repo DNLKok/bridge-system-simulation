@@ -286,6 +286,38 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 )
                 self.assertEqual(evaluate.call_args.args[1], state.partner_hcp_range)
 
+    def test_reopening_after_double_compares_partscores(self):
+        for auction, shape, winner, expected, candidates in (
+            ("1S X P P", (7, 2, 2, 2), None, "P", ()),
+            ("1S X P P", (6, 4, 2, 1), "2H", "2H", ("P", "2H")),
+            ("1S X P P", (5, 2, 4, 2), "2D", "2D", ("P", "2D")),
+            ("1S X P P", (5, 4, 3, 1), "P", "P", ("P", "2H")),
+            ("1S X P P", (5, 4, 3, 1), "2H", "XX", ("P", "2H")),
+            ("1C X P P", (4, 4, 3, 2), "1S", "XX", ("1H", "1S")),
+        ):
+            with self.subTest(auction=auction, shape=shape, winner=winner):
+                evaluate = Mock(return_value=call(winner) if winner else None)
+                turn = replace(context(auction, 12, shape), simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+                if candidates:
+                    evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                else:
+                    evaluate.assert_not_called()
+
+    def test_reopening_after_double_redouble_runout(self):
+        for auction, shape, expected in (
+            ("1S X P P XX P", (2, 4, 4, 3), "2D"),
+            ("1S X P P XX P 2C P", (5, 4, 3, 1), "2D"),
+            ("1S X P P XX P 2C P", (5, 3, 2, 3), "P"),
+            ("1C X P P XX P 2C P", (4, 4, 3, 2), "P"),
+        ):
+            with self.subTest(auction=auction, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, 12, shape)), call(expected))
+        turn = context("1S X P P XX P 2C P 2D P", 3, (2, 3, 3, 5))
+        evaluate = Mock(return_value=call("2H"))
+        self.assertEqual(self.system.choose_call(replace(turn, expected_fit_evaluator=evaluate)), call("2H"))
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "2H", "2S"))))
+
     def test_three_level_jump_double_compares_all_qualifying_suits(self):
         turn = context("1S 3D X P", 14, (6, 4, 2, 1))
         evaluate = Mock(return_value=call("4S"))

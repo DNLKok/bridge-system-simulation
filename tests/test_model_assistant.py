@@ -25,11 +25,13 @@ from bridge_sim.model_assistant import (
     InsufficientDealsGeneratedError,
     ModelAssistantResult,
     _advanced_candidate_calls,
+    _best_sampled_fit,
     _result_as_json,
     _preempt_reply_filter,
     _sample_auction_boards,
     _score_call_ns,
     rate_candidate_calls,
+    rate_expected_fit,
     rate_preempt_maximum,
     rate_preempt_response,
     run_model_assistant,
@@ -99,6 +101,43 @@ class ModelAssistantTests(unittest.TestCase):
         with PBN_SAMPLE.open(encoding="utf-8") as sample:
             self.board = next(parse_pbn(sample))
         self.hand = self.board.hands[self.board.dealer]
+
+    def test_expected_fit_uses_sampled_lengths_without_double_dummy(self) -> None:
+        b = lambda level, suit: Bid(level, Denomination(suit))
+        auction = (
+            AuctionEntry(Seat.WEST, b(1, "H")), AuctionEntry(Seat.NORTH, DoubleCall.DOUBLE),
+            AuctionEntry(Seat.EAST, PassCall.PASS), AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.WEST, RedoubleCall.REDOUBLE), AuctionEntry(Seat.NORTH, PassCall.PASS),
+            AuctionEntry(Seat.EAST, b(2, "C")), AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.WEST, b(2, "D")), AuctionEntry(Seat.NORTH, PassCall.PASS),
+        )
+        provider = FakeDealerProvider((self.board,))
+        with patch("bridge_sim.model_assistant.TablesPBN4Solver") as solver:
+            result = rate_expected_fit(
+                perspective=Seat.EAST, hand=self.board.hands[Seat.EAST], auction=auction,
+                partner_system=ROOT / "systems/dutch-doubleton.toml",
+                opponent_system=ROOT / "systems/dutch-doubleton.toml",
+                dealer=self.board.dealer, vulnerability=self.board.vulnerability,
+                candidates=(PassCall.PASS, b(2, "H")), n=1, seed=7,
+                dealer_provider=provider, unconstrained_entries=(1, 3, 5, 7, 9),
+            )
+        self.assertEqual(result, b(2, "H"))
+        solver.return_value.solve_trick_tables.assert_not_called()
+
+    def test_expected_fit_averages_samples_and_prefers_pass_on_ties(self) -> None:
+        hands = dict(self.board.hands)
+        hands[Seat.SOUTH], hands[Seat.WEST] = hands[Seat.WEST], hands[Seat.SOUTH]
+        swapped = replace(self.board, hands=hands)
+        auction = (AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),)
+        candidates = (PassCall.PASS, Bid(2, Denomination.SPADES))
+        self.assertEqual(
+            _best_sampled_fit((self.board, swapped, swapped), Seat.NORTH, auction, candidates),
+            PassCall.PASS,
+        )
+        self.assertEqual(
+            _best_sampled_fit((self.board, swapped, swapped, swapped), Seat.NORTH, auction, candidates),
+            Bid(2, Denomination.SPADES),
+        )
 
     def preempt_board(self, shape: tuple[int, int, int, int]) -> PBNBoard:
         spades, hearts, diamonds, clubs = ("98765432"[:length] for length in shape)

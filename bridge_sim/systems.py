@@ -126,6 +126,7 @@ class DecisionContext:
         ] | None
     ) = None
     preempt_maximum_evaluator: Callable[[], bool] | None = None
+    expected_fit_evaluator: Callable[[Sequence[Call]], Call] | None = None
     announced_suit_lengths: Mapping[Denomination, SuitLengthRange] | None = None
 
     def has_tag(self, seat: Seat, tag: str) -> bool:
@@ -738,6 +739,8 @@ class BiddingRule:
     evaluate_unbid_suit_min_length: int | None = None
     invite_in_unbid_suits: bool = False
     allow_forcing_pass: bool = False
+    opener_double_reopening: bool = False
+    expected_fit_runout: bool = False
 
     def _allows_call(self, context: DecisionContext, call: Call) -> bool:
         return call in context.legal_calls or (
@@ -869,7 +872,20 @@ class BiddingRule:
         )
         if not condition_matches:
             return None
-        if self.invite_in_unbid_suits:
+        if self.opener_double_reopening:
+            call = _opener_double_reopening_call(context, self.rule_id)
+        elif self.expected_fit_runout:
+            candidates = tuple(call for call in self.preferred_calls if call in context.legal_calls)
+            if len(candidates) == 1:
+                call = candidates[0]
+            else:
+                evaluator = context.expected_fit_evaluator
+                if evaluator is None:
+                    raise RuntimeError(f"Rule {self.rule_id!r} requires an expected-fit evaluator.")
+                call = evaluator(candidates)
+                if call not in candidates:
+                    raise RuntimeError(f"Expected-fit evaluator for {self.rule_id!r} returned an unconfigured call.")
+        elif self.invite_in_unbid_suits:
             call = self._choose_unbid_suit_advance(context)
         elif self.two_level_preempt_response:
             preempt_context = (
@@ -1089,6 +1105,10 @@ class BiddingRule:
         )
         if not public_context_matches:
             return DealerCallCondition()
+        if self.opener_double_reopening:
+            return _opener_double_reopening_dealer_condition(context, observed_call)
+        if self.expected_fit_runout:
+            return DealerCallCondition(selects_call=observed_call in self.preferred_calls)
         if self.systemic_preempt_overcall:
             return _systemic_preempt_overcall_dealer_condition(
                 context, observed_call, self.preferred_calls,
@@ -2349,6 +2369,74 @@ def _reopening_suit_overcalls() -> tuple[tuple[Bid, Bid], ...]:
     )
 
 
+def _opener_double_reopening_call(context: DecisionContext, rule_id: str) -> Call:
+    opening = next(entry.call for entry in context.auction if isinstance(entry.call, Bid))
+    suits = sorted(
+        (Bid(1 if Bid(1, suit).order > opening.order else 2, suit)
+         for suit in _SUIT_ORDER if suit is not opening.denomination),
+        key=lambda bid: bid.order,
+    )
+    lengths = dict(zip(_SUIT_ORDER, context.hand.shape, strict=True))
+    candidates: tuple[Call, ...] = (
+        *((PassCall.PASS,) if lengths[opening.denomination] >= 4 else ()),
+        *(bid for bid in suits if lengths[bid.denomination] >= 4),
+    )
+    if not candidates:
+        raise RuntimeError(f"Rule {rule_id!r} has no qualifying suit.")
+    if len(candidates) == 1:
+        winner = candidates[0]
+    else:
+        evaluator = context.simulation_evaluator
+        if evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a simulation evaluator.")
+        winner = evaluator(candidates)
+        if winner not in candidates:
+            raise RuntimeError(f"Simulation for {rule_id!r} returned an unconfigured call.")
+    if winner is PassCall.PASS:
+        return winner
+    if (
+        sum(length >= 3 for length in lengths.values()) >= 3
+        and lengths[suits[-1].denomination] > min(lengths.values())
+    ):
+        return RedoubleCall.REDOUBLE
+    return winner
+
+
+def _opener_double_reopening_dealer_condition(
+    context: DecisionContext, observed_call: Call,
+) -> DealerCallCondition:
+    opening = next(entry.call for entry in context.auction if isinstance(entry.call, Bid))
+    seat = _SEAT_NAMES[context.seat]
+    lengths = {suit: f"{_SUIT_NAMES[suit]}({seat})" for suit in _SUIT_ORDER}
+    unbid = sorted(
+        (Bid(1 if Bid(1, suit).order > opening.order else 2, suit)
+         for suit in _SUIT_ORDER if suit is not opening.denomination),
+        key=lambda bid: bid.order,
+    )
+    three_suits = " || ".join(
+        "(" + " && ".join(f"{lengths[suit]} >= 3" for suit in group) + ")"
+        for group in combinations(_SUIT_ORDER, 3)
+    )
+    highest = lengths[unbid[-1].denomination]
+    not_shortest = " || ".join(
+        f"{highest} > {lengths[suit]}" for suit in _SUIT_ORDER
+        if suit is not unbid[-1].denomination
+    )
+    four_card_suit = " || ".join(f"{lengths[bid.denomination]} >= 4" for bid in unbid)
+    redouble = f"({three_suits}) && ({not_shortest}) && ({four_card_suit})"
+    if observed_call is RedoubleCall.REDOUBLE:
+        return DealerCallCondition((redouble,), selects_call=True)
+    if observed_call is PassCall.PASS:
+        return DealerCallCondition((f"{lengths[opening.denomination]} >= 4",), selects_call=True)
+    if observed_call in unbid:
+        assert isinstance(observed_call, Bid)
+        return DealerCallCondition(
+            (f"{lengths[observed_call.denomination]} >= 4", f"!({redouble})"),
+            selects_call=True,
+        )
+    return DealerCallCondition()
+
+
 def _opener_reopening_rules() -> tuple[
     list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]
 ]:
@@ -2478,6 +2566,62 @@ def _opener_reopening_rules() -> tuple[
                     suit_lengths=((suit, 5, None),),
                     add_tags=frozenset({"limited_hand"}) if level == 3 else frozenset(),
                 ))
+    redoubled = RedoubleCall.REDOUBLE
+    for own in _SUIT_ORDER:
+        opening = Bid(1, own)
+        prefix = (doubled, passed, passed)
+        prefixes.add((opening, *prefix))
+        ordered_bids = tuple(sorted(
+            (Bid(1 if Bid(1, suit).order > opening.order else 2, suit)
+             for suit in _SUIT_ORDER),
+            key=lambda bid: bid.order,
+        ))
+        rules.append(BiddingRule(
+            f"{opening}-double-reopen",
+            RuleCondition(opening_call=opening, after_opening_calls=prefix),
+            (passed, redoubled, *(bid for bid in ordered_bids if bid.denomination is not own)),
+            opener_double_reopening=True,
+        ))
+        response_prefix = (*prefix, redoubled, passed)
+        for index, bid in enumerate(ordered_bids):
+            comparisons = tuple(
+                (bid.denomination, ">" if earlier.order < bid.order else ">=",
+                 earlier.denomination, None, 0)
+                for earlier in ordered_bids if earlier != bid
+            )
+            rules.append(BiddingRule(
+                f"{opening}-redouble-response-{bid}",
+                RuleCondition(
+                    opening_call=opening, after_opening_calls=response_prefix,
+                    suit_length_comparisons=comparisons,
+                ),
+                (bid,),
+            ))
+            opener_prefix = (*response_prefix, bid, passed)
+            if index < len(ordered_bids) - 1:
+                next_bid = ordered_bids[index + 1]
+                rules.append(BiddingRule(
+                    f"{opening}-redouble-reject-{bid}",
+                    RuleCondition(
+                        opening_call=opening, after_opening_calls=opener_prefix,
+                        suit_lengths=((bid.denomination, None, 2),),
+                    ),
+                    (next_bid,),
+                ))
+                final_prefix = (*opener_prefix, next_bid, passed)
+                remaining = tuple(
+                    later for later in ordered_bids if later.order > next_bid.order
+                )
+                rules.append(BiddingRule(
+                    f"{opening}-redouble-final-{bid}",
+                    RuleCondition(opening_call=opening, after_opening_calls=final_prefix),
+                    (passed, *remaining), expected_fit_runout=True,
+                ))
+            rules.append(BiddingRule(
+                f"{opening}-redouble-accept-{bid}",
+                RuleCondition(opening_call=opening, after_opening_calls=opener_prefix),
+                (passed,),
+            ))
     return rules, signals, prefixes
 
 
