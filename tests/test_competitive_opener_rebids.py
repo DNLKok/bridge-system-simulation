@@ -56,6 +56,162 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_dutch_one_diamond_after_one_spade_opener_rebids(self):
+        for hcp, shape, stopped, expected in (
+            (12, (2, 4, 3, 4), False, "P"),
+            (14, (4, 4, 0, 5), False, "P"),
+            (16, (4, 4, 0, 5), False, "P"),
+            (17, (4, 4, 0, 5), False, "2H"),
+            (16, (2, 4, 2, 5), False, "X"),
+            (17, (2, 4, 2, 5), False, "2H"),
+            (18, (3, 4, 3, 3), True, "1NT"),
+            (18, (3, 4, 3, 3), False, "X"),
+            (17, (4, 2, 2, 5), True, "1NT"),
+            (20, (4, 2, 2, 5), True, "3NT"),
+            (20, (4, 2, 2, 5), False, "P"),
+            (14, (3, 2, 2, 6), False, "2C"),
+            (15, (3, 2, 2, 6), False, "3C"),
+            (18, (3, 2, 2, 6), True, "2NT"),
+            (18, (3, 2, 2, 6), False, "2S"),
+            (15, (1, 3, 4, 5), False, "X"),
+            (15, (2, 2, 4, 5), False, "P"),
+            (16, (1, 3, 4, 5), False, "2D"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape, stopped=stopped):
+                turn = context("1C P 1D 1S", hcp, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("A" if stopped else "", "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+        hand = CardHand(("AKJ", "A8", "87", "AKQ985"))
+        turn = replace(context("1C P 1D 1S", hand.hcp, hand.shape), hand=hand.profile)
+        self.assertEqual(self.system.choose_call(turn), call("2NT"))
+
+    def test_dutch_one_diamond_after_one_spade_responder_after_pass(self):
+        for hcp, shape, stopped, expected in (
+            (12, (0, 4, 5, 4), False, "2H"),
+            (12, (0, 4, 5, 4), True, "2H"),
+            (9, (0, 4, 5, 4), False, "2C"),
+            (10, (0, 4, 5, 4), False, "3C"),
+            (9, (1, 2, 6, 4), False, "2C"),
+            (10, (1, 2, 6, 4), False, "3C"),
+            (10, (2, 2, 6, 3), False, "2D"),
+            (12, (3, 3, 4, 3), False, "2S"),
+            (12, (3, 3, 4, 3), True, "3NT"),
+            (8, (2, 3, 4, 4), True, "X"),
+            (9, (3, 3, 4, 3), True, "1NT"),
+            (9, (3, 3, 4, 3), False, "P"),
+            (10, (3, 3, 4, 3), False, "X"),
+            (10, (3, 3, 4, 3), True, "2NT"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape, stopped=stopped):
+                turn = context("1C P 1D 1S P P", hcp, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("A" if stopped else "", "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_after_one_spade_continuations(self):
+        for auction, hcp, shape, stopped, expected in (
+            ("1C P 1D 1S X P", 6, (2, 4, 3, 4), False, "2H"),
+            ("1C P 1D 1S X P", 12, (2, 4, 3, 4), False, "2S"),
+            ("1C P 1D 1S X P", 12, (5, 2, 3, 3), False, "P"),
+            ("1C P 1D 1S X P 2S P", 13, (1, 3, 4, 5), False, "3C"),
+            ("1C P 1D 1S 1NT P", 6, (3, 3, 4, 3), False, "2NT"),
+            ("1C P 1D 1S 1NT P", 4, (2, 5, 3, 3), False, "2D"),
+            ("1C P 1D 1S 1NT P", 4, (5, 2, 3, 3), False, "2H"),
+            ("1C P 1D 1S 2C P", 12, (2, 3, 4, 4), False, "2H"),
+            ("1C P 1D 1S 2C P", 10, (4, 2, 6, 1), True, "2D"),
+            ("1C P 1D 1S 2D P", 4, (2, 5, 3, 3), False, "2H"),
+            ("1C P 1D 1S 2D P", 3, (6, 5, 1, 1), False, "2H"),
+            ("1C P 1D 1S 2D P", 4, (3, 3, 4, 3), False, "2NT"),
+            ("1C P 1D 1S 2D P", 8, (4, 4, 3, 2), False, "3S"),
+            ("1C P 1D 1S 2H P", 8, (4, 2, 4, 3), False, "3C"),
+            ("1C P 1D 1S 2H P", 4, (4, 2, 4, 3), False, "2NT"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape, stopped=stopped):
+                turn = context(auction, hcp, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("A" if stopped else "", "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_after_one_spade_public_information(self):
+        for rebid in ("2D", "2H"):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C P 1D 1S {rebid} P", 8, (4, 4, 3, 2))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertTrue(state.one_round_forcing)
+        turn = context("1C P 1D 1S P P 2H P", 13, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+        self.assertGreaterEqual(state.fit_states[Denomination.HEARTS].partner_length.minimum, 4)
+        self.assertGreaterEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 5)
+        turn = context("1C P 1D 1S 2D P 3S P", 17, (2, 2, 4, 5))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_dutch_one_diamond_one_spade_game_force_requires_stopper(self):
+        turn = context("1C P 1D 1S 2S P", 8, (3, 3, 3, 4))
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "")))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        candidates = []
+
+        def evaluate(calls):
+            candidates.extend(calls)
+            return calls[-1]
+
+        result = _jump_to_game_in_gf(replace(state, simulation_evaluator=evaluate), "test")
+        self.assertNotEqual(result, call("3NT"))
+        self.assertNotEqual(result, call("4S"))
+        self.assertNotIn(call("3NT"), candidates)
+        self.assertNotIn(call("4S"), candidates)
+
+    def test_dutch_one_diamond_one_spade_minimum_after_double_cue_is_limited(self):
+        for rebid in ("3C", "3D"):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C P 1D 1S X P 2S P {rebid} P", 15, (3, 3, 3, 4))
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("A", "", "", "")))
+                evaluate = Mock(return_value=call("3NT"))
+                turn = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call("3NT"))
+                self.assertEqual(evaluate.call_args.args[1], (7, 13))
+
+    def test_dutch_one_diamond_one_spade_three_clubs_is_limited(self):
+        turn = context("1C P 1D 1S 3C P", 15, (3, 3, 3, 4))
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("A", "", "", "")))
+        evaluate = Mock(return_value=call("5C"))
+        turn = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+        self.assertEqual(self.system.choose_call(turn), call("5C"))
+        evaluate.assert_called_once_with((call("P"), call("3NT"), call("5C")), (15, 17))
+
+    def test_dutch_one_diamond_one_spade_simulation_preserves_interference(self):
+        turn = context("1C P 1D 1S 2H P", 8, (3, 3, 3, 4))
+        self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
+        conditions = _auction_conditions(
+            turn.seat, turn.auction, Seat.NORTH, self.system, self.system,
+            Vulnerability.NONE, frozenset(),
+        )
+        self.assertIn("west 1S", [label for label, _ in conditions])
+
+    def test_dutch_one_diamond_one_spade_dealer_priorities(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-spade")
+        for response, cards, expected in (
+            ("2H", "S2, HAKT9, DKQ987, C987", True),
+            ("2S", "S2, HAKT9, DKQ987, C987", False),
+            ("2C", "S2, HAKT9, DKQ987, C987", False),
+        ):
+            with self.subTest(response=response), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 1S P P", 12, (1, 4, 5, 3))
+                condition = module.dealer_call_condition(turn, call(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal south {cards}",
+                )
+                path = Path(directory) / "responder.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_dutch_one_diamond_after_one_heart_opener_rebids(self):
         for hcp, shape, stopped, expected in (
             (12, (4, 3, 3, 3), False, "P"),
@@ -266,6 +422,71 @@ class CompetitiveOpenerTests(unittest.TestCase):
         ):
             with self.subTest(response=response, cards=cards), tempfile.TemporaryDirectory() as directory:
                 turn = context("1C P 1D 1H 2C P 2H P", 13, (3, 1, 3, 6))
+                condition = module.dealer_call_condition(turn, call(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "opener.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+    def test_dutch_one_diamond_one_spade_club_rebid_after_game_force(self):
+        for shape, stopped, expected in (
+            ((2, 1, 4, 6), True, "2NT"),
+            ((2, 2, 3, 6), True, "2NT"),
+            ((2, 1, 4, 6), False, "3D"),
+            ((2, 2, 3, 6), False, "3C"),
+        ):
+            with self.subTest(shape=shape, stopped=stopped):
+                turn = context("1C P 1D 1S 2C P 2H P", 13, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("A" if stopped else "", "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+        hand = CardHand(("87", "32", "KQ9", "AKT975"))
+        turn = context("1C P 1D 1S 2C P 2H P", hand.hcp, hand.shape)
+        self.assertEqual(self.system.choose_call(replace(turn, hand=hand.profile)), call("3C"))
+
+    def test_dutch_one_diamond_one_spade_club_game_force_continuation(self):
+        hand = CardHand(("", "AKT9", "AJT85", "QJ62"))
+        generic = next(m for m in self.system.modules if m.module_id == "jump-to-game-in-GF")
+        for rebid in ("2NT", "3D", "3C"):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C P 1D 1S 2C P 2H P {rebid} P", hand.hcp, hand.shape)
+                evaluate = Mock(return_value=call("5C"))
+                turn = replace(turn, hand=hand.profile, simulation_evaluator=evaluate)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 6)
+                if rebid == "3D":
+                    self.assertGreaterEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 4)
+                decision = generic.choose(state)
+                self.assertIsNotNone(decision)
+                self.assertEqual(decision.rule_id, "bid-game-after-public-game-force")
+                self.assertEqual(self.system.choose_call(turn), call("5C"))
+                if rebid == "3D":
+                    candidates = evaluate.call_args.args[0]
+                    self.assertIn(call("5C"), candidates)
+                    self.assertIn(call("5D"), candidates)
+                    self.assertNotIn(call("4S"), candidates)
+
+    def test_dutch_one_diamond_one_spade_club_game_force_dealer_constraints(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-spade")
+        for response, cards, expected in (
+            ("2NT", "SA8, H9, DQJ98, CKQJ987", True),
+            ("3D", "SA8, H9, DQJ98, CKQJ987", False),
+            ("3D", "S98, H9, DKQ98, CAKJ987", True),
+            ("3C", "S98, H9, DKQ98, CAKJ987", False),
+            ("3C", "S87, H32, DKQ9, CAKT975", True),
+            ("2NT", "S87, H32, DKQ9, CAKT975", False),
+        ):
+            with self.subTest(response=response, cards=cards), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 1S 2C P 2H P", 13, (2, 1, 4, 6))
                 condition = module.dealer_call_condition(turn, call(response))
                 self.assertTrue(condition.selects_call)
                 script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)

@@ -161,8 +161,8 @@ To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
 An `auction_remap` import selects rules and signals for one exact opening and
-auction suffix, then substitutes a same-length suffix and the listed partner
-opening activation. This lets a module reuse continuations after interference.
+auction suffix, then substitutes a suffix with the same seat alignment and the
+listed partner opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
 suffix as well.
 An import can add a stopper requirement to individual rules by original ID
@@ -170,9 +170,10 @@ with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
 also applies to Dealer constraints. Modules may list four-call prefixes in
 `simulation_preserve_opponents` to retain the opponents' observed calls when
 sampling continuations of those auctions.
-The public tag `notrump_needs_heart_stopper` requires a heart stopper for
-generic game and limited-hand notrump choices. The tag
-`game_force_exclude_hearts` excludes hearts from generic game-force game choices.
+The public tags `notrump_needs_heart_stopper` and
+`notrump_needs_spade_stopper` require the corresponding stopper for generic
+game and limited-hand notrump choices. Tags such as `game_force_exclude_hearts`
+exclude that suit from generic game-force game choices.
 The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
 of the four direct advancing modules. The adaptation keeps their rules and
 public signals tied to the full auction, including the initial pass and
@@ -276,8 +277,10 @@ denies a four-card major. A five-card club suit with 12+ HCP bids 2C without
 establishing a fit; it is game-forcing by an unpassed hand. With 0-5 HCP, six clubs or five
 clubs and four diamonds bids 2NT, establishing a club fit even if it is only
 a seven-card fit. With 6-8 HCP, five clubs and no four-card major bids 3C.
-With 8-11 HCP and exactly 4=4 majors, responder bids 1D. Other hands with
-8+ HCP and a four-card major bid the longer major, preferring hearts with
+With 8-11 HCP and exactly 4=4 majors, responder bids 1D. With 12+ HCP,
+five or more diamonds and a major, responder bids 1D if diamonds are strictly
+longer than both majors. Otherwise, hands with 8+ HCP and a four-card major
+bid the longer major, preferring hearts with
 4=4 and spades with a 5-5 or longer tie. With 0-4 HCP and four clubs,
 responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies,
 or 2C by a passed hand. A passed hand never responds 1NT.
@@ -342,6 +345,21 @@ then uses the generic game-force continuation. After the 2D reverse, 2H is
 unavailable. Elsewhere in this sequence, responder's natural notrump rebids
 after 1S, 2C or 2D require a heart stopper; artificial notrump relays are
 unaffected.
+
+After `1C-(P)-1D-(1S)`, use the corresponding 1H-interference treatment with
+spades as the opposing suit and stopper requirement, except that an unbalanced
+hand with four hearts doubles below 17 HCP or reverses to 2H with 17+; the
+reverse forces one round. The 4S-5C pass takes priority over double, but not
+over the reverse. After opener passes, responder's 2H is game-forcing with
+5+ diamonds and 4+ hearts, ahead of the minor-suit and other game-force
+responses; weaker heart suits are not shown. After opener doubles, a 2H
+advance requires four hearts. After opener's 2C, 2H is third-suit game-forcing
+and 2NT is natural and invitational. After `2C-(P)-2H-(P)`, opener bids 2NT
+with a spade stopper, 3D without one and with four diamonds, or 3C otherwise;
+responder then uses the generic game-force continuation. After a 2D or 2H
+reverse, 2S is unavailable; use the normal reverse structure, with 3S for a
+game-forcing hand lacking a spade stopper and the other available bids. The
+1NT system remains on after opener's 1NT.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and

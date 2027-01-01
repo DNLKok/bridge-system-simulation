@@ -8881,6 +8881,11 @@ def _required_notrump_stoppers(context: DecisionContext) -> tuple[Denomination, 
         for seat in (context.seat, context.seat.next.next)
     ):
         required.append(Denomination.HEARTS)
+    if any(
+        context.has_tag(seat, "notrump_needs_spade_stopper")
+        for seat in (context.seat, context.seat.next.next)
+    ):
+        required.append(Denomination.SPADES)
     return tuple(required)
 
 
