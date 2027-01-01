@@ -1402,6 +1402,8 @@ is unavailable, choose the simulation winner without an invitation.
 Suit advances show 4+ cards but carry no fixed HCP bounds. With no
 four-card unbid suit, bid natural, nonforcing `1NT` with 10+ HCP if legal;
 otherwise pass.
+If the cheapest legal bid in any qualifying suit is at the four-level or
+higher, compare passing and all eligible suit bids by simulation instead.
 
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested

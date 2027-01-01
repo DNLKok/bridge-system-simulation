@@ -1,12 +1,14 @@
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from bridge_sim.deals import Vulnerability
+from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import (
     AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, RedoubleCall, Seat,
 )
 from bridge_sim.model_assistant import _auction_state
+from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength,
     DecisionContext,
@@ -124,6 +126,44 @@ class AdvancingTakeoutDoublesTests(unittest.TestCase):
         public = _context_with_public_signals(decision, self.system.modules, self.system.fallback)
         self.assertEqual(public.partner_hcp_range, (10, 37))
         self.assertFalse(public.one_round_forcing)
+
+    def test_fourth_seat_high_level_advances_compare_pass(self) -> None:
+        for auction, shape, candidates, winner in (
+            ("1H P 1S X 4S", (2, 5, 2, 4), "PASS 5C", "PASS"),
+            ("1H P 1S X 4S", (2, 5, 2, 4), "PASS 5C", "5C"),
+            ("1D P 1H X 3H", (4, 2, 2, 5), "PASS 3S 4C 4S 5C", "3S"),
+        ):
+            with self.subTest(auction=auction, winner=winner):
+                def evaluate(calls):
+                    self.assertEqual(tuple(map(str, calls)), tuple(candidates.split()))
+                    return next(call for call in calls if str(call) == winner)
+
+                decision = replace(
+                    context(auction, HandProfile(2, shape)),
+                    simulation_evaluator=evaluate,
+                )
+                self.assertEqual(str(self.system.choose_call(decision)), winner)
+
+    def test_high_level_pass_dealer_condition_allows_eligible_suit(self) -> None:
+        decision = context("1D P 1H X 3H", HandProfile(2, (4, 2, 2, 5)))
+        condition = self.system.dealer_call_condition(decision, PassCall.PASS)
+        self.assertTrue(condition.selects_call)
+        for predeal, possible in (
+            ("SAKQ2, H32, D32, CAKQJ2", True),
+            ("SAK2, H5432, D432, CAK2", True),
+            ("SAKQ98, H32, D432, CAK2", False),
+        ):
+            with self.subTest(predeal=predeal), TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.EAST, Vulnerability.NONE, condition.expressions, generate=1000,
+                ).replace("vulnerable none", f"vulnerable none\npredeal east {predeal}")
+                path = Path(directory) / "advance.dealer"
+                path.write_text(script, encoding="utf-8")
+                if possible:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_fourth_seat_public_invites_do_not_claim_hcp_bounds(self) -> None:
         for auction, invited in (

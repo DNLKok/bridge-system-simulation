@@ -829,6 +829,15 @@ class BiddingRule:
             )
         }
 
+    def _high_level_unbid_suits(self, calls: Sequence[Call]) -> tuple[Denomination, ...]:
+        suits = tuple(dict.fromkeys(
+            call.denomination for call in calls if isinstance(call, Bid)
+        ))
+        return tuple(
+            suit for suit in suits
+            if min(call.level for call in calls if isinstance(call, Bid) and call.denomination is suit) >= 4
+        )
+
     def _unbid_suit_public_context(self, context: DecisionContext) -> DecisionContext:
         standing = next(
             (entry.call for entry in reversed(context.auction) if isinstance(entry.call, Bid)), None,
@@ -850,9 +859,12 @@ class BiddingRule:
             return one_nt if (
                 not has_unbid_suit and context.hand.hcp >= 10 and one_nt in context.legal_calls
             ) else PassCall.PASS
+        high_level = bool(self._high_level_unbid_suits(candidates))
+        if high_level and PassCall.PASS in context.legal_calls:
+            candidates = (PassCall.PASS, *candidates)
         if len(candidates) == 1:
             return candidates[0]
-        invitations = self._unbid_suit_invitations(context, candidates)
+        invitations = {} if high_level else self._unbid_suit_invitations(context, candidates)
         if invitations:
             evaluator = context.pass_blast_invite_evaluator
             if evaluator is None:
@@ -1252,6 +1264,13 @@ class BiddingRule:
                             call.denomination for call in candidates if isinstance(call, Bid)
                         ))
                     expressions = tuple(f"({_SUIT_NAMES[suit]}({seat}) < 4)" for suit in unbid)
+                    high_suits = self._high_level_unbid_suits(candidates)
+                    if observed_call is PassCall.PASS and high_suits:
+                        high_expressions = (
+                            f"({_SUIT_NAMES[suit]}({seat}) >= 4)" for suit in high_suits
+                        )
+                        expressions = ("((" + " && ".join(expressions) + ") || "
+                                       + " || ".join(high_expressions) + ")",)
                     if one_nt_legal:
                         comparison = "<" if observed_call is PassCall.PASS else ">="
                         expressions += (f"(hcp({seat}) {comparison} 10)",)
