@@ -45,6 +45,17 @@ def _simulation_unconstrained_entries(
         opening, left, responder, right = calls
         if (
             isinstance(opening, Bid) and opening.level == 1
+            and opening.denomination in (Denomination.CLUBS, Denomination.DIAMONDS, Denomination.HEARTS)
+            and left is PassCall.PASS and isinstance(responder, Bid)
+            and responder.level == 1
+            and responder.denomination in (Denomination.HEARTS, Denomination.SPADES)
+            and responder.order > opening.order and isinstance(right, Bid)
+            and 3 <= right.level <= 5 and right.denomination is not Denomination.NOTRUMP
+            and right.denomination not in (opening.denomination, responder.denomination)
+        ):
+            return ()
+        if (
+            isinstance(opening, Bid) and opening.level == 1
             and opening.denomination is not Denomination.NOTRUMP
             and responder is PassCall.PASS
             and (

@@ -391,6 +391,26 @@ game-force continuation.
 After `1X-(1NT)-X-(P)`, opener simulates passing 1NT doubled against
 partscores and games in each suit of at least four cards, including X.
 
+After `1X-(Pass)-1M` and a natural three- through five-level overcall in a
+new suit, opener with a known eight-card major fit compares 3M with 4M if
+3M is legal; otherwise opener compares passing with the cheapest major bid.
+Without that fit, a takeout double takes priority with 15+ HCP, at most two
+cards in the overcall suit, at most six in every suit, 3+ in each unbid suit
+and a known seven-card fit with responder. A new suit at the three-level, or
+the cheapest level over higher interference, is game-forcing with 17+ HCP
+and four cards or 16+ and five. With six cards in the opening
+suit, opener compares its rebid and game; if the three-level rebid is blocked,
+passing is considered. Stopped 3NT is also considered when legal. A non-game
+opening-suit rebid is invitational, publicly 14-17 HCP; responder uses the
+limited-hand continuation, with new suit bids game-forcing. Otherwise opener
+compares passing with stopped 3NT when legal, publicly showing 17+ for 3NT.
+These public HCP ranges do not restrict simulation choices.
+
+After the takeout double and a pass, responder compares defending doubled
+with eligible suit contracts and stopped 3NT when legal. Responder needs 5+
+cards in their previously bid major and 4+ in another suit. All simulations
+in this family retain both opponents' actual calls.
+
 The [support-double module](systems/modules/support-doubles.toml) applies after
 a one-level opening and a one-level major response, or a negative double of a
 one-level major overcall showing the other major, when fourth seat doubles or
@@ -818,6 +838,8 @@ opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
 filter contract candidates without restricting the whole hand.
+`require_configured_simulation = true` rejects a result outside those
+candidates, including a fallback pass when passing was not offered.
 Mapped simulation rules with `dealer_constraint_from_when = true` also
 advertise their `when` suit-length bounds for each possible mapped bid.
 `map_to_cheapest_legal = true` makes same-strain `simulated_call_map` entries
@@ -1598,6 +1620,11 @@ responder bids and continuations this way. Signals with suit-length
 constraints also advertise those lengths. A signal
 can set `dealer_constraint_only = true` when its hand constraints supplement
 another module's call selection rather than selecting the call itself.
+`length_on_non_bid` enables suit-length inference for doubles and passes;
+`stopper_suits` records stopper requirements, and `dealer_excludes` lists
+higher-priority hand conditions excluded from Dealer sampling.
+Modules with exclusively exact auction prefixes can set
+`index_exact_auctions = true` to skip unrelated auctions efficiently.
 Public signals may use `add_tags` and `remove_tags` arrays to update the
 caller's public tags. Tags remain until explicitly removed. Rules can require
 tags with `when = { tags = { partner = ["limited_hand"] } }`; supported seat

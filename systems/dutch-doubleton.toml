@@ -21,6 +21,11 @@ version = "1.1.0"
 path = "modules/six-card-preempts.toml"
 
 [[modules]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "modules/high-level-interference.toml"
+
+[[modules]]
 id = "support-doubles"
 version = "1.0.0"
 path = "modules/support-doubles.toml"

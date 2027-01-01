@@ -765,6 +765,7 @@ class BiddingRule:
     expected_fit_runout: bool = False
     support_double_response: bool = False
     minor_rebid_response: bool = False
+    require_configured_simulation: bool = False
 
     def _allows_call(self, context: DecisionContext, call: Call) -> bool:
         return call in context.legal_calls or (
@@ -1114,7 +1115,8 @@ class BiddingRule:
                     )
                 call = context.simulation_evaluator(candidates)
             if call not in candidates and (
-                self.respond_to_one_round_force
+                self.require_configured_simulation
+                or self.respond_to_one_round_force
                 or (self.simulated_call_map and (
                     not self.simulate_hypothetical_contracts or self.dealer_constraint_from_when
                 ))
@@ -1964,6 +1966,7 @@ def _load_module(
         "stolen_bid_after",
         "support_doubles",
         "minor_rebid_responses",
+        "index_exact_auctions",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -2144,6 +2147,30 @@ def _load_module(
             config["stolen_bid_after"], rules, public_signals,
         )
         all_rules_imported_with_prefixes = False
+    if "index_exact_auctions" in config:
+        if config["index_exact_auctions"] is not True:
+            raise ValueError("index_exact_auctions must be true.")
+        conditions = [rule.condition for rule in rules]
+        if any(
+            condition.opening_call is None or condition.after_opening_calls is None
+            or len(condition.after_opening_calls) < 3
+            for condition in conditions
+        ) or any(
+            signal.opening_call is None or signal.after_opening_calls_any is not None
+            or len(signal.after_opening_calls) < 3
+            for signal in public_signals
+        ):
+            raise ValueError("index_exact_auctions requires exact opening and auction prefixes.")
+        activation_prefixes.update(
+            (condition.opening_call, *condition.after_opening_calls[:3])
+            for condition in conditions
+            if condition.opening_call is not None and condition.after_opening_calls is not None
+        )
+        activation_prefixes.update(
+            (signal.opening_call, *signal.after_opening_calls[:3])
+            for signal in public_signals if signal.opening_call is not None
+        )
+        all_rules_imported_with_prefixes = True
     return BiddingModule(
         module_id,
         version,
@@ -4313,6 +4340,7 @@ def _parse_rule(
         "simulate_hypothetical_contracts",
         "dealer_constraint_from_when",
         "allow_forcing_pass",
+        "require_configured_simulation",
         "explanation",
     }
     missing = required - set(value)
@@ -4655,6 +4683,13 @@ def _parse_rule(
             f"Module rule {index} allow_forcing_pass requires a fixed Pass call "
             "or a direct simulation including Pass."
         )
+    require_configured_simulation = value.get("require_configured_simulation", False)
+    if not isinstance(require_configured_simulation, bool) or (
+        require_configured_simulation and not evaluate_calls
+    ):
+        raise ValueError(
+            f"Module rule {index} require_configured_simulation requires evaluate_calls."
+        )
     return BiddingRule(
         rule_id,
         condition,
@@ -4684,6 +4719,7 @@ def _parse_rule(
         evaluate_unbid_suit_min_length=evaluate_unbid_suit_min_length,
         invite_in_unbid_suits=invite_in_unbid_suits,
         allow_forcing_pass=allow_forcing_pass,
+        require_configured_simulation=require_configured_simulation,
     )
 
 
@@ -4742,6 +4778,9 @@ def _parse_public_signals(
         "add_tags",
         "remove_tags",
         "on_opening",
+        "length_on_non_bid",
+        "stopper_suits",
+        "dealer_excludes",
     }
     for index, signal in enumerate(value):
         if not isinstance(signal, dict):
@@ -4940,6 +4979,23 @@ def _parse_public_signals(
             assert bounds is not None
             min_hcp, max_hcp = bounds
         suit_lengths = _parse_suit_lengths(signal.get("suit_lengths"), index)
+        length_on_non_bid = signal.get("length_on_non_bid", False)
+        if not isinstance(length_on_non_bid, bool):
+            raise ValueError(f"Public signal {index} length_on_non_bid must be a boolean.")
+        raw_stoppers = signal.get("stopper_suits", [])
+        if not isinstance(raw_stoppers, list) or any(not isinstance(suit, str) for suit in raw_stoppers):
+            raise ValueError(f"Public signal {index} stopper_suits must be an array of suits.")
+        stopper_suits = tuple(_parse_suit(suit, index) for suit in raw_stoppers)
+        if len(set(stopper_suits)) != len(stopper_suits):
+            raise ValueError(f"Public signal {index} stopper_suits cannot repeat suits.")
+        raw_excludes = signal.get("dealer_excludes", [])
+        if not isinstance(raw_excludes, list):
+            raise ValueError(f"Public signal {index} dealer_excludes must be an array of conditions.")
+        dealer_excludes = tuple(
+            _parse_condition(condition, index, dict(strength_ranges)) for condition in raw_excludes
+        )
+        if any(condition.dealer_expression(Seat.NORTH) is None for condition in dealer_excludes):
+            raise ValueError(f"Public signal {index} dealer_excludes requires hand conditions.")
         dealer_constraint_only = signal.get("dealer_constraint_only", False)
         if not isinstance(dealer_constraint_only, bool):
             raise ValueError(
@@ -4964,6 +5020,7 @@ def _parse_public_signals(
             and min_hcp is None
             and max_hcp is None
             and not suit_lengths
+            and not stopper_suits
         ):
             raise ValueError(
                 f"Public signal {index} must update a fit, auction strength, "
@@ -4999,6 +5056,9 @@ def _parse_public_signals(
                 on_opening,
                 after_opening_call_count,
                 after_opening_calls_any=after_opening_calls_any,
+                length_on_non_bid=length_on_non_bid,
+                stopper_suits=stopper_suits,
+                dealer_excludes=dealer_excludes,
             )
         )
     return tuple(signals)
