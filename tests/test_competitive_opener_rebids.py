@@ -57,6 +57,108 @@ class CompetitiveOpenerTests(unittest.TestCase):
         cls.system = load_system(ROOT / "systems/dutch-doubleton.toml")
         cls.reopening = next(module for module in cls.system.modules if module.module_id == "opener-reopening")
 
+    def test_one_notrump_competition_opener_rebids(self):
+        for auction, hcp, shape, expected in (
+            ("1C P 1NT 2D", 13, (3, 3, 1, 6), "X"),
+            ("1D P 1NT 2H", 13, (4, 1, 5, 3), "X"),
+            ("1H P 1NT 2C", 13, (4, 5, 3, 1), "X"),
+            ("1H P 1NT 2C", 12, (4, 5, 3, 1), "P"),
+            ("1H P 1NT 2C", 14, (4, 3, 4, 2), "P"),
+            ("1H P 1NT 2C", 12, (2, 5, 4, 2), "2D"),
+            ("1H P 1NT 2C", 12, (3, 6, 2, 2), "2H"),
+            ("1H P 1NT 2C", 14, (4, 5, 2, 2), "P"),
+            ("1H P 1NT 2C", 15, (4, 5, 2, 2), "2S"),
+            ("1S P 1NT 3D", 14, (5, 4, 2, 2), "P"),
+            ("1S P 1NT 3D", 15, (5, 4, 2, 2), "3H"),
+            ("1H P 1NT 4C", 18, (4, 3, 4, 2), "X"),
+            ("1H P 1NT 4C", 17, (4, 3, 4, 2), "P"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+
+        for stopped, expected in ((True, "3NT"), (False, "3D")):
+            turn = context("1H P 1NT 2D", 18, (3, 5, 2, 3))
+            turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "A" if stopped else "", "")))
+            self.assertEqual(self.system.choose_call(turn), call(expected))
+        continuation = context("1H P 1NT 2D 3D P", 8, (3, 3, 3, 4))
+        state = _context_with_public_signals(
+            continuation, self.system.modules, self.system.fallback,
+        )
+        self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+
+    def test_one_notrump_competition_game_level_cue_forces_response(self):
+        turn = context("1H P 1NT 3S", 18, (2, 5, 3, 3))
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "")))
+        self.assertEqual(self.system.choose_call(turn), call("4S"))
+        responder = context("1H P 1NT 3S 4S P", 8, (2, 3, 4, 4))
+        state = _context_with_public_signals(
+            responder, self.system.modules, self.system.fallback,
+        )
+        self.assertTrue(state.one_round_forcing)
+        evaluate = Mock(return_value=call("5D"))
+        self.assertEqual(
+            self.system.choose_call(replace(responder, simulation_evaluator=evaluate)),
+            call("5D"),
+        )
+        self.assertEqual(set(evaluate.call_args.args[0]), set(map(call, ("5C", "5D", "5H"))))
+
+    def test_one_notrump_competition_high_level_simulation(self):
+        turn = context("1H P 1NT 4D", 14, (5, 5, 2, 1))
+        evaluate = Mock(return_value=call("4S"))
+        self.assertEqual(
+            self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+            call("4S"),
+        )
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "4H", "4S"))))
+        no_suit = context("1H P 1NT 4D", 14, (4, 4, 3, 2))
+        self.assertEqual(self.system.choose_call(no_suit), call("P"))
+
+    def test_one_notrump_takeout_double_responder_simulates(self):
+        turn = context("1H P 1NT 2C X P", 8, (2, 2, 5, 4))
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "A")))
+        evaluate = Mock(return_value=call("2D"))
+        self.assertEqual(
+            self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+            call("2D"),
+        )
+        self.assertEqual(
+            set(evaluate.call_args.args[0]),
+            set(map(call, ("P", "2D", "5D", "3NT"))),
+        )
+        turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "", "", "")))
+        evaluate.reset_mock()
+        self.assertEqual(
+            self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+            call("2D"),
+        )
+        self.assertNotIn(call("3NT"), evaluate.call_args.args[0])
+
+    def test_one_notrump_doubled_sos_and_runout(self):
+        turn = context("1S P 1NT X", 15, (5, 3, 3, 2))
+        evaluate = Mock(return_value=call("2S"))
+        self.assertEqual(
+            self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+            call("XX"),
+        )
+        self.assertEqual(evaluate.call_args.args[0], (call("P"), call("2S")))
+        responder = context("1S P 1NT X XX P", 7, (2, 3, 3, 5))
+        self.assertEqual(self.system.choose_call(responder), call("2C"))
+        opener = context("1S P 1NT X XX P 2C P", 15, (5, 3, 3, 2))
+        self.assertEqual(self.system.choose_call(opener), call("2D"))
+        responder = context("1S P 1NT X XX P 2C P 2D P", 7, (2, 3, 3, 5))
+        evaluate_fit = Mock(return_value=call("2H"))
+        self.assertEqual(
+            self.system.choose_call(replace(responder, expected_fit_evaluator=evaluate_fit)),
+            call("2H"),
+        )
+        self.assertEqual(evaluate_fit.call_args.args[0], tuple(map(call, ("P", "2H", "2S"))))
+
+    def test_one_notrump_competition_excludes_cues_and_notrump(self):
+        module = next(item for item in self.system.modules if item.module_id == "one-notrump-competition")
+        for auction in ("1H P 1NT 2H", "1S P 1NT 2NT", "1S P 1NT 3NT"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(module.choose(context(auction, 15, (4, 5, 2, 2))))
+
     def test_competitive_simple_major_raise_pass_blast_invite(self):
         auctions = (
             ("1H P 2H X", "H"), ("1H P 2H 2S", "H"),

@@ -296,6 +296,34 @@ otherwise the cheapest unbid four-card suit, or 3C if none is available.
 After the weak 1C-2NT raise, opener simulates 3C, 5C and 3NT and bids the
 winner. Responder passes over 3C. After 1C-3C, opener
 simulates passing, 3NT and 5C.
+
+After `1X-(PASS)-1NT-(natural suit overcall)`, cue-bids and artificial
+overcalls are outside this treatment; other suit overcalls are assumed natural.
+Over a two- or three-level overcall, opener with 18+ bids 3NT with a stopper
+or makes a game-forcing cue-bid without one. Otherwise, an unbalanced takeout
+double requires at most two cards in their suit, at least three in each other
+suit, and 13+ HCP over a two-level overcall or 15+ over a three-level
+overcall. Responder simulates defending against available suit partscores and
+games, and includes 3NT with a stopper.
+
+Other unbalanced openers bid the cheapest qualifying suit: a new four-card
+suit or a six-card opening suit. At the two level, a bid at or below two of
+the opening suit shows 12-17 HCP; bids above it and all three-level bids show
+15-17. These bids are non-forcing. Other hands pass. Over a natural 4C or
+higher, the takeout double takes priority; balanced 18-19 may also double
+with the same takeout shape. Other unbalanced hands with 14+ and a five-card
+suit simulate pass versus the cheapest legal bid in each such suit. Pass
+uses the standard assumption that an undoubled contract is doubled if down.
+
+After `1X-(PASS)-1NT-(DOUBLE)`, opener compares passing 1NT doubled against
+two-level contracts in four-card suits; with 18+, game contracts are also
+considered. If a suit wins, opener redoubles as SOS with three-card support
+for at least three suits including spades, otherwise bids the winning suit.
+After the SOS redouble and a pass, responder bids their longest suit at the
+two level, cheapest on ties. Opener passes with three-card support, or moves
+to the next suit; responder then uses the existing expected-fit runout.
+Natural fourth-seat notrump overcalls remain undefined here.
+
 After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
 fit and a game force; the generic game-force module handles the continuation.
 The 4C rebid shows a good club suit rather than a splinter.

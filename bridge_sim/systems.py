@@ -2031,6 +2031,7 @@ def _load_module(
         "competitive_new_suit_rebids",
         "competitive_minor_cue_raises",
         "opener_reopening",
+        "one_notrump_competition",
         "stolen_bid_after",
         "support_doubles",
         "index_exact_auctions",
@@ -2130,6 +2131,16 @@ def _load_module(
         rules.extend(added_rules)
         public_signals.extend(added_signals)
         activation_prefixes.update(prefixes)
+    if "one_notrump_competition" in config:
+        if config["one_notrump_competition"] is not True:
+            raise ValueError("one_notrump_competition must be true.")
+        from .one_notrump_competition import build_rules
+
+        added_rules, added_signals, prefixes = build_rules()
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        activation_prefixes.update(prefixes)
+        preserve_opponents += tuple(prefixes)
     if "competitive_new_suit_rebids" in config:
         added_rules, added_signals = _competitive_new_suit_rebids(
             config["competitive_new_suit_rebids"],
