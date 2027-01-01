@@ -1016,6 +1016,10 @@ and four in the other major; over diamonds, at least 4-3 in the majors.
 At the two-level both exceptions require exactly two cards with at most
 1 HCP in their suit.
 
+The same reopening rules and continuations apply after
+`1X-(Pass)-Pass-(intervention)`. Reopening simulations use the actual auction,
+including the opponents' calls, when sampling compatible deals.
+
 After a reopening 1NT or 2NT and an opposing pass, system is on
 regardless of opener's shape. Over 1NT, responder uses the same ranges
 as after the quiet `1C-1D; 1NT` rebid. Over 2NT, 0-6 is weak, 7-11 is

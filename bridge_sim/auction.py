@@ -29,6 +29,32 @@ from .systems import (
 DEFAULT_SIMULATION_N = 64
 
 
+def _simulation_unconstrained_entries(
+    auction: Sequence[AuctionEntry], perspective: Seat,
+) -> tuple[int, ...]:
+    start = next(
+        (index for index, entry in enumerate(auction) if entry.call is not PassCall.PASS),
+        len(auction),
+    )
+    calls = tuple(entry.call for entry in auction[start:start + 4])
+    if len(calls) == 4:
+        opening, left, responder, right = calls
+        if (
+            isinstance(opening, Bid) and opening.level == 1
+            and opening.denomination is not Denomination.NOTRUMP
+            and responder is PassCall.PASS
+            and (
+                (left is PassCall.PASS and isinstance(right, (Bid, DoubleCall)))
+                or (isinstance(left, (Bid, DoubleCall)) and right is PassCall.PASS)
+            )
+        ):
+            return ()
+    return tuple(
+        index for index, entry in enumerate(auction)
+        if _partnership(entry.seat) != _partnership(perspective)
+    )
+
+
 def run_auction(
     deal: AuctionDeal,
     north_south_system: BiddingSystem,
@@ -113,11 +139,7 @@ def run_auction(
             )
 
             auction = tuple(entries)
-            unconstrained_entries = tuple(
-                index
-                for index, entry in enumerate(auction)
-                if _partnership(entry.seat) != _partnership(current_seat)
-            )
+            unconstrained_entries = _simulation_unconstrained_entries(auction, current_seat)
             try:
                 ratings = rate_candidate_calls(
                     perspective=current_seat,
@@ -291,10 +313,7 @@ def run_auction(
                 auction=tuple(entries), partner_system=system, opponent_system=opponent_system,
                 dealer=dealer, vulnerability=vulnerability, candidates=candidates,
                 n=simulation_n, seed=resolved_simulation_seed,
-                unconstrained_entries=tuple(
-                    index for index, entry in enumerate(entries)
-                    if _partnership(entry.seat) != _partnership(current_seat)
-                ),
+                unconstrained_entries=_simulation_unconstrained_entries(entries, current_seat),
             )
 
         context = DecisionContext(

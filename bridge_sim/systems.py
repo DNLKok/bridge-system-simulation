@@ -2728,6 +2728,25 @@ def _opener_reopening_rules() -> tuple[
                 RuleCondition(opening_call=opening, after_opening_calls=opener_prefix),
                 (passed,),
             ))
+    def fourth_seat(calls: tuple[Call, ...]) -> tuple[Call, ...]:
+        assert calls[1:3] == (passed, passed)
+        return (passed, passed, calls[0], *calls[3:])
+
+    for rule in tuple(rules):
+        assert rule.condition.after_opening_calls is not None
+        rules.append(replace(
+            rule,
+            rule_id=f"{rule.rule_id}-fourth-seat",
+            condition=replace(
+                rule.condition,
+                after_opening_calls=fourth_seat(rule.condition.after_opening_calls),
+            ),
+        ))
+    for signal in tuple(signals):
+        signals.append(replace(
+            signal, after_opening_calls=fourth_seat(signal.after_opening_calls),
+        ))
+    prefixes.update((opening, passed, passed, overcall) for opening, overcall, _, _ in tuple(prefixes))
     return rules, signals, prefixes
 
 
@@ -3871,8 +3890,12 @@ def _load_module_reference(
             assert module.partner_opening_calls is not None
             nt = next(iter(module.partner_opening_calls))
             routes = tuple(
-                (opening, (overcall, PassCall.PASS, PassCall.PASS, nt))
+                (opening, (*prefix, nt))
                 for opening, overcall in _reopening_suit_overcalls() if overcall.level == nt.level
+                for prefix in (
+                    (overcall, PassCall.PASS, PassCall.PASS),
+                    (PassCall.PASS, PassCall.PASS, overcall),
+                )
             )
             partner_openings = frozenset(Bid(1, suit) for suit in _SUIT_ORDER)
         else:
@@ -3910,7 +3933,11 @@ def _load_module_reference(
                 (opening, *prefix[:3]) for opening, prefix in routes if opening is not None
             ) if reopening_nt else module.activation_prefixes,
             rules=tuple(
-                replace(rule, rule_id=f"{opening}-{prefix[0]}-{rule.rule_id}" if opening else rule.rule_id,
+                replace(rule, rule_id=(
+                    f"{opening}-{prefix[2]}-fourth-{rule.rule_id}"
+                    if opening and prefix[0] is PassCall.PASS else
+                    f"{opening}-{prefix[0]}-{rule.rule_id}" if opening else rule.rule_id
+                ),
                         condition=replace(
                     rule.condition,
                     opening_call=opening,

@@ -274,6 +274,89 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 assert decision is not None
                 self.assertEqual(decision.call, call(expected))
 
+    def test_fourth_seat_reopening_matches_direct_intervention(self):
+        for direct, fourth, shape, winner, expected, candidates in (
+            ("1D 1S P P", "1D P P 1S", (1, 2, 6, 4), None, "2D", ()),
+            ("1S X P P", "1S P P X", (5, 4, 3, 1), "2H", "XX", ("P", "2H")),
+            ("1C 1NT P P", "1C P P 1NT", (3, 2, 2, 6), "5C", "3C", ("P", "2C", "5C")),
+            ("1H 4D P P", "1H P P 4D", (4, 6, 0, 3), None, "X", ()),
+            ("1H 4D P P", "1H P P 4D", (2, 7, 1, 3), "4H", "4H", ("P", "4H")),
+            ("1H 5D P P", "1H P P 5D", (1, 6, 1, 5), "6C", "6C", ("P", "5H", "6C")),
+            ("1C 5C P P", "1C P P 5C", (4, 4, 3, 2), None, "X", ()),
+        ):
+            for auction in (direct, fourth):
+                with self.subTest(auction=auction, shape=shape):
+                    evaluate = Mock(return_value=call(winner) if winner else None)
+                    turn = replace(context(auction, 12, shape), simulation_evaluator=evaluate)
+                    self.assertEqual(self.system.choose_call(turn), call(expected))
+                    if candidates:
+                        evaluate.assert_called_once_with(tuple(map(call, candidates)))
+                    else:
+                        evaluate.assert_not_called()
+
+    def test_fourth_seat_reopening_covers_historical_witnesses(self):
+        for auction, hcp, shape in (
+            ("1C P P 1NT", 13, (2, 3, 4, 4)),
+            ("1C P P X", 14, (3, 3, 2, 5)),
+            ("1D P P 1NT", 11, (1, 4, 5, 3)),
+            ("1D P P 1S", 20, (4, 3, 5, 1)),
+            ("1D P P X", 16, (3, 2, 6, 2)),
+            ("1H P P 1S", 14, (2, 6, 2, 3)),
+            ("1H P P 2D", 14, (3, 5, 2, 3)),
+            ("1S P P 2D", 15, (5, 2, 2, 4)),
+            ("1S P P 2H", 18, (5, 1, 2, 5)),
+            ("1S P P X", 13, (7, 2, 3, 1)),
+        ):
+            with self.subTest(auction=auction):
+                turn = replace(
+                    context(auction, hcp, shape),
+                    simulation_evaluator=lambda candidates: candidates[0],
+                )
+                decision = self.reopening.choose(turn)
+                self.assertIsNotNone(decision)
+                self.assertEqual(self.system.choose_call(turn), decision.call)
+
+    def test_fourth_seat_reopening_continuations_and_public_information(self):
+        for auction, shape, expected in (
+            ("1S P P X XX P", (2, 4, 4, 3), "2D"),
+            ("1S P P X XX P 2C P", (5, 4, 3, 1), "2D"),
+            ("1S P P X XX P 2C P", (5, 3, 2, 3), "P"),
+            ("1C P P 1S 1NT P", (3, 5, 3, 2), "2D"),
+            ("1C P P 2S 2NT P", (3, 5, 4, 1), "3D"),
+        ):
+            with self.subTest(auction=auction):
+                self.assertEqual(self.system.choose_call(context(auction, 8, shape)), call(expected))
+        turn = context("1S P P X XX P 2C P 2D P", 3, (2, 3, 3, 5))
+        evaluate = Mock(return_value=call("2H"))
+        self.assertEqual(self.system.choose_call(replace(turn, expected_fit_evaluator=evaluate)), call("2H"))
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "2H", "2S"))))
+
+        for auction, hcp, suit, length in (
+            ("1H P P 4D X P", 12, Denomination.HEARTS, 3),
+            ("1H P P 4D 4H P", 12, Denomination.HEARTS, 5),
+            ("1C P P 1NT 3C P", 17, Denomination.CLUBS, 5),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 5, (3, 3, 3, 4))
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.partner_hcp_range[0], hcp)
+                self.assertGreaterEqual(state.fit_states[suit].partner_length.minimum, length)
+
+        turn = context("1C P P 1NT 3C P", 5, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertIn("limited_hand", state.public_tags[turn.seat.next.next])
+        evaluate = Mock(return_value=call("P"))
+        self.assertEqual(
+            self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+            call("P"),
+        )
+        self.assertEqual(evaluate.call_args.args[1], state.partner_hcp_range)
+
+        evaluate = Mock(return_value=call("4H"))
+        turn = replace(context("1H P P 4D X P", 3, (4, 3, 2, 4)), simulation_evaluator=evaluate)
+        self.assertEqual(self.system.choose_call(turn), call("4H"))
+        evaluate.assert_called_once_with(tuple(map(call, ("P", "4H", "4S"))))
+
     def test_opener_reopening_balanced_exceptions(self):
         for auction, cards, expected in (
             ("1C 1D P P", ("AK32", "K73", "876", "K54"), "X"),
