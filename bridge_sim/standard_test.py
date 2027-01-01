@@ -361,6 +361,7 @@ def _run_standard_test(
     predealt_boards: Sequence[PBNBoard] | None = None,
     dealer_timeout: float | None = DEFAULT_DEALER_TIMEOUT_SECONDS,
     resume: bool = False,
+    include_opening_statistics: bool = True,
 ) -> Path:
     if resume and output is None:
         raise ValueError("Resuming requires the original report output path.")
@@ -432,8 +433,11 @@ def _run_standard_test(
     trick_tables = _calculate_report_trick_tables(results)
     statistics = _calculate_report_statistics(results, trick_tables=trick_tables)
     score_summary = _calculate_report_score_summary(results, trick_tables)
-    opening_statistics = _report_opening_statistics(
-        north_south, east_west, results, settings.seed, dealer_timeout
+    opening_statistics = (
+        _report_opening_statistics(
+            north_south, east_west, results, settings.seed, dealer_timeout
+        )
+        if include_opening_statistics else None
     )
     document = _report_html(
         settings, north_south, east_west, results, generated_at,
@@ -817,22 +821,13 @@ def _run_conditional_auctions(
     provider = DealerProvider(timeout=dealer_timeout)
     results = list(completed)
     seen_deals = {_deal_fingerprint(result.board) for result in results}
+    condition_cache: dict[tuple[Seat, Vulnerability, int], tuple[str, ...]] = {}
     for board_number in range(len(results) + 1, settings.deal_count + 1):
         dealer, vulnerability = _standard_rotation(board_number)
         configured_prefixes = settings.auction_prefix_options
         expected_prefixes = tuple(
             _conditional_prefix_for_dealer(prefix, dealer)
             for prefix in configured_prefixes
-        )
-        condition_groups = tuple(
-            _conditional_dealer_conditions(
-                expected_prefix,
-                dealer,
-                vulnerability,
-                north_south,
-                east_west,
-            )
-            for expected_prefix in expected_prefixes
         )
         accepted = False
         alternative_count = len(expected_prefixes)
@@ -854,9 +849,18 @@ def _run_conditional_auctions(
                     board_number - 1 + offset
                 ) % alternative_count
                 expected_prefix = expected_prefixes[alternative_index]
-                conditions = condition_groups[alternative_index]
                 if alternative_index in infeasible:
                     continue
+                condition_key = (dealer, vulnerability, alternative_index)
+                if condition_key not in condition_cache:
+                    condition_cache[condition_key] = _conditional_dealer_conditions(
+                        expected_prefix,
+                        dealer,
+                        vulnerability,
+                        north_south,
+                        east_west,
+                    )
+                conditions = condition_cache[condition_key]
                 generation_seed = (
                     settings.seed
                     + (board_number - 1)
@@ -1617,11 +1621,13 @@ def _report_opening_statistics(
     seed = _OPENING_SAMPLE_SEED
     while seed in excluded_seeds:
         seed += 1
+    sample_deals = min(_OPENING_SAMPLE_DEALS, 8 * len(results))
     _report_progress(
-        f"Estimating first-seat openings from {_OPENING_SAMPLE_DEALS * 4} hands."
+        f"Estimating first-seat openings from {sample_deals * 4} hands."
     )
     statistics = _sample_opening_statistics(
-        north_south, east_west, dealer_timeout=dealer_timeout, seed=seed
+        north_south, east_west, dealer_timeout=dealer_timeout, seed=seed,
+        sample_deals=sample_deals,
     )
     _report_progress("First-seat opening estimates complete.")
     return statistics
@@ -1632,6 +1638,7 @@ def _sample_opening_statistics(
     east_west: CompositeBiddingSystem,
     *,
     dealer_timeout: float | None,
+    sample_deals: int,
     seed: int = _OPENING_SAMPLE_SEED,
 ) -> tuple[_OpeningStatistics, _OpeningStatistics]:
     with tempfile.TemporaryDirectory(prefix="bridge-opening-sample-") as directory:
@@ -1639,8 +1646,8 @@ def _sample_opening_statistics(
         script.write_text(
             "\n".join(
                 (
-                    f"generate {_OPENING_SAMPLE_DEALS}",
-                    f"produce {_OPENING_SAMPLE_DEALS}",
+                    f"generate {sample_deals}",
+                    f"produce {sample_deals}",
                     "dealer north",
                     "vulnerable none",
                     "action printpbn",
@@ -1654,10 +1661,10 @@ def _sample_opening_statistics(
                 script, seed=seed
             )
         )
-    if len(boards) != _OPENING_SAMPLE_DEALS:
+    if len(boards) != sample_deals:
         raise RuntimeError(
             f"Dealer produced {len(boards)} opening-sample boards; "
-            f"expected {_OPENING_SAMPLE_DEALS}."
+            f"expected {sample_deals}."
         )
 
     systems = (north_south, east_west)
@@ -1713,7 +1720,7 @@ def _report_html(
     *,
     statistics: Sequence[_ReportStatistic],
     trick_tables: _TrickTablesByBoard,
-    opening_statistics: tuple[_OpeningStatistics, _OpeningStatistics],
+    opening_statistics: tuple[_OpeningStatistics, _OpeningStatistics] | None,
     score_summary: _ReportScoreSummary | None = None,
     dealer_seeds: Sequence[int] | None = None,
 ) -> str:
@@ -1761,10 +1768,32 @@ def _report_html(
         "</tr>"
         for statistic in statistics
     )
-    ns_openings, ew_openings = opening_statistics
-
     def format_hcp(value: float | str) -> str:
         return html.escape(value) if isinstance(value, str) else f"{value:.2f}"
+
+    opening_note = ""
+    opening_rows = ""
+    if opening_statistics is not None:
+        ns_openings, ew_openings = opening_statistics
+        opening_note = (
+            f"First-seat opening estimates use {min(_OPENING_SAMPLE_DEALS, 8 * settings.deal_count) * 4:,} "
+            "random hands, half vulnerable, independent of the report deals. "
+        )
+        statistics_header = (
+            "<thead><tr><th>First-seat opening estimates</th><th>North-South</th>"
+            "<th>East-West</th><th>Reference set</th></tr></thead>"
+        )
+        opening_rows = (
+            f'<tr><th scope="row">Hands opened</th><td class="rate">{ns_openings.opening_percentage:.1f}%</td><td class="rate">{ew_openings.opening_percentage:.1f}%</td><td>Random hands</td></tr>'
+            f'<tr><th scope="row">Mean opening-call index</th><td class="rate">{ns_openings.mean_call_index:.2f}</td><td class="rate">{ew_openings.mean_call_index:.2f}</td><td>Random hands</td></tr>'
+            f'<tr><th scope="row">50% opening HCP</th><td class="rate">{format_hcp(ns_openings.fifty_percent_hcp)}</td><td class="rate">{format_hcp(ew_openings.fifty_percent_hcp)}</td><td>9–15 HCP</td></tr>'
+            '<tr class="table-heading"><th>Outcome statistics</th><th>Occurrences</th><th>Reference set</th><th>Percentage</th></tr>'
+        )
+    else:
+        statistics_header = (
+            "<thead><tr><th>Outcome statistics</th><th>Occurrences</th>"
+            "<th>Reference set</th><th>Percentage</th></tr></thead>"
+        )
 
     score_summary_html = ""
     if score_summary is not None:
@@ -1890,14 +1919,11 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
   </div>
   <section class="statistics">
     <h2>Report statistics</h2>
-    <p class="small">First-seat opening estimates use {_OPENING_SAMPLE_DEALS * 4:,} random hands, half vulnerable, independent of the report deals. Deal-based rates include passed-out deals; HCP rates use contracts. A zero denominator gives 0%.</p>
+    <p class="small">{opening_note}Deal-based rates include passed-out deals; HCP rates use contracts. A zero denominator gives 0%.</p>
     <table class="statistics-table">
-      <thead><tr><th>First-seat opening estimates</th><th>North-South</th><th>East-West</th><th>Reference set</th></tr></thead>
+      {statistics_header}
       <tbody>
-        <tr><th scope="row">Hands opened</th><td class="rate">{ns_openings.opening_percentage:.1f}%</td><td class="rate">{ew_openings.opening_percentage:.1f}%</td><td>Random hands</td></tr>
-        <tr><th scope="row">Mean opening-call index</th><td class="rate">{ns_openings.mean_call_index:.2f}</td><td class="rate">{ew_openings.mean_call_index:.2f}</td><td>Random hands</td></tr>
-        <tr><th scope="row">50% opening HCP</th><td class="rate">{format_hcp(ns_openings.fifty_percent_hcp)}</td><td class="rate">{format_hcp(ew_openings.fifty_percent_hcp)}</td><td>9–15 HCP</td></tr>
-        <tr class="table-heading"><th>Outcome statistics</th><th>Occurrences</th><th>Reference set</th><th>Percentage</th></tr>
+        {opening_rows}
         {statistic_rows}
       </tbody>
     </table>

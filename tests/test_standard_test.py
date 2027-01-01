@@ -51,6 +51,7 @@ from bridge_sim.standard_test import (
     _opening_hcp_threshold,
     _run_standard_test,
     _run_board_auctions,
+    _run_conditional_auctions,
     _sample_opening_statistics,
     _standard_rotation,
     _validate_auction_prefix,
@@ -456,7 +457,6 @@ class StandardTestReportTests(unittest.TestCase):
             return Bid(1, Denomination.NOTRUMP) if vulnerable else PassCall.PASS
 
         with (
-            patch("bridge_sim.standard_test._OPENING_SAMPLE_DEALS", 16),
             patch("bridge_sim.standard_test.DealerProvider") as provider,
             patch.object(
                 CompositeBiddingSystem, "choose_call",
@@ -464,7 +464,7 @@ class StandardTestReportTests(unittest.TestCase):
             ),
         ):
             provider.return_value.generate.return_value = iter(boards)
-            ns, ew = _sample_opening_statistics(first, second, dealer_timeout=12)
+            ns, ew = _sample_opening_statistics(first, second, dealer_timeout=12, sample_deals=16)
 
         provider.assert_called_once_with(timeout=12)
         self.assertEqual(provider.return_value.generate.call_args.kwargs["seed"], 917351)
@@ -487,6 +487,20 @@ class StandardTestReportTests(unittest.TestCase):
             )
         self.assertEqual(actual, OPENING_STATS)
         self.assertEqual(sample.call_args.kwargs["seed"], 917353)
+        self.assertEqual(sample.call_args.kwargs["sample_deals"], 8)
+
+    def test_opening_sample_scales_with_report_size_up_to_cap(self) -> None:
+        board = _statistics_board(1)
+        result = BoardAuction(board, AuctionResult((), None))
+        system = load_system(ROOT / "systems/always-pass.toml")
+        for deal_count, expected_deals in ((1, 8), (32, 256), (512, 4096), (1024, 4096)):
+            with (
+                self.subTest(deal_count=deal_count),
+                patch("bridge_sim.standard_test._sample_opening_statistics", return_value=OPENING_STATS) as sample,
+                redirect_stderr(StringIO()),
+            ):
+                _report_opening_statistics(system, system, (result,) * deal_count, 123, 12)
+                self.assertEqual(sample.call_args.kwargs["sample_deals"], expected_deals)
 
     def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
         output = ROOT / "reports" / "cli-test.pdf"
@@ -820,6 +834,39 @@ class StandardTestReportTests(unittest.TestCase):
             self.assertNotIn(" || ", condition_line)
         self.assertEqual(len(scripts), 2)
 
+    def test_conditional_constraints_are_lazy_and_reused_for_matching_boards(self) -> None:
+        prefixes = (
+            _parse_auction_prefix(["N:PASS"]),
+            _parse_auction_prefix(["N:PASS", "E:PASS"]),
+        )
+        settings = replace(
+            load_settings(CONFIG), deal_count=4, seed=12345,
+            auction_prefix=(), auction_prefix_alternatives=prefixes,
+        )
+        system = load_system(ROOT / "systems/always-pass.toml")
+        board = _statistics_board(1)
+        auction = AuctionResult(_parse_auction_prefix(
+            ["N:PASS", "E:PASS", "S:PASS", "W:PASS"]
+        ), None)
+
+        def generate(_provider, _dealer, _vulnerability, _conditions, seed):
+            return (replace(board, seed=seed),)
+
+        with (
+            patch("bridge_sim.standard_test._standard_rotation", return_value=(Seat.NORTH, Vulnerability.NONE)),
+            patch("bridge_sim.standard_test._conditional_dealer_conditions", return_value=()) as conditions,
+            patch("bridge_sim.standard_test._generate_conditional_deals", side_effect=generate),
+            patch("bridge_sim.standard_test._matches_prefix_without_simulation", return_value=True),
+            patch("bridge_sim.standard_test._deal_fingerprint", side_effect=lambda item: item.board_number),
+            patch("bridge_sim.standard_test.run_auction", return_value=auction),
+        ):
+            _run_conditional_auctions(replace(settings, deal_count=1), system, system)
+            self.assertEqual(conditions.call_count, 1)
+            conditions.reset_mock()
+            results, _ = _run_conditional_auctions(settings, system, system)
+            self.assertEqual(len(results), 4)
+            self.assertEqual(conditions.call_count, 2)
+
     def test_conditional_prefix_adds_leading_passes_for_rotated_dealers(self) -> None:
         settings = load_settings(CONDITIONAL_CONFIG)
         prefix = _conditional_prefix_for_dealer(
@@ -1068,7 +1115,20 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
         self.assertIn("First-seat opening estimates", html)
-        self.assertIn("16,384 random hands, half vulnerable", html)
+        self.assertIn("512 random hands, half vulnerable", html)
+        without_opening_statistics = _report_html(
+            settings,
+            load_system(settings.north_south_system),
+            load_system(settings.east_west_system),
+            (result,),
+            datetime(2026, 11, 28, 10, 12, 42, tzinfo=timezone.utc),
+            statistics=statistics,
+            trick_tables=trick_tables,
+            opening_statistics=None,
+        )
+        self.assertNotIn("First-seat opening estimates", without_opening_statistics)
+        self.assertIn("Outcome statistics", without_opening_statistics)
+        self.assertIn("Test statistic", without_opening_statistics)
         self.assertIn("45.0%", html)
         self.assertIn("11.50", html)
         self.assertIn("&gt;15", html)

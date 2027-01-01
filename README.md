@@ -73,8 +73,9 @@ score of zero.
 For each system, the summary also estimates the first-seat opening percentage,
 mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
 the HCP at which 50% of hands open. These estimates use the same separate,
-fixed-seed sample of 16,384 random hands (4,096 deals), with each seat treated
-as dealer and half of the hands vulnerable. The sample seed changes if it
+fixed-seed sample of random hands: 32 times the report deal count, up to 16,384
+hands. Each seat is treated as dealer, and half of the hands are vulnerable.
+The sample seed changes if it
 matches a known report-deal seed. The sample is separate from the report deals,
 including for conditional and replayed reports. The HCP estimate uses
 the highest crossing between adjacent HCP values from 9 through 15 and linear

@@ -5,6 +5,8 @@ version = "1.0.0"
 name = "Advancing partner's one-level major overcall"
 
 public_signals = [
+  # A pass may also be the system fallback, without a support or strength promise.
+  { after_opening_calls_any = [["1H", "2C"], ["1H", "2D"], ["1H", "2H"], ["1H", "2S"], ["1H", "2NT"], ["1S", "2C"], ["1S", "2D"], ["1S", "2H"], ["1S", "2S"], ["1S", "2NT"]], call = "PASS", min_hcp = 0 },
   { after_opening_calls = ["1H", "1NT"], call = "2S", min_hcp = 4, suit_lengths = { spades = { min = 5 } } },
   { opening_call = "1C", after_opening_calls = ["1S", "1NT"], call = "2H", min_hcp = 4, suit_lengths = { hearts = { min = 5 } } },
   { opening_call = "1D", after_opening_calls = ["1S", "1NT"], call = "2H", min_hcp = 4, suit_lengths = { hearts = { min = 5 } } },
