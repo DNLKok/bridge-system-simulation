@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "minor-rebid-responses"
+version = "1.0.0"
+name = "Responses to a diamond-club rebid"
+partner_opening_calls = ["1D"]
+minor_rebid_responses = true

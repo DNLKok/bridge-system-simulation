@@ -71,6 +71,10 @@ class ResponderRebidsTests(unittest.TestCase):
                     )
             for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
                 system = load_system(ROOT / "systems" / system_name)
+                if opening == "1D":
+                    system = replace(system, modules=tuple(
+                        module for module in system.modules if module.module_id != "minor-rebid-responses"
+                    ))
                 initial = context(opening, response, rebid, HandProfile(12, (2, 4, 3, 4)))
                 with self.subTest(system=system_name, opening=opening, rebid=rebid):
                     self.assertEqual(system.choose_call(initial), bid(fourth))
@@ -125,6 +129,10 @@ class ResponderRebidsTests(unittest.TestCase):
                         assert decision is not None
                         self.assertEqual(str(decision.call), call)
                         for system in systems:
+                            if opening == "1D":
+                                system = replace(system, modules=tuple(
+                                    module for module in system.modules if module.module_id != "minor-rebid-responses"
+                                ))
                             self.assertEqual(system.choose_call(initial), bid(call))
                             seen: list[tuple[Call, ...]] = []
 
@@ -278,7 +286,8 @@ class ResponderRebidsTests(unittest.TestCase):
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
             system = replace(system, modules=tuple(
-                module for module in system.modules if module.module_id != "pass-blast-invite"
+                module for module in system.modules
+                if module.module_id not in {"pass-blast-invite", "minor-rebid-responses"}
             ))
             for opening, response, rebid, call, shape, opener_shape in cases:
                 for passed in (False, True):

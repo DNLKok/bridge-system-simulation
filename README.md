@@ -570,15 +570,20 @@ invitational. With 12+ HCP, responder instead bids the cheapest available
 unbid suit, an artificial game force (for example 2S after 1D-1H; 2D).
 With at most 8 HCP and no higher-priority bid, responder passes.
 
-After 1D-1M; 2C, responder rebids a six-card major with 9-11 HCP; otherwise,
-with 6-9, bids 2D if clubs are at most one card longer than diamonds and
-passes 2C otherwise. There is no minimum diamond length for 2D. With 10-11,
-responder bids 3D with three diamonds, 3C with four clubs, or 2NT, in that
-order. The 9-11 six-card major rebid and the 10-11 bids are invitations.
-Opener uses the limited-hand simulation after these bids and the weak 2D
-preference.
-With 12+, responder bids the other major at the two level to establish a game
-force. Over 1D-1H; 2C-2S, opener bids 3C with five
+The [minor-rebid response module](systems/modules/minor-rebid-responses.toml)
+has priority after 1D-1M/1NT; 2C and comparable competitive auctions when 2C
+is nonforcing. Responder simulates passing or bidding 2D as weak actions
+against 3NT and eligible five-of-a-minor games. It bids game if game wins
+opposite a minimum opener, signs off in the best weak action if that group
+wins opposite a maximum, and otherwise invites. Minor-suit bids require a
+privately known eight-card fit. An invitation uses 3C or 3D with such a fit,
+or 2NT without one; with both fits, the invitations are compared by simulation.
+The public meanings remain 6-9 HCP for 2D and 10-11 for these invitations,
+although simulation rather than HCP determines the private choice. Opener
+uses the existing limited-hand invitation reply.
+
+The third-suit module still defines the public meanings and continuations of
+its other calls. Over 1D-1H; 2C-2S, opener bids 3C with five
 clubs, 3H with three hearts, 3D with six diamonds, or 2NT, in that order.
 Over 1D-1S; 2C-2H, opener bids 3C with five clubs, 3S with three spades,
 2S with two spades, 3D with six diamonds, or 2NT, in that order. The generic
@@ -598,8 +603,8 @@ bids 3X with three or more cards in X, 3Z with four or more cards in Z,
 or 2NT, in that order. These calls are invitational. With 12+ HCP and three
 distinct suits bid, responder instead bids the fourth suit to establish a game force, without
 showing or denying a holding in that suit. The fourth-suit rule does not
-apply after a 1NT response. Auctions where opener rebids X remain covered
-by their existing modules.
+apply after a 1NT response. The minor-rebid module above takes priority after
+1D-1Y; 2C. Auctions where opener rebids X remain covered by their existing modules.
 
 With at most 9 HCP after 1S-1NT; 2C/2D/2H, responder first bids 2H with
 five hearts over a minor, or simulates pass and 4H over 2H. After 1S-1NT

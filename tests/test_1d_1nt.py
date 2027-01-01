@@ -176,7 +176,7 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
 
         opener = HandProfile(14, (2, 3, 5, 3))
         for first, second, candidates in (
-            ("2C", "3C", (PassCall.PASS, bid("3NT"))),
+            ("2C", "3C", (PassCall.PASS, bid("3NT"), bid("5C"))),
             ("2C", "3D", (PassCall.PASS, bid("3NT"), bid("5D"))),
             ("2C", "2NT", (PassCall.PASS, bid("3NT"))),
             ("2D", "2NT", (PassCall.PASS, bid("3NT"))),
@@ -254,7 +254,8 @@ class OneDiamondOneNotrumpTests(unittest.TestCase):
 
         system = load_system(ROOT / "systems/standard-2-1-gf.toml")
         system = replace(system, modules=tuple(
-            module for module in system.modules if module.module_id != "pass-blast-invite"
+            module for module in system.modules
+            if module.module_id not in {"pass-blast-invite", "minor-rebid-responses"}
         ))
         board = PBNBoard(1, Seat.NORTH, Vulnerability.NONE, {
             Seat.NORTH: CardHand(("AK", "KQ2", "Q9876", "987")),

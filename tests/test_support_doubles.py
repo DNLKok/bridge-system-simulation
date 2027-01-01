@@ -328,6 +328,118 @@ def test_opener_uses_pass_blast_invite_after_minor_return(system):
     assert Denomination.HEARTS in evaluate.call_args.args[0]
 
 
+@pytest.mark.parametrize("auction", [
+    "1D P 1H X 2C P",
+    "1D P 1H P 2C P",
+    "1D 1H 1S P 2C P",
+    "1D P 1NT P 2C P",
+])
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [
+        ((False, True, "3NT", "P"), "P"),
+        ((False, True, "3NT", "2D"), "2D"),
+        ((False, False, "3NT", "2D"), "3D"),
+        ((True, False, "3NT", "2D"), "3NT"),
+        ((True, False, "5D", "2D"), "5D"),
+    ],
+)
+def test_diamond_club_rebid_compares_known_fit_contracts(system, auction, outcome, expected):
+    turn = context(auction, 9, (3, 4, 4, 2))
+    game, partscore, best_game, best_partscore = outcome
+    evaluate = Mock(return_value=(game, partscore, call(best_game), call(best_partscore)))
+    assert system.choose_call(replace(turn, preempt_response_evaluator=evaluate)) == call(expected)
+    partscores, games, preferred, _ = evaluate.call_args.args
+    assert partscores == (call("P"), call("2D"))
+    assert games == preferred == (call("3NT"), call("5D"))
+
+
+@pytest.mark.parametrize(
+    ("shape", "expected", "games"),
+    [
+        ((4, 4, 3, 2), "2NT", ("3NT",)),
+        ((3, 4, 2, 4), "3C", ("3NT", "5C")),
+        ((1, 4, 4, 4), "3C", ("3NT", "5C", "5D")),
+    ],
+)
+def test_diamond_club_invitations_prefer_known_minor_fit(system, shape, expected, games):
+    turn = context("1D P 1H X 2C P", 9, shape)
+    evaluate = Mock(return_value=(False, False, call("3NT"), call("P")))
+    choose = Mock(return_value=call("3C"))
+    assert system.choose_call(replace(
+        turn, preempt_response_evaluator=evaluate, simulation_evaluator=choose,
+    )) == call(expected)
+    assert evaluate.call_args.args[1] == tuple(map(call, games))
+    if len(games) == 3:
+        choose.assert_called_once_with((call("3C"), call("3D")))
+    else:
+        choose.assert_not_called()
+
+
+@pytest.mark.parametrize("auction", ["1D P 1H X 2C P", "1D P 1H P 2C P"])
+def test_minor_rebid_invitation_preserves_public_meaning_and_existing_reply(system, auction):
+    turn = context(f"{auction} 3D P", 13, (3, 1, 5, 4))
+    state = _context_with_public_signals(turn, system.modules, system.fallback)
+    assert state.invitation
+    assert state.partner_hcp_range == (10, 11)
+    assert state.fit_states[Denomination.DIAMONDS].public is PublicFitState.FIT_ESTABLISHED
+    evaluate = Mock(return_value=call("P"))
+    assert system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)) == call("P")
+    assert call("5D") in evaluate.call_args.args[0]
+    assert call("3NT") in evaluate.call_args.args[0]
+
+
+def test_minor_rebid_weak_diamond_return_announces_its_existing_range(system):
+    turn = context("1D P 1H X 2C P 2D P", 13, (3, 1, 5, 4))
+    state = _context_with_public_signals(turn, system.modules, system.fallback)
+    assert state.partner_hcp_range == (6, 9)
+    assert state.fit_states[Denomination.DIAMONDS].public is PublicFitState.FIT_ESTABLISHED
+
+
+@pytest.mark.parametrize("forcing", ["one-round", "game"])
+def test_minor_rebid_simulation_does_not_override_forcing_auctions(system, forcing):
+    turn = context("1D P 1H X 2C P", 10, (3, 4, 4, 2))
+    turn = replace(
+        turn, one_round_forcing=forcing == "one-round",
+        auction_strength=(
+            AuctionStrength.GAME_FORCING if forcing == "game"
+            else AuctionStrength.GAME_MIGHT_STILL_BE_POSSIBLE
+        ),
+    )
+    module = next(module for module in system.modules if module.module_id == "minor-rebid-responses")
+    assert not _matches_module_opening(turn, module)
+    assert module.choose(turn) is None
+    assert not module.dealer_call_condition(turn, call("3D")).selects_call
+
+
+@pytest.mark.parametrize(
+    ("observed", "cards", "possible"),
+    [
+        ("2D", "SAJ2, HKJ32, D9876, C32", True),
+        ("2D", "SAJ2, HKJ32, D987, C432", False),
+        ("3D", "SAJ2, HKQ32, D9876, C32", True),
+        ("3D", "SAJ2, HKQ32, D987, C432", False),
+        ("2NT", "SAJ2, HKQ32, D9876, C32", False),
+        ("2NT", "SAJ2, HKQ32, D987, C432", True),
+    ],
+)
+def test_minor_rebid_dealer_conditions_require_the_announced_fit(
+    system, tmp_path, observed, cards, possible,
+):
+    turn = context("1D P 1H X 2C P", 10, (3, 4, 4, 2))
+    condition = system.dealer_call_condition(turn, call(observed))
+    script = _conditional_dealer_script(
+        Seat.NORTH, Vulnerability.NONE, condition.expressions, generate=1000,
+    ).replace("vulnerable none", f"vulnerable none\npredeal south {cards}")
+    path = tmp_path / "minor-rebid.dealer"
+    path.write_text(script, encoding="utf-8")
+    if possible:
+        assert len(tuple(DealerProvider().generate(path, seed=3))) == 1
+    else:
+        with pytest.raises(NoDealsGeneratedError):
+            tuple(DealerProvider().generate(path, seed=3))
+
+
 @pytest.mark.parametrize(
     "auction",
     ["1C P 1H 1S X P", "1C 1H X 2C X P", "1C P 1H X XX P 1S P"],

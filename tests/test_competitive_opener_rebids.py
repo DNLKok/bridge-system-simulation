@@ -683,7 +683,12 @@ class CompetitiveOpenerTests(unittest.TestCase):
             ("1D 1S X P 2C P", 12, (3, 4, 3, 3), "2S"),
         ):
             with self.subTest(auction=auction, hcp=hcp):
-                self.assertEqual(self.system.choose_call(context(auction, hcp, shape)), call(expected))
+                system = self.system
+                if auction.endswith("2C P"):
+                    system = replace(system, modules=tuple(
+                        module for module in system.modules if module.module_id != "minor-rebid-responses"
+                    ))
+                self.assertEqual(system.choose_call(context(auction, hcp, shape)), call(expected))
         state = _context_with_public_signals(
             context("1D 1H 1S P 2C P", 10, (5, 2, 3, 3)), self.system.modules, self.system.fallback,
         )

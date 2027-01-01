@@ -6,6 +6,11 @@ name = "Standard openings + Dutch Doubleton and 2/1 GF"
 on_no_match = "PASS"
 
 [[modules]]
+id = "minor-rebid-responses"
+version = "1.0.0"
+path = "modules/minor-rebid-responses.toml"
+
+[[modules]]
 id = "standard-openings"
 version = "1.1.0"
 path = "modules/standard-openings.toml"

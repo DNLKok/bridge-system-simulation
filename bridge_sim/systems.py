@@ -763,6 +763,7 @@ class BiddingRule:
     opener_double_reopening: bool = False
     expected_fit_runout: bool = False
     support_double_response: bool = False
+    minor_rebid_response: bool = False
 
     def _allows_call(self, context: DecisionContext, call: Call) -> bool:
         return call in context.legal_calls or (
@@ -898,6 +899,12 @@ class BiddingRule:
             from .support_doubles import choose_response
 
             call = choose_response(context, self.rule_id)
+        elif self.minor_rebid_response:
+            from .minor_rebids import choose_response
+
+            call = choose_response(context, self.rule_id)
+            if call is None:
+                return None
         elif self.opener_double_reopening:
             call = _opener_double_reopening_call(context, self.rule_id)
         elif self.expected_fit_runout:
@@ -1133,6 +1140,10 @@ class BiddingRule:
             return DealerCallCondition()
         if self.support_double_response:
             from .support_doubles import response_dealer_condition
+
+            return response_dealer_condition(context, observed_call)
+        if self.minor_rebid_response:
+            from .minor_rebids import response_dealer_condition
 
             return response_dealer_condition(context, observed_call)
         if self.opener_double_reopening:
@@ -1642,6 +1653,7 @@ class BiddingModule:
     enabled_by_tags: tuple[tuple[str, frozenset[str]], ...] = ()
     activation_prefixes: frozenset[tuple[Call, ...]] = frozenset()
     fourth_seat_notrump: bool = False
+    nonforcing_only: bool = False
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -1686,6 +1698,14 @@ class BiddingModule:
             observed_call,
         )
         if public_condition is not None and public_condition.selects_call and not explicit_forcing_pass:
+            for rule in self.rules:
+                if rule.minor_rebid_response and rule.condition.matches_public_context(context):
+                    fit_condition = rule.dealer_call_condition(context, observed_call)
+                    if fit_condition.selects_call:
+                        return DealerCallCondition(
+                            tuple(dict.fromkeys((*public_condition.expressions, *fit_condition.expressions))),
+                            selects_call=True,
+                        )
             return public_condition
         expressions: list[str] = (
             list(public_condition.expressions) if public_condition is not None else []
@@ -1923,6 +1943,7 @@ def _load_module(
         "opener_reopening",
         "stolen_bid_after",
         "support_doubles",
+        "minor_rebid_responses",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1990,6 +2011,15 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
+    if "minor_rebid_responses" in config:
+        if config["minor_rebid_responses"] is not True:
+            raise ValueError("minor_rebid_responses must be true.")
+        from .minor_rebids import build_rules
+
+        added_rules, added_signals = build_rules()
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        all_rules_imported_with_prefixes = False
     if "support_doubles" in config:
         if config["support_doubles"] is not True:
             raise ValueError("support_doubles must be true.")
@@ -2107,6 +2137,7 @@ def _load_module(
         stop_after_major_fit,
         allow_opening=allow_opening,
         activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
+        nonforcing_only="minor_rebid_responses" in config,
     )
 
 
@@ -6134,6 +6165,11 @@ def _matches_module_opening(
     context: DecisionContext,
     module: BiddingModule,
 ) -> bool:
+    if module.nonforcing_only and (
+        context.one_round_forcing or context.game_reached
+        or context.auction_strength in (AuctionStrength.GAME_FORCING, AuctionStrength.SLAM_INTEREST)
+    ):
+        return False
     if module.activation_prefixes:
         start = next(
             (i for i, entry in enumerate(context.auction) if entry.call is not PassCall.PASS),

@@ -150,7 +150,11 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
                     assert decision is not None
                     self.assertEqual(str(decision.call), expected)
                     for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
-                        self.assertEqual(load_system(ROOT / "systems" / system_name).choose_call(initial), decision.call)
+                        system = load_system(ROOT / "systems" / system_name)
+                        system = replace(system, modules=tuple(
+                            module for module in system.modules if module.module_id != "minor-rebid-responses"
+                        ))
+                        self.assertEqual(system.choose_call(initial), decision.call)
 
     def test_one_diamond_clubs_invitations_use_simulation(self) -> None:
         cases = (
@@ -163,7 +167,8 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
             system = replace(system, modules=tuple(
-                module for module in system.modules if module.module_id != "pass-blast-invite"
+                module for module in system.modules
+                if module.module_id not in {"pass-blast-invite", "minor-rebid-responses"}
             ))
             for major, hcp, hand_shape, call, opener_shape, expected in cases:
                 for passed in (False, True):
@@ -199,7 +204,8 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
             system = replace(system, modules=tuple(
-                module for module in system.modules if module.module_id != "pass-blast-invite"
+                module for module in system.modules
+                if module.module_id not in {"pass-blast-invite", "minor-rebid-responses"}
             ))
             for major, shape in (("H", (2, 5, 3, 3)), ("S", (5, 2, 3, 3))):
                 initial = context("1D", "1" + major, "2C", HandProfile(8, shape))
@@ -250,6 +256,9 @@ class ThirdSuitGameForcingTests(unittest.TestCase):
         )
         for system_name in ("standard-2-1-gf.toml", "dutch-doubleton.toml"):
             system = load_system(ROOT / "systems" / system_name)
+            system = replace(system, modules=tuple(
+                module for module in system.modules if module.module_id != "minor-rebid-responses"
+            ))
             generic = next(module for module in system.modules if module.module_id == "jump-to-game-in-GF")
             for major, hand_shape, call in cases:
                 with self.subTest(system=system_name, major=major, shape=hand_shape):
