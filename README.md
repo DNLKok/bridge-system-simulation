@@ -402,9 +402,10 @@ With 5422 or 5431 shape, a five-card rebid of opener's suit requires 15+ HCP;
 rebids with six or more cards are unchanged. A balanced
 notrump rebid shows 18–19 and uses the cheapest legal notrump; it requires a
 stopper in every suit bid by an opponent. A balanced minimum can pass instead.
-With 18+ HCP and six cards in the opening suit, opener instead bids 3NT with
-all opposing suits stopped, or makes a game-forcing cue without the stoppers;
-this 3NT is not restricted to balanced 18–19.
+With 18+ HCP and six cards in the opening suit, opener bids 3NT with all
+opposing suits stopped. Without the stoppers, strong natural rebids, including
+reverses, take priority over a game-forcing cue. This 3NT is not restricted
+to balanced 18–19.
 
 After a support double or redouble and a pass, responder uses pass/blast/invite
 simulations, with 2M as the default partscore even with four cards. Passing,

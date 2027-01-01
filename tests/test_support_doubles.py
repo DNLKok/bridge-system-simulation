@@ -251,6 +251,63 @@ def test_strong_six_card_opening_suit_uses_notrump_or_forcing_cue(system, honors
 
 
 @pytest.mark.parametrize(
+    ("auction", "hcp", "shape", "honors", "expected"),
+    [
+        ("1C P 1H 1S", 18, (1, 1, 5, 6), ("K", "", "AQJ", "AKJ"), "2D"),
+        ("1C P 1H 1S", 19, (1, 1, 5, 6), ("A", "", "AQJ", "AKJ"), "3NT"),
+        ("1C P 1H 1S", 19, (1, 1, 3, 8), ("K", "", "AQ", "AKQJ"), "2S"),
+        ("1D P 1H 1S", 20, (2, 1, 6, 4), ("J", "", "AKQ", "AKQJ"), "3C"),
+        ("1C 1D 1H X", 18, (4, 1, 2, 6), ("Q", "", "", "AKQJ"), "2S"),
+        ("1C 1D 1H X", 17, (4, 1, 2, 6), ("Q", "", "", "AKQJ"), "1S"),
+        ("1C 1D 1H X", 18, (4, 1, 3, 5), ("Q", "", "", "AKQJ"), "1S"),
+    ],
+)
+def test_strong_natural_bids_take_priority_over_opener_cue(system, auction, hcp, shape, honors, expected):
+    turn = context(auction, hcp, shape)
+    assert system.choose_call(replace(
+        turn, hand=HandProfile(hcp, shape, suit_honors=honors),
+    )) == call(expected)
+
+
+def test_reverse_after_interference_remains_game_forcing(system):
+    turn = context("1C P 1H 1S 2D P", 10, (3, 5, 3, 2))
+    state = _context_with_public_signals(turn, system.modules, system.fallback)
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+    assert state.partner_hcp_range[0] >= 16
+    assert state.fit_states[Denomination.CLUBS].partner_length.minimum >= 5
+    assert state.fit_states[Denomination.DIAMONDS].partner_length.minimum >= 4
+
+
+@pytest.mark.parametrize(
+    ("auction", "predeal", "observed", "possible"),
+    [
+        ("1C P 1H 1S", "SK, H5, DAQJ62, CAKJ984", "2D", True),
+        ("1C P 1H 1S", "SK, H5, DAQJ62, CAKJ984", "2S", False),
+        ("1C P 1H 1S", "SA, H5, DAQJ62, CAKJ984", "3NT", True),
+        ("1C P 1H 1S", "SA, H5, DAQJ62, CAKJ984", "2D", False),
+        ("1C P 1H 1S", "SK, H5, DAQ2, CAKQJ9876", "2S", True),
+        ("1D P 1H 1S", "SJ2, H3, DAKQ987, CAKQJ", "3C", True),
+        ("1D P 1H 1S", "SJ2, H3, DAKQ987, CAKQJ", "2S", False),
+    ],
+)
+def test_opener_cue_dealer_constraints_deny_eligible_strong_suits(
+    system, tmp_path, auction, predeal, observed, possible,
+):
+    turn = context(auction, 18, (1, 1, 5, 6))
+    condition = system.dealer_call_condition(turn, call(observed))
+    script = _conditional_dealer_script(
+        Seat.NORTH, Vulnerability.NONE, condition.expressions, generate=1000,
+    ).replace("vulnerable none", f"vulnerable none\npredeal north {predeal}")
+    path = tmp_path / "strong-cue.dealer"
+    path.write_text(script, encoding="utf-8")
+    if possible:
+        assert len(tuple(DealerProvider().generate(path, seed=3))) == 1
+    else:
+        with pytest.raises(NoDealsGeneratedError):
+            tuple(DealerProvider().generate(path, seed=3))
+
+
+@pytest.mark.parametrize(
     ("auction", "hcp", "shape", "expected"),
     [
         ("1C P 1H 1S", 14, (2, 2, 4, 5), "P"),

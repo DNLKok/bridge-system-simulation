@@ -194,6 +194,7 @@ class PublicAuctionSignal:
     stopper_suits: tuple[Denomination, ...] = ()
     denies_balanced_stopped: bool = False
     denies_all_stoppers: bool = False
+    dealer_excludes: tuple[RuleCondition, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -6859,6 +6860,11 @@ def _public_signal_dealer_condition(
                 _dealer_stopper_expression(seat_name, suit)
                 for suit in signal.stopper_suits
             ) + ")")
+        for condition in signal.dealer_excludes:
+            expression = condition.dealer_expression(context.seat)
+            if expression is None:
+                raise RuntimeError("A Dealer exclusion must have a condition.")
+            expressions.append(f"!({expression})")
         if signal.dealer_constraint_only:
             constraints.extend(expressions)
         else:

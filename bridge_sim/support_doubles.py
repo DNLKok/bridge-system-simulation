@@ -147,30 +147,19 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
         assert isinstance(standing, Bid)
         opponents = _opponent_suits(left, right)
         long_opening = (*short, (opening.denomination, 6, None))
-        fixed("strong-long-notrump", _bid(3, Denomination.NOTRUMP), RuleCondition(
+        strong_notrump = RuleCondition(
             opening_call=opening, after_opening_calls=prefix, min_hcp=18,
             suit_lengths=long_opening,
             stopper_suit=opponents[0] if opponents else None,
             has_stopper=True if opponents else None,
             additional_stopper_suits=opponents[1:],
-        ))
+        )
+        fixed("strong-long-notrump", _bid(3, Denomination.NOTRUMP), strong_notrump)
         signals.append(_signal(
             opening, prefix, _bid(3, Denomination.NOTRUMP), min_hcp=18,
             suit_lengths=long_opening, stopper_suits=opponents,
             sets_auction_strength=AuctionStrength.GAME_FORCING,
         ))
-        opener_cue = _cue(opening, major, left, right) if opponents else None
-        if opener_cue is not None:
-            for suit in opponents:
-                fixed(f"strong-long-cue-{suit.value}", opener_cue, RuleCondition(
-                    opening_call=opening, after_opening_calls=prefix, min_hcp=18,
-                    suit_lengths=long_opening, stopper_suit=suit, has_stopper=False,
-                ))
-            signals.append(_signal(
-                opening, prefix, opener_cue, min_hcp=18, suit_lengths=long_opening,
-                stopper_suits=opponents, denies_all_stoppers=True,
-                sets_auction_strength=AuctionStrength.GAME_FORCING,
-            ))
         nt = next(
             _bid(level, Denomination.NOTRUMP) for level in (1, 2)
             if _bid(level, Denomination.NOTRUMP).order > standing.order
@@ -186,7 +175,13 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
         if major is Denomination.HEARTS and spade.order > standing.order:
             fixed("spades", spade, RuleCondition(
                 opening_call=opening, after_opening_calls=prefix,
-                suit_lengths=(*short, (Denomination.SPADES, 4, None)),
+                max_hcp=17, suit_lengths=(*short, (Denomination.SPADES, 4, None)),
+                excluded_shapes=_BALANCED,
+            ))
+            fixed("spades-with-extras", spade, RuleCondition(
+                opening_call=opening, after_opening_calls=prefix, min_hcp=18,
+                suit_lengths=(*short, (Denomination.SPADES, 4, None),
+                              (opening.denomination, None, 5)),
                 excluded_shapes=_BALANCED,
             ))
         for suit in reversed(_SUITS):
@@ -204,6 +199,7 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
                 if opening.denomination is Denomination.CLUBS and reverse:
                     signals.append(_signal(
                         opening, prefix, action, min_hcp=16, suit_lengths=lengths,
+                        dealer_excludes=(strong_notrump,),
                         sets_auction_strength=AuctionStrength.GAME_FORCING,
                     ))
             if not reverse or action.order <= standing.order:
@@ -215,8 +211,26 @@ def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
                 ))
                 signals.append(_signal(
                     opening, prefix, jump, min_hcp=minimum, suit_lengths=lengths,
+                    dealer_excludes=(strong_notrump,),
                     sets_auction_strength=AuctionStrength.GAME_FORCING,
                 ))
+        opener_cue = _cue(opening, major, left, right) if opponents else None
+        if opener_cue is not None:
+            for suit in opponents:
+                fixed(f"strong-long-cue-{suit.value}", opener_cue, RuleCondition(
+                    opening_call=opening, after_opening_calls=prefix, min_hcp=18,
+                    suit_lengths=long_opening, stopper_suit=suit, has_stopper=False,
+                ))
+            denied_suits = tuple(
+                (suit, None, 3) for suit in _SUITS
+                if suit not in (opening.denomination, major, *opponents)
+            )
+            signals.append(_signal(
+                opening, prefix, opener_cue, min_hcp=18,
+                suit_lengths=(*long_opening, *denied_suits),
+                stopper_suits=opponents, denies_all_stoppers=True,
+                sets_auction_strength=AuctionStrength.GAME_FORCING,
+            ))
         rebid = _bid(2, opening.denomination)
         if rebid.order > standing.order and opening.denomination not in opponents:
             if opening.denomination is not Denomination.HEARTS:
