@@ -1472,15 +1472,26 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 self.assertNotIn(call("4H"), candidates)
 
     def test_dutch_one_diamond_simulation_preserves_interference(self):
-        turn = context("1C P 1D 1H 1S P", 8, (3, 3, 3, 4))
-        self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
-        conditions = _auction_conditions(
-            turn.seat, turn.auction, Seat.NORTH, self.system, self.system,
-            Vulnerability.NONE, frozenset(),
+        for auction, opponent_call in (
+            ("1C P 1D 1H 1S P", "1H"),
+            ("1C P 1D 1S 2C P", "1S"),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 8, (3, 3, 3, 4))
+                self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
+                conditions = _auction_conditions(
+                    turn.seat, turn.auction, Seat.NORTH, self.system, self.system,
+                    Vulnerability.NONE, frozenset(),
+                )
+                self.assertIn(f"west {opponent_call}", [label for label, _ in conditions])
+
+        heart_module = next(
+            module for module in self.system.modules
+            if module.module_id == "dutch-one-diamond-over-one-heart"
         )
-        self.assertIn("west 1H", [label for label, _ in conditions])
-        unrelated = context("1C P 1D 1S 2C P", 8, (3, 3, 3, 4))
-        self.assertEqual(_simulation_unconstrained_entries(unrelated.auction, unrelated.seat, self.system), (1, 3, 5))
+        heart_only = replace(self.system, modules=(heart_module,))
+        spade_turn = context("1C P 1D 1S 2C P", 8, (3, 3, 3, 4))
+        self.assertEqual(_simulation_unconstrained_entries(spade_turn.auction, spade_turn.seat, heart_only), (1, 3, 5))
 
     def test_dutch_one_diamond_reverse_remaps_both_relay_paths(self):
         module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-heart")
