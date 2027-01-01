@@ -1359,6 +1359,26 @@ class PassBlastSimulationTests(unittest.TestCase):
             self.assertEqual(rate_competitive((6, 10)), (P, P))
         self.assertTrue(all(item.kwargs["pass_actual_multiplier"] for item in rate.call_args_list))
 
+    def test_competitive_pass_scoring_after_direct_interference(self) -> None:
+        ratings = (CallRating(P, 2), CallRating(bid("4H"), 1))
+        for calls in (
+            (bid("1H"), bid("1S"), bid("2H"), bid("3C")),
+            (bid("1C"), bid("1D"), bid("2H"), bid("2S")),
+        ):
+            with self.subTest(calls=calls):
+                auction = context(calls).auction
+                with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
+                    self.assertEqual(
+                        rate_pass_blast_invite(
+                            perspective=Seat.NORTH, hand=self.board.hands[Seat.NORTH], auction=auction,
+                            partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                            vulnerability=Vulnerability.NONE, candidates=(P, bid("4H")),
+                            fit_suit=H, n=2, seed=7, partner_hcp_range=(6, 9),
+                        ),
+                        (P, P),
+                    )
+                self.assertTrue(all(item.kwargs["pass_actual_multiplier"] for item in rate.call_args_list))
+
     def test_competitive_undoubled_penalty_can_change_the_winner(self) -> None:
         auction = context((bid("1H"), P, bid("2H"), bid("2S"))).auction
         board = replace(self.board, dealer=Seat.NORTH, vulnerability=Vulnerability.EAST_WEST)

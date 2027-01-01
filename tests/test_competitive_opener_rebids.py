@@ -209,7 +209,6 @@ class CompetitiveOpenerTests(unittest.TestCase):
         for auction, shape in (
             ("1H P 2H 3H", (3, 5, 3, 2)),
             ("1S P 2S 3S", (5, 3, 3, 2)),
-            ("1H X 2H 2S", (3, 5, 3, 2)),
         ):
             with self.subTest(auction=auction):
                 turn = context(auction, 15, shape)
@@ -217,6 +216,326 @@ class CompetitiveOpenerTests(unittest.TestCase):
                     turn, self.system.modules, self.system.fallback,
                 )
                 self.assertIsNone(module.choose(state))
+
+    def test_competitive_major_raise_above_invitation_compares_defense_and_game(self):
+        auctions = (
+            ("1H P 2H 3S", "4H"), ("1H P 2H 4C", "4H"),
+            ("1H P 2H 4D", "4H"), ("1S P 2S 4C", "4S"),
+            ("1S P 2S 4D", "4S"), ("1S P 2S 4H", "4S"),
+            ("1H P 2H 4S", "5H"), ("1H P 2H 5C", "5H"),
+            ("1H P 2H 5D", "5H"), ("1S P 2S 5C", "5S"),
+            ("1S P 2S 5D", "5S"), ("1S P 2S 5H", "5S"),
+        )
+        for index, (auction, game) in enumerate(auctions):
+            for suffix in ("", " P P"):
+                chosen = ("P", "X", game)[index % 3]
+                with self.subTest(auction=auction, suffix=suffix, chosen=chosen):
+                    evaluate = Mock(return_value=call(chosen))
+                    shape = (5, 3, 3, 2) if auction.startswith("1S") else (3, 5, 3, 2)
+                    turn = replace(
+                        context(auction + suffix, 15, shape),
+                        simulation_evaluator=evaluate,
+                    )
+                    self.assertEqual(self.system.choose_call(turn), call(chosen))
+                    self.assertEqual(
+                        evaluate.call_args.args[0],
+                        tuple(map(call, ("P", "X", game))),
+                    )
+                    self.assertEqual(
+                        _simulation_unconstrained_entries(turn.auction, turn.seat, self.system),
+                        (),
+                    )
+
+    def test_high_major_raise_does_not_override_lower_interference_or_cues(self):
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "major-raise-high-interference"
+        )
+        for auction in ("1H P 2H 3D", "1H P 2H 3H", "1H P 2H 5S"):
+            with self.subTest(auction=auction):
+                self.assertIsNone(module.choose(context(auction, 15, (3, 5, 3, 2))))
+
+    def test_weak_jump_response_keeps_uncontested_continuation_and_opponents(self):
+        auctions = ("1C P 2H P", "1C 1D 2H P")
+        for auction in auctions:
+            with self.subTest(auction=auction):
+                evaluate = Mock(return_value=(call("P"), call("4H")))
+                turn = replace(
+                    context(auction, 15, (2, 4, 3, 4)),
+                    pass_blast_invite_evaluator=evaluate,
+                )
+                self.assertEqual(self.system.choose_call(turn), call("3H"))
+                self.assertEqual(evaluate.call_args.args[2], (4, 8))
+                if auction != auctions[0]:
+                    self.assertEqual(
+                        _simulation_unconstrained_entries(turn.auction, turn.seat, self.system),
+                        (),
+                    )
+
+    def test_competitive_limited_minor_raise_preserves_actual_meaning(self):
+        turn = context("1C 1H 2C P", 15, (3, 3, 3, 4))
+        state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+        self.assertEqual(state.partner_hcp_range, (6, 9))
+        self.assertIsNot(state.auction_strength, AuctionStrength.GAME_FORCING)
+        evaluate = Mock(return_value=(False, False))
+        self.assertEqual(
+            self.system.choose_call(replace(turn, pass_blast_notrump_evaluator=evaluate)),
+            call("2NT"),
+        )
+        self.assertEqual(evaluate.call_args.args[1], (6, 9))
+        self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat, self.system), ())
+
+    def test_opener_competes_when_responder_passed_and_both_opponents_bid(self):
+        auctions = (
+            ("1C 1H P 1S", 12, (2, 4, 3, 4), "X"),
+            ("1C 1H P 1S", 14, (3, 1, 4, 5), "2D"),
+            ("1C X P 1H", 14, (4, 3, 1, 5), "1S"),
+            ("1C 1H P 1S", 13, (4, 3, 3, 3), "P"),
+        )
+        for auction, hcp, shape, chosen in auctions:
+            with self.subTest(auction=auction, shape=shape):
+                turn = context(auction, hcp, shape)
+                self.assertEqual(self.system.choose_call(turn), call(chosen))
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_competitive_minor_raise_after_both_opponents_act(self):
+        auctions = (
+            ("1C 1H 2C 2S", (3, 3, 2, 5), (6, 9), "3C"),
+            ("1C X 2C 3D", (3, 2, 3, 5), (6, 9), "4C"),
+            ("1D X 2D 2H", (3, 2, 5, 3), (5, 9), "3D"),
+            ("1D 1H 3D 3S", (2, 2, 5, 4), (6, 9), "4D"),
+        )
+        for auction, shape, strength, chosen in auctions:
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=call(chosen))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call(chosen),
+                )
+                self.assertEqual(evaluate.call_args.args[1], strength)
+                self.assertIn(call("P"), evaluate.call_args.args[0])
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "competitive-limited-minor-raises"
+        )
+        for auction in ("1C 1H 2C 2H", "1D 1H 2D 2NT", "1C 1H 2C 3C"):
+            with self.subTest(excluded=auction):
+                self.assertIsNone(module.choose(context(auction, 15, (3, 3, 2, 5))))
+
+    def test_major_raise_after_both_opponents_act_compares_pass_and_game(self):
+        auctions = (
+            ("1H X 2H 2S", "3H", "4H", (3, 5, 3, 2)),
+            ("1H 1S 2H 3C", "3H", "4H", (3, 5, 3, 2)),
+            ("1H 2C 2H X", "3H", "4H", (3, 5, 3, 2)),
+            ("1S 2D 2S 3H", "3S", "4S", (5, 3, 3, 2)),
+        )
+        for auction, invitation, game, shape in auctions:
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=(call("P"), call(game)))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, pass_blast_invite_evaluator=evaluate)),
+                    call(invitation),
+                )
+                self.assertEqual(evaluate.call_args.args[0], (call("P"), call(game)))
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_weak_major_jump_after_both_opponents_act_keeps_weak_range(self):
+        auctions = (
+            ("1C 1D 2H 2S", "3H", "4H", (2, 3, 3, 5)),
+            ("1C 1H 2S 3D", "3S", "4S", (3, 2, 3, 5)),
+            ("1D 1H 2S X", "3S", "4S", (3, 2, 5, 3)),
+        )
+        for auction, invitation, game, shape in auctions:
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=(call("P"), call(game)))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, pass_blast_invite_evaluator=evaluate)),
+                    call(invitation),
+                )
+                self.assertEqual(evaluate.call_args.args[2], (4, 8))
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_competitive_weak_major_response_without_fit_uses_limited_simulation(self):
+        for auction, shape in (
+            ("1C 1D 2H 2S", (3, 1, 4, 5)),
+            ("1C 1H 2S 3D", (1, 3, 4, 5)),
+            ("1D 1H 2S 3C", (1, 3, 5, 4)),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=call("P"))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call("P"),
+                )
+                self.assertEqual(evaluate.call_args.args[1], (4, 8))
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_doubled_major_raise_after_jump_overcall_uses_actual_range(self):
+        for auction, shape, game in (
+            ("1H 3C 3H X", (3, 5, 3, 2), "4H"),
+            ("1S 3H 3S X", (5, 3, 3, 2), "4S"),
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=call(game))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call(game),
+                )
+                self.assertEqual(evaluate.call_args.args[1], (6, 9))
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_high_interference_after_competitive_raise_compares_game_or_five(self):
+        auctions = (
+            ("1H X 2H 3S", "4H", (3, 5, 3, 2)),
+            ("1H 1S 3H 4C", "4H", (3, 5, 3, 2)),
+            ("1H 3C 3H 3S", "4H", (3, 5, 3, 2)),
+            ("1S 2C 2S 5H", "5S", (5, 3, 3, 2)),
+            ("1S 2H 3S 5D", "5S", (5, 3, 3, 2)),
+            ("1S 3H 3S 5D", "5S", (5, 3, 3, 2)),
+        )
+        for auction, contract, shape in auctions:
+            for suffix in ("", " P P"):
+                with self.subTest(auction=auction, suffix=suffix):
+                    turn = context(auction + suffix, 15, shape)
+                    evaluate = Mock(return_value=call("X"))
+                    self.assertEqual(
+                        self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+                        call("X"),
+                    )
+                    self.assertEqual(
+                        evaluate.call_args.args[0], tuple(map(call, ("P", "X", contract))),
+                    )
+                    self.assertEqual(
+                        _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                    )
+
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "major-raise-high-interference"
+        )
+        for auction in ("1H 1S 2H 4S", "1S 2D 3S 5D", "1H X 2H 3NT"):
+            with self.subTest(excluded=auction):
+                self.assertIsNone(module.choose(context(auction, 15, (3, 5, 3, 2))))
+
+    def test_high_interference_after_weak_major_jump(self):
+        auctions = (
+            ("1C 1D 2H 3S", "4H", (3, 2, 3, 5)),
+            ("1C 1D 2H 4S", "5H", (3, 2, 3, 5)),
+            ("1D 1H 2S 4C", "4S", (2, 3, 5, 3)),
+            ("1C 1H 2S 5D", "5S", (2, 3, 3, 5)),
+        )
+        for auction, contract, shape in auctions:
+            for suffix in ("", " P P"):
+                with self.subTest(auction=auction, suffix=suffix):
+                    turn = context(auction + suffix, 15, shape)
+                    evaluate = Mock(return_value=call(contract))
+                    self.assertEqual(
+                        self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+                        call(contract),
+                    )
+                    self.assertEqual(
+                        evaluate.call_args.args[0], tuple(map(call, ("P", "X", contract))),
+                    )
+                    self.assertEqual(
+                        _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                    )
+
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "major-raise-high-interference"
+        )
+        self.assertIsNone(module.choose(context("1C 1D 2H 3S", 15, (3, 1, 4, 5))))
+
+    def test_interference_after_limited_conventional_raise(self):
+        auctions = (
+            ("1H P 2NT X", (3, 5, 3, 2), "3H", (10, 14)),
+            ("1S P 2NT 3H", (5, 3, 3, 2), "3S", (10, 14)),
+            ("1C P 2NT X", (2, 2, 3, 6), "3C", (0, 5)),
+            ("1C P 2NT 3D", (2, 2, 3, 6), "4C", (0, 5)),
+        )
+        for auction, shape, chosen, strength in auctions:
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                evaluate = Mock(return_value=call(chosen))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call(chosen),
+                )
+                self.assertEqual(evaluate.call_args.args[1], strength)
+                self.assertIn(call("P"), evaluate.call_args.args[0])
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_interference_after_two_over_one_retains_game_force(self):
+        for auction in ("1D P 2C X", "1D P 2C 2H", "1H P 2C X"):
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, (3, 3, 3, 4))
+                state = _context_with_public_signals(
+                    turn, self.system.modules, self.system.fallback,
+                )
+                self.assertIs(state.auction_strength, AuctionStrength.GAME_FORCING)
+                evaluate = Mock(side_effect=lambda candidates: candidates[0])
+                self.assertNotEqual(
+                    self.system.choose_call(replace(turn, simulation_evaluator=evaluate)),
+                    call("P"),
+                )
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+    def test_interference_after_competitive_two_over_one_uses_actual_range(self):
+        auctions = (
+            ("1H 1S 2C 3D", (3, 5, 2, 3), (9, 37)),
+            ("1H 2C 2D 2S", (3, 5, 3, 2), (9, 37)),
+            ("1D 1H 2C X", (3, 2, 5, 3), (10, 37)),
+            ("1C 1H 2D 2S", (3, 2, 3, 5), (10, 37)),
+            ("1H X 2C 2D", (3, 5, 2, 3), (10, 37)),
+            ("1D X 2C 2H", (3, 2, 5, 3), (10, 37)),
+        )
+        for auction, shape, strength in auctions:
+            with self.subTest(auction=auction):
+                turn = context(auction, 15, shape)
+                state = _context_with_public_signals(
+                    turn, self.system.modules, self.system.fallback,
+                )
+                self.assertIsNot(state.auction_strength, AuctionStrength.GAME_FORCING)
+                evaluate = Mock(return_value=call("P"))
+                self.assertEqual(
+                    self.system.choose_call(replace(turn, opposite_hcp_simulation_evaluator=evaluate)),
+                    call("P"),
+                )
+                self.assertEqual(evaluate.call_args.args[1], strength)
+                self.assertEqual(
+                    _simulation_unconstrained_entries(turn.auction, turn.seat, self.system), (),
+                )
+
+        module = next(
+            module for module in self.system.modules
+            if module.module_id == "competitive-two-over-one-interference"
+        )
+        for auction in ("1H 1S 2C 2S", "1D 1H 2C 2NT", "1H P 2C 2D"):
+            with self.subTest(excluded=auction):
+                self.assertIsNone(module.choose(context(auction, 15, (3, 5, 2, 3))))
 
     def test_dutch_one_diamond_two_minor_opener_rebids(self):
         for overcall, hcp, shape, stopped, expected in (

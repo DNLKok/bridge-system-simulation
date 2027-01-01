@@ -600,6 +600,65 @@ class ModelAssistantTests(unittest.TestCase):
         self.assertEqual((partscore.call, game.call), candidates)
         self.assertGreater(partscore.expected_imps, game.expected_imps)
 
+    def test_pass_is_not_automatically_doubled_when_double_is_a_candidate(self) -> None:
+        board = self.preempt_board((2, 3, 4, 4))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.SPADES)),
+        )
+        table = {suit: {seat: 0 for seat in Seat} for suit in Denomination}
+        table[Denomination.SPADES][Seat.WEST] = 8
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((board,), (table,)),
+        ):
+            ratings = rate_candidate_calls(
+                perspective=Seat.NORTH,
+                hand=board.hands[Seat.NORTH],
+                auction=auction,
+                partner_system=PASSOUT_SYSTEM,
+                opponent_system=PASSOUT_SYSTEM,
+                dealer=board.dealer,
+                vulnerability=board.vulnerability,
+                candidates=(PassCall.PASS, DoubleCall.DOUBLE),
+                n=1,
+                seed=20261127,
+            )
+        scores = {rating.call: rating.expected_imps for rating in ratings}
+        self.assertGreater(scores[DoubleCall.DOUBLE], scores[PassCall.PASS])
+
+    def test_candidate_pass_score_matches_displayed_score(self) -> None:
+        from bridge_sim.model_assistant import CallRating
+
+        board = self.preempt_board((2, 3, 4, 4))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.SPADES)),
+        )
+
+        def candidate_ratings(**kwargs):
+            return tuple(CallRating(candidate, 0) for candidate in kwargs["candidates"])
+
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((board,), ({},)),
+        ), patch(
+            "bridge_sim.model_assistant.rate_candidate_calls", side_effect=candidate_ratings,
+        ), patch(
+            "bridge_sim.model_assistant._rate_calls", return_value=(CallRating(PassCall.PASS, 0),),
+        ) as displayed_ratings:
+            run_model_assistant(
+                perspective=Seat.NORTH, hand=board.hands[Seat.NORTH], auction=auction,
+                partner_system=ROOT / "systems/dutch-doubleton.toml",
+                opponent_system=PASSOUT_SYSTEM, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, n=1, seed=7,
+            )
+        self.assertTrue(displayed_ratings.call_args.kwargs["pass_actual_multiplier"])
+
     def test_advanced_mode_uses_partner_basic_rating_for_non_pass_calls(self) -> None:
         system_config = """\
 schema_version = 2

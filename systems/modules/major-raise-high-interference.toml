@@ -1,0 +1,242 @@
+schema_version = 1
+kind = "module"
+id = "major-raise-high-interference"
+version = "1.0.0"
+name = "Major raise after high interference"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+simulation_preserve_opponents = [
+  ["1H", "PASS", "2H", "3S"],
+  ["1H", "PASS", "2H", "4C"],
+  ["1H", "PASS", "2H", "4D"],
+  ["1H", "PASS", "2H", "4S"],
+  ["1H", "PASS", "2H", "5C"],
+  ["1H", "PASS", "2H", "5D"],
+  ["1S", "PASS", "2S", "4C"],
+  ["1S", "PASS", "2S", "4D"],
+  ["1S", "PASS", "2S", "4H"],
+  ["1S", "PASS", "2S", "5C"],
+  ["1S", "PASS", "2S", "5D"],
+  ["1S", "PASS", "2S", "5H"],
+  ["1H", "DOUBLE", "2H", "3S"], ["1H", "DOUBLE", "2H", "4C"], ["1H", "DOUBLE", "2H", "4D"],
+  ["1H", "DOUBLE", "2H", "4S"], ["1H", "DOUBLE", "2H", "5C"], ["1H", "DOUBLE", "2H", "5D"],
+  ["1H", "1S", "2H", "4C"], ["1H", "1S", "2H", "4D"], ["1H", "1S", "2H", "5C"], ["1H", "1S", "2H", "5D"],
+  ["1H", "2C", "2H", "3S"], ["1H", "2C", "2H", "4D"], ["1H", "2C", "2H", "4S"], ["1H", "2C", "2H", "5D"],
+  ["1H", "2D", "2H", "3S"], ["1H", "2D", "2H", "4C"], ["1H", "2D", "2H", "4S"], ["1H", "2D", "2H", "5C"],
+  ["1S", "DOUBLE", "2S", "4C"], ["1S", "DOUBLE", "2S", "4D"], ["1S", "DOUBLE", "2S", "4H"],
+  ["1S", "DOUBLE", "2S", "5C"], ["1S", "DOUBLE", "2S", "5D"], ["1S", "DOUBLE", "2S", "5H"],
+  ["1S", "2C", "2S", "4D"], ["1S", "2C", "2S", "4H"], ["1S", "2C", "2S", "5D"], ["1S", "2C", "2S", "5H"],
+  ["1S", "2D", "2S", "4C"], ["1S", "2D", "2S", "4H"], ["1S", "2D", "2S", "5C"], ["1S", "2D", "2S", "5H"],
+  ["1S", "2H", "2S", "4C"], ["1S", "2H", "2S", "4D"], ["1S", "2H", "2S", "5C"], ["1S", "2H", "2S", "5D"],
+  ["1H", "DOUBLE", "3H", "3S"], ["1H", "DOUBLE", "3H", "4C"], ["1H", "DOUBLE", "3H", "4D"],
+  ["1H", "DOUBLE", "3H", "4S"], ["1H", "DOUBLE", "3H", "5C"], ["1H", "DOUBLE", "3H", "5D"],
+  ["1H", "1S", "3H", "4C"], ["1H", "1S", "3H", "4D"], ["1H", "1S", "3H", "5C"], ["1H", "1S", "3H", "5D"],
+  ["1H", "2C", "3H", "3S"], ["1H", "2C", "3H", "4D"], ["1H", "2C", "3H", "4S"], ["1H", "2C", "3H", "5D"],
+  ["1H", "2D", "3H", "3S"], ["1H", "2D", "3H", "4C"], ["1H", "2D", "3H", "4S"], ["1H", "2D", "3H", "5C"],
+  ["1S", "DOUBLE", "3S", "4C"], ["1S", "DOUBLE", "3S", "4D"], ["1S", "DOUBLE", "3S", "4H"],
+  ["1S", "DOUBLE", "3S", "5C"], ["1S", "DOUBLE", "3S", "5D"], ["1S", "DOUBLE", "3S", "5H"],
+  ["1S", "2C", "3S", "4D"], ["1S", "2C", "3S", "4H"], ["1S", "2C", "3S", "5D"], ["1S", "2C", "3S", "5H"],
+  ["1S", "2D", "3S", "4C"], ["1S", "2D", "3S", "4H"], ["1S", "2D", "3S", "5C"], ["1S", "2D", "3S", "5H"],
+  ["1S", "2H", "3S", "4C"], ["1S", "2H", "3S", "4D"], ["1S", "2H", "3S", "5C"], ["1S", "2H", "3S", "5D"],
+  ["1H", "2S", "3H", "4C"], ["1H", "2S", "3H", "4D"], ["1H", "2S", "3H", "5C"], ["1H", "2S", "3H", "5D"],
+  ["1H", "3C", "3H", "3S"], ["1H", "3C", "3H", "4D"], ["1H", "3C", "3H", "4S"], ["1H", "3C", "3H", "5D"],
+  ["1H", "3D", "3H", "3S"], ["1H", "3D", "3H", "4C"], ["1H", "3D", "3H", "4S"], ["1H", "3D", "3H", "5C"],
+  ["1S", "3C", "3S", "4D"], ["1S", "3C", "3S", "4H"], ["1S", "3C", "3S", "5D"], ["1S", "3C", "3S", "5H"],
+  ["1S", "3D", "3S", "4C"], ["1S", "3D", "3S", "4H"], ["1S", "3D", "3S", "5C"], ["1S", "3D", "3S", "5H"],
+  ["1S", "3H", "3S", "4C"], ["1S", "3H", "3S", "4D"], ["1S", "3H", "3S", "5C"], ["1S", "3H", "3S", "5D"],
+  ["1C", "1D", "2H", "3S"], ["1C", "1D", "2H", "4S"],
+  ["1C", "1D", "2S", "4H"], ["1C", "1D", "2S", "5H"],
+  ["1C", "1H", "2S", "4D"], ["1C", "1H", "2S", "5D"],
+  ["1D", "1H", "2S", "4C"], ["1D", "1H", "2S", "5C"],
+]
+
+[[rules]]
+id = "hearts-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["PASS", "2H", "3S"], ["PASS", "2H", "4C"], ["PASS", "2H", "4D"]] }
+
+[[rules]]
+id = "spades-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["PASS", "2S", "4C"], ["PASS", "2S", "4D"], ["PASS", "2S", "4H"]] }
+
+[[rules]]
+id = "hearts-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["PASS", "2H", "3S", "PASS", "PASS"], ["PASS", "2H", "4C", "PASS", "PASS"], ["PASS", "2H", "4D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "spades-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["PASS", "2S", "4C", "PASS", "PASS"], ["PASS", "2S", "4D", "PASS", "PASS"], ["PASS", "2S", "4H", "PASS", "PASS"]] }
+
+[[rules]]
+id = "hearts-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["PASS", "2H", "4S"], ["PASS", "2H", "5C"], ["PASS", "2H", "5D"]] }
+
+[[rules]]
+id = "spades-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["PASS", "2S", "5C"], ["PASS", "2S", "5D"], ["PASS", "2S", "5H"]] }
+
+[[rules]]
+id = "hearts-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["PASS", "2H", "4S", "PASS", "PASS"], ["PASS", "2H", "5C", "PASS", "PASS"], ["PASS", "2H", "5D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "spades-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["PASS", "2S", "5C", "PASS", "PASS"], ["PASS", "2S", "5D", "PASS", "PASS"], ["PASS", "2S", "5H", "PASS", "PASS"]] }
+
+[[rules]]
+id = "competitive-hearts-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["DOUBLE", "2H", "3S"], ["DOUBLE", "2H", "4C"], ["DOUBLE", "2H", "4D"], ["1S", "2H", "4C"], ["1S", "2H", "4D"], ["2C", "2H", "3S"], ["2C", "2H", "4D"], ["2D", "2H", "3S"], ["2D", "2H", "4C"], ["DOUBLE", "3H", "3S"], ["DOUBLE", "3H", "4C"], ["DOUBLE", "3H", "4D"], ["1S", "3H", "4C"], ["1S", "3H", "4D"], ["2C", "3H", "3S"], ["2C", "3H", "4D"], ["2D", "3H", "3S"], ["2D", "3H", "4C"]] }
+
+[[rules]]
+id = "competitive-spades-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["DOUBLE", "2S", "4C"], ["DOUBLE", "2S", "4D"], ["DOUBLE", "2S", "4H"], ["2C", "2S", "4D"], ["2C", "2S", "4H"], ["2D", "2S", "4C"], ["2D", "2S", "4H"], ["2H", "2S", "4C"], ["2H", "2S", "4D"], ["DOUBLE", "3S", "4C"], ["DOUBLE", "3S", "4D"], ["DOUBLE", "3S", "4H"], ["2C", "3S", "4D"], ["2C", "3S", "4H"], ["2D", "3S", "4C"], ["2D", "3S", "4H"], ["2H", "3S", "4C"], ["2H", "3S", "4D"]] }
+
+[[rules]]
+id = "competitive-hearts-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["DOUBLE", "2H", "3S", "PASS", "PASS"], ["DOUBLE", "2H", "4C", "PASS", "PASS"], ["DOUBLE", "2H", "4D", "PASS", "PASS"], ["1S", "2H", "4C", "PASS", "PASS"], ["1S", "2H", "4D", "PASS", "PASS"], ["2C", "2H", "3S", "PASS", "PASS"], ["2C", "2H", "4D", "PASS", "PASS"], ["2D", "2H", "3S", "PASS", "PASS"], ["2D", "2H", "4C", "PASS", "PASS"], ["DOUBLE", "3H", "3S", "PASS", "PASS"], ["DOUBLE", "3H", "4C", "PASS", "PASS"], ["DOUBLE", "3H", "4D", "PASS", "PASS"], ["1S", "3H", "4C", "PASS", "PASS"], ["1S", "3H", "4D", "PASS", "PASS"], ["2C", "3H", "3S", "PASS", "PASS"], ["2C", "3H", "4D", "PASS", "PASS"], ["2D", "3H", "3S", "PASS", "PASS"], ["2D", "3H", "4C", "PASS", "PASS"]] }
+
+[[rules]]
+id = "competitive-spades-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["DOUBLE", "2S", "4C", "PASS", "PASS"], ["DOUBLE", "2S", "4D", "PASS", "PASS"], ["DOUBLE", "2S", "4H", "PASS", "PASS"], ["2C", "2S", "4D", "PASS", "PASS"], ["2C", "2S", "4H", "PASS", "PASS"], ["2D", "2S", "4C", "PASS", "PASS"], ["2D", "2S", "4H", "PASS", "PASS"], ["2H", "2S", "4C", "PASS", "PASS"], ["2H", "2S", "4D", "PASS", "PASS"], ["DOUBLE", "3S", "4C", "PASS", "PASS"], ["DOUBLE", "3S", "4D", "PASS", "PASS"], ["DOUBLE", "3S", "4H", "PASS", "PASS"], ["2C", "3S", "4D", "PASS", "PASS"], ["2C", "3S", "4H", "PASS", "PASS"], ["2D", "3S", "4C", "PASS", "PASS"], ["2D", "3S", "4H", "PASS", "PASS"], ["2H", "3S", "4C", "PASS", "PASS"], ["2H", "3S", "4D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "competitive-hearts-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["DOUBLE", "2H", "4S"], ["DOUBLE", "2H", "5C"], ["DOUBLE", "2H", "5D"], ["1S", "2H", "5C"], ["1S", "2H", "5D"], ["2C", "2H", "4S"], ["2C", "2H", "5D"], ["2D", "2H", "4S"], ["2D", "2H", "5C"], ["DOUBLE", "3H", "4S"], ["DOUBLE", "3H", "5C"], ["DOUBLE", "3H", "5D"], ["1S", "3H", "5C"], ["1S", "3H", "5D"], ["2C", "3H", "4S"], ["2C", "3H", "5D"], ["2D", "3H", "4S"], ["2D", "3H", "5C"]] }
+
+[[rules]]
+id = "competitive-spades-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["DOUBLE", "2S", "5C"], ["DOUBLE", "2S", "5D"], ["DOUBLE", "2S", "5H"], ["2C", "2S", "5D"], ["2C", "2S", "5H"], ["2D", "2S", "5C"], ["2D", "2S", "5H"], ["2H", "2S", "5C"], ["2H", "2S", "5D"], ["DOUBLE", "3S", "5C"], ["DOUBLE", "3S", "5D"], ["DOUBLE", "3S", "5H"], ["2C", "3S", "5D"], ["2C", "3S", "5H"], ["2D", "3S", "5C"], ["2D", "3S", "5H"], ["2H", "3S", "5C"], ["2H", "3S", "5D"]] }
+
+[[rules]]
+id = "competitive-hearts-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["DOUBLE", "2H", "4S", "PASS", "PASS"], ["DOUBLE", "2H", "5C", "PASS", "PASS"], ["DOUBLE", "2H", "5D", "PASS", "PASS"], ["1S", "2H", "5C", "PASS", "PASS"], ["1S", "2H", "5D", "PASS", "PASS"], ["2C", "2H", "4S", "PASS", "PASS"], ["2C", "2H", "5D", "PASS", "PASS"], ["2D", "2H", "4S", "PASS", "PASS"], ["2D", "2H", "5C", "PASS", "PASS"], ["DOUBLE", "3H", "4S", "PASS", "PASS"], ["DOUBLE", "3H", "5C", "PASS", "PASS"], ["DOUBLE", "3H", "5D", "PASS", "PASS"], ["1S", "3H", "5C", "PASS", "PASS"], ["1S", "3H", "5D", "PASS", "PASS"], ["2C", "3H", "4S", "PASS", "PASS"], ["2C", "3H", "5D", "PASS", "PASS"], ["2D", "3H", "4S", "PASS", "PASS"], ["2D", "3H", "5C", "PASS", "PASS"]] }
+
+[[rules]]
+id = "competitive-spades-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["DOUBLE", "2S", "5C", "PASS", "PASS"], ["DOUBLE", "2S", "5D", "PASS", "PASS"], ["DOUBLE", "2S", "5H", "PASS", "PASS"], ["2C", "2S", "5D", "PASS", "PASS"], ["2C", "2S", "5H", "PASS", "PASS"], ["2D", "2S", "5C", "PASS", "PASS"], ["2D", "2S", "5H", "PASS", "PASS"], ["2H", "2S", "5C", "PASS", "PASS"], ["2H", "2S", "5D", "PASS", "PASS"], ["DOUBLE", "3S", "5C", "PASS", "PASS"], ["DOUBLE", "3S", "5D", "PASS", "PASS"], ["DOUBLE", "3S", "5H", "PASS", "PASS"], ["2C", "3S", "5D", "PASS", "PASS"], ["2C", "3S", "5H", "PASS", "PASS"], ["2D", "3S", "5C", "PASS", "PASS"], ["2D", "3S", "5H", "PASS", "PASS"], ["2H", "3S", "5C", "PASS", "PASS"], ["2H", "3S", "5D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "heart-raise-after-jump-overcall"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["2S", "3H", "4C"], ["2S", "3H", "4D"], ["3C", "3H", "3S"], ["3C", "3H", "4D"], ["3D", "3H", "3S"], ["3D", "3H", "4C"], ["2S", "3H", "4C", "PASS", "PASS"], ["2S", "3H", "4D", "PASS", "PASS"], ["3C", "3H", "3S", "PASS", "PASS"], ["3C", "3H", "4D", "PASS", "PASS"], ["3D", "3H", "3S", "PASS", "PASS"], ["3D", "3H", "4C", "PASS", "PASS"]] }
+
+[[rules]]
+id = "heart-raise-after-jump-overcall-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1H", after_opening_calls_any = [["2S", "3H", "5C"], ["2S", "3H", "5D"], ["3C", "3H", "4S"], ["3C", "3H", "5D"], ["3D", "3H", "4S"], ["3D", "3H", "5C"], ["2S", "3H", "5C", "PASS", "PASS"], ["2S", "3H", "5D", "PASS", "PASS"], ["3C", "3H", "4S", "PASS", "PASS"], ["3C", "3H", "5D", "PASS", "PASS"], ["3D", "3H", "4S", "PASS", "PASS"], ["3D", "3H", "5C", "PASS", "PASS"]] }
+
+[[rules]]
+id = "spade-raise-after-jump-overcall"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["3C", "3S", "4D"], ["3C", "3S", "4H"], ["3D", "3S", "4C"], ["3D", "3S", "4H"], ["3H", "3S", "4C"], ["3H", "3S", "4D"], ["3C", "3S", "4D", "PASS", "PASS"], ["3C", "3S", "4H", "PASS", "PASS"], ["3D", "3S", "4C", "PASS", "PASS"], ["3D", "3S", "4H", "PASS", "PASS"], ["3H", "3S", "4C", "PASS", "PASS"], ["3H", "3S", "4D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "spade-raise-after-jump-overcall-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1S", after_opening_calls_any = [["3C", "3S", "5D"], ["3C", "3S", "5H"], ["3D", "3S", "5C"], ["3D", "3S", "5H"], ["3H", "3S", "5C"], ["3H", "3S", "5D"], ["3C", "3S", "5D", "PASS", "PASS"], ["3C", "3S", "5H", "PASS", "PASS"], ["3D", "3S", "5C", "PASS", "PASS"], ["3D", "3S", "5H", "PASS", "PASS"], ["3H", "3S", "5C", "PASS", "PASS"], ["3H", "3S", "5D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "weak-heart-jump-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "2H", "3S"], suit_lengths = { hearts = { min = 2 } } }
+
+[[rules]]
+id = "weak-heart-jump-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4H"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "2H", "3S", "PASS", "PASS"] }
+
+[[rules]]
+id = "weak-heart-jump-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "2H", "4S"], suit_lengths = { hearts = { min = 2 } } }
+
+[[rules]]
+id = "weak-heart-jump-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5H"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls = ["1D", "2H", "4S", "PASS", "PASS"] }
+
+[[rules]]
+id = "weak-spade-jump-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls_any = [["1D", "2S", "4H"], ["1H", "2S", "4D"]], suit_lengths = { spades = { min = 2 } } }
+
+[[rules]]
+id = "weak-spade-jump-diamond-opener"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "2S", "4C"], suit_lengths = { spades = { min = 2 } } }
+
+[[rules]]
+id = "weak-spade-jump-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls_any = [["1D", "2S", "4H", "PASS", "PASS"], ["1H", "2S", "4D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "weak-spade-jump-diamond-responder"
+evaluate_calls = ["PASS", "DOUBLE", "4S"]
+require_configured_simulation = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "2S", "4C", "PASS", "PASS"] }
+
+[[rules]]
+id = "weak-spade-jump-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls_any = [["1D", "2S", "5H"], ["1H", "2S", "5D"]], suit_lengths = { spades = { min = 2 } } }
+
+[[rules]]
+id = "weak-spade-jump-diamond-opener-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "2S", "5C"], suit_lengths = { spades = { min = 2 } } }
+
+[[rules]]
+id = "weak-spade-jump-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1C", after_opening_calls_any = [["1D", "2S", "5H", "PASS", "PASS"], ["1H", "2S", "5D", "PASS", "PASS"]] }
+
+[[rules]]
+id = "weak-spade-jump-diamond-responder-five"
+evaluate_calls = ["PASS", "DOUBLE", "5S"]
+require_configured_simulation = true
+when = { opening_call = "1D", after_opening_calls = ["1H", "2S", "5C", "PASS", "PASS"] }

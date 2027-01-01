@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "family-two-rebids"
+version = "1.0.0"
+name = "Opener rebids after responder's negative double"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+family_two_rebids = true

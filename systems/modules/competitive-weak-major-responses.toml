@@ -1,0 +1,34 @@
+schema_version = 1
+kind = "module"
+id = "competitive-weak-major-responses"
+version = "1.0.0"
+name = "Weak major responses after both opponents act"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+simulation_preserve_opponents = [
+  ["1C", "1D", "2H", "DOUBLE"], ["1C", "1D", "2H", "2S"], ["1C", "1D", "2H", "3S"],
+  ["1C", "1D", "2S", "DOUBLE"], ["1C", "1D", "2S", "3H"], ["1C", "1D", "2S", "4H"],
+  ["1C", "1H", "2S", "DOUBLE"], ["1C", "1H", "2S", "3D"], ["1C", "1H", "2S", "4D"],
+  ["1D", "1H", "2S", "DOUBLE"], ["1D", "1H", "2S", "3C"], ["1D", "1H", "2S", "4C"],
+  ["1H", "2S", "3H", "DOUBLE"], ["1H", "3C", "3H", "DOUBLE"], ["1H", "3D", "3H", "DOUBLE"],
+  ["1S", "3C", "3S", "DOUBLE"], ["1S", "3D", "3S", "DOUBLE"], ["1S", "3H", "3S", "DOUBLE"],
+]
+
+[[rules]]
+id = "one-club"
+after_partner_limited = true
+when = { opening_call = "1C", after_opening_calls_any = [["1D", "2H", "DOUBLE"], ["1D", "2H", "2S"], ["1D", "2H", "3S"], ["1D", "2S", "DOUBLE"], ["1D", "2S", "3H"], ["1D", "2S", "4H"], ["1H", "2S", "DOUBLE"], ["1H", "2S", "3D"], ["1H", "2S", "4D"]] }
+
+[[rules]]
+id = "one-diamond"
+after_partner_limited = true
+when = { opening_call = "1D", after_opening_calls_any = [["1H", "2S", "DOUBLE"], ["1H", "2S", "3C"], ["1H", "2S", "4C"]] }
+
+[[rules]]
+id = "heart-raise-after-jump-overcall"
+after_partner_limited = true
+when = { opening_call = "1H", after_opening_calls_any = [["2S", "3H", "DOUBLE"], ["3C", "3H", "DOUBLE"], ["3D", "3H", "DOUBLE"]] }
+
+[[rules]]
+id = "spade-raise-after-jump-overcall"
+after_partner_limited = true
+when = { opening_call = "1S", after_opening_calls_any = [["3C", "3S", "DOUBLE"], ["3D", "3S", "DOUBLE"], ["3H", "3S", "DOUBLE"]] }

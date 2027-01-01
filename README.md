@@ -1234,6 +1234,20 @@ if the intended bid is too low. A defensive Pass is scored against the
 actual standing contract. A stolen-bid double shows the intended call;
 a blocked pass does not identify it.
 
+After `1X-(suit)-Pass-(new suit)`, the
+[competitive reopening module](systems/modules/family-one-rebids.toml)
+provides natural rebids, shape-based takeout doubles and passes. At higher
+levels it compares eligible calls by simulation. Existing specific treatments
+take priority.
+
+After covered negative doubles and a pass or natural new-suit bid by
+advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
+compares passing, rebidding opener's suit, and eligible new suits. Three-level
+jumps use opener's HCP plus responder's publicly promised minimum: 21-23
+for an invitational jump in a promised suit, or 24+ for a game-forcing jump
+in an unpromised suit. Responder may hold more than that minimum. Dedicated
+negative-double and support-double treatments retain priority.
+
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below
 three of opener's suit, an unbalanced opener can show a new 4+ card suit
@@ -2004,7 +2018,26 @@ compares passing the current contract with 4M and otherwise invites with
 it is scored at the contract's actual multiplier. The opponent's 2NT has no
 defined meaning in these auctions, so its bidder is unconstrained in the
 simulation. At opener's decision, other opponent calls retain their system
-constraints.
+constraints. The same comparison applies after a direct suit overcall or
+double and a limited 2M raise, and after the defined weak 2M jump responses
+to minor openings, when fourth seat doubles or bids a natural new suit below
+3M. The responder's actual strength range is retained.
+
+When a natural suit overcall has passed 3M but 4M is still available,
+opener instead simulates pass, double and 4M. If opener and the next opponent
+pass, responder makes the same comparison. If 4M is blocked but 5M remains
+available, both compare pass, double and 5M instead. Pass is scored at the
+actual contract multiplier; both opponents' calls remain constrained. This
+also covers the defined competitive major raises and weak major jumps when
+fourth seat bids a new suit, provided opener has a known fit.
+
+After both opponents act, limited minor raises use the generic limited-hand
+simulation with the response's actual HCP range. The same simulation handles
+natural fourth-seat interference after a competitive two-over-one response,
+including an unlimited range such as 9+ HCP; it does not make that response
+game-forcing. The limited Maas 2NT major raise and the weak 1C-2NT club raise
+also use that simulation after a double or a natural new-suit bid. These
+rules do not define fourth-seat raises, artificial cues, or notrump bids.
 
 Without a known major fit, a suit remains possible if the bidder's length plus
 partner's publicly advertised maximum reaches eight and the fit has not been

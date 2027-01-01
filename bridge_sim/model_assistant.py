@@ -186,7 +186,10 @@ def rate_candidate_calls(
         perspective,
         auction,
         bid_declarer,
-        pass_actual_multiplier=pass_actual_multiplier,
+        pass_actual_multiplier=(
+            pass_actual_multiplier
+            or (PassCall.PASS in candidates and DoubleCall.DOUBLE in candidates)
+        ),
     )
 
 
@@ -247,22 +250,53 @@ def _best_sampled_fit(
     return max(candidates, key=total_length)
 
 
-def _competitive_simple_major_raise(auction: Sequence[AuctionEntry]) -> bool:
+def _competitive_two_level_major_response(auction: Sequence[AuctionEntry]) -> bool:
     calls = tuple(entry.call for entry in auction)
     if len(calls) < 4 or any(call is not PassCall.PASS for call in calls[:-4]):
         return False
-    opening, opponent_pass, raise_call, interference = calls[-4:]
+    opening, first_interference, raise_call, interference = calls[-4:]
     return (
         isinstance(opening, Bid)
         and opening.level == 1
-        and opening.denomination in (Denomination.HEARTS, Denomination.SPADES)
-        and opponent_pass is PassCall.PASS
-        and raise_call == Bid(2, opening.denomination)
+        and isinstance(raise_call, Bid)
+        and raise_call.level == 2
+        and raise_call.denomination in (Denomination.HEARTS, Denomination.SPADES)
+        and (
+            raise_call.denomination is opening.denomination
+            or (
+                (opening, first_interference, raise_call) in (
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.HEARTS)),
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.SPADES)),
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
+                    (Bid(1, Denomination.DIAMONDS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
+                )
+            )
+        )
+        and (
+            first_interference is PassCall.PASS
+            or first_interference is DoubleCall.DOUBLE
+            or (
+                isinstance(first_interference, Bid)
+                and first_interference.denomination is not Denomination.NOTRUMP
+                and first_interference.denomination is not opening.denomination
+            )
+        )
         and (
             interference is DoubleCall.DOUBLE
             or (
                 isinstance(interference, Bid)
-                and interference.order < Bid(3, opening.denomination).order
+                and interference.order < Bid(3, raise_call.denomination).order
+                and (
+                    first_interference is PassCall.PASS
+                    or (
+                        interference.denomination is not Denomination.NOTRUMP
+                        and interference.denomination is not opening.denomination
+                        and (
+                            not isinstance(first_interference, Bid)
+                            or interference.denomination is not first_interference.denomination
+                        )
+                    )
+                )
             )
         )
     )
@@ -280,7 +314,7 @@ def _competitive_raise_unconstrained_entries(
     interference_index = opening_index + 3
     if not (
         interference_index < len(auction)
-        and _competitive_simple_major_raise(auction[:interference_index + 1])
+        and _competitive_two_level_major_response(auction[:interference_index + 1])
         and auction[interference_index].call == Bid(2, Denomination.NOTRUMP)
     ):
         return tuple(unconstrained_entries)
@@ -350,7 +384,7 @@ def rate_pass_blast_invite(
     pass_actual_multiplier = (
         fit_suit in (Denomination.HEARTS, Denomination.SPADES)
         and PassCall.PASS in candidates
-        and _competitive_simple_major_raise(auction)
+        and _competitive_two_level_major_response(auction)
     )
     results: list[Call | None] = [None, None]
     if partner_hcp_range is not None and partner_hcp_range[1] - partner_hcp_range[0] < 4:
@@ -801,6 +835,7 @@ def run_model_assistant(
         dealer,
         perspective,
     )
+    decision_compares_pass_and_double = False
 
     def evaluate_candidates(candidates: Sequence[Call]) -> Call:
         return evaluate_candidates_with_opposite_hcp(candidates, None)
@@ -812,6 +847,10 @@ def run_model_assistant(
         *,
         allow_hypothetical_contracts: bool = False,
     ) -> Call:
+        nonlocal decision_compares_pass_and_double
+        decision_compares_pass_and_double |= (
+            PassCall.PASS in candidates and DoubleCall.DOUBLE in candidates
+        )
         try:
             ratings = rate_candidate_calls(
                 perspective=perspective,
@@ -960,8 +999,11 @@ def run_model_assistant(
         perspective,
         auction,
         pass_actual_multiplier=(
-            _competitive_simple_major_raise(auction)
-            and any(rule.competitive_pass_blast for module in system.modules for rule in module.rules)
+            decision_compares_pass_and_double
+            or (
+                _competitive_two_level_major_response(auction)
+                and any(rule.competitive_pass_blast for module in system.modules for rule in module.rules)
+            )
         ),
     )
     if advanced and out_of_book:

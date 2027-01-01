@@ -2031,6 +2031,8 @@ def _load_module(
         "competitive_new_suit_rebids",
         "competitive_minor_cue_raises",
         "opener_reopening",
+        "family_one_rebids",
+        "family_two_rebids",
         "one_notrump_competition",
         "stolen_bid_after",
         "support_doubles",
@@ -2131,6 +2133,28 @@ def _load_module(
         rules.extend(added_rules)
         public_signals.extend(added_signals)
         activation_prefixes.update(prefixes)
+    if "family_one_rebids" in config:
+        if config["family_one_rebids"] is not True:
+            raise ValueError("family_one_rebids must be true.")
+        from .family_one_rebids import build_rules
+
+        added_rules, added_signals, prefixes = build_rules()
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        activation_prefixes.update(prefixes)
+        preserve_opponents += tuple(prefixes)
+    if "family_two_rebids" in config:
+        if config["family_two_rebids"] is not True:
+            raise ValueError("family_two_rebids must be true.")
+        from .family_two_rebids import family_two_module
+
+        generated = family_two_module()
+        rules.extend(generated.rules)
+        public_signals.extend(generated.public_signals)
+        prefixes = generated.simulation_preserve_opponents
+        activation_prefixes.update(prefixes)
+        activation_prefixes.update(prefix[:2] for prefix in prefixes)
+        preserve_opponents += prefixes
     if "one_notrump_competition" in config:
         if config["one_notrump_competition"] is not True:
             raise ValueError("one_notrump_competition must be true.")
