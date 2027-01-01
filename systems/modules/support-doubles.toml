@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "support-doubles"
+version = "1.0.0"
+name = "Support doubles and redoubles"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+support_doubles = true

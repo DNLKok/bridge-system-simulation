@@ -38,6 +38,10 @@ def _simulation_unconstrained_entries(
     )
     calls = tuple(entry.call for entry in auction[start:start + 4])
     if len(calls) == 4:
+        from .support_doubles import support_auction_prefixes
+
+        if calls in support_auction_prefixes():
+            return ()
         opening, left, responder, right = calls
         if (
             isinstance(opening, Bid) and opening.level == 1

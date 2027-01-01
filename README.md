@@ -390,6 +390,46 @@ game-force continuation.
 After `1X-(1NT)-X-(P)`, opener simulates passing 1NT doubled against
 partscores and games in each suit of at least four cards, including X.
 
+The [support-double module](systems/modules/support-doubles.toml) applies after
+a one-level opening and a one-level major response, or a negative double of a
+one-level major overcall showing the other major, when fourth seat doubles or
+bids below two of the shown major. With exactly three-card support, opener
+must double a bid or redouble a double, regardless of strength. With four or
+more, opener bids 2M through 14 HCP, invitational 3M with 15–17, or 4M with
+18+. With at most two cards, opener uses natural rebids or passes. A balanced
+notrump rebid shows 18–19 and uses the cheapest legal notrump; it requires a
+stopper in every suit bid by an opponent. A balanced minimum can pass instead.
+With 18+ HCP and six cards in the opening suit, opener instead bids 3NT with
+all opposing suits stopped, or makes a game-forcing cue without the stoppers;
+this 3NT is not restricted to balanced 18–19.
+
+After a support double or redouble and a pass, responder uses pass/blast/invite
+simulations, with 2M as the default partscore even with four cards. Passing,
+including for penalty, is also considered. The simulations compare eligible
+new suits and returns to opener's minor; new suits show 9–11 HCP and four cards
+at the one level or five at the two or three level, nonforcing. A return to 1C
+requires five clubs, and a return to 1D requires three diamonds. Two of opener's
+minor publicly shows 6–9, three shows 10–11, and diamonds take priority over an
+invitational 2NT. No natural return to opener's hearts is used. Natural bids in
+opponents' suits are excluded, except for the shown major.
+
+Responder's 2NT and 3M are invitations, publicly 10–11; 3M requires five
+cards. Games publicly show 12+, and 4M requires five cards. Notrump invitations
+are balanced and require stoppers in opponents' suits. A 3NT game normally
+has the same requirements; when fourth seat bid 1NT, or after a heart opening
+and support redouble, it is also the fallback game force. Otherwise, when no
+other suitable game-forcing bid is available, the cheapest opponent-suit cue
+is game-forcing. If there is no opponent suit after a minor opening and support
+redouble, 2S over 1H or 3H over 1S is the artificial game force. These
+responder HCP ranges are indicative public meanings; simulated choices are not
+selected by fixed HCP thresholds.
+
+Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
+and the generic limited-hand and game-force continuations where applicable.
+Two of responder's major does not itself establish an eight-card fit; when it
+is still possible, the pass/blast/invite simulation considers both 4M and
+3NT. Simulations in this family retain both opponents' actual auction calls.
+
 After `1C-(1D)-X/1M` and a pass, opener's 1NT, 2M, 2C and 3C give
 responder the generic limited-hand continuation. After the double,
 opener's 3M is also limited (15-17); responder compares passing with

@@ -189,6 +189,11 @@ class PublicAuctionSignal:
     after_opening_calls_any: tuple[tuple[AuctionPatternCall, ...], ...] | None = None
     also_after_jump_overcall: bool = False
     stolen_bid: bool = False
+    length_on_non_bid: bool = False
+    balanced: bool = False
+    stopper_suits: tuple[Denomination, ...] = ()
+    denies_balanced_stopped: bool = False
+    denies_all_stoppers: bool = False
 
 
 @dataclass(frozen=True)
@@ -231,6 +236,7 @@ class RuleCondition:
     stopper_suit: Denomination | None = None
     has_stopper: bool | None = None
     stopper_strength: str = "full"
+    additional_stopper_suits: tuple[Denomination, ...] = ()
     nonjump_new_suit_overcall: bool = False
     suit_overcall_tiers: tuple[tuple[int, int, int, int | None], ...] = ()
     after_opening_calls: tuple[Call, ...] | None = None
@@ -348,6 +354,17 @@ class RuleCondition:
                     intermediates=intermediates,
                 )
                 is not self.has_stopper
+            ):
+                return False
+        if self.additional_stopper_suits:
+            if context.hand.suit_honors is None:
+                raise ValueError("This bidding rule requires suit honors.")
+            if any(
+                not _has_stopper(
+                    context.hand.suit_honors[_SUIT_ORDER.index(suit)],
+                    context.hand.shape[_SUIT_ORDER.index(suit)],
+                )
+                for suit in self.additional_stopper_suits
             ):
                 return False
         if self.suit is not None:
@@ -609,6 +626,10 @@ class RuleCondition:
             expressions.append(
                 stopper if self.has_stopper else f"!({stopper})"
             )
+        expressions.extend(
+            _dealer_stopper_expression(seat_name, suit, half=False)
+            for suit in self.additional_stopper_suits
+        )
         if self.suit is not None:
             suit_name = _SUIT_NAMES[self.suit]
             if self.min_suit_length is not None:
@@ -741,6 +762,7 @@ class BiddingRule:
     allow_forcing_pass: bool = False
     opener_double_reopening: bool = False
     expected_fit_runout: bool = False
+    support_double_response: bool = False
 
     def _allows_call(self, context: DecisionContext, call: Call) -> bool:
         return call in context.legal_calls or (
@@ -872,7 +894,11 @@ class BiddingRule:
         )
         if not condition_matches:
             return None
-        if self.opener_double_reopening:
+        if self.support_double_response:
+            from .support_doubles import choose_response
+
+            call = choose_response(context, self.rule_id)
+        elif self.opener_double_reopening:
             call = _opener_double_reopening_call(context, self.rule_id)
         elif self.expected_fit_runout:
             candidates = tuple(call for call in self.preferred_calls if call in context.legal_calls)
@@ -1105,6 +1131,10 @@ class BiddingRule:
         )
         if not public_context_matches:
             return DealerCallCondition()
+        if self.support_double_response:
+            from .support_doubles import response_dealer_condition
+
+            return response_dealer_condition(context, observed_call)
         if self.opener_double_reopening:
             return _opener_double_reopening_dealer_condition(context, observed_call)
         if self.expected_fit_runout:
@@ -1892,6 +1922,7 @@ def _load_module(
         "opener_after_three_level_jump_double",
         "opener_reopening",
         "stolen_bid_after",
+        "support_doubles",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -1959,6 +1990,17 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
+    if "support_doubles" in config:
+        if config["support_doubles"] is not True:
+            raise ValueError("support_doubles must be true.")
+        from .support_doubles import build_rules, support_auction_prefixes
+
+        added_rules, added_signals = build_rules()
+        rules.extend(added_rules)
+        public_signals.extend(added_signals)
+        prefixes = support_auction_prefixes()
+        activation_prefixes.update(prefixes)
+        activation_prefixes.update(prefix[:2] for prefix in prefixes if prefix[2] is DoubleCall.DOUBLE)
     if "opener_reopening" in config:
         if config["opener_reopening"] is not True:
             raise ValueError("opener_reopening must be true.")
@@ -6347,7 +6389,7 @@ class AuctionStateGenerator:
                 self.modules,
                 entry.call,
             )
-        elif entry.call is DoubleCall.DOUBLE:
+        elif entry.call in (PassCall.PASS, DoubleCall.DOUBLE, RedoubleCall.REDOUBLE):
             _apply_public_suit_length_signals(
                 before_call, self.modules, entry.call, inferred_ranges, stolen_only=True,
             )
@@ -6735,6 +6777,10 @@ def _public_signal_dealer_condition(
             signal.min_hcp is not None
             or signal.max_hcp is not None
             or signal.suit_lengths
+            or signal.balanced
+            or signal.stopper_suits
+            or signal.denies_balanced_stopped
+            or signal.denies_all_stoppers
             or signal.sets_auction_strength is AuctionStrength.SLAM_INTEREST
             or signal.preempt_response_stage is not None
         )
@@ -6758,6 +6804,25 @@ def _public_signal_dealer_condition(
                 expressions.append(f"({suit_name}({seat_name}) >= {minimum})")
             if maximum is not None:
                 expressions.append(f"({suit_name}({seat_name}) <= {maximum})")
+        if signal.balanced:
+            expressions.append(f"shape({seat_name}, any 4333 + any 4432 + any 5332)")
+        expressions.extend(
+            _dealer_stopper_expression(seat_name, suit)
+            for suit in signal.stopper_suits
+            if not signal.denies_balanced_stopped and not signal.denies_all_stoppers
+        )
+        if signal.denies_balanced_stopped:
+            requirements = [f"shape({seat_name}, any 4333 + any 4432 + any 5332)"]
+            requirements.extend(
+                _dealer_stopper_expression(seat_name, suit)
+                for suit in signal.stopper_suits
+            )
+            expressions.append("!(" + " && ".join(requirements) + ")")
+        if signal.denies_all_stoppers:
+            expressions.append("!(" + " && ".join(
+                _dealer_stopper_expression(seat_name, suit)
+                for suit in signal.stopper_suits
+            ) + ")")
         if signal.dealer_constraint_only:
             constraints.extend(expressions)
         else:
@@ -7051,7 +7116,7 @@ def _apply_public_suit_length_signals(
             _preempt_reply_signal(signal, context, observed_call)
             for signal in module.public_signals
             if (signal.suit_lengths or signal.preempt_response_stage == "opener")
-            and (not stolen_only or signal.stolen_bid)
+            and (not stolen_only or signal.stolen_bid or signal.length_on_non_bid)
             and _public_signal_matches(context, observed_call, signal)
         ]
         if not matching:
