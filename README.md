@@ -602,6 +602,11 @@ or 2NT without one; with both fits, the invitations are compared by simulation.
 The public meanings remain 6-9 HCP for 2D and 10-11 for these invitations,
 although simulation rather than HCP determines the private choice. Opener
 uses the existing limited-hand invitation reply.
+The module declares these groups with `strength_simulation`: `partscores`,
+`games`, `invitations`, a `fallback_invitation`, and per-call
+`fit_requirements`. The reusable evaluator selects between the configured
+groups; the module's `nonforcing_only` flag prevents activation in forcing
+auctions.
 
 The third-suit module still defines the public meanings and continuations of
 its other calls. Over 1D-1H; 2C-2S, opener bids 3C with five

@@ -731,6 +731,68 @@ class RuleCondition:
 
 
 @dataclass(frozen=True)
+class StrengthSimulation:
+    partscores: tuple[Call, ...]
+    games: tuple[Call, ...]
+    invitations: tuple[Call, ...]
+    fallback_invitation: Call
+    fit_requirements: tuple[tuple[Call, Denomination], ...]
+
+    def choose(self, context: DecisionContext, rule_id: str) -> Call:
+        requirements = dict(self.fit_requirements)
+
+        def eligible(call: Call) -> bool:
+            suit = requirements.get(call)
+            return suit is None or context.fit_states[suit].private is PrivateFitState.FIT
+
+        partscores = tuple(call for call in self.partscores if eligible(call))
+        games = tuple(call for call in self.games if eligible(call))
+        evaluator = context.preempt_response_evaluator
+        if evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a pass-blast-invite simulation evaluator.")
+        game_wins, partscore_wins, game, partscore = evaluator(
+            partscores, games, games, context.partner_hcp_range,
+        )
+        if game not in games or partscore not in partscores:
+            raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
+        if game_wins:
+            return game
+        if partscore_wins:
+            return partscore
+        invitations = tuple(call for call in self.invitations if eligible(call))
+        if not invitations:
+            return self.fallback_invitation
+        if len(invitations) == 1:
+            return invitations[0]
+        if context.simulation_evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a simulation evaluator.")
+        choice = context.simulation_evaluator(invitations)
+        if choice not in invitations:
+            raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
+        return choice
+
+    def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
+        requirements = dict(self.fit_requirements)
+        if observed_call == self.fallback_invitation:
+            suits = tuple(dict.fromkeys(requirements[call] for call in self.invitations if call in requirements))
+            return DealerCallCondition(tuple(
+                f"({_SUIT_NAMES[suit]}({_SEAT_NAMES[context.seat]}) < "
+                f"{8 - context.fit_states[suit].partner_length.minimum})"
+                for suit in suits
+            ), selects_call=True)
+        if observed_call not in (*self.partscores, *self.games, *self.invitations):
+            return DealerCallCondition()
+        suit = requirements.get(observed_call)
+        if suit is None:
+            return DealerCallCondition(selects_call=True)
+        minimum = max(0, 8 - context.fit_states[suit].partner_length.minimum)
+        return DealerCallCondition(
+            (f"({_SUIT_NAMES[suit]}({_SEAT_NAMES[context.seat]}) >= {minimum})",),
+            selects_call=True,
+        )
+
+
+@dataclass(frozen=True)
 class BiddingRule:
     rule_id: str
     condition: RuleCondition
@@ -764,8 +826,8 @@ class BiddingRule:
     opener_double_reopening: bool = False
     expected_fit_runout: bool = False
     support_double_response: bool = False
-    minor_rebid_response: bool = False
     require_configured_simulation: bool = False
+    strength_simulation: StrengthSimulation | None = None
 
     def _allows_call(self, context: DecisionContext, call: Call) -> bool:
         return call in context.legal_calls or (
@@ -909,16 +971,12 @@ class BiddingRule:
         )
         if not condition_matches:
             return None
-        if self.support_double_response:
+        if self.strength_simulation is not None:
+            call = self.strength_simulation.choose(context, self.rule_id)
+        elif self.support_double_response:
             from .support_doubles import choose_response
 
             call = choose_response(context, self.rule_id)
-        elif self.minor_rebid_response:
-            from .minor_rebids import choose_response
-
-            call = choose_response(context, self.rule_id)
-            if call is None:
-                return None
         elif self.opener_double_reopening:
             call = _opener_double_reopening_call(context, self.rule_id)
         elif self.expected_fit_runout:
@@ -1153,12 +1211,10 @@ class BiddingRule:
         )
         if not public_context_matches:
             return DealerCallCondition()
+        if self.strength_simulation is not None:
+            return self.strength_simulation.dealer_condition(context, observed_call)
         if self.support_double_response:
             from .support_doubles import response_dealer_condition
-
-            return response_dealer_condition(context, observed_call)
-        if self.minor_rebid_response:
-            from .minor_rebids import response_dealer_condition
 
             return response_dealer_condition(context, observed_call)
         if self.opener_double_reopening:
@@ -1721,7 +1777,7 @@ class BiddingModule:
         )
         if public_condition is not None and public_condition.selects_call and not explicit_forcing_pass:
             for rule in self.rules:
-                if rule.minor_rebid_response and rule.condition.matches_public_context(context):
+                if rule.strength_simulation is not None and rule.condition.matches_public_context(context):
                     fit_condition = rule.dealer_call_condition(context, observed_call)
                     if fit_condition.selects_call:
                         return DealerCallCondition(
@@ -1964,8 +2020,8 @@ def _load_module(
         "opener_reopening",
         "stolen_bid_after",
         "support_doubles",
-        "minor_rebid_responses",
         "index_exact_auctions",
+        "nonforcing_only",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -2002,6 +2058,9 @@ def _load_module(
     stop_after_major_fit = config.get("stop_after_major_fit", False)
     if not isinstance(stop_after_major_fit, bool):
         raise ValueError("stop_after_major_fit must be a boolean.")
+    nonforcing_only = config.get("nonforcing_only", False)
+    if not isinstance(nonforcing_only, bool):
+        raise ValueError("nonforcing_only must be a boolean.")
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
     if strength_overrides:
         unknown = set(strength_overrides) - set(strength_ranges)
@@ -2033,15 +2092,6 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
-    if "minor_rebid_responses" in config:
-        if config["minor_rebid_responses"] is not True:
-            raise ValueError("minor_rebid_responses must be true.")
-        from .minor_rebids import build_rules
-
-        added_rules, added_signals = build_rules()
-        rules.extend(added_rules)
-        public_signals.extend(added_signals)
-        all_rules_imported_with_prefixes = False
     if "support_doubles" in config:
         if config["support_doubles"] is not True:
             raise ValueError("support_doubles must be true.")
@@ -2176,7 +2226,7 @@ def _load_module(
         stop_after_major_fit,
         allow_opening=allow_opening,
         activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
-        nonforcing_only="minor_rebid_responses" in config,
+        nonforcing_only=nonforcing_only,
     )
 
 
@@ -4204,6 +4254,43 @@ def _legacy_system(
     )
 
 
+def _parse_strength_simulation(value: object, index: int) -> StrengthSimulation:
+    if not isinstance(value, dict) or set(value) != {
+        "partscores", "games", "invitations", "fallback_invitation", "fit_requirements",
+    }:
+        raise ValueError(f"Module rule {index} strength_simulation has invalid fields.")
+
+    def calls(key: str) -> tuple[Call, ...]:
+        raw = value[key]
+        if not isinstance(raw, list) or not raw:
+            raise ValueError(f"Module rule {index} {key} must be a non-empty array.")
+        parsed = tuple(_parse_call(call) for call in raw)
+        if len(set(parsed)) != len(parsed):
+            raise ValueError(f"Module rule {index} {key} repeats a call.")
+        return parsed
+
+    partscores, games, invitations = (calls(key) for key in ("partscores", "games", "invitations"))
+    fallback = _parse_call(value["fallback_invitation"])
+    raw_requirements = value["fit_requirements"]
+    if not isinstance(raw_requirements, dict) or not raw_requirements:
+        raise ValueError(f"Module rule {index} fit_requirements must be a non-empty table.")
+    requirements = tuple(
+        (_parse_call(call), _parse_suit(suit, index))
+        for call, suit in raw_requirements.items()
+        if isinstance(suit, str)
+    )
+    if (
+        len(requirements) != len(raw_requirements)
+        or any(call not in (*partscores, *games, *invitations) for call, _ in requirements)
+        or any(call not in dict(requirements) for call in invitations)
+        or fallback in (*partscores, *games, *invitations)
+        or not any(call not in dict(requirements) for call in partscores)
+        or not any(call not in dict(requirements) for call in games)
+    ):
+        raise ValueError(f"Module rule {index} has incompatible strength_simulation calls.")
+    return StrengthSimulation(partscores, games, invitations, fallback, requirements)
+
+
 def _parse_rule(
     value: object,
     index: int,
@@ -4241,6 +4328,7 @@ def _parse_rule(
         "dealer_constraint_from_when",
         "allow_forcing_pass",
         "require_configured_simulation",
+        "strength_simulation",
         "explanation",
     }
     missing = required - set(value)
@@ -4314,6 +4402,7 @@ def _parse_rule(
         + int(pass_blast_invite)
         + int(xynt_major_simulation)
         + int(two_level_preempt_response)
+        + int("strength_simulation" in value)
     )
     if call_modes != 1:
         raise ValueError(
@@ -4423,6 +4512,7 @@ def _parse_rule(
         or pass_blast_invite
         or xynt_major_simulation
         or two_level_preempt_response
+        or "strength_simulation" in value
     ):
         preferred_calls = ()
     elif "call" in value:
@@ -4621,6 +4711,10 @@ def _parse_rule(
         invite_in_unbid_suits=invite_in_unbid_suits,
         allow_forcing_pass=allow_forcing_pass,
         require_configured_simulation=require_configured_simulation,
+        strength_simulation=(
+            _parse_strength_simulation(value["strength_simulation"], index)
+            if "strength_simulation" in value else None
+        ),
     )
 
 

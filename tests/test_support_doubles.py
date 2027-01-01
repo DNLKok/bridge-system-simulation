@@ -9,7 +9,7 @@ from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerabilit
 from bridge_sim.model import Denomination, HandProfile, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
-    AuctionStrength, PublicFitState, _context_with_public_signals, _matches_module_opening, load_system,
+    AuctionStrength, PublicFitState, _context_with_public_signals, _matches_module_opening, load_module, load_system,
 )
 from bridge_sim.support_doubles import _auctions
 from tests.test_competitive_opener_rebids import call, context
@@ -431,6 +431,26 @@ def test_diamond_club_invitations_prefer_known_minor_fit(system, shape, expected
         choose.assert_called_once_with((call("3C"), call("3D")))
     else:
         choose.assert_not_called()
+
+
+def test_strength_simulation_rejects_an_unconfigured_result(system):
+    turn = context("1D P 1H X 2C P", 9, (3, 4, 4, 2))
+    evaluate = Mock(return_value=(True, False, call("5C"), call("P")))
+    with pytest.raises(RuntimeError, match="unconfigured call"):
+        system.choose_call(replace(turn, preempt_response_evaluator=evaluate))
+
+
+def test_strength_simulation_requires_fit_for_every_invitation(tmp_path):
+    path = tmp_path / "invalid.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "invalid"\nversion = "1.0.0"\nname = "Invalid"\n'
+        '[[rules]]\nid = "bad"\nwhen = { opening_call = "1D" }\n'
+        'strength_simulation = { partscores = ["PASS"], games = ["3NT"], '
+        'invitations = ["3C"], fallback_invitation = "2NT", fit_requirements = { "3D" = "diamonds" } }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="incompatible strength_simulation calls"):
+        load_module(path)
 
 
 @pytest.mark.parametrize("auction", ["1D P 1H X 2C P", "1D P 1H P 2C P"])
