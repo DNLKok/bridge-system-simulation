@@ -5,6 +5,34 @@ version = "1.0.0"
 name = "Opener reopening after a suit or 1NT overcall"
 partner_opening_calls = ["1C", "1D", "1H", "1S"]
 opener_reopening = true
+index_exact_auctions = true
+
+rules = [
+  { id = "1S-redouble-final-2C", when = { opening_call = "1S", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS", "2H", "2S"] },
+  { id = "1S-redouble-final-2D", when = { opening_call = "1S", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2D", "PASS", "2H", "PASS"] }, evaluate_expected_fit = ["PASS", "2S"] },
+  { id = "1S-redouble-final-2H", when = { opening_call = "1S", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2H", "PASS", "2S", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1H-redouble-final-1S", when = { opening_call = "1H", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS", "2D", "2H"] },
+  { id = "1H-redouble-final-2C", when = { opening_call = "1H", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS", "2H"] },
+  { id = "1H-redouble-final-2D", when = { opening_call = "1H", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2D", "PASS", "2H", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1D-redouble-final-1H", when = { opening_call = "1D", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1H", "PASS", "1S", "PASS"] }, evaluate_expected_fit = ["PASS", "2C", "2D"] },
+  { id = "1D-redouble-final-1S", when = { opening_call = "1D", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS", "2D"] },
+  { id = "1D-redouble-final-2C", when = { opening_call = "1D", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1C-redouble-final-1D", when = { opening_call = "1C", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1D", "PASS", "1H", "PASS"] }, evaluate_expected_fit = ["PASS", "1S", "2C"] },
+  { id = "1C-redouble-final-1H", when = { opening_call = "1C", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1H", "PASS", "1S", "PASS"] }, evaluate_expected_fit = ["PASS", "2C"] },
+  { id = "1C-redouble-final-1S", when = { opening_call = "1C", after_opening_calls = ["X", "PASS", "PASS", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1S-redouble-final-2C-fourth-seat", when = { opening_call = "1S", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS", "2H", "2S"] },
+  { id = "1S-redouble-final-2D-fourth-seat", when = { opening_call = "1S", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2D", "PASS", "2H", "PASS"] }, evaluate_expected_fit = ["PASS", "2S"] },
+  { id = "1S-redouble-final-2H-fourth-seat", when = { opening_call = "1S", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2H", "PASS", "2S", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1H-redouble-final-1S-fourth-seat", when = { opening_call = "1H", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS", "2D", "2H"] },
+  { id = "1H-redouble-final-2C-fourth-seat", when = { opening_call = "1H", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS", "2H"] },
+  { id = "1H-redouble-final-2D-fourth-seat", when = { opening_call = "1H", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2D", "PASS", "2H", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1D-redouble-final-1H-fourth-seat", when = { opening_call = "1D", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1H", "PASS", "1S", "PASS"] }, evaluate_expected_fit = ["PASS", "2C", "2D"] },
+  { id = "1D-redouble-final-1S-fourth-seat", when = { opening_call = "1D", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS", "2D"] },
+  { id = "1D-redouble-final-2C-fourth-seat", when = { opening_call = "1D", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "2C", "PASS", "2D", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+  { id = "1C-redouble-final-1D-fourth-seat", when = { opening_call = "1C", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1D", "PASS", "1H", "PASS"] }, evaluate_expected_fit = ["PASS", "1S", "2C"] },
+  { id = "1C-redouble-final-1H-fourth-seat", when = { opening_call = "1C", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1H", "PASS", "1S", "PASS"] }, evaluate_expected_fit = ["PASS", "2C"] },
+  { id = "1C-redouble-final-1S-fourth-seat", when = { opening_call = "1C", after_opening_calls = ["PASS", "PASS", "X", "XX", "PASS", "1S", "PASS", "2C", "PASS"] }, evaluate_expected_fit = ["PASS"] },
+]
 
 [[imports]]
 id = "1nt-system"

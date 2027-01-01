@@ -67,6 +67,11 @@ def test_activation_covers_negative_double_inference_but_skips_unrelated_auction
     module = next(module for module in system.modules if module.module_id == "support-doubles")
     assert _matches_module_opening(context("1C 1H", 10, (4, 2, 4, 3)), module)
     assert not _matches_module_opening(context("1H P 1S P", 12, (3, 3, 3, 4)), module)
+    state = _context_with_public_signals(
+        context("1C 1H X P", 12, (3, 2, 3, 5)), system.modules, system.fallback,
+    )
+    assert state.fit_states[Denomination.SPADES].partner_length.minimum == 4
+    assert state.fit_states[Denomination.SPADES].partner_length.maximum == 4
 
 
 @pytest.mark.parametrize("auction", ["1C P 1H 1S X P", "1C P 1H X XX P"])

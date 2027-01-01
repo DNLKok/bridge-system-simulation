@@ -330,6 +330,8 @@ class CompetitiveOpenerTests(unittest.TestCase):
         evaluate = Mock(return_value=call("2H"))
         self.assertEqual(self.system.choose_call(replace(turn, expected_fit_evaluator=evaluate)), call("2H"))
         evaluate.assert_called_once_with(tuple(map(call, ("P", "2H", "2S"))))
+        with self.assertRaisesRegex(RuntimeError, "unconfigured call"):
+            self.system.choose_call(replace(turn, expected_fit_evaluator=Mock(return_value=call("3C"))))
 
         for auction, hcp, suit, length in (
             ("1H P P 4D X P", 12, Denomination.HEARTS, 3),

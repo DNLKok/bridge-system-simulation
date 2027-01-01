@@ -2203,7 +2203,7 @@ def _load_module(
                 (item.after_opening_calls,) if item.after_opening_calls is not None else ()
             )
             if item.opening_call is None or not patterns or any(
-                len(pattern) < 3 or any(
+                (len(pattern) != 1 and len(pattern) < 3) or any(
                     not isinstance(call, (Bid, PassCall, DoubleCall, RedoubleCall))
                     for call in pattern[:3]
                 )
@@ -2875,15 +2875,6 @@ def _opener_reopening_rules() -> tuple[
                         suit_lengths=((bid.denomination, None, 2),),
                     ),
                     (next_bid,),
-                ))
-                final_prefix = (*opener_prefix, next_bid, passed)
-                remaining = tuple(
-                    later for later in ordered_bids if later.order > next_bid.order
-                )
-                rules.append(BiddingRule(
-                    f"{opening}-redouble-final-{bid}",
-                    RuleCondition(opening_call=opening, after_opening_calls=final_prefix),
-                    (passed, *remaining), expected_fit_runout=True,
                 ))
             rules.append(BiddingRule(
                 f"{opening}-redouble-accept-{bid}",
@@ -4329,6 +4320,7 @@ def _parse_rule(
         "allow_forcing_pass",
         "require_configured_simulation",
         "strength_simulation",
+        "evaluate_expected_fit",
         "explanation",
     }
     missing = required - set(value)
@@ -4393,7 +4385,7 @@ def _parse_rule(
             "systemic_preempt_overcall must be booleans."
         )
     call_modes = (
-        sum(key in value for key in ("call", "try_calls", "evaluate_calls"))
+        sum(key in value for key in ("call", "try_calls", "evaluate_calls", "evaluate_expected_fit"))
         + int(jump_to_game_in_gf)
         + int(respond_to_one_round_force)
         + int(show_extra_suit_length)
@@ -4409,7 +4401,8 @@ def _parse_rule(
             f"Module rule {index} must define exactly one of call, try_calls, "
             "evaluate_calls, respond_to_one_round_force, jump_to_game_in_gf, or "
             "show_extra_suit_length, maas_1m_2nt_continuation, after_partner_limited, "
-            "pass_blast_invite, xynt_major_simulation, or two_level_preempt_response."
+            "pass_blast_invite, xynt_major_simulation, two_level_preempt_response, "
+            "strength_simulation, or evaluate_expected_fit."
         )
     evaluate_calls = "evaluate_calls" in value
     dealer_constraint_from_when = value.get("dealer_constraint_from_when", False)
@@ -4517,8 +4510,8 @@ def _parse_rule(
         preferred_calls = ()
     elif "call" in value:
         preferred_calls = (_parse_call(value["call"]),)
-    elif evaluate_calls:
-        raw_calls = value["evaluate_calls"]
+    elif evaluate_calls or "evaluate_expected_fit" in value:
+        raw_calls = value["evaluate_calls" if evaluate_calls else "evaluate_expected_fit"]
         if not isinstance(raw_calls, list) or not raw_calls:
             raise ValueError(
                 f"Module rule {index} evaluate_calls must be a non-empty array."
@@ -4711,6 +4704,7 @@ def _parse_rule(
         invite_in_unbid_suits=invite_in_unbid_suits,
         allow_forcing_pass=allow_forcing_pass,
         require_configured_simulation=require_configured_simulation,
+        expected_fit_runout="evaluate_expected_fit" in value,
         strength_simulation=(
             _parse_strength_simulation(value["strength_simulation"], index)
             if "strength_simulation" in value else None

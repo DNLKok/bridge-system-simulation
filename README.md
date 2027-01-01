@@ -1631,7 +1631,9 @@ higher-priority hand conditions excluded from Dealer sampling.
 Modules with exclusively exact auction prefixes can set
 `index_exact_auctions = true` to skip unrelated auctions efficiently.
 Alternative auction patterns are indexable when their first three calls are
-exact. `stolen_bid_after` accepts either one `[opening, overcall]` pair or a
+exact; a one-call pattern is also indexable for an early public signal.
+`evaluate_expected_fit` compares its configured legal calls with the
+expected-fit evaluator. `stolen_bid_after` accepts either one `[opening, overcall]` pair or a
 list of such pairs, expanding each matching rule and public signal.
 Public signals may use `add_tags` and `remove_tags` arrays to update the
 caller's public tags. Tags remain until explicitly removed. Rules can require

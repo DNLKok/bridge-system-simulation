@@ -105,16 +105,6 @@ def _cue(opening: Bid, major: Denomination, left: Call, right: Call) -> Bid | No
 def build_rules() -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
     rules: list[BiddingRule] = []
     signals: list[PublicAuctionSignal] = []
-    for opening_suit in (Denomination.CLUBS, Denomination.DIAMONDS):
-        opening = _bid(1, opening_suit)
-        for overcall_suit, shown_suit, maximum in (
-            (Denomination.HEARTS, Denomination.SPADES, 4),
-            (Denomination.SPADES, Denomination.HEARTS, 6),
-        ):
-            signals.append(_signal(
-                opening, (_bid(1, overcall_suit),), _X,
-                suit_lengths=((shown_suit, 4, maximum),), length_on_non_bid=True,
-            ))
     for index, (opening, left, response, right, major) in enumerate(_auctions()):
         prefix = (left, response, right)
         support = _XX if right is _X else _X

@@ -5,3 +5,11 @@ version = "1.0.0"
 name = "Support doubles and redoubles"
 partner_opening_calls = ["1C", "1D", "1H", "1S"]
 support_doubles = true
+index_exact_auctions = true
+
+public_signals = [
+  { opening_call = "1C", after_opening_calls = ["1H"], call = "X", suit_lengths = { spades = { min = 4, max = 4 } }, length_on_non_bid = true },
+  { opening_call = "1C", after_opening_calls = ["1S"], call = "X", suit_lengths = { hearts = { min = 4, max = 6 } }, length_on_non_bid = true },
+  { opening_call = "1D", after_opening_calls = ["1H"], call = "X", suit_lengths = { spades = { min = 4, max = 4 } }, length_on_non_bid = true },
+  { opening_call = "1D", after_opening_calls = ["1S"], call = "X", suit_lengths = { hearts = { min = 4, max = 6 } }, length_on_non_bid = true },
+]
