@@ -1,0 +1,48 @@
+schema_version = 1
+kind = "module"
+id = "conventional-response-interference"
+version = "1.0.0"
+name = "Interference after a limited conventional response"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+simulation_preserve_opponents = [
+  ["1C", "PASS", "2C", "DOUBLE"], ["1C", "PASS", "2C", "2D"],
+  ["1C", "PASS", "2C", "2H"], ["1C", "PASS", "2C", "2S"],
+  ["1C", "PASS", "2C", "3D"], ["1C", "PASS", "2C", "3H"], ["1C", "PASS", "2C", "3S"],
+  ["1D", "PASS", "2D", "DOUBLE"], ["1D", "PASS", "2D", "2H"], ["1D", "PASS", "2D", "2S"],
+  ["1D", "PASS", "2D", "3C"], ["1D", "PASS", "2D", "3H"], ["1D", "PASS", "2D", "3S"],
+  ["1D", "PASS", "2C", "DOUBLE"], ["1D", "PASS", "2C", "2H"], ["1D", "PASS", "2C", "2S"],
+  ["1D", "PASS", "2C", "3H"], ["1D", "PASS", "2C", "3S"],
+  ["1H", "PASS", "2C", "DOUBLE"], ["1H", "PASS", "2C", "2D"], ["1H", "PASS", "2C", "2S"],
+  ["1H", "PASS", "2C", "3D"], ["1H", "PASS", "2C", "3S"], ["1H", "PASS", "2C", "4D"],
+  ["1H", "PASS", "2D", "DOUBLE"], ["1H", "PASS", "2D", "2S"],
+  ["1H", "PASS", "2D", "3C"], ["1H", "PASS", "2D", "3S"], ["1H", "PASS", "2D", "4C"],
+  ["1S", "PASS", "2C", "DOUBLE"], ["1S", "PASS", "2C", "2D"], ["1S", "PASS", "2C", "2H"],
+  ["1S", "PASS", "2C", "3D"], ["1S", "PASS", "2C", "3H"], ["1S", "PASS", "2C", "4D"],
+  ["1S", "PASS", "2D", "DOUBLE"], ["1S", "PASS", "2D", "2H"],
+  ["1S", "PASS", "2D", "3C"], ["1S", "PASS", "2D", "3H"], ["1S", "PASS", "2D", "4C"],
+  ["1S", "PASS", "2H", "DOUBLE"], ["1S", "PASS", "2H", "3C"], ["1S", "PASS", "2H", "3D"],
+  ["1S", "PASS", "2H", "4C"], ["1S", "PASS", "2H", "4D"],
+  ["1C", "PASS", "2NT", "DOUBLE"], ["1C", "PASS", "2NT", "3D"],
+  ["1C", "PASS", "2NT", "3H"], ["1C", "PASS", "2NT", "3S"],
+  ["1H", "PASS", "2NT", "DOUBLE"], ["1H", "PASS", "2NT", "3C"],
+  ["1H", "PASS", "2NT", "3D"], ["1H", "PASS", "2NT", "3S"],
+  ["1H", "PASS", "2NT", "4C"], ["1H", "PASS", "2NT", "4D"],
+  ["1S", "PASS", "2NT", "DOUBLE"], ["1S", "PASS", "2NT", "3C"],
+  ["1S", "PASS", "2NT", "3D"], ["1S", "PASS", "2NT", "3H"],
+  ["1S", "PASS", "2NT", "4C"], ["1S", "PASS", "2NT", "4D"],
+]
+
+[[rules]]
+id = "weak-club-raise"
+after_partner_limited = true
+when = { opening_call = "1C", after_opening_calls_any = [["PASS", "2NT", "DOUBLE"], ["PASS", "2NT", "3D"], ["PASS", "2NT", "3H"], ["PASS", "2NT", "3S"]] }
+
+[[rules]]
+id = "maas-heart-raise"
+after_partner_limited = true
+when = { opening_call = "1H", after_opening_calls_any = [["PASS", "2NT", "DOUBLE"], ["PASS", "2NT", "3C"], ["PASS", "2NT", "3D"], ["PASS", "2NT", "3S"], ["PASS", "2NT", "4C"], ["PASS", "2NT", "4D"]] }
+
+[[rules]]
+id = "maas-spade-raise"
+after_partner_limited = true
+when = { opening_call = "1S", after_opening_calls_any = [["PASS", "2NT", "DOUBLE"], ["PASS", "2NT", "3C"], ["PASS", "2NT", "3D"], ["PASS", "2NT", "3H"], ["PASS", "2NT", "4C"], ["PASS", "2NT", "4D"]] }

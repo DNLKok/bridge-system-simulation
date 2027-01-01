@@ -25,11 +25,13 @@ from bridge_sim.model_assistant import (
     InsufficientDealsGeneratedError,
     ModelAssistantResult,
     _advanced_candidate_calls,
+    _best_sampled_fit,
     _result_as_json,
     _preempt_reply_filter,
     _sample_auction_boards,
     _score_call_ns,
     rate_candidate_calls,
+    rate_expected_fit,
     rate_preempt_maximum,
     rate_preempt_response,
     run_model_assistant,
@@ -99,6 +101,43 @@ class ModelAssistantTests(unittest.TestCase):
         with PBN_SAMPLE.open(encoding="utf-8") as sample:
             self.board = next(parse_pbn(sample))
         self.hand = self.board.hands[self.board.dealer]
+
+    def test_expected_fit_uses_sampled_lengths_without_double_dummy(self) -> None:
+        b = lambda level, suit: Bid(level, Denomination(suit))
+        auction = (
+            AuctionEntry(Seat.WEST, b(1, "H")), AuctionEntry(Seat.NORTH, DoubleCall.DOUBLE),
+            AuctionEntry(Seat.EAST, PassCall.PASS), AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.WEST, RedoubleCall.REDOUBLE), AuctionEntry(Seat.NORTH, PassCall.PASS),
+            AuctionEntry(Seat.EAST, b(2, "C")), AuctionEntry(Seat.SOUTH, PassCall.PASS),
+            AuctionEntry(Seat.WEST, b(2, "D")), AuctionEntry(Seat.NORTH, PassCall.PASS),
+        )
+        provider = FakeDealerProvider((self.board,))
+        with patch("bridge_sim.model_assistant.TablesPBN4Solver") as solver:
+            result = rate_expected_fit(
+                perspective=Seat.EAST, hand=self.board.hands[Seat.EAST], auction=auction,
+                partner_system=ROOT / "systems/dutch-doubleton.toml",
+                opponent_system=ROOT / "systems/dutch-doubleton.toml",
+                dealer=self.board.dealer, vulnerability=self.board.vulnerability,
+                candidates=(PassCall.PASS, b(2, "H")), n=1, seed=7,
+                dealer_provider=provider, unconstrained_entries=(1, 3, 5, 7, 9),
+            )
+        self.assertEqual(result, b(2, "H"))
+        solver.return_value.solve_trick_tables.assert_not_called()
+
+    def test_expected_fit_averages_samples_and_prefers_pass_on_ties(self) -> None:
+        hands = dict(self.board.hands)
+        hands[Seat.SOUTH], hands[Seat.WEST] = hands[Seat.WEST], hands[Seat.SOUTH]
+        swapped = replace(self.board, hands=hands)
+        auction = (AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),)
+        candidates = (PassCall.PASS, Bid(2, Denomination.SPADES))
+        self.assertEqual(
+            _best_sampled_fit((self.board, swapped, swapped), Seat.NORTH, auction, candidates),
+            PassCall.PASS,
+        )
+        self.assertEqual(
+            _best_sampled_fit((self.board, swapped, swapped, swapped), Seat.NORTH, auction, candidates),
+            Bid(2, Denomination.SPADES),
+        )
 
     def preempt_board(self, shape: tuple[int, int, int, int]) -> PBNBoard:
         spades, hearts, diamonds, clubs = ("98765432"[:length] for length in shape)
@@ -560,6 +599,65 @@ class ModelAssistantTests(unittest.TestCase):
         partscore, game = rate(hypothetical=True)
         self.assertEqual((partscore.call, game.call), candidates)
         self.assertGreater(partscore.expected_imps, game.expected_imps)
+
+    def test_pass_is_not_automatically_doubled_when_double_is_a_candidate(self) -> None:
+        board = self.preempt_board((2, 3, 4, 4))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.SPADES)),
+        )
+        table = {suit: {seat: 0 for seat in Seat} for suit in Denomination}
+        table[Denomination.SPADES][Seat.WEST] = 8
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((board,), (table,)),
+        ):
+            ratings = rate_candidate_calls(
+                perspective=Seat.NORTH,
+                hand=board.hands[Seat.NORTH],
+                auction=auction,
+                partner_system=PASSOUT_SYSTEM,
+                opponent_system=PASSOUT_SYSTEM,
+                dealer=board.dealer,
+                vulnerability=board.vulnerability,
+                candidates=(PassCall.PASS, DoubleCall.DOUBLE),
+                n=1,
+                seed=20261127,
+            )
+        scores = {rating.call: rating.expected_imps for rating in ratings}
+        self.assertGreater(scores[DoubleCall.DOUBLE], scores[PassCall.PASS])
+
+    def test_candidate_pass_score_matches_displayed_score(self) -> None:
+        from bridge_sim.model_assistant import CallRating
+
+        board = self.preempt_board((2, 3, 4, 4))
+        auction = (
+            AuctionEntry(Seat.NORTH, Bid(1, Denomination.HEARTS)),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+            AuctionEntry(Seat.SOUTH, Bid(2, Denomination.HEARTS)),
+            AuctionEntry(Seat.WEST, Bid(3, Denomination.SPADES)),
+        )
+
+        def candidate_ratings(**kwargs):
+            return tuple(CallRating(candidate, 0) for candidate in kwargs["candidates"])
+
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((board,), ({},)),
+        ), patch(
+            "bridge_sim.model_assistant.rate_candidate_calls", side_effect=candidate_ratings,
+        ), patch(
+            "bridge_sim.model_assistant._rate_calls", return_value=(CallRating(PassCall.PASS, 0),),
+        ) as displayed_ratings:
+            run_model_assistant(
+                perspective=Seat.NORTH, hand=board.hands[Seat.NORTH], auction=auction,
+                partner_system=ROOT / "systems/dutch-doubleton.toml",
+                opponent_system=PASSOUT_SYSTEM, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, n=1, seed=7,
+            )
+        self.assertTrue(displayed_ratings.call_args.kwargs["pass_actual_multiplier"])
 
     def test_advanced_mode_uses_partner_basic_rating_for_non_pass_calls(self) -> None:
         system_config = """\

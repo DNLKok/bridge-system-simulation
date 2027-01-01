@@ -132,6 +132,7 @@ def rate_candidate_calls(
     opposite_hcp_range: tuple[int, int] | None = None,
     bid_declarer: Seat | None = None,
     allow_hypothetical_contracts: bool = False,
+    pass_actual_multiplier: bool = False,
 ) -> tuple[CallRating, ...]:
     """Rate supplied calls against par; opt in to scoring unavailable contracts."""
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
@@ -185,7 +186,145 @@ def rate_candidate_calls(
         perspective,
         auction,
         bid_declarer,
+        pass_actual_multiplier=(
+            pass_actual_multiplier
+            or (PassCall.PASS in candidates and DoubleCall.DOUBLE in candidates)
+        ),
     )
+
+
+def rate_expected_fit(
+    *,
+    perspective: Seat,
+    hand: CardHand,
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    opponent_system: str | Path | CompositeBiddingSystem,
+    dealer: Seat,
+    vulnerability: Vulnerability,
+    candidates: Sequence[Call],
+    n: int,
+    seed: int,
+    generate: int = DEFAULT_GENERATE_LIMIT,
+    dealer_provider: _BoardProvider | None = None,
+    unconstrained_entries: Sequence[int] = (),
+) -> Call:
+    """Choose the suit with the largest sampled average partnership length."""
+    legal_calls, _ = _auction_state(auction, dealer, perspective)
+    if not candidates or len(set(candidates)) != len(candidates) or any(
+        call not in legal_calls for call in candidates
+    ):
+        raise ValueError("Expected-fit candidates must be distinct legal calls.")
+    boards, _ = _sample_auction_boards(
+        perspective=perspective, hand=hand, auction=auction,
+        partner_system=partner_system, opponent_system=opponent_system,
+        dealer=dealer, vulnerability=vulnerability, n=n, seed=seed, generate=generate,
+        provider=dealer_provider if dealer_provider is not None else DealerProvider(),
+        solver=TablesPBN4Solver(), unconstrained_entries=unconstrained_entries,
+        solve_tables=False,
+    )
+    return _best_sampled_fit(boards, perspective, auction, candidates)
+
+
+def _best_sampled_fit(
+    boards: Sequence[PBNBoard], perspective: Seat,
+    auction: Sequence[AuctionEntry], candidates: Sequence[Call],
+) -> Call:
+    standing = next((entry for entry in reversed(auction) if isinstance(entry.call, Bid)), None)
+    if standing is None or standing.seat not in (perspective, perspective.next.next):
+        raise ValueError("Expected-fit selection requires a partnership contract.")
+    suits = (Denomination.SPADES, Denomination.HEARTS, Denomination.DIAMONDS, Denomination.CLUBS)
+    if not boards or not candidates:
+        raise ValueError("Expected-fit selection requires boards and candidate calls.")
+
+    def total_length(call: Call) -> int:
+        contract = standing.call if call is PassCall.PASS else call
+        if not isinstance(contract, Bid) or contract.denomination not in suits:
+            raise ValueError("Expected-fit candidates must be suit bids or pass.")
+        index = suits.index(contract.denomination)
+        return sum(
+            board.hands[perspective].shape[index] + board.hands[perspective.next.next].shape[index]
+            for board in boards
+        )
+
+    return max(candidates, key=total_length)
+
+
+def _competitive_two_level_major_response(auction: Sequence[AuctionEntry]) -> bool:
+    calls = tuple(entry.call for entry in auction)
+    if len(calls) < 4 or any(call is not PassCall.PASS for call in calls[:-4]):
+        return False
+    opening, first_interference, raise_call, interference = calls[-4:]
+    return (
+        isinstance(opening, Bid)
+        and opening.level == 1
+        and isinstance(raise_call, Bid)
+        and raise_call.level == 2
+        and raise_call.denomination in (Denomination.HEARTS, Denomination.SPADES)
+        and (
+            raise_call.denomination is opening.denomination
+            or (
+                (opening, first_interference, raise_call) in (
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.HEARTS)),
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.SPADES)),
+                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
+                    (Bid(1, Denomination.DIAMONDS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
+                )
+            )
+        )
+        and (
+            first_interference is PassCall.PASS
+            or first_interference is DoubleCall.DOUBLE
+            or (
+                isinstance(first_interference, Bid)
+                and first_interference.denomination is not Denomination.NOTRUMP
+                and first_interference.denomination is not opening.denomination
+            )
+        )
+        and (
+            interference is DoubleCall.DOUBLE
+            or (
+                isinstance(interference, Bid)
+                and interference.order < Bid(3, raise_call.denomination).order
+                and (
+                    first_interference is PassCall.PASS
+                    or (
+                        interference.denomination is not Denomination.NOTRUMP
+                        and interference.denomination is not opening.denomination
+                        and (
+                            not isinstance(first_interference, Bid)
+                            or interference.denomination is not first_interference.denomination
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+
+def _competitive_raise_unconstrained_entries(
+    auction: Sequence[AuctionEntry],
+    partner_system: str | Path | CompositeBiddingSystem,
+    unconstrained_entries: Sequence[int],
+) -> tuple[int, ...]:
+    opening_index = next(
+        (index for index, entry in enumerate(auction) if entry.call is not PassCall.PASS),
+        len(auction),
+    )
+    interference_index = opening_index + 3
+    if not (
+        interference_index < len(auction)
+        and _competitive_two_level_major_response(auction[:interference_index + 1])
+        and auction[interference_index].call == Bid(2, Denomination.NOTRUMP)
+    ):
+        return tuple(unconstrained_entries)
+    system = (
+        partner_system if isinstance(partner_system, CompositeBiddingSystem)
+        else load_system(partner_system)
+    )
+    if any(rule.competitive_pass_blast for module in system.modules for rule in module.rules):
+        return tuple(dict.fromkeys((*unconstrained_entries, interference_index)))
+    return tuple(unconstrained_entries)
 
 
 def rate_pass_blast_invite(
@@ -207,6 +346,9 @@ def rate_pass_blast_invite(
     dds_solver: _TrickTableSolver | None = None,
     unconstrained_entries: Sequence[int] = (),
 ) -> tuple[Call, Call]:
+    unconstrained_entries = _competitive_raise_unconstrained_entries(
+        auction, partner_system, unconstrained_entries,
+    )
     legal_calls, standing_contract = _auction_state(auction, dealer, perspective)
     if fit_suit is None:
         if not candidates or any(
@@ -217,7 +359,7 @@ def rate_pass_blast_invite(
         expected_candidates = set(candidates)
     elif fit_suit in (Denomination.HEARTS, Denomination.SPADES):
         partscore: Call = Bid(2, fit_suit)
-        if (
+        if Bid(2, fit_suit) not in legal_calls or (
             standing_contract is not None
             and standing_contract.level == 2
             and standing_contract.denomination is fit_suit
@@ -239,6 +381,11 @@ def rate_pass_blast_invite(
     _validate_opposite_hcp_range(partner_hcp_range)
     provider = dealer_provider if dealer_provider is not None else DealerProvider()
     solver = dds_solver if dds_solver is not None else TablesPBN4Solver()
+    pass_actual_multiplier = (
+        fit_suit in (Denomination.HEARTS, Denomination.SPADES)
+        and PassCall.PASS in candidates
+        and _competitive_two_level_major_response(auction)
+    )
     results: list[Call | None] = [None, None]
     if partner_hcp_range is not None and partner_hcp_range[1] - partner_hcp_range[0] < 4:
         for index, endpoint in enumerate(partner_hcp_range):
@@ -254,6 +401,7 @@ def rate_pass_blast_invite(
                     unconstrained_entries=unconstrained_entries, candidates=candidates,
                     dealer_provider=provider, dds_solver=solver,
                     opposite_hcp_range=(endpoint, endpoint),
+                    pass_actual_multiplier=pass_actual_multiplier,
                 )
             except (
                 NoDealsGeneratedError,
@@ -307,6 +455,7 @@ def rate_pass_blast_invite(
                     tuple(board for board, _ in group),
                     tuple(table for _, table in group),
                     frozenset(candidates), standing_contract, perspective, auction,
+                    pass_actual_multiplier=pass_actual_multiplier,
                 )
                 results[index] = _highest_rated_call(candidates, ratings)
     minimum, maximum = results
@@ -651,6 +800,9 @@ def run_model_assistant(
         if isinstance(partner_system, CompositeBiddingSystem)
         else load_system(partner_system)
     )
+    unconstrained_entries = _competitive_raise_unconstrained_entries(
+        auction, system, unconstrained_entries,
+    )
     try:
         boards, trick_tables = _sample_auction_boards(
             perspective=perspective,
@@ -683,6 +835,7 @@ def run_model_assistant(
         dealer,
         perspective,
     )
+    decision_compares_pass_and_double = False
 
     def evaluate_candidates(candidates: Sequence[Call]) -> Call:
         return evaluate_candidates_with_opposite_hcp(candidates, None)
@@ -694,6 +847,10 @@ def run_model_assistant(
         *,
         allow_hypothetical_contracts: bool = False,
     ) -> Call:
+        nonlocal decision_compares_pass_and_double
+        decision_compares_pass_and_double |= (
+            PassCall.PASS in candidates and DoubleCall.DOUBLE in candidates
+        )
         try:
             ratings = rate_candidate_calls(
                 perspective=perspective,
@@ -819,6 +976,9 @@ def run_model_assistant(
             xynt_major_evaluator=evaluate_xynt_majors,
             preempt_response_evaluator=evaluate_preempt_response,
             preempt_maximum_evaluator=evaluate_preempt_maximum,
+            expected_fit_evaluator=lambda candidates: _best_sampled_fit(
+                boards, perspective, auction, candidates,
+            ),
         )
     )
     out_of_book = system_decision is OutOfBookDecision.OUT_OF_BOOK
@@ -838,6 +998,13 @@ def run_model_assistant(
         standing_contract,
         perspective,
         auction,
+        pass_actual_multiplier=(
+            decision_compares_pass_and_double
+            or (
+                _competitive_two_level_major_response(auction)
+                and any(rule.competitive_pass_blast for module in system.modules for rule in module.rules)
+            )
+        ),
     )
     if advanced and out_of_book:
         advanced_calls = _advanced_candidate_calls(legal_calls)
@@ -1001,6 +1168,7 @@ def _sample_auction_boards(
     solver: _TrickTableSolver,
     unconstrained_entries: Sequence[int],
     opposite_hcp_range: tuple[int, int] | None = None,
+    solve_tables: bool = True,
 ) -> tuple[
     tuple[PBNBoard, ...],
     tuple[TrickTable, ...],
@@ -1078,6 +1246,11 @@ def _sample_auction_boards(
         dealer=dealer,
         vulnerability=vulnerability,
     )
+    if not solve_tables:
+        if accepts is not None:
+            raise ValueError("Sampling this auction requires double-dummy filtering.")
+        return boards, ()
+
     def solve(batch: Sequence[PBNBoard]) -> tuple[TrickTable, ...]:
         tables = solver.solve_trick_tables(batch)
         if len(tables) != len(batch):
@@ -1277,6 +1450,8 @@ def _rate_calls(
     perspective: Seat,
     auction: Sequence[AuctionEntry],
     bid_declarer: Seat | None = None,
+    *,
+    pass_actual_multiplier: bool = False,
 ) -> tuple[CallRating, ...]:
     call_scores: dict[Call, list[int]] = {
         call: [] for call in sorted(legal_calls, key=_call_order)
@@ -1297,6 +1472,7 @@ def _rate_calls(
                 standing_contract,
                 auction,
                 bid_declarer,
+                pass_actual_multiplier,
             )
             imps_ns = calculate_imps(score_ns - par_score_ns)
             scores.append(
@@ -1429,13 +1605,14 @@ def _score_call_ns(
     standing_contract: Contract | None,
     auction: Sequence[AuctionEntry] = (),
     bid_declarer: Seat | None = None,
+    pass_actual_multiplier: bool = False,
 ) -> int:
     if call is PassCall.PASS:
         if standing_contract is None:
             return 0
         contract = standing_contract
         trick_delta = _contract_trick_delta(contract, trick_table)
-        if trick_delta < 0 and contract.multiplier == 1:
+        if trick_delta < 0 and contract.multiplier == 1 and not pass_actual_multiplier:
             contract = replace(contract, multiplier=2)
     elif isinstance(call, Bid):
         declaring_side = perspective in (Seat.NORTH, Seat.SOUTH)

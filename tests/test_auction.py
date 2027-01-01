@@ -22,6 +22,7 @@ from bridge_sim import (
     load_system,
     run_auction,
 )
+from bridge_sim.auction import _simulation_unconstrained_entries
 
 
 SYSTEM_PATH = (
@@ -85,6 +86,19 @@ class AuctionTests(unittest.TestCase):
         if not isinstance(system, CompositeBiddingSystem):
             raise AssertionError("Expected the configured modular 1NT system.")
         self.system = system
+
+    def test_reopening_simulations_include_both_opponents_auction_calls(self) -> None:
+        from tests.test_competitive_opener_rebids import context
+
+        for auction in (
+            "1C P P 1NT", "1S P P X", "1H P P 4D", "1C 1NT P P",
+            "1S X P P XX P 2C P 2D P", "P 1S P P X",
+        ):
+            with self.subTest(auction=auction):
+                turn = context(auction, 12, (3, 4, 3, 3))
+                self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat), ())
+        turn = context("1C P 1D 1S", 12, (3, 4, 3, 3))
+        self.assertEqual(_simulation_unconstrained_entries(turn.auction, turn.seat), (1, 3))
 
     def test_system_loads_one_no_trump_rule(self) -> None:
         self.assertEqual(self.system.system_id, "balanced-15-17-1nt")

@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "one-notrump-competition"
+version = "1.0.0"
+name = "Competition after a one notrump response"
+one_notrump_competition = true
+index_exact_auctions = true

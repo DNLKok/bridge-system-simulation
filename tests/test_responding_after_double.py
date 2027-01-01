@@ -474,6 +474,9 @@ class RespondingAfterDiamondDoubleTests(unittest.TestCase):
             simulation_evaluator=lambda candidates: candidates[0],
             opposite_hcp_simulation_evaluator=lambda candidates, _bounds: candidates[0],
             xynt_major_evaluator=lambda _partscore, _game, _bounds: (False, False),
+            preempt_response_evaluator=lambda parts, games, _preferred, _bounds: (
+                False, True, games[0], parts[0],
+            ),
         )
 
     def test_uncontested_continuations_are_reused(self) -> None:

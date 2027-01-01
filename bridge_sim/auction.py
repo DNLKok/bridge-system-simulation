@@ -29,6 +29,52 @@ from .systems import (
 DEFAULT_SIMULATION_N = 64
 
 
+def _simulation_unconstrained_entries(
+    auction: Sequence[AuctionEntry], perspective: Seat,
+    system: CompositeBiddingSystem | None = None,
+) -> tuple[int, ...]:
+    start = next(
+        (index for index, entry in enumerate(auction) if entry.call is not PassCall.PASS),
+        len(auction),
+    )
+    calls = tuple(entry.call for entry in auction[start:start + 4])
+    if system is not None and any(
+        calls in module.simulation_preserve_opponents for module in system.modules
+    ):
+        return ()
+    if len(calls) == 4:
+        from .support_doubles import support_auction_prefixes
+
+        if calls in support_auction_prefixes():
+            return ()
+        opening, left, responder, right = calls
+        if (
+            isinstance(opening, Bid) and opening.level == 1
+            and opening.denomination in (Denomination.CLUBS, Denomination.DIAMONDS, Denomination.HEARTS)
+            and left is PassCall.PASS and isinstance(responder, Bid)
+            and responder.level == 1
+            and responder.denomination in (Denomination.HEARTS, Denomination.SPADES)
+            and responder.order > opening.order and isinstance(right, Bid)
+            and 3 <= right.level <= 5 and right.denomination is not Denomination.NOTRUMP
+            and right.denomination not in (opening.denomination, responder.denomination)
+        ):
+            return ()
+        if (
+            isinstance(opening, Bid) and opening.level == 1
+            and opening.denomination is not Denomination.NOTRUMP
+            and responder is PassCall.PASS
+            and (
+                (left is PassCall.PASS and isinstance(right, (Bid, DoubleCall)))
+                or (isinstance(left, (Bid, DoubleCall)) and right is PassCall.PASS)
+            )
+        ):
+            return ()
+    return tuple(
+        index for index, entry in enumerate(auction)
+        if _partnership(entry.seat) != _partnership(perspective)
+    )
+
+
 def run_auction(
     deal: AuctionDeal,
     north_south_system: BiddingSystem,
@@ -113,11 +159,7 @@ def run_auction(
             )
 
             auction = tuple(entries)
-            unconstrained_entries = tuple(
-                index
-                for index, entry in enumerate(auction)
-                if _partnership(entry.seat) != _partnership(current_seat)
-            )
+            unconstrained_entries = _simulation_unconstrained_entries(auction, current_seat, system)
             try:
                 ratings = rate_candidate_calls(
                     perspective=current_seat,
@@ -277,6 +319,23 @@ def run_auction(
                 vulnerability=vulnerability, n=simulation_n, seed=resolved_simulation_seed,
             )
 
+        def evaluate_expected_fit(candidates: Sequence[Call]) -> Call:
+            if not isinstance(deal, PBNBoard):
+                raise RuntimeError("Expected-fit simulation requires a PBNBoard.")
+            if not isinstance(system, CompositeBiddingSystem) or not isinstance(
+                opponent_system, CompositeBiddingSystem
+            ):
+                raise RuntimeError("Expected-fit simulation requires modular composite systems.")
+            from .model_assistant import rate_expected_fit
+
+            return rate_expected_fit(
+                perspective=current_seat, hand=deal.hands[current_seat],
+                auction=tuple(entries), partner_system=system, opponent_system=opponent_system,
+                dealer=dealer, vulnerability=vulnerability, candidates=candidates,
+                n=simulation_n, seed=resolved_simulation_seed,
+                unconstrained_entries=_simulation_unconstrained_entries(entries, current_seat, system),
+            )
+
         context = DecisionContext(
             hand=deal.hand_for(current_seat),
             auction=tuple(entries),
@@ -296,6 +355,7 @@ def run_auction(
             xynt_major_evaluator=evaluate_xynt_majors,
             preempt_response_evaluator=evaluate_preempt_response,
             preempt_maximum_evaluator=evaluate_preempt_maximum,
+            expected_fit_evaluator=evaluate_expected_fit,
             on_unresolved_forcing_pass=(
                 (lambda: on_unresolved_forcing_pass(len(entries)))
                 if on_unresolved_forcing_pass is not None

@@ -1,15 +1,16 @@
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import CardHand, NoDealsGeneratedError, Vulnerability, parse_pbn
-from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
+from bridge_sim.model import AuctionEntry, Bid, Contract, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.model_assistant import (
     CallRating, InsufficientDealsGeneratedError, rate_pass_blast_invite,
-    rate_pass_blast_notrump, run_model_assistant,
+    rate_pass_blast_notrump, run_model_assistant, _competitive_raise_unconstrained_entries,
+    _rate_calls, _score_call_ns,
 )
 from bridge_sim.systems import (
     AuctionStateGenerator,
@@ -1312,6 +1313,116 @@ class PassBlastSimulationTests(unittest.TestCase):
         with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings):
             self.assertEqual(self.rate((11, 12)), (P, P))
 
+    def test_competitive_pass_uses_actual_contract_multiplier(self) -> None:
+        table = {suit: {seat: 0 for seat in Seat} for suit in Denomination}
+        table[S][Seat.WEST] = 6
+        table[H][Seat.NORTH] = 6
+        self.assertEqual(
+            _score_call_ns(P, table, Vulnerability.NONE, Seat.NORTH,
+                           Contract(2, S, Seat.WEST), pass_actual_multiplier=True),
+            100,
+        )
+        self.assertEqual(
+            _score_call_ns(P, table, Vulnerability.NONE, Seat.NORTH,
+                           Contract(2, H, Seat.NORTH, multiplier=2),
+                           pass_actual_multiplier=True),
+            -300,
+        )
+        self.assertEqual(
+            _score_call_ns(P, table, Vulnerability.NONE, Seat.NORTH,
+                           Contract(2, S, Seat.WEST)),
+            300,
+        )
+
+    def test_competitive_pass_scoring_reaches_both_sampling_paths(self) -> None:
+        auction = context((bid("1H"), P, bid("2H"), bid("2S"))).auction
+        candidates = (P, bid("4H"))
+        ratings = (CallRating(P, 2), CallRating(bid("4H"), 1))
+
+        def rate_competitive(bounds):
+            return rate_pass_blast_invite(
+                perspective=Seat.NORTH, hand=self.board.hands[Seat.NORTH], auction=auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, candidates=candidates, fit_suit=H,
+                n=2, seed=7, partner_hcp_range=bounds,
+            )
+
+        with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
+            self.assertEqual(rate_competitive((6, 9)), (P, P))
+        self.assertTrue(all(item.kwargs["pass_actual_multiplier"] for item in rate.call_args_list))
+
+        tables = ({H: {Seat.NORTH: 7}}, {H: {Seat.NORTH: 8}})
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((self.board, self.board), tables),
+        ), patch("bridge_sim.model_assistant._rate_calls", return_value=ratings) as rate:
+            self.assertEqual(rate_competitive((6, 10)), (P, P))
+        self.assertTrue(all(item.kwargs["pass_actual_multiplier"] for item in rate.call_args_list))
+
+    def test_competitive_pass_scoring_after_direct_interference(self) -> None:
+        ratings = (CallRating(P, 2), CallRating(bid("4H"), 1))
+        for calls in (
+            (bid("1H"), bid("1S"), bid("2H"), bid("3C")),
+            (bid("1C"), bid("1D"), bid("2H"), bid("2S")),
+        ):
+            with self.subTest(calls=calls):
+                auction = context(calls).auction
+                with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
+                    self.assertEqual(
+                        rate_pass_blast_invite(
+                            perspective=Seat.NORTH, hand=self.board.hands[Seat.NORTH], auction=auction,
+                            partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                            vulnerability=Vulnerability.NONE, candidates=(P, bid("4H")),
+                            fit_suit=H, n=2, seed=7, partner_hcp_range=(6, 9),
+                        ),
+                        (P, P),
+                    )
+                self.assertTrue(all(item.kwargs["pass_actual_multiplier"] for item in rate.call_args_list))
+
+    def test_competitive_undoubled_penalty_can_change_the_winner(self) -> None:
+        auction = context((bid("1H"), P, bid("2H"), bid("2S"))).auction
+        board = replace(self.board, dealer=Seat.NORTH, vulnerability=Vulnerability.EAST_WEST)
+        table = {suit: {seat: 0 for seat in Seat} for suit in Denomination}
+        table[S][Seat.WEST] = 6
+        table[H][Seat.NORTH] = 10
+        with patch(
+            "bridge_sim.model_assistant._sample_auction_boards",
+            return_value=((board,), (table,)),
+        ), patch("bridge_sim.model_assistant.calculate_par_result", return_value=Mock(score_ns=0)):
+            result = rate_pass_blast_invite(
+                perspective=Seat.NORTH, hand=board.hands[Seat.NORTH], auction=auction,
+                partner_system="unused", opponent_system="unused", dealer=Seat.NORTH,
+                vulnerability=Vulnerability.EAST_WEST, candidates=(P, bid("4H")),
+                fit_suit=H, n=1, seed=7, partner_hcp_range=(6, 10),
+            )
+            ratings = _rate_calls(
+                (board,), (table,), frozenset((P, bid("4H"))),
+                Contract(2, S, Seat.WEST), Seat.NORTH, auction,
+            )
+        self.assertEqual(result, (bid("4H"), bid("4H")))
+        self.assertGreater(
+            next(rating.expected_imps for rating in ratings if rating.call is P),
+            next(rating.expected_imps for rating in ratings if rating.call == bid("4H")),
+        )
+
+    def test_competitive_two_notrump_bidder_is_unconstrained(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        auction = context((bid("1H"), P, bid("2H"), bid("2NT"))).auction
+        ratings = (CallRating(P, 2), CallRating(bid("4H"), 1))
+        with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
+            result = rate_pass_blast_invite(
+                perspective=Seat.NORTH, hand=self.board.hands[Seat.NORTH], auction=auction,
+                partner_system=system, opponent_system=system, dealer=Seat.NORTH,
+                vulnerability=Vulnerability.NONE, candidates=(P, bid("4H")),
+                fit_suit=H, n=2, seed=7, partner_hcp_range=(6, 9),
+            )
+        self.assertEqual(result, (P, P))
+        self.assertTrue(all(item.kwargs["unconstrained_entries"] == (3,) for item in rate.call_args_list))
+        continuation = context((bid("1H"), P, bid("2H"), bid("2NT"), bid("3H"), P)).auction
+        self.assertEqual(_competitive_raise_unconstrained_entries(continuation, system, (1,)), (1, 3))
+        different = context((bid("1H"), P, bid("2H"), bid("2S"))).auction
+        self.assertEqual(_competitive_raise_unconstrained_entries(different, system, ()), ())
+
     def test_exact_hcp_endpoints(self) -> None:
         ratings = (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 2))
         with patch("bridge_sim.model_assistant.rate_candidate_calls", return_value=ratings) as rate:
@@ -1436,7 +1547,7 @@ class PassBlastSimulationTests(unittest.TestCase):
                        for tricks in (10, 7, 9, 8, 11))
         groups = []
 
-        def rate_major(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+        def rate_major(_boards, sampled_tables, _calls, _standing, _seat, _auction, **_kwargs):
             groups.append(tuple(table[H][Seat.NORTH] for table in sampled_tables))
             return (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 0))
 
@@ -1482,7 +1593,7 @@ class PassBlastSimulationTests(unittest.TestCase):
         def score(call, table, *_args):
             return table[str(call)]
 
-        def rate(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+        def rate(_boards, sampled_tables, _calls, _standing, _seat, _auction, **_kwargs):
             groups.append(tuple(table["1NT"] for table in sampled_tables))
             return (
                 CallRating(P, 2 if len(groups) == 1 else 0),
@@ -1510,7 +1621,7 @@ class PassBlastSimulationTests(unittest.TestCase):
                        for tricks in (10, 7, 9, 8, 11))
         seen = []
 
-        def rate(_boards, sampled_tables, _calls, _standing, _seat, _auction):
+        def rate(_boards, sampled_tables, _calls, _standing, _seat, _auction, **_kwargs):
             seen.append(tuple(table[H][Seat.NORTH] for table in sampled_tables))
             return (CallRating(self.candidates[0], 1), CallRating(self.candidates[1], 0))
 

@@ -1,0 +1,81 @@
+schema_version = 1
+kind = "module"
+id = "dutch-one-diamond-over-two-minor"
+version = "1.0.0"
+name = "Dutch Doubleton after fourth-seat 2C or 2D"
+partner_opening_calls = ["1C"]
+simulation_preserve_opponents = [["1C", "PASS", "1D", "2C"], ["1C", "PASS", "1D", "2D"]]
+index_exact_auctions = true
+
+rules = [
+  { id = "two-clubs-notrump", call = "2NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C"], min_hcp = 18, max_hcp = 19, suit_lengths = { clubs = { min = 3 } }, stopper_suit = "clubs", has_stopper = true } },
+  { id = "two-clubs-double-doubleton", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C"], suit_lengths = { clubs = { min = 2, max = 2 } } } },
+  { id = "two-clubs-double-balanced", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"], suit_lengths = { clubs = { min = 3, max = 3 }, hearts = { min = 3 }, spades = { min = 3 } }, stopper_suit = "clubs", has_stopper = false } },
+  { id = "two-clubs-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C"] } },
+  { id = "two-diamonds-double-spades", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], suit_lengths = { diamonds = { max = 2 }, spades = { min = 4 }, hearts = { min = 3 } } } },
+  { id = "two-diamonds-double-hearts", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], suit_lengths = { diamonds = { max = 2 }, hearts = { min = 4 }, spades = { min = 3 } } } },
+  { id = "two-diamonds-hearts", call = "2H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], min_hcp = 13, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { hearts = { min = 4 } } } },
+  { id = "two-diamonds-spades", call = "2S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], min_hcp = 13, exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 4 } } } },
+  { id = "two-diamonds-six-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "two-diamonds-six-clubs-stopped", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suit = "diamonds", has_stopper = true } },
+  { id = "two-diamonds-six-clubs-unstopped", call = "3D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suit = "diamonds", has_stopper = false } },
+  { id = "two-diamonds-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"] } },
+  { id = "advance-double-over-two-clubs", evaluate_calls = ["PASS", "2D", "2H", "2S", "3NT", "5D", "4H", "4S"], evaluate_suit_lengths = { diamonds = { min = 4 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C", "DOUBLE", "PASS"] } },
+  { id = "advance-double-over-two-diamonds", evaluate_calls = ["PASS", "3C", "2H", "2S", "3NT", "5C", "4H", "4S"], evaluate_suit_lengths = { clubs = { min = 3 }, hearts = { min = 4 }, spades = { min = 4 } }, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "DOUBLE", "PASS"] } },
+  { id = "heart-reverse-weak-both-fits", evaluate_calls = ["3H", "4H", "3S", "4S"], simulated_call_map = { "3H" = "2NT", "3S" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], max_hcp = 9, suit_lengths = { hearts = { min = 4 }, spades = { min = 8 } } } },
+  { id = "spade-reverse-weak-both-fits", evaluate_calls = ["3H", "4H", "3S", "4S"], simulated_call_map = { "3H" = "2NT", "3S" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], max_hcp = 9, suit_lengths = { hearts = { min = 8 }, spades = { min = 4 } } } },
+  { id = "heart-reverse-weak-heart-fit", evaluate_calls = ["3H", "4H"], simulated_call_map = { "3H" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], max_hcp = 9, suit_lengths = { hearts = { min = 4 } } } },
+  { id = "heart-reverse-weak-spade-fit", evaluate_calls = ["3S", "4S"], simulated_call_map = { "3S" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], max_hcp = 9, suit_lengths = { spades = { min = 8 } } } },
+  { id = "spade-reverse-weak-spade-fit", evaluate_calls = ["3S", "4S"], simulated_call_map = { "3S" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], max_hcp = 9, suit_lengths = { spades = { min = 4 } } } },
+  { id = "spade-reverse-weak-heart-fit", evaluate_calls = ["3H", "4H"], simulated_call_map = { "3H" = "2NT" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], max_hcp = 9, suit_lengths = { hearts = { min = 8 } } } },
+  { id = "heart-reverse-game-both-fits", evaluate_calls = ["4H", "4S"], simulated_call_map = { "4H" = "3H", "4S" = "3S" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], min_hcp = 10, suit_lengths = { hearts = { min = 4 }, spades = { min = 8 } } } },
+  { id = "spade-reverse-game-both-fits", evaluate_calls = ["4H", "4S"], simulated_call_map = { "4H" = "3H", "4S" = "3S" }, dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], min_hcp = 10, suit_lengths = { hearts = { min = 8 }, spades = { min = 4 } } } },
+  { id = "heart-reverse-game-heart-fit", call = "3H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], min_hcp = 10, suit_lengths = { hearts = { min = 4 } } } },
+  { id = "heart-reverse-game-spade-fit", call = "3S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], min_hcp = 10, suit_lengths = { spades = { min = 8 } } } },
+  { id = "spade-reverse-game-spade-fit", call = "3S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], min_hcp = 10, suit_lengths = { spades = { min = 4 } } } },
+  { id = "spade-reverse-game-heart-fit", call = "3H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], min_hcp = 10, suit_lengths = { hearts = { min = 8 } } } },
+  { id = "heart-reverse-five-spades", call = "2S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], suit_lengths = { spades = { min = 5 } } } },
+  { id = "reverse-game-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], min_hcp = 10, suit_lengths = { clubs = { min = 3 } } } },
+  { id = "reverse-game-notrump", call = "3NT", when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], min_hcp = 10, stopper_suit = "diamonds", has_stopper = true } },
+  { id = "reverse-game-cue", call = "3D", when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], min_hcp = 10, stopper_suit = "diamonds", has_stopper = false } },
+  { id = "reverse-weak-relay", call = "2NT", when = { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], max_hcp = 9 } },
+]
+
+public_signals = [
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2C"], call = "2NT", min_hcp = 18, max_hcp = 19, suit_lengths = { clubs = { min = 3 } }, stopper_suits = ["clubs"], add_tags = ["limited_hand"], dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], call = "2H", min_hcp = 13, suit_lengths = { hearts = { min = 4 } }, establishes_one_round_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], call = "2S", min_hcp = 13, suit_lengths = { spades = { min = 4 } }, establishes_one_round_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], call = "3C", min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } }, add_tags = ["limited_hand"], dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], call = "3NT", min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suits = ["diamonds"], establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D"], call = "3D", min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suits = ["diamonds"], denies_all_stoppers = true, establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], call = "2NT", max_hcp = 9, establishes_one_round_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], call = "2S", suit_lengths = { spades = { min = 5 } }, establishes_one_round_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], call = "3C", min_hcp = 10, suit_lengths = { clubs = { min = 3 } }, establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], call = "3D", min_hcp = 10, stopper_suits = ["diamonds"], denies_all_stoppers = true, establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls_any = [["PASS", "1D", "2D", "2H", "PASS"], ["PASS", "1D", "2D", "2S", "PASS"]], call = "3NT", min_hcp = 10, stopper_suits = ["diamonds"], dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], call = "3H", min_hcp = 10, suit_lengths = { hearts = { min = 4 } }, establishes_fit = "hearts", establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2H", "PASS"], call = "3S", min_hcp = 10, suit_lengths = { spades = { min = 8 } }, establishes_fit = "spades", establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], call = "3S", min_hcp = 10, suit_lengths = { spades = { min = 4 } }, establishes_fit = "spades", establishes_game_force = true, dealer_constraint_only = true },
+  { opening_call = "1C", after_opening_calls = ["PASS", "1D", "2D", "2S", "PASS"], call = "3H", min_hcp = 10, suit_lengths = { hearts = { min = 8 } }, establishes_fit = "hearts", establishes_game_force = true, dealer_constraint_only = true },
+]
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+rule_id_prefix = "heart-relay-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "2H", "PASS", "2NT", "PASS"], to = ["PASS", "1D", "2D", "2H", "PASS", "2NT", "PASS"], partner_opening_calls = ["1C"], include_descendants = true }
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+rule_id_prefix = "spade-relay-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "2S", "PASS", "2NT", "PASS"], to = ["PASS", "1D", "2D", "2S", "PASS", "2NT", "PASS"], partner_opening_calls = ["1C"], include_descendants = true }
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+rule_id_prefix = "heart-two-spades-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "1H", "PASS", "1S", "PASS", "2H", "PASS", "2S", "PASS"], to = ["PASS", "1D", "2D", "2H", "PASS", "2S", "PASS"], partner_opening_calls = ["1C"], include_descendants = true }

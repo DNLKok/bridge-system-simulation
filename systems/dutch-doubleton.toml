@@ -6,6 +6,46 @@ name = "Standard openings + Dutch Doubleton and 2/1 GF"
 on_no_match = "PASS"
 
 [[modules]]
+id = "one-notrump-competition"
+version = "1.0.0"
+path = "modules/one-notrump-competition.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-two-minor"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-two-minor.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-double"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-double.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-one-notrump"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-one-notrump.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-preempt"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-preempt.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-one-spade"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-one-spade.toml"
+
+[[modules]]
+id = "dutch-one-diamond-over-one-heart"
+version = "1.0.0"
+path = "modules/dutch-one-diamond-over-one-heart.toml"
+
+[[modules]]
+id = "minor-rebid-responses"
+version = "1.0.0"
+path = "modules/minor-rebid-responses.toml"
+
+[[modules]]
 id = "standard-openings"
 version = "1.1.0"
 path = "modules/standard-openings.toml"
@@ -16,9 +56,62 @@ version = "1.1.0"
 path = "modules/six-card-preempts.toml"
 
 [[modules]]
+id = "major-raise-high-interference"
+version = "1.0.0"
+path = "modules/major-raise-high-interference.toml"
+
+[[modules]]
+id = "opener-after-double-notrump-jump"
+version = "1.0.0"
+path = "modules/opener-after-double-notrump-jump.toml"
+
+[[modules]]
+id = "opener-after-double-jump"
+version = "1.0.0"
+path = "modules/opener-after-double-jump.toml"
+
+[[modules]]
+id = "conventional-response-interference"
+version = "1.0.0"
+path = "modules/conventional-response-interference.toml"
+
+[[modules]]
+id = "competitive-limited-minor-raises"
+version = "1.0.0"
+path = "modules/competitive-limited-minor-raises.toml"
+
+[[modules]]
+id = "competitive-weak-major-responses"
+version = "1.0.0"
+path = "modules/competitive-weak-major-responses.toml"
+enabled_auctions = [
+  ["1C", "1D", "2H", "DOUBLE"], ["1C", "1D", "2H", "2S"], ["1C", "1D", "2H", "3S"],
+  ["1C", "1D", "2S", "DOUBLE"], ["1C", "1D", "2S", "3H"], ["1C", "1D", "2S", "4H"],
+  ["1C", "1H", "2S", "DOUBLE"], ["1C", "1H", "2S", "3D"], ["1C", "1H", "2S", "4D"],
+  ["1D", "1H", "2S", "DOUBLE"], ["1D", "1H", "2S", "3C"], ["1D", "1H", "2S", "4C"],
+  ["1H", "2S", "3H", "DOUBLE"], ["1H", "3C", "3H", "DOUBLE"], ["1H", "3D", "3H", "DOUBLE"],
+  ["1S", "3C", "3S", "DOUBLE"], ["1S", "3D", "3S", "DOUBLE"], ["1S", "3H", "3S", "DOUBLE"],
+]
+
+[[modules]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "modules/high-level-interference.toml"
+
+[[modules]]
+id = "support-doubles"
+version = "1.0.0"
+path = "modules/support-doubles.toml"
+
+[[modules]]
 id = "opener-after-1h-spade-double"
 version = "1.0.0"
 path = "modules/opener-after-1h-spade-double.toml"
+
+[[modules]]
+id = "family-two-rebids"
+version = "1.0.0"
+path = "modules/family-two-rebids.toml"
 
 [[modules]]
 id = "competitive-opener-rebids"
@@ -26,9 +119,30 @@ version = "1.0.0"
 path = "modules/competitive-opener-rebids.toml"
 
 [[modules]]
+id = "competitive-two-over-one-interference"
+version = "1.0.0"
+path = "modules/competitive-two-over-one-interference.toml"
+enabled_auctions = [
+  ["1C", "ANY_BID", "ANY_BID", "ANY_BID"], ["1C", "ANY_BID", "ANY_BID", "DOUBLE"],
+  ["1C", "DOUBLE", "ANY_BID", "ANY_BID"], ["1C", "DOUBLE", "ANY_BID", "DOUBLE"],
+  ["1D", "ANY_BID", "ANY_BID", "ANY_BID"], ["1D", "ANY_BID", "ANY_BID", "DOUBLE"],
+  ["1D", "DOUBLE", "ANY_BID", "ANY_BID"], ["1D", "DOUBLE", "ANY_BID", "DOUBLE"],
+  ["1D", "PASS", "2C", "ANY_BID"], ["1D", "PASS", "2C", "DOUBLE"],
+  ["1H", "ANY_BID", "ANY_BID", "ANY_BID"], ["1H", "ANY_BID", "ANY_BID", "DOUBLE"],
+  ["1H", "DOUBLE", "ANY_BID", "ANY_BID"], ["1H", "DOUBLE", "ANY_BID", "DOUBLE"],
+  ["1S", "ANY_BID", "ANY_BID", "ANY_BID"], ["1S", "ANY_BID", "ANY_BID", "DOUBLE"],
+  ["1S", "DOUBLE", "ANY_BID", "ANY_BID"], ["1S", "DOUBLE", "ANY_BID", "DOUBLE"],
+]
+
+[[modules]]
 id = "opener-after-three-level-jump-double"
 version = "1.0.0"
 path = "modules/opener-after-three-level-jump-double.toml"
+
+[[modules]]
+id = "family-one-rebids"
+version = "1.0.0"
+path = "modules/family-one-rebids.toml"
 
 [[modules]]
 id = "opener-reopening"

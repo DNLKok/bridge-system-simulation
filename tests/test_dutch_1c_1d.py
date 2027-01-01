@@ -63,6 +63,39 @@ class DutchOneClubOneDiamondTests(unittest.TestCase):
         assert decision is not None
         self.assertEqual(str(decision.call), expected)
 
+    def test_game_force_bids_longer_diamonds_before_major(self) -> None:
+        opening = (bid("1C"), PassCall.PASS)
+        for hcp, shape, expected in (
+            (11, (0, 4, 5, 4), "1H"),
+            (12, (0, 4, 5, 4), "1D"),
+            (12, (4, 0, 5, 4), "1D"),
+            (12, (4, 4, 5, 0), "1D"),
+            (12, (0, 5, 6, 2), "1D"),
+            (12, (0, 5, 5, 3), "1H"),
+            (12, (5, 0, 5, 3), "1S"),
+            (12, (0, 6, 5, 2), "1H"),
+        ):
+            with self.subTest(hcp=hcp, shape=shape):
+                self.assertEqual(self.module.choose(context(opening, HandProfile(hcp, shape))).call, bid(expected))
+
+    def test_dealer_respects_game_force_diamond_priority(self) -> None:
+        turn = context((bid("1C"), PassCall.PASS), HandProfile(12, (1, 4, 5, 3)))
+        for response, expected in (("1D", True), ("1H", False)):
+            with self.subTest(response=response), tempfile.TemporaryDirectory() as directory:
+                condition = self.module.dealer_call_condition(turn, bid(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", "vulnerable none\npredeal south S2, HAKT9, DKQ987, C987",
+                )
+                path = Path(directory) / "walsh.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
     def test_weak_diamond_club_response_and_major_rebids(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         for passed in (False, True):

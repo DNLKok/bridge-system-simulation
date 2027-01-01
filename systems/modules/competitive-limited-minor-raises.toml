@@ -1,0 +1,43 @@
+schema_version = 1
+kind = "module"
+id = "competitive-limited-minor-raises"
+version = "1.0.0"
+name = "Limited minor raises after both opponents act"
+partner_opening_calls = ["1C", "1D"]
+simulation_preserve_opponents = [
+  ["1C", "DOUBLE", "2C", "DOUBLE"], ["1C", "DOUBLE", "2C", "2D"], ["1C", "DOUBLE", "2C", "2H"], ["1C", "DOUBLE", "2C", "2S"], ["1C", "DOUBLE", "2C", "3D"], ["1C", "DOUBLE", "2C", "3H"], ["1C", "DOUBLE", "2C", "3S"],
+  ["1C", "1D", "2C", "DOUBLE"], ["1C", "1D", "2C", "2H"], ["1C", "1D", "2C", "2S"], ["1C", "1D", "2C", "3H"], ["1C", "1D", "2C", "3S"],
+  ["1C", "1H", "2C", "DOUBLE"], ["1C", "1H", "2C", "2D"], ["1C", "1H", "2C", "2S"], ["1C", "1H", "2C", "3D"], ["1C", "1H", "2C", "3S"],
+  ["1C", "1S", "2C", "DOUBLE"], ["1C", "1S", "2C", "2D"], ["1C", "1S", "2C", "2H"], ["1C", "1S", "2C", "3D"], ["1C", "1S", "2C", "3H"],
+  ["1D", "DOUBLE", "2D", "DOUBLE"], ["1D", "DOUBLE", "2D", "2H"], ["1D", "DOUBLE", "2D", "2S"], ["1D", "DOUBLE", "2D", "3C"], ["1D", "DOUBLE", "2D", "3H"], ["1D", "DOUBLE", "2D", "3S"],
+  ["1D", "1H", "2D", "DOUBLE"], ["1D", "1H", "2D", "2S"], ["1D", "1H", "2D", "3C"], ["1D", "1H", "2D", "3S"],
+  ["1D", "1S", "2D", "DOUBLE"], ["1D", "1S", "2D", "2H"], ["1D", "1S", "2D", "3C"], ["1D", "1S", "2D", "3H"],
+  ["1D", "2C", "2D", "DOUBLE"], ["1D", "2C", "2D", "2H"], ["1D", "2C", "2D", "2S"], ["1D", "2C", "2D", "3H"], ["1D", "2C", "2D", "3S"],
+  ["1C", "DOUBLE", "3C", "DOUBLE"], ["1C", "DOUBLE", "3C", "3D"], ["1C", "DOUBLE", "3C", "3H"], ["1C", "DOUBLE", "3C", "3S"], ["1C", "DOUBLE", "3C", "4D"],
+  ["1C", "1H", "3C", "DOUBLE"], ["1C", "1H", "3C", "3D"], ["1C", "1H", "3C", "3S"], ["1C", "1H", "3C", "4D"],
+  ["1C", "1S", "3C", "DOUBLE"], ["1C", "1S", "3C", "3D"], ["1C", "1S", "3C", "3H"], ["1C", "1S", "3C", "4D"],
+  ["1D", "DOUBLE", "3D", "DOUBLE"], ["1D", "DOUBLE", "3D", "3H"], ["1D", "DOUBLE", "3D", "3S"], ["1D", "DOUBLE", "3D", "4C"],
+  ["1D", "1H", "3D", "DOUBLE"], ["1D", "1H", "3D", "3S"], ["1D", "1H", "3D", "4C"],
+  ["1D", "1S", "3D", "DOUBLE"], ["1D", "1S", "3D", "3H"], ["1D", "1S", "3D", "4C"],
+  ["1D", "2C", "3D", "DOUBLE"], ["1D", "2C", "3D", "3H"], ["1D", "2C", "3D", "3S"],
+]
+
+[[rules]]
+id = "club-simple-raise"
+after_partner_limited = true
+when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "2C", "DOUBLE"], ["DOUBLE", "2C", "2D"], ["DOUBLE", "2C", "2H"], ["DOUBLE", "2C", "2S"], ["DOUBLE", "2C", "3D"], ["DOUBLE", "2C", "3H"], ["DOUBLE", "2C", "3S"], ["1D", "2C", "DOUBLE"], ["1D", "2C", "2H"], ["1D", "2C", "2S"], ["1D", "2C", "3H"], ["1D", "2C", "3S"], ["1H", "2C", "DOUBLE"], ["1H", "2C", "2D"], ["1H", "2C", "2S"], ["1H", "2C", "3D"], ["1H", "2C", "3S"], ["1S", "2C", "DOUBLE"], ["1S", "2C", "2D"], ["1S", "2C", "2H"], ["1S", "2C", "3D"], ["1S", "2C", "3H"]] }
+
+[[rules]]
+id = "diamond-simple-raise"
+after_partner_limited = true
+when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "2D", "DOUBLE"], ["DOUBLE", "2D", "2H"], ["DOUBLE", "2D", "2S"], ["DOUBLE", "2D", "3C"], ["DOUBLE", "2D", "3H"], ["DOUBLE", "2D", "3S"], ["1H", "2D", "DOUBLE"], ["1H", "2D", "2S"], ["1H", "2D", "3C"], ["1H", "2D", "3S"], ["1S", "2D", "DOUBLE"], ["1S", "2D", "2H"], ["1S", "2D", "3C"], ["1S", "2D", "3H"], ["2C", "2D", "DOUBLE"], ["2C", "2D", "2H"], ["2C", "2D", "2S"], ["2C", "2D", "3H"], ["2C", "2D", "3S"]] }
+
+[[rules]]
+id = "club-jump-raise"
+after_partner_limited = true
+when = { opening_call = "1C", after_opening_calls_any = [["DOUBLE", "3C", "DOUBLE"], ["DOUBLE", "3C", "3D"], ["DOUBLE", "3C", "3H"], ["DOUBLE", "3C", "3S"], ["DOUBLE", "3C", "4D"], ["1H", "3C", "DOUBLE"], ["1H", "3C", "3D"], ["1H", "3C", "3S"], ["1H", "3C", "4D"], ["1S", "3C", "DOUBLE"], ["1S", "3C", "3D"], ["1S", "3C", "3H"], ["1S", "3C", "4D"]] }
+
+[[rules]]
+id = "diamond-jump-raise"
+after_partner_limited = true
+when = { opening_call = "1D", after_opening_calls_any = [["DOUBLE", "3D", "DOUBLE"], ["DOUBLE", "3D", "3H"], ["DOUBLE", "3D", "3S"], ["DOUBLE", "3D", "4C"], ["1H", "3D", "DOUBLE"], ["1H", "3D", "3S"], ["1H", "3D", "4C"], ["1S", "3D", "DOUBLE"], ["1S", "3D", "3H"], ["1S", "3D", "4C"], ["2C", "3D", "DOUBLE"], ["2C", "3D", "3H"], ["2C", "3D", "3S"]] }

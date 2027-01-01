@@ -1,0 +1,32 @@
+schema_version = 1
+kind = "module"
+id = "dutch-one-diamond-over-double"
+version = "1.0.0"
+name = "Dutch Doubleton after fourth-seat double of 1D"
+partner_opening_calls = ["1C"]
+simulation_preserve_opponents = [["1C", "PASS", "1D", "DOUBLE"]]
+index_exact_auctions = true
+
+[[imports]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "dutch-doubleton.toml"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS"], to = ["PASS", "1D", "DOUBLE"], partner_opening_calls = ["1C"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "third-suit-game-forcing"
+version = "1.0.0"
+path = "third-suit-game-forcing.toml"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS"], to = ["PASS", "1D", "DOUBLE"], partner_opening_calls = ["1C"], include_descendants = true }
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS"], to = ["PASS", "1D", "DOUBLE"], partner_opening_calls = ["1C"], include_descendants = true }
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "DOUBLE", "1H", "PASS"]
+call = "2H"
+establishes_invitation = true

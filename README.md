@@ -73,8 +73,9 @@ score of zero.
 For each system, the summary also estimates the first-seat opening percentage,
 mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
 the HCP at which 50% of hands open. These estimates use the same separate,
-fixed-seed sample of 16,384 random hands (4,096 deals), with each seat treated
-as dealer and half of the hands vulnerable. The sample seed changes if it
+fixed-seed sample of random hands: 32 times the report deal count, up to 16,384
+hands. Each seat is treated as dealer, and half of the hands are vulnerable.
+The sample seed changes if it
 matches a known report-deal seed. The sample is separate from the report deals,
 including for conditional and replayed reports. The HCP estimate uses
 the highest crossing between adjacent HCP values from 9 through 15 and linear
@@ -160,10 +161,25 @@ To import the same module more than once, use distinct `rule_id_prefix`
 strings to namespace the imported rule IDs. HCP overrides refer to the
 original IDs; a `rule_order` in the importing module uses the prefixed IDs.
 An `auction_remap` import selects rules and signals for one exact opening and
-auction suffix, then substitutes a same-length suffix and the listed partner
-opening activation. This lets a module reuse continuations after interference.
+auction suffix, then substitutes a suffix with the same seat alignment and the
+listed partner opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
-suffix as well.
+suffix as well. With a two-call suffix, `fourth_seat_jumps_only = true`
+limits this to fourth-seat jumps in a previously unbid suit; it requires
+`include_descendants = true`. To reuse an opponent-opening continuation
+after our opening, `target_opening_call` changes the opening; the target suffix
+must include the original opposing opening and the source suffix at the same
+seats. Unbid-suit simulation in the imported rules starts at that original
+opposing opening.
+An import can add a stopper requirement to individual rules by original ID
+with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
+also applies to Dealer constraints. Modules may list four-call prefixes in
+`simulation_preserve_opponents` to retain the opponents' observed calls when
+sampling continuations of those auctions.
+The public tags `notrump_needs_heart_stopper` and
+`notrump_needs_spade_stopper` require the corresponding stopper for generic
+game and limited-hand notrump choices. Tags such as `game_force_exclude_hearts`
+exclude that suit from generic game-force game choices.
 The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
 of the four direct advancing modules. The adaptation keeps their rules and
 public signals tied to the full auction, including the initial pass and
@@ -267,8 +283,10 @@ denies a four-card major. A five-card club suit with 12+ HCP bids 2C without
 establishing a fit; it is game-forcing by an unpassed hand. With 0-5 HCP, six clubs or five
 clubs and four diamonds bids 2NT, establishing a club fit even if it is only
 a seven-card fit. With 6-8 HCP, five clubs and no four-card major bids 3C.
-With 8-11 HCP and exactly 4=4 majors, responder bids 1D. Other hands with
-8+ HCP and a four-card major bid the longer major, preferring hearts with
+With 8-11 HCP and exactly 4=4 majors, responder bids 1D. With 12+ HCP,
+five or more diamonds and a major, responder bids 1D if diamonds are strictly
+longer than both majors. Otherwise, hands with 8+ HCP and a four-card major
+bid the longer major, preferring hearts with
 4=4 and spades with a 5-5 or longer tie. With 0-4 HCP and four clubs,
 responder passes; 9-11 HCP and five clubs bids 1NT if no earlier rule applies,
 or 2C by a passed hand. A passed hand never responds 1NT.
@@ -281,6 +299,34 @@ otherwise the cheapest unbid four-card suit, or 3C if none is available.
 After the weak 1C-2NT raise, opener simulates 3C, 5C and 3NT and bids the
 winner. Responder passes over 3C. After 1C-3C, opener
 simulates passing, 3NT and 5C.
+
+After `1X-(PASS)-1NT-(natural suit overcall)`, cue-bids and artificial
+overcalls are outside this treatment; other suit overcalls are assumed natural.
+Over a two- or three-level overcall, opener with 18+ bids 3NT with a stopper
+or makes a game-forcing cue-bid without one. Otherwise, an unbalanced takeout
+double requires at most two cards in their suit, at least three in each other
+suit, and 13+ HCP over a two-level overcall or 15+ over a three-level
+overcall. Responder simulates defending against available suit partscores and
+games, and includes 3NT with a stopper.
+
+Other unbalanced openers bid the cheapest qualifying suit: a new four-card
+suit or a six-card opening suit. At the two level, a bid at or below two of
+the opening suit shows 12-17 HCP; bids above it and all three-level bids show
+15-17. These bids are non-forcing. Other hands pass. Over a natural 4C or
+higher, the takeout double takes priority; balanced 18-19 may also double
+with the same takeout shape. Other unbalanced hands with 14+ and a five-card
+suit simulate pass versus the cheapest legal bid in each such suit. Pass
+uses the standard assumption that an undoubled contract is doubled if down.
+
+After `1X-(PASS)-1NT-(DOUBLE)`, opener compares passing 1NT doubled against
+two-level contracts in four-card suits; with 18+, game contracts are also
+considered. If a suit wins, opener redoubles as SOS with three-card support
+for at least three suits including spades, otherwise bids the winning suit.
+After the SOS redouble and a pass, responder bids their longest suit at the
+two level, cheapest on ties. Opener passes with three-card support, or moves
+to the next suit; responder then uses the existing expected-fit runout.
+Natural fourth-seat notrump overcalls remain undefined here.
+
 After 1C-1H or 1C-1S, opener's 3M, 4C, splinter or 4M establishes a major
 fit and a game force; the generic game-force module handles the continuation.
 The 4C rebid shows a good club suit rather than a splinter.
@@ -300,6 +346,101 @@ otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
 16+ and at least 4D-5C, or with six clubs bids 2C with at most 14, 3C with
 15-17, and 2NT with 18+. These rules apply in that order.
+
+After `1C-(P)-1D-(X)`, ignore the double and use the constructive system.
+After `1C-(P)-1D-(1NT)`, opener doubles with 18+ HCP, bids 2C with 13-15
+and 6+ clubs, bids 3C with 16-17 and 6+ clubs, and passes otherwise. The double
+takes priority with 18 HCP and six clubs. Responder passes the double, uses
+pass/blast/invite after 2C, and uses the limited-hand continuation after 3C.
+
+After `1C-P-1D-(1H)`, 12-14 balanced passes; 18-19 balanced bids 1NT with a
+heart stopper and doubles without one, even with four or only two spades.
+Unbalanced hands with four spades bid 1S, except that exactly five clubs and
+four hearts pass. With 2=4=2=5, 17-19 bids 1NT and 20+ bids 3NT with a heart
+stopper; otherwise it passes. With no four-card major, 5C-4D bids 2D with 16+,
+or doubles with 12-15 and three spades; a doubleton spade passes. Six clubs
+rebid 2C through 14, 3C with 15-17, and with 18+ bid 2NT with a heart stopper
+or game-forcing 2H without one. The 3C rebid is limited and uses the generic
+limited-hand continuation. Other strong hands with three spades and no natural
+action double.
+
+After `1C-(P)-1D-(1H); P-(P)`, responder bids 1S with 5+ HCP and four
+spades. Otherwise, with at least five diamonds and four clubs, responder bids
+2C with 5-9 or 3C with 10-11; with six diamonds, 9-11 bids 2D. In that
+order, 2C takes priority over 2D at 9 and 3C over 2D at 10-11. Without an
+earlier suit bid, 12+ bids game-forcing 3NT with a heart stopper or 2H without
+one. With 8-11 and at most two hearts, responder doubles; with 10-11 and no
+stopper, responder also doubles with longer hearts. Otherwise, responder bids
+2NT with 10-11 and a stopper, 1NT with 6-9 and a stopper, or passes. The
+minor-suit and natural notrump responses are limited.
+
+After the double, responder uses takeout-double-style advances, requiring five
+spades for a spade bid, cues with 11+, or passes with five hearts. After the
+2H cue, opener's 3C is limited and uses the generic limited-hand continuation.
+After 1S or 2C, responder's 2H is game-forcing; after 1NT, the 1NT system
+remains on, including transfers to either major, without requiring responder to
+have a heart stopper. After `2C-(P)-2H-(P)`, opener bids 2NT with a heart
+stopper, 3D without one and with four diamonds, or 3C otherwise; responder
+then uses the generic game-force continuation. After the 2D reverse, 2H is
+unavailable. Elsewhere in this sequence, responder's natural notrump rebids
+after 1S, 2C or 2D require a heart stopper; artificial notrump relays are
+unaffected.
+
+After `1C-(P)-1D-(1S)`, use the corresponding 1H-interference treatment with
+spades as the opposing suit and stopper requirement, except that an unbalanced
+hand with four hearts doubles below 17 HCP or reverses to 2H with 17+; the
+reverse forces one round. The 4S-5C pass takes priority over double, but not
+over the reverse. After opener passes, responder's 2H is game-forcing with
+5+ diamonds and 4+ hearts, ahead of the minor-suit and other game-force
+responses; weaker heart suits are not shown. After opener doubles, a 2H
+advance requires four hearts. After opener's 2C, 2H is third-suit game-forcing
+and 2NT is natural and invitational. After `2C-(P)-2H-(P)`, opener bids 2NT
+with a spade stopper, 3D without one and with four diamonds, or 3C otherwise;
+responder then uses the generic game-force continuation. After a 2D or 2H
+reverse, 2S is unavailable; use the normal reverse structure, with 3S for a
+game-forcing hand lacking a spade stopper and the other available bids. The
+1NT system remains on after opener's 1NT.
+
+After `1C-(P)-1D-(2C)`, opener bids limited 2NT with 18-19 HCP, three or
+more clubs and a club stopper. Opener doubles with exactly two clubs, or with
+18-19 balanced, exactly three clubs, at least three cards in each major and
+no club stopper; other hands pass. After the double, responder compares pass,
+3NT and the two-level and game bids in diamonds, hearts and spades with at
+least four cards in the suit. After 2NT, responder uses limited-hand logic.
+
+After `1C-(P)-1D-(2D)`, opener doubles with at least 4-3 in the majors and
+at most two diamonds. Otherwise an unbalanced hand with 13+ and a four-card
+major bids that major at the two level, forcing one round. Otherwise, with
+six or more clubs, 15-17 bids limited 3C and 18+ bids game-forcing 3NT with
+a diamond stopper or 3D without one. Other hands pass. These actions have the
+priority stated; hearts precede spades when both major bids qualify.
+After the double, responder compares pass and 3NT with the cheapest and game
+bids in a major of four or more cards or clubs of three or more cards.
+
+After the 2H/2S rebid, responder uses the reverse structure, requiring 10 HCP
+to force game. Below 10, a fit simulation chooses a direct game if game wins
+and otherwise the weak 2NT relay. The 3D cue is game-forcing; responder's
+direct 3NT requires a diamond stopper. After the weak relay, use the normal
+reverse continuations.
+
+The Dutch Doubleton opponent system does not yet define the opposing 2C or 2D
+overcall in these auctions. Sampling therefore needs an opponent system that
+defines the bid, or an explicitly unconstrained overcall entry.
+
+After `1C-(P)-1D-(2H or higher suit bid)` through the four-level, opener's
+takeout double uses the corresponding preempt-opening double shapes, with at
+least 15 HCP and the existing higher minimum where applicable. Continuations
+are the same as after the preempt-opening double. With a stopper, 2NT when
+available shows 18-19 HCP and is limited.
+
+With 6+ clubs and 16-18 HCP, opener bids 3C when available. With 6+ clubs and
+19+, opener bids 3NT with a stopper or cues without one; both are game-forcing.
+Over 3C itself, a 16-18 HCP six-club hand passes unless another action applies.
+Above 3C, a 16+ HCP six-club hand compares pass, 3NT, 4C and 5C when legal.
+The simulated 3NT and 5C are game-forcing; 4C is limited and nonforcing.
+Six-club actions take priority over 2NT, which takes priority over double.
+Opposing notrump bids and bids at the five-level or higher are not covered by
+this treatment.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and
@@ -380,6 +521,100 @@ forcing cue with extras where available. Without a cue, 3M shows 15-17 and
 4M shows 18+; after `1C-(1D)-X`, 2D is not used as a cue. Responder uses
 2M as the signoff if available over a fit cue, or simulates 3M versus 4M
 if the cue has passed 2M.
+
+After `1D-(1H/1S)-3D` and weak three-level major raises over a direct
+double or one-level or two-level suit overcall, opener uses the generic
+limited-hand continuation. Opener passes a direct raise to major-suit game
+after interference; slam bidding is not yet implemented. After a minor
+opening and a 1M overcall, or `1H-(3C)`, a 3NT response uses the generic
+game-force continuation.
+After `1X-(1NT)-X-(P)`, opener simulates passing 1NT doubled against
+partscores and games in each suit of at least four cards, including X.
+
+After `1X-(Pass)-1M` and a natural three- through five-level overcall in a
+new suit, opener with a known eight-card major fit compares 3M with 4M if
+3M is legal; otherwise opener compares passing with the cheapest major bid.
+Without that fit, a takeout double takes priority with 15+ HCP, at most two
+cards in the overcall suit, at most six in every suit, 3+ in each unbid suit
+and a known seven-card fit with responder. A new suit at the three-level, or
+the cheapest level over higher interference, is game-forcing with 17+ HCP
+and four cards or 16+ and five. With six cards in the opening
+suit, opener compares its rebid and game; if the three-level rebid is blocked,
+passing is considered. Stopped 3NT is also considered when legal. A non-game
+opening-suit rebid is invitational, publicly 14-17 HCP; responder uses the
+limited-hand continuation, with new suit bids game-forcing. Otherwise opener
+compares passing with stopped 3NT when legal, publicly showing 17+ for 3NT.
+These public HCP ranges do not restrict simulation choices.
+
+After the takeout double and a pass, responder compares defending doubled
+with eligible suit contracts and stopped 3NT when legal. Responder needs 5+
+cards in their previously bid major and 4+ in another suit. All simulations
+in this family retain both opponents' actual calls.
+
+The same structure also handles `1C/1D-(Pass)-1H-(2S)` and
+`1C/1D-(X)-1H-(2S)`. Following a direct double and a natural one-level
+major response to `1C`, `1D` or `1H`, it also handles three- through
+five-level jumps in a new suit, without changing the meanings of the earlier
+calls. After
+`1C-(1D)-1H-(2S/3S/4S/5S)`, the direct diamond overcall determines the stopper
+requirement, and diamonds are not treated as a natural suit for our side.
+Over 2S, opener cues 3D with 17+ HCP and no diamond stopper, subject to the
+fit and takeout-double priorities; the cue is game-forcing. No stopper-asking
+cue is made above 3NT. After `1X-(X)-1NT`, a fourth-seat jump in a new
+suit reuses the corresponding `1X-(Pass)-1NT` interference treatment,
+including its continuations and the actual earlier call meanings. Other
+two-sided jump auctions are not yet covered by this treatment. Dealer-based
+simulations still require the opponents' calls to have defined meanings; for
+example, the current opponent system does not define the jumps to 3S or higher
+in this auction.
+
+The [support-double module](systems/modules/support-doubles.toml) applies after
+a one-level opening and a one-level major response, or a negative double of a
+one-level major overcall showing the other major, when fourth seat doubles or
+bids below two of the shown major. It does not cover `1C-(1D)-X` or
+`1D-(2C)-X`, where responder's double does not identify a single major.
+With exactly three-card support, opener
+must double a bid or redouble a double, regardless of strength. With four or
+more, opener bids 2M through 14 HCP, invitational 3M with 15–17, or 4M with
+18+. With at most two cards, opener uses natural rebids or passes.
+With 5422 or 5431 shape, a five-card rebid of opener's suit requires 15+ HCP;
+rebids with six or more cards are unchanged. A balanced
+notrump rebid shows 18–19 and uses the cheapest legal notrump. When opponents
+have shown two suits, only the direct overcall requires a stopper and serves
+as the cue; otherwise their one shown suit does. In particular, after
+`1m-(X)-1H-(X)`, the second double shows spades for this purpose, so 1S is
+the cue. A balanced minimum can pass instead.
+With 18+ HCP and six cards in the opening suit, opener bids 3NT with the
+relevant suit stopped. Without the stopper, strong natural rebids, including
+reverses, take priority over a game-forcing cue. This 3NT is not restricted
+to balanced 18–19.
+
+After a support double or redouble and a pass, responder uses pass/blast/invite
+simulations, with 2M as the default partscore even with four cards. Passing,
+including for penalty, is also considered. The simulations compare eligible
+new suits and returns to opener's minor; new suits show 9–11 HCP and four cards
+at the one level or five at the two or three level, nonforcing. A return to 1C
+requires five clubs, and a return to 1D requires three diamonds. Two of opener's
+minor publicly shows 6–9, three shows 10–11, and diamonds take priority over an
+invitational 2NT. No natural return to opener's hearts is used. Natural bids in
+opponents' suits are excluded, except for the shown major.
+
+Responder's 2NT and 3M are invitations, publicly 10–11; 3M requires five
+cards. Games publicly show 12+, and 4M requires five cards. Notrump invitations
+are balanced and require the relevant stopper. A 3NT game normally
+has the same requirements; when fourth seat bid 1NT, or after a heart opening
+and support redouble, it is also the fallback game force. Otherwise, when no
+other suitable game-forcing bid is available, the cheapest relevant-suit cue
+is game-forcing. If there is no opponent suit after a minor opening and support
+redouble, 2S over 1H or 3H over 1S is the artificial game force. These
+responder HCP ranges are indicative public meanings; simulated choices are not
+selected by fixed HCP thresholds.
+
+Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
+and the generic limited-hand and game-force continuations where applicable.
+Two of responder's major does not itself establish an eight-card fit; when it
+is still possible, the pass/blast/invite simulation considers both 4M and
+3NT. Simulations in this family retain both opponents' actual auction calls.
 
 After `1C-(1D)-X/1M` and a pass, opener's 1NT, 2M, 2C and 3C give
 responder the generic limited-hand continuation. After the double,
@@ -518,15 +753,25 @@ invitational. With 12+ HCP, responder instead bids the cheapest available
 unbid suit, an artificial game force (for example 2S after 1D-1H; 2D).
 With at most 8 HCP and no higher-priority bid, responder passes.
 
-After 1D-1M; 2C, responder rebids a six-card major with 9-11 HCP; otherwise,
-with 6-9, bids 2D if clubs are at most one card longer than diamonds and
-passes 2C otherwise. There is no minimum diamond length for 2D. With 10-11,
-responder bids 3D with three diamonds, 3C with four clubs, or 2NT, in that
-order. The 9-11 six-card major rebid and the 10-11 bids are invitations.
-Opener uses the limited-hand simulation after these bids and the weak 2D
-preference.
-With 12+, responder bids the other major at the two level to establish a game
-force. Over 1D-1H; 2C-2S, opener bids 3C with five
+The [minor-rebid response module](systems/modules/minor-rebid-responses.toml)
+has priority after 1D-1M/1NT; 2C and comparable competitive auctions when 2C
+is nonforcing. Responder simulates passing or bidding 2D as weak actions
+against 3NT and eligible five-of-a-minor games. It bids game if game wins
+opposite a minimum opener, signs off in the best weak action if that group
+wins opposite a maximum, and otherwise invites. Minor-suit bids require a
+privately known eight-card fit. An invitation uses 3C or 3D with such a fit,
+or 2NT without one; with both fits, the invitations are compared by simulation.
+The public meanings remain 6-9 HCP for 2D and 10-11 for these invitations,
+although simulation rather than HCP determines the private choice. Opener
+uses the existing limited-hand invitation reply.
+The module declares these groups with `strength_simulation`: `partscores`,
+`games`, `invitations`, a `fallback_invitation`, and per-call
+`fit_requirements`. The reusable evaluator selects between the configured
+groups; the module's `nonforcing_only` flag prevents activation in forcing
+auctions.
+
+The third-suit module still defines the public meanings and continuations of
+its other calls. Over 1D-1H; 2C-2S, opener bids 3C with five
 clubs, 3H with three hearts, 3D with six diamonds, or 2NT, in that order.
 Over 1D-1S; 2C-2H, opener bids 3C with five clubs, 3S with three spades,
 2S with two spades, 3D with six diamonds, or 2NT, in that order. The generic
@@ -546,8 +791,8 @@ bids 3X with three or more cards in X, 3Z with four or more cards in Z,
 or 2NT, in that order. These calls are invitational. With 12+ HCP and three
 distinct suits bid, responder instead bids the fourth suit to establish a game force, without
 showing or denying a holding in that suit. The fourth-suit rule does not
-apply after a 1NT response. Auctions where opener rebids X remain covered
-by their existing modules.
+apply after a 1NT response. The minor-rebid module above takes priority after
+1D-1Y; 2C. Auctions where opener rebids X remain covered by their existing modules.
 
 With at most 9 HCP after 1S-1NT; 2C/2D/2H, responder first bids 2H with
 five hearts over a minor, or simulates pass and 4H over 2H. After 1S-1NT
@@ -760,6 +1005,10 @@ opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
 filter contract candidates without restricting the whole hand.
+Suit conditions may use `min_top_three_honors` to require a number of the
+ace, king and queen in the specified suit.
+`require_configured_simulation = true` rejects a result outside those
+candidates, including a fallback pass when passing was not offered.
 Mapped simulation rules with `dealer_constraint_from_when = true` also
 advertise their `when` suit-length bounds for each possible mapped bid.
 `map_to_cheapest_legal = true` makes same-strain `simulated_call_map` entries
@@ -985,6 +1234,20 @@ if the intended bid is too low. A defensive Pass is scored against the
 actual standing contract. A stolen-bid double shows the intended call;
 a blocked pass does not identify it.
 
+After `1X-(suit)-Pass-(new suit)`, the
+[competitive reopening module](systems/modules/family-one-rebids.toml)
+provides natural rebids, shape-based takeout doubles and passes. At higher
+levels it compares eligible calls by simulation. Existing specific treatments
+take priority.
+
+After covered negative doubles and a pass or natural new-suit bid by
+advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
+compares passing, rebidding opener's suit, and eligible new suits. Three-level
+jumps use opener's HCP plus responder's publicly promised minimum: 21-23
+for an invitational jump in a promised suit, or 24+ for a game-forcing jump
+in an unpromised suit. Responder may hold more than that minimum. Dedicated
+negative-double and support-double treatments retain priority.
+
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below
 three of opener's suit, an unbalanced opener can show a new 4+ card suit
@@ -1007,10 +1270,56 @@ and four in the other major; over diamonds, at least 4-3 in the majors.
 At the two-level both exceptions require exactly two cards with at most
 1 HCP in their suit.
 
+The same reopening rules and continuations apply after
+`1X-(Pass)-Pass-(intervention)`. Reopening simulations use the actual auction,
+including the opponents' calls, when sampling compatible deals.
+
 After a reopening 1NT or 2NT and an opposing pass, system is on
 regardless of opener's shape. Over 1NT, responder uses the same ranges
 as after the quiet `1C-1D; 1NT` rebid. Over 2NT, 0-6 is weak, 7-11 is
 game-forcing, and 12+ shows slam interest. No system is on over 3NT.
+
+After `1X-(1NT)-Pass-(Pass)`, opener passes unless holding a 5-5 or longer
+two-suiter or at least six cards in the opening suit. With a qualifying hand,
+opener compares defending 1NT with the two-level contract and game in every
+5+ card suit, without 3NT. A game winner becomes a three-level bid in that
+suit, except that a seven-card or longer major is bid directly at game.
+After a three-level bid and a pass, responder uses the limited-hand
+simulation, assuming opener has 17+ HCP even when opener actually has less.
+
+After `1X-(Double)-Pass-(Pass)`, opener compares passing the doubled opening
+with the cheapest partscore in each other 4+ card suit; pass is considered only
+with 4+ cards in X. With no other 4+ card suit, opener passes. If another suit
+wins, opener redoubles with 3+ cards in at least three suits unless the highest
+unbid suit is tied for shortest; otherwise opener bids the winning suit.
+After a redouble and a pass, responder bids their longest suit at the cheapest
+level, choosing the cheapest suit on ties. Opener passes with 3+ cards, or
+bids the next suit with fewer; opener always passes 2X. After a new suit and
+a pass, responder selects the longest average partnership fit in sampled
+auction-compatible deals, without bidding above 2X.
+
+After `1X-(4Y)-Pass-(Pass)` with a natural overcall in a different suit,
+opener doubles for takeout with at most two cards in Y, at least three in
+each other suit, and at least four in two of those suits. Otherwise, with
+a 6+ card suit or two 5+ card suits, opener compares passing with the
+cheapest contract in each qualifying suit. Takeout doubles take priority
+over these suit bids. Other hands pass. Suit quality affects the simulation,
+not eligibility; there is no hard HCP minimum for any of these actions.
+The double publicly suggests 12+ HCP; a natural suit bid suggests 12+ at
+the four level or 13+ at the five or six level, even when opener has fewer.
+Suit bids publicly show 5+ cards.
+
+The same treatment applies after a natural `1X-(5C/5D)-Pass-(Pass)`,
+including an overcall in opener's minor. The cheapest qualifying suit
+contract can be at the six level.
+
+After a takeout double and a pass, responder compares defending doubled
+with qualifying suit contracts. Responder needs 3+ cards to bid opener's
+major at the four level, 4+ to bid it at the five or six level, 4+ to bid
+another major at the four level, and 5+ for other suits. With no qualifying suit,
+responder passes without a simulation. Responder's suit bid promises no
+additional HCP; opener passes after an opposing pass. 4NT is not assigned
+by this treatment.
 
 The Dutch Doubleton [major-overcall advancing module](systems/modules/advancing-1M-overcall.toml)
 covers `(1X)-1M`. Below the three level, a raise takes priority over other
@@ -1117,6 +1426,9 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+After a one-level suit opening, partner's pass and a one-level suit response,
+a fourth-seat 1NT shows 15-18 HCP and a balanced hand without requiring
+stoppers in either opposing suit.
 After an opposing suit opening and two passes, use the same overcall and
 double rules as in direct seat. Over a one-level suit opening, pass with 9 HCP
 or fewer in this seat, including hands that would otherwise make a jump
@@ -1279,7 +1591,8 @@ The [fourth-seat interference module](systems/modules/fourth-seat-interference.t
 handles natural suit bids after 1X-P-1Y, 1X-P-1NT, 1X-P-2Y, and 1X-P-2X. It is
 included in Dutch Doubleton after simple overcalls, preserving the priority of
 systemic preemptive jump overcalls. It also defines takeout doubles in the configured response auctions;
-the 1m-P-1M takeout double takes priority over a natural 2om overcall. For
+the 1m-P-1M takeout double takes priority over a natural 2om overcall, and
+1H-P-1S doubles showing both minors take priority over natural minor overcalls. For
 multiple qualifying suits it prefers the longest, then majors, then the
 cheapest legal bid.
 
@@ -1298,6 +1611,8 @@ is unavailable, choose the simulation winner without an invitation.
 Suit advances show 4+ cards but carry no fixed HCP bounds. With no
 four-card unbid suit, bid natural, nonforcing `1NT` with 10+ HCP if legal;
 otherwise pass.
+If the cheapest legal bid in any qualifying suit is at the four-level or
+higher, compare passing and all eligible suit bids by simulation instead.
 
 After a direct 1NT overcall and a pass, the 1NT system applies: responder is
 weak with 0-7 HCP, invitational with 8, game-forcing with 9-13, and interested
@@ -1491,6 +1806,20 @@ responder bids and continuations this way. Signals with suit-length
 constraints also advertise those lengths. A signal
 can set `dealer_constraint_only = true` when its hand constraints supplement
 another module's call selection rather than selecting the call itself.
+`length_on_non_bid` enables suit-length inference for doubles and passes;
+`stopper_suits` records stopper requirements, and `dealer_excludes` lists
+higher-priority hand conditions excluded from Dealer sampling.
+Signals can use `balanced`, `denies_balanced_stopped`, or `denies_all_stoppers`
+to constrain Dealer sampling. `selects_call = true` permits an otherwise
+unconstrained signal. Rule conditions can require multiple stoppers with
+`stopper_suit`, `has_stopper = true`, and `additional_stopper_suits`.
+Modules with exclusively exact auction prefixes can set
+`index_exact_auctions = true` to skip unrelated auctions efficiently.
+Alternative auction patterns are indexable when their first three calls are
+exact; a one-call pattern is also indexable for an early public signal.
+`evaluate_expected_fit` compares its configured legal calls with the
+expected-fit evaluator. `stolen_bid_after` accepts either one `[opening, overcall]` pair or a
+list of such pairs, expanding each matching rule and public signal.
 Public signals may use `add_tags` and `remove_tags` arrays to update the
 caller's public tags. Tags remain until explicitly removed. Rules can require
 tags with `when = { tags = { partner = ["limited_hand"] } }`; supported seat
@@ -1682,6 +2011,33 @@ passes a standing 2M) if partscore wins opposite the maximum, and otherwise
 invites with 3M. These suit bids confirm the fit; 3M is invitational, and no
 numeric HCP range is promised. A pass does not itself confirm a fit, since
 the system fallback can also pass without one.
+
+After `1M-(PASS)-2M-(interference)`, when 3M is still available, opener
+compares passing the current contract with 4M and otherwise invites with
+3M. Pass defends an opposing contract, or leaves 2M doubled after a double;
+it is scored at the contract's actual multiplier. The opponent's 2NT has no
+defined meaning in these auctions, so its bidder is unconstrained in the
+simulation. At opener's decision, other opponent calls retain their system
+constraints. The same comparison applies after a direct suit overcall or
+double and a limited 2M raise, and after the defined weak 2M jump responses
+to minor openings, when fourth seat doubles or bids a natural new suit below
+3M. The responder's actual strength range is retained.
+
+When a natural suit overcall has passed 3M but 4M is still available,
+opener instead simulates pass, double and 4M. If opener and the next opponent
+pass, responder makes the same comparison. If 4M is blocked but 5M remains
+available, both compare pass, double and 5M instead. Pass is scored at the
+actual contract multiplier; both opponents' calls remain constrained. This
+also covers the defined competitive major raises and weak major jumps when
+fourth seat bids a new suit, provided opener has a known fit.
+
+After both opponents act, limited minor raises use the generic limited-hand
+simulation with the response's actual HCP range. The same simulation handles
+natural fourth-seat interference after a competitive two-over-one response,
+including an unlimited range such as 9+ HCP; it does not make that response
+game-forcing. The limited Maas 2NT major raise and the weak 1C-2NT club raise
+also use that simulation after a double or a natural new-suit bid. These
+rules do not define fourth-seat raises, artificial cues, or notrump bids.
 
 Without a known major fit, a suit remains possible if the bidder's length plus
 partner's publicly advertised maximum reaches eight and the fit has not been

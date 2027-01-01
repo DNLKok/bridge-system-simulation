@@ -1,0 +1,59 @@
+schema_version = 1
+kind = "module"
+id = "competitive-two-over-one-interference"
+version = "1.0.0"
+name = "Interference after a competitive two-over-one response"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+simulation_preserve_opponents = [
+  ["1C", "1H", "2D", "DOUBLE"], ["1C", "1H", "2D", "2S"], ["1C", "1H", "2D", "3S"],
+  ["1C", "1S", "2D", "DOUBLE"], ["1C", "1S", "2D", "2H"], ["1C", "1S", "2D", "3H"],
+  ["1C", "1S", "2H", "DOUBLE"], ["1C", "1S", "2H", "3D"], ["1C", "1S", "2H", "4D"],
+  ["1D", "1H", "2C", "DOUBLE"], ["1D", "1H", "2C", "2S"], ["1D", "1H", "2C", "3S"],
+  ["1D", "1S", "2C", "DOUBLE"], ["1D", "1S", "2C", "2H"], ["1D", "1S", "2C", "3H"],
+  ["1D", "1S", "2H", "DOUBLE"], ["1D", "1S", "2H", "3C"], ["1D", "1S", "2H", "4C"],
+  ["1D", "2C", "2H", "DOUBLE"], ["1D", "2C", "2H", "2S"], ["1D", "2C", "2H", "3S"],
+  ["1D", "2C", "2S", "DOUBLE"], ["1D", "2C", "2S", "3H"],
+  ["1C", "2D", "2H", "DOUBLE"], ["1C", "2D", "2H", "2S"], ["1C", "2D", "2H", "3S"],
+  ["1C", "2D", "2S", "DOUBLE"], ["1C", "2D", "2S", "3H"],
+  ["1C", "2H", "2S", "DOUBLE"], ["1C", "2H", "2S", "3D"], ["1C", "2H", "2S", "4D"],
+  ["1D", "2H", "2S", "DOUBLE"], ["1D", "2H", "2S", "3C"], ["1D", "2H", "2S", "4C"],
+  ["1H", "1S", "2C", "DOUBLE"], ["1H", "1S", "2C", "2D"], ["1H", "1S", "2C", "3D"], ["1H", "1S", "2C", "4D"],
+  ["1H", "1S", "2D", "DOUBLE"], ["1H", "1S", "2D", "3C"], ["1H", "1S", "2D", "4C"],
+  ["1H", "2C", "2D", "DOUBLE"], ["1H", "2C", "2D", "2S"], ["1H", "2C", "2D", "3S"],
+  ["1H", "2C", "2S", "DOUBLE"], ["1H", "2C", "2S", "3D"], ["1H", "2C", "2S", "4D"],
+  ["1H", "2D", "2S", "DOUBLE"], ["1H", "2D", "2S", "3C"], ["1H", "2D", "2S", "4C"],
+  ["1S", "2C", "2D", "DOUBLE"], ["1S", "2C", "2D", "2H"], ["1S", "2C", "2D", "3H"],
+  ["1S", "2C", "2H", "DOUBLE"], ["1S", "2C", "2H", "3D"], ["1S", "2C", "2H", "4D"],
+  ["1S", "2D", "2H", "DOUBLE"], ["1S", "2D", "2H", "3C"], ["1S", "2D", "2H", "4C"],
+  ["1D", "DOUBLE", "2C", "DOUBLE"], ["1D", "DOUBLE", "2C", "2H"], ["1D", "DOUBLE", "2C", "2S"], ["1D", "DOUBLE", "2C", "3H"], ["1D", "DOUBLE", "2C", "3S"],
+  ["1H", "DOUBLE", "2C", "DOUBLE"], ["1H", "DOUBLE", "2C", "2D"], ["1H", "DOUBLE", "2C", "2S"], ["1H", "DOUBLE", "2C", "3D"], ["1H", "DOUBLE", "2C", "3S"], ["1H", "DOUBLE", "2C", "4D"],
+  ["1H", "DOUBLE", "2D", "DOUBLE"], ["1H", "DOUBLE", "2D", "2S"], ["1H", "DOUBLE", "2D", "3C"], ["1H", "DOUBLE", "2D", "3S"], ["1H", "DOUBLE", "2D", "4C"],
+  ["1S", "DOUBLE", "2C", "DOUBLE"], ["1S", "DOUBLE", "2C", "2D"], ["1S", "DOUBLE", "2C", "2H"], ["1S", "DOUBLE", "2C", "3D"], ["1S", "DOUBLE", "2C", "3H"], ["1S", "DOUBLE", "2C", "4D"],
+  ["1S", "DOUBLE", "2D", "DOUBLE"], ["1S", "DOUBLE", "2D", "2H"], ["1S", "DOUBLE", "2D", "3C"], ["1S", "DOUBLE", "2D", "3H"], ["1S", "DOUBLE", "2D", "4C"],
+  ["1S", "DOUBLE", "2H", "DOUBLE"], ["1S", "DOUBLE", "2H", "3C"], ["1S", "DOUBLE", "2H", "3D"], ["1S", "DOUBLE", "2H", "4C"], ["1S", "DOUBLE", "2H", "4D"],
+]
+
+[[rules]]
+id = "one-club"
+after_partner_limited = true
+when = { opening_call = "1C", after_opening_calls_any = [["1H", "2D", "DOUBLE"], ["1H", "2D", "2S"], ["1H", "2D", "3S"], ["1S", "2D", "DOUBLE"], ["1S", "2D", "2H"], ["1S", "2D", "3H"], ["1S", "2H", "DOUBLE"], ["1S", "2H", "3D"], ["1S", "2H", "4D"], ["2D", "2H", "DOUBLE"], ["2D", "2H", "2S"], ["2D", "2H", "3S"], ["2D", "2S", "DOUBLE"], ["2D", "2S", "3H"], ["2H", "2S", "DOUBLE"], ["2H", "2S", "3D"], ["2H", "2S", "4D"]] }
+
+[[rules]]
+id = "one-diamond"
+after_partner_limited = true
+when = { opening_call = "1D", after_opening_calls_any = [["1H", "2C", "DOUBLE"], ["1H", "2C", "2S"], ["1H", "2C", "3S"], ["1S", "2C", "DOUBLE"], ["1S", "2C", "2H"], ["1S", "2C", "3H"], ["1S", "2H", "DOUBLE"], ["1S", "2H", "3C"], ["1S", "2H", "4C"], ["2C", "2H", "DOUBLE"], ["2C", "2H", "2S"], ["2C", "2H", "3S"], ["2C", "2S", "DOUBLE"], ["2C", "2S", "3H"], ["2H", "2S", "DOUBLE"], ["2H", "2S", "3C"], ["2H", "2S", "4C"], ["DOUBLE", "2C", "DOUBLE"], ["DOUBLE", "2C", "2H"], ["DOUBLE", "2C", "2S"], ["DOUBLE", "2C", "3H"], ["DOUBLE", "2C", "3S"]] }
+
+[[rules]]
+id = "one-heart"
+after_partner_limited = true
+when = { opening_call = "1H", after_opening_calls_any = [["1S", "2C", "DOUBLE"], ["1S", "2C", "2D"], ["1S", "2C", "3D"], ["1S", "2C", "4D"], ["1S", "2D", "DOUBLE"], ["1S", "2D", "3C"], ["1S", "2D", "4C"], ["2C", "2D", "DOUBLE"], ["2C", "2D", "2S"], ["2C", "2D", "3S"], ["2C", "2S", "DOUBLE"], ["2C", "2S", "3D"], ["2C", "2S", "4D"], ["2D", "2S", "DOUBLE"], ["2D", "2S", "3C"], ["2D", "2S", "4C"], ["DOUBLE", "2C", "DOUBLE"], ["DOUBLE", "2C", "2D"], ["DOUBLE", "2C", "2S"], ["DOUBLE", "2C", "3D"], ["DOUBLE", "2C", "3S"], ["DOUBLE", "2C", "4D"], ["DOUBLE", "2D", "DOUBLE"], ["DOUBLE", "2D", "2S"], ["DOUBLE", "2D", "3C"], ["DOUBLE", "2D", "3S"], ["DOUBLE", "2D", "4C"]] }
+
+[[rules]]
+id = "one-diamond-remapped-competitive-clubs"
+after_partner_limited = true
+when = { opening_call = "1D", after_opening_calls_any = [["PASS", "2C", "DOUBLE"], ["PASS", "2C", "2H"], ["PASS", "2C", "2S"], ["PASS", "2C", "3H"], ["PASS", "2C", "3S"]], auction_strength = "game_might_still_be_possible" }
+
+[[rules]]
+id = "one-spade"
+after_partner_limited = true
+when = { opening_call = "1S", after_opening_calls_any = [["2C", "2D", "DOUBLE"], ["2C", "2D", "2H"], ["2C", "2D", "3H"], ["2C", "2H", "DOUBLE"], ["2C", "2H", "3D"], ["2C", "2H", "4D"], ["2D", "2H", "DOUBLE"], ["2D", "2H", "3C"], ["2D", "2H", "4C"], ["DOUBLE", "2C", "DOUBLE"], ["DOUBLE", "2C", "2D"], ["DOUBLE", "2C", "2H"], ["DOUBLE", "2C", "3D"], ["DOUBLE", "2C", "3H"], ["DOUBLE", "2C", "4D"], ["DOUBLE", "2D", "DOUBLE"], ["DOUBLE", "2D", "2H"], ["DOUBLE", "2D", "3C"], ["DOUBLE", "2D", "3H"], ["DOUBLE", "2D", "4C"], ["DOUBLE", "2H", "DOUBLE"], ["DOUBLE", "2H", "3C"], ["DOUBLE", "2H", "3D"], ["DOUBLE", "2H", "4C"], ["DOUBLE", "2H", "4D"]] }

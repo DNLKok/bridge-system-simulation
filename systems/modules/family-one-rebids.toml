@@ -1,0 +1,7 @@
+schema_version = 1
+kind = "module"
+id = "family-one-rebids"
+version = "1.0.0"
+name = "Opener rebids after fourth-seat new-suit action"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+family_one_rebids = true

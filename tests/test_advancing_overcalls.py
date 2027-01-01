@@ -73,6 +73,20 @@ class AdvancingFourthSeatOvercallsTests(unittest.TestCase):
             with self.subTest(auction=auction, hcp=hcp, shape=shape):
                 self.assertEqual(str(self.system.choose_call(self.context(auction, hcp, shape))), expected)
 
+    def test_competitive_pass_does_not_promise_support_for_overcaller(self) -> None:
+        for auction, shape in (
+            ("1C P 1H 1S 2C", (0, 5, 4, 4)),
+            ("1C P 1D 1H 2C", (5, 0, 4, 4)),
+            ("1C 1S 2C", (0, 5, 4, 4)),
+        ):
+            with self.subTest(auction=auction):
+                turn = self.context(auction, 5, shape)
+                self.assertEqual(self.system.choose_call(turn), PassCall.PASS)
+                condition = self.system.dealer_call_condition(turn, PassCall.PASS)
+                self.assertNotIn("spades(", " ".join(condition.expressions))
+                self.assertNotIn("hearts(", " ".join(condition.expressions))
+                self.assertNotIn(" <= ", " ".join(condition.expressions))
+
     def test_passout_continuations_reuse_direct_overcall_rules(self) -> None:
         for tail, hcp, shape, expected in (
             ("1D P", 10, (2, 2, 5, 4), "2C"),

@@ -269,6 +269,7 @@ opening_call = "1H"
 after_opening_calls = ["1S"]
 call = "3H"
 establishes_fit = "hearts"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { hearts = { min = 4 } }
 
@@ -321,6 +322,7 @@ opening_call = "1H"
 after_opening_calls = ["2C"]
 call = "3H"
 establishes_fit = "hearts"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { hearts = { min = 4 } }
 
@@ -373,6 +375,7 @@ opening_call = "1H"
 after_opening_calls = ["2D"]
 call = "3H"
 establishes_fit = "hearts"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { hearts = { min = 4 } }
 
@@ -425,6 +428,7 @@ opening_call = "1S"
 after_opening_calls = ["2C"]
 call = "3S"
 establishes_fit = "spades"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { spades = { min = 4 } }
 
@@ -477,6 +481,7 @@ opening_call = "1S"
 after_opening_calls = ["2D"]
 call = "3S"
 establishes_fit = "spades"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { spades = { min = 4 } }
 
@@ -529,6 +534,7 @@ opening_call = "1S"
 after_opening_calls = ["2H"]
 call = "3S"
 establishes_fit = "spades"
+add_tags = ["limited_hand"]
 max_hcp = 5
 suit_lengths = { spades = { min = 4 } }
 

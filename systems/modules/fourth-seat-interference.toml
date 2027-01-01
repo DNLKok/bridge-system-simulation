@@ -540,6 +540,26 @@ suit_overcall_tiers = [
 ]
 
 [[rules]]
+id = "takeout-double-over-heart-response-five-four-minors"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { clubs = { min = 5 }, diamonds = { min = 4 } }
+
+[[rules]]
+id = "takeout-double-over-heart-response-four-five-minors"
+call = "X"
+
+[rules.when]
+opening_call = "1H"
+after_opening_calls = ["PASS", "1S"]
+min_hcp = 11
+suit_lengths = { clubs = { min = 4 }, diamonds = { min = 5 } }
+
+[[rules]]
 id = "over-one-level-response-with-long-suit-after-hearts"
 try_calls = [
   "1S", "1H", "1D", "1C",
@@ -623,26 +643,6 @@ suit_overcall_tiers = [
   { level = 2, min_hcp = 12, min_suit_length = 5 },
   { level = 2, min_hcp = 10, min_suit_length = 6 },
 ]
-
-[[rules]]
-id = "takeout-double-over-heart-response-five-four-minors"
-call = "X"
-
-[rules.when]
-opening_call = "1H"
-after_opening_calls = ["PASS", "1S"]
-min_hcp = 11
-suit_lengths = { clubs = { min = 5 }, diamonds = { min = 4 } }
-
-[[rules]]
-id = "takeout-double-over-heart-response-four-five-minors"
-call = "X"
-
-[rules.when]
-opening_call = "1H"
-after_opening_calls = ["PASS", "1S"]
-min_hcp = 11
-suit_lengths = { clubs = { min = 4 }, diamonds = { min = 5 } }
 
 [[rules]]
 id = "takeout-double-over-club-response-four-four-majors"
