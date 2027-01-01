@@ -3,12 +3,247 @@ kind = "module"
 id = "opener-after-double-jump"
 version = "1.0.0"
 name = "Opener after a jump following a direct double"
-partner_opening_calls = ["1C"]
-simulation_preserve_opponents = [["1C", "DOUBLE", "1H", "2S"]]
+partner_opening_calls = ["1C", "1D", "1H"]
+simulation_preserve_opponents = [
+  ["1C", "DOUBLE", "1H", "2S"],
+  ["1C", "DOUBLE", "1H", "3D"], ["1C", "DOUBLE", "1H", "3S"],
+  ["1C", "DOUBLE", "1H", "4D"], ["1C", "DOUBLE", "1H", "4S"],
+  ["1C", "DOUBLE", "1H", "5D"], ["1C", "DOUBLE", "1H", "5S"],
+  ["1C", "DOUBLE", "1S", "3D"], ["1C", "DOUBLE", "1S", "3H"],
+  ["1C", "DOUBLE", "1S", "4D"], ["1C", "DOUBLE", "1S", "4H"],
+  ["1C", "DOUBLE", "1S", "5D"], ["1C", "DOUBLE", "1S", "5H"],
+  ["1D", "DOUBLE", "1H", "2S"],
+  ["1D", "DOUBLE", "1H", "3C"], ["1D", "DOUBLE", "1H", "3S"],
+  ["1D", "DOUBLE", "1H", "4C"], ["1D", "DOUBLE", "1H", "4S"],
+  ["1D", "DOUBLE", "1H", "5C"], ["1D", "DOUBLE", "1H", "5S"],
+  ["1D", "DOUBLE", "1S", "3C"], ["1D", "DOUBLE", "1S", "3H"],
+  ["1D", "DOUBLE", "1S", "4C"], ["1D", "DOUBLE", "1S", "4H"],
+  ["1D", "DOUBLE", "1S", "5C"], ["1D", "DOUBLE", "1S", "5H"],
+  ["1H", "DOUBLE", "1S", "3C"], ["1H", "DOUBLE", "1S", "3D"],
+  ["1H", "DOUBLE", "1S", "4C"], ["1H", "DOUBLE", "1S", "4D"],
+  ["1H", "DOUBLE", "1S", "5C"], ["1H", "DOUBLE", "1S", "5D"],
+]
 
 [[imports]]
 id = "high-level-interference"
 version = "1.0.0"
 path = "high-level-interference.toml"
 rule_id_prefix = "club-double-heart-two-spades-"
-auction_remap = { opening_call = "1C", from = ["PASS", "1H", "2S"], to = ["DOUBLE", "1H", "2S"], partner_opening_calls = ["1C"], include_descendants = true }
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "2S"], to = ["DOUBLE", "1H", "2S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-two-spades-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "2S"], to = ["DOUBLE", "1H", "2S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-three-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "3D"], to = ["DOUBLE", "1H", "3D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-three-spades-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "3S"], to = ["DOUBLE", "1H", "3S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-four-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "4D"], to = ["DOUBLE", "1H", "4D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-four-spades-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "4S"], to = ["DOUBLE", "1H", "4S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-five-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "5D"], to = ["DOUBLE", "1H", "5D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-heart-five-spades-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1H", "5S"], to = ["DOUBLE", "1H", "5S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-three-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "3D"], to = ["DOUBLE", "1S", "3D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-three-hearts-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "3H"], to = ["DOUBLE", "1S", "3H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-four-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "4D"], to = ["DOUBLE", "1S", "4D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-four-hearts-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "4H"], to = ["DOUBLE", "1S", "4H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-five-diamonds-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "5D"], to = ["DOUBLE", "1S", "5D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "club-double-spade-five-hearts-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1S", "5H"], to = ["DOUBLE", "1S", "5H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-three-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "3C"], to = ["DOUBLE", "1H", "3C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-three-spades-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "3S"], to = ["DOUBLE", "1H", "3S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-four-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "4C"], to = ["DOUBLE", "1H", "4C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-four-spades-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "4S"], to = ["DOUBLE", "1H", "4S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-five-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "5C"], to = ["DOUBLE", "1H", "5C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-heart-five-spades-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1H", "5S"], to = ["DOUBLE", "1H", "5S"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-three-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "3C"], to = ["DOUBLE", "1S", "3C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-three-hearts-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "3H"], to = ["DOUBLE", "1S", "3H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-four-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "4C"], to = ["DOUBLE", "1S", "4C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-four-hearts-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "4H"], to = ["DOUBLE", "1S", "4H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-five-clubs-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "5C"], to = ["DOUBLE", "1S", "5C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "diamond-double-spade-five-hearts-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1S", "5H"], to = ["DOUBLE", "1S", "5H"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-three-clubs-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "3C"], to = ["DOUBLE", "1S", "3C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-three-diamonds-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "3D"], to = ["DOUBLE", "1S", "3D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-four-clubs-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "4C"], to = ["DOUBLE", "1S", "4C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-four-diamonds-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "4D"], to = ["DOUBLE", "1S", "4D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-five-clubs-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "5C"], to = ["DOUBLE", "1S", "5C"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }
+
+[[imports]]
+id = "high-level-interference"
+version = "1.0.0"
+path = "high-level-interference.toml"
+rule_id_prefix = "heart-double-spade-five-diamonds-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1S", "5D"], to = ["DOUBLE", "1S", "5D"], partner_opening_calls = ["1C", "1D", "1H"], include_descendants = true }

@@ -209,6 +209,58 @@ def test_jump_after_double_preserves_opponent_calls_and_meaning(system):
     assert system.choose_call(turn("1C X 1H", 15, (4, 2, 3, 4))) == call("2S")
 
 
+@pytest.mark.parametrize("left", ["P", "X"])
+def test_diamond_opening_two_spade_jump_and_continuations(system, left):
+    auction = f"1D {left} 1H 2S"
+    evaluate = Mock(return_value=call("3H"))
+    assert system.choose_call(replace(
+        turn(auction, 12, (2, 4, 4, 3)), simulation_evaluator=evaluate,
+    )) == call("3H")
+    assert evaluate.call_args.args[0] == (call("3H"), call("4H"))
+    assert system.choose_call(turn(auction, 15, (2, 3, 5, 3))) is DoubleCall.DOUBLE
+    assert system.choose_call(turn(auction, 16, (2, 2, 4, 5))) == call("3C")
+    evaluate = Mock(return_value=call("3D"))
+    assert system.choose_call(replace(
+        turn(auction, 12, (3, 2, 6, 2)), simulation_evaluator=evaluate,
+    )) == call("3D")
+    assert set(evaluate.call_args.args[0]) == {call("3D"), call("5D")}
+    reply = turn(auction + " X P", 8, (1, 5, 3, 4), ("A", "", "", ""))
+    evaluate = Mock(return_value=call("3C"))
+    assert system.choose_call(replace(reply, simulation_evaluator=evaluate)) == call("3C")
+    assert set(evaluate.call_args.args[0]) == {
+        call("P"), call("3C"), call("3H"), call("4H"), call("5C"), call("3NT"),
+    }
+    assert _simulation_unconstrained_entries(reply.auction, reply.seat, system) == ()
+
+
+@pytest.mark.parametrize(("opening", "major", "jump"), [
+    (opening, major, f"{level}{suit}")
+    for opening, major, suits in [
+        ("1C", "1H", "DS"), ("1C", "1S", "DH"),
+        ("1D", "1H", "CS"), ("1D", "1S", "CH"),
+        ("1H", "1S", "CD"),
+    ]
+    for level in (3, 4, 5)
+    for suit in suits
+])
+def test_jump_after_double_matches_reference_and_preserves_calls(system, opening, major, jump):
+    if opening == "1H":
+        shape = (4, 5, 2, 2)
+    elif major == "1S":
+        shape = (4, 2, 4, 3)
+    else:
+        shape = (2, 4, 4, 3)
+    reference = turn(f"{opening} P {major} {jump}", 12, shape)
+    actual = turn(f"{opening} X {major} {jump}", 12, shape)
+    reference_eval = Mock(side_effect=lambda choices: choices[0])
+    actual_eval = Mock(side_effect=lambda choices: choices[0])
+    reference_call = system.choose_call(replace(reference, simulation_evaluator=reference_eval))
+    actual_call = system.choose_call(replace(actual, simulation_evaluator=actual_eval))
+    assert actual_call == reference_call
+    assert actual_eval.call_args.args[0] == reference_eval.call_args.args[0]
+    assert _simulation_unconstrained_entries(actual.auction, actual.seat, system) == ()
+
+
 def test_indexed_import_remaps_short_activation_prefix(tmp_path):
     (tmp_path / "source.toml").write_text(
         'schema_version = 1\nkind = "module"\nid = "source"\nversion = "1.0.0"\n'
@@ -227,6 +279,76 @@ def test_indexed_import_remaps_short_activation_prefix(tmp_path):
     )
     module = load_module(tmp_path / "parent.toml")
     assert module.choose(turn("1C X", 10, (3, 4, 3, 3))).call == call("1H")
+
+
+@pytest.mark.parametrize(("opening", "jump"), [
+    ("1C", "3S"), ("1D", "3H"), ("1H", "4C"), ("1S", "5D"), ("1S", "7H"),
+])
+def test_notrump_response_jump_after_double_matches_reference(system, opening, jump):
+    shape = (4, 3, 3, 3)
+    reference = turn(f"{opening} P 1NT {jump}", 12, shape)
+    actual = turn(f"{opening} X 1NT {jump}", 12, shape)
+    module = next(module for module in system.modules if module.module_id == "opener-after-double-notrump-jump")
+    reference_eval = Mock(side_effect=lambda choices: choices[0])
+    actual_eval = Mock(side_effect=lambda choices: choices[0])
+    reference_call = system.choose_call(replace(reference, simulation_evaluator=reference_eval))
+    decision = module.choose(replace(actual, simulation_evaluator=actual_eval))
+    assert decision is not None
+    assert decision.call == reference_call
+    if reference_eval.called:
+        assert actual_eval.call_args.args[0] == reference_eval.call_args.args[0]
+    assert system.choose_call(replace(
+        actual, simulation_evaluator=Mock(side_effect=lambda choices: choices[0]),
+    )) == reference_call
+    assert _simulation_unconstrained_entries(actual.auction, actual.seat, system) == ()
+
+
+def test_notrump_jump_import_excludes_nonjumps_and_opening_suit(system):
+    module = next(module for module in system.modules if module.module_id == "opener-after-double-notrump-jump")
+    assert module.choose(turn("1C X 1NT 2S", 12, (3, 3, 3, 4))) is None
+    assert module.choose(turn("1C X 1NT 3C", 12, (3, 3, 3, 4))) is None
+
+
+@pytest.mark.parametrize(("stopped", "expected"), [(True, "3NT"), (False, "4S")])
+def test_notrump_response_jump_after_double_keeps_reference_cue(system, stopped, expected):
+    honors = ("A" if stopped else "", "", "", "")
+    assert system.choose_call(turn("1C X 1NT 3S", 18, (3, 3, 3, 4), honors)) == call(expected)
+
+
+def test_notrump_jump_descendants_and_public_signals(system):
+    reply = turn("1C X 1NT 3S 4S P", 9, (2, 4, 3, 4))
+    state = _context_with_public_signals(reply, system.modules, system.fallback)
+    assert state.auction_strength is AuctionStrength.GAME_FORCING
+    assert state.partner_hcp_range[0] >= 18
+    evaluate = Mock(return_value=call("5H"))
+    module = next(module for module in system.modules if module.module_id == "opener-after-double-notrump-jump")
+    assert module.choose(replace(state, simulation_evaluator=evaluate)).call == call("5H")
+    assert set(evaluate.call_args.args[0]) == {call("5C"), call("5D"), call("5H")}
+    assert _simulation_unconstrained_entries(reply.auction, reply.seat, system) == ()
+
+
+@pytest.mark.parametrize("remap", [
+    'from = ["PASS"], to = ["DOUBLE"], include_descendants = true',
+    'from = ["PASS", "1NT"], to = ["DOUBLE", "1NT"]',
+])
+def test_jump_only_import_rejects_incompatible_configuration(tmp_path, remap):
+    (tmp_path / "source.toml").write_text(
+        'schema_version = 1\nkind = "module"\nid = "source"\nversion = "1.0.0"\n'
+        'name = "Source"\npartner_opening_calls = ["1C"]\n'
+        'rules = [{ id = "response", call = "PASS", when = { opening_call = "1C", '
+        'after_opening_calls = ["PASS", "1NT", "3S"] } }]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "parent.toml").write_text(
+        'schema_version = 1\nkind = "module"\nid = "parent"\nversion = "1.0.0"\n'
+        'name = "Parent"\npartner_opening_calls = ["1C"]\n'
+        '[[imports]]\nid = "source"\nversion = "1.0.0"\npath = "source.toml"\n'
+        f'auction_remap = {{ opening_call = "1C", {remap}, '
+        'partner_opening_calls = ["1C"], fourth_seat_jumps_only = true }\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="fourth_seat_jumps_only requires"):
+        load_module(tmp_path / "parent.toml")
 
 
 @pytest.mark.parametrize("auction", ["1C P 1H 2S", "1C 1D 1H 2S"])

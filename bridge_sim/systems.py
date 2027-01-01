@@ -3513,10 +3513,11 @@ def _load_module_reference(
             or not required_fields <= set(remap)
             or set(remap) - required_fields - {
                 "include_descendants", "exclude_signal_calls", "include_unscoped",
-                "target_opening_call",
+                "target_opening_call", "fourth_seat_jumps_only",
             }
             or not isinstance(remap.get("include_descendants", False), bool)
             or not isinstance(remap.get("include_unscoped", False), bool)
+            or not isinstance(remap.get("fourth_seat_jumps_only", False), bool)
         ):
             raise ValueError(f"{label} auction_remap has invalid fields.")
         opening = _parse_call(remap["opening_call"])
@@ -3553,12 +3554,40 @@ def _load_module_reference(
             raise ValueError(f"{label} cannot remap this module's auction.")
         include_descendants = remap.get("include_descendants", False)
         include_unscoped = remap.get("include_unscoped", False)
+        jumps_only = remap.get("fourth_seat_jumps_only", False)
+        if jumps_only and (
+            len(source_calls) != 2 or len(target_calls) != 2 or not include_descendants
+        ):
+            raise ValueError(f"{label} fourth_seat_jumps_only requires a two-call prefix and descendants.")
+        standing_bid = max(
+            (call for call in (target_opening, *target_calls) if isinstance(call, Bid)),
+            key=lambda call: call.order,
+        )
+        previously_bid_suits = {
+            call.denomination for call in (target_opening, *target_calls)
+            if isinstance(call, Bid) and call.denomination is not Denomination.NOTRUMP
+        }
 
         def matches_source(
             calls: Sequence[AuctionPatternCall] | None,
         ) -> bool:
             if calls is None:
                 return False
+            if jumps_only:
+                if (
+                    len(calls) < 3 or not isinstance(calls[2], Bid)
+                    or calls[2].denomination is Denomination.NOTRUMP
+                    or calls[2].denomination in previously_bid_suits
+                ):
+                    return False
+                jump = calls[2]
+                cheapest = next(
+                    (Bid(level, jump.denomination) for level in range(1, 8)
+                     if Bid(level, jump.denomination).order > standing_bid.order),
+                    None,
+                )
+                if cheapest is None or jump.level <= cheapest.level:
+                    return False
             if include_descendants:
                 return (
                     len(calls) >= len(source_calls)

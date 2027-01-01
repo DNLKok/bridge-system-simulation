@@ -1,0 +1,56 @@
+schema_version = 1
+kind = "module"
+id = "opener-after-double-notrump-jump"
+version = "1.0.0"
+name = "Opener after a jump following a double and one notrump"
+partner_opening_calls = ["1C", "1D", "1H", "1S"]
+simulation_preserve_opponents = [
+  ["1C", "DOUBLE", "1NT", "3D"], ["1C", "DOUBLE", "1NT", "3H"], ["1C", "DOUBLE", "1NT", "3S"],
+  ["1C", "DOUBLE", "1NT", "4D"], ["1C", "DOUBLE", "1NT", "4H"], ["1C", "DOUBLE", "1NT", "4S"],
+  ["1C", "DOUBLE", "1NT", "5D"], ["1C", "DOUBLE", "1NT", "5H"], ["1C", "DOUBLE", "1NT", "5S"],
+  ["1C", "DOUBLE", "1NT", "6D"], ["1C", "DOUBLE", "1NT", "6H"], ["1C", "DOUBLE", "1NT", "6S"],
+  ["1C", "DOUBLE", "1NT", "7D"], ["1C", "DOUBLE", "1NT", "7H"], ["1C", "DOUBLE", "1NT", "7S"],
+  ["1D", "DOUBLE", "1NT", "3C"], ["1D", "DOUBLE", "1NT", "3H"], ["1D", "DOUBLE", "1NT", "3S"],
+  ["1D", "DOUBLE", "1NT", "4C"], ["1D", "DOUBLE", "1NT", "4H"], ["1D", "DOUBLE", "1NT", "4S"],
+  ["1D", "DOUBLE", "1NT", "5C"], ["1D", "DOUBLE", "1NT", "5H"], ["1D", "DOUBLE", "1NT", "5S"],
+  ["1D", "DOUBLE", "1NT", "6C"], ["1D", "DOUBLE", "1NT", "6H"], ["1D", "DOUBLE", "1NT", "6S"],
+  ["1D", "DOUBLE", "1NT", "7C"], ["1D", "DOUBLE", "1NT", "7H"], ["1D", "DOUBLE", "1NT", "7S"],
+  ["1H", "DOUBLE", "1NT", "3C"], ["1H", "DOUBLE", "1NT", "3D"], ["1H", "DOUBLE", "1NT", "3S"],
+  ["1H", "DOUBLE", "1NT", "4C"], ["1H", "DOUBLE", "1NT", "4D"], ["1H", "DOUBLE", "1NT", "4S"],
+  ["1H", "DOUBLE", "1NT", "5C"], ["1H", "DOUBLE", "1NT", "5D"], ["1H", "DOUBLE", "1NT", "5S"],
+  ["1H", "DOUBLE", "1NT", "6C"], ["1H", "DOUBLE", "1NT", "6D"], ["1H", "DOUBLE", "1NT", "6S"],
+  ["1H", "DOUBLE", "1NT", "7C"], ["1H", "DOUBLE", "1NT", "7D"], ["1H", "DOUBLE", "1NT", "7S"],
+  ["1S", "DOUBLE", "1NT", "3C"], ["1S", "DOUBLE", "1NT", "3D"], ["1S", "DOUBLE", "1NT", "3H"],
+  ["1S", "DOUBLE", "1NT", "4C"], ["1S", "DOUBLE", "1NT", "4D"], ["1S", "DOUBLE", "1NT", "4H"],
+  ["1S", "DOUBLE", "1NT", "5C"], ["1S", "DOUBLE", "1NT", "5D"], ["1S", "DOUBLE", "1NT", "5H"],
+  ["1S", "DOUBLE", "1NT", "6C"], ["1S", "DOUBLE", "1NT", "6D"], ["1S", "DOUBLE", "1NT", "6H"],
+  ["1S", "DOUBLE", "1NT", "7C"], ["1S", "DOUBLE", "1NT", "7D"], ["1S", "DOUBLE", "1NT", "7H"],
+]
+
+[[imports]]
+id = "one-notrump-competition"
+version = "1.0.0"
+path = "one-notrump-competition.toml"
+rule_id_prefix = "club-double-notrump-"
+auction_remap = { opening_call = "1C", from = ["PASS", "1NT"], to = ["DOUBLE", "1NT"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, fourth_seat_jumps_only = true }
+
+[[imports]]
+id = "one-notrump-competition"
+version = "1.0.0"
+path = "one-notrump-competition.toml"
+rule_id_prefix = "diamond-double-notrump-"
+auction_remap = { opening_call = "1D", from = ["PASS", "1NT"], to = ["DOUBLE", "1NT"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, fourth_seat_jumps_only = true }
+
+[[imports]]
+id = "one-notrump-competition"
+version = "1.0.0"
+path = "one-notrump-competition.toml"
+rule_id_prefix = "heart-double-notrump-"
+auction_remap = { opening_call = "1H", from = ["PASS", "1NT"], to = ["DOUBLE", "1NT"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, fourth_seat_jumps_only = true }
+
+[[imports]]
+id = "one-notrump-competition"
+version = "1.0.0"
+path = "one-notrump-competition.toml"
+rule_id_prefix = "spade-double-notrump-"
+auction_remap = { opening_call = "1S", from = ["PASS", "1NT"], to = ["DOUBLE", "1NT"], partner_opening_calls = ["1C", "1D", "1H", "1S"], include_descendants = true, fourth_seat_jumps_only = true }

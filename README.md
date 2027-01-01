@@ -164,10 +164,13 @@ An `auction_remap` import selects rules and signals for one exact opening and
 auction suffix, then substitutes a suffix with the same seat alignment and the
 listed partner opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
-suffix as well. To reuse an opponent-opening continuation after our opening,
-`target_opening_call` changes the opening; the target suffix must include the
-original opposing opening and the source suffix at the same seats. Unbid-suit
-simulation in the imported rules starts at that original opposing opening.
+suffix as well. With a two-call suffix, `fourth_seat_jumps_only = true`
+limits this to fourth-seat jumps in a previously unbid suit; it requires
+`include_descendants = true`. To reuse an opponent-opening continuation
+after our opening, `target_opening_call` changes the opening; the target suffix
+must include the original opposing opening and the source suffix at the same
+seats. Unbid-suit simulation in the imported rules starts at that original
+opposing opening.
 An import can add a stopper requirement to individual rules by original ID
 with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
 also applies to Dealer constraints. Modules may list four-call prefixes in
@@ -548,16 +551,22 @@ with eligible suit contracts and stopped 3NT when legal. Responder needs 5+
 cards in their previously bid major and 4+ in another suit. All simulations
 in this family retain both opponents' actual calls.
 
-The same structure also handles `1C-(Pass)-1H-(2S)` and
-`1C-(X)-1H-(2S)`, without changing the meanings of the earlier calls. After
+The same structure also handles `1C/1D-(Pass)-1H-(2S)` and
+`1C/1D-(X)-1H-(2S)`. Following a direct double and a natural one-level
+major response to `1C`, `1D` or `1H`, it also handles three- through
+five-level jumps in a new suit, without changing the meanings of the earlier
+calls. After
 `1C-(1D)-1H-(2S/3S/4S/5S)`, the direct diamond overcall determines the stopper
 requirement, and diamonds are not treated as a natural suit for our side.
 Over 2S, opener cues 3D with 17+ HCP and no diamond stopper, subject to the
 fit and takeout-double priorities; the cue is game-forcing. No stopper-asking
-cue is made above 3NT. Other two-sided jump auctions are not yet covered by
-this treatment. Dealer-based simulations still require the opponents' calls
-to have defined meanings; for example, the current opponent system does not
-define the jumps to 3S or higher in this auction.
+cue is made above 3NT. After `1X-(X)-1NT`, a fourth-seat jump in a new
+suit reuses the corresponding `1X-(Pass)-1NT` interference treatment,
+including its continuations and the actual earlier call meanings. Other
+two-sided jump auctions are not yet covered by this treatment. Dealer-based
+simulations still require the opponents' calls to have defined meanings; for
+example, the current opponent system does not define the jumps to 3S or higher
+in this auction.
 
 The [support-double module](systems/modules/support-doubles.toml) applies after
 a one-level opening and a one-level major response, or a negative double of a
