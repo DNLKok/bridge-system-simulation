@@ -165,6 +165,14 @@ auction suffix, then substitutes a same-length suffix and the listed partner
 opening activation. This lets a module reuse continuations after interference.
 Set `include_descendants = true` to remap longer auctions beginning with that
 suffix as well.
+An import can add a stopper requirement to individual rules by original ID
+with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
+also applies to Dealer constraints. Modules may list four-call prefixes in
+`simulation_preserve_opponents` to retain the opponents' observed calls when
+sampling continuations of those auctions.
+The public tag `notrump_needs_heart_stopper` requires a heart stopper for
+generic game and limited-hand notrump choices. The tag
+`game_force_exclude_hearts` excludes hearts from generic game-force game choices.
 The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
 of the four direct advancing modules. The adaptation keeps their rules and
 public signals tied to the full auction, including the initial pass and
@@ -301,6 +309,23 @@ otherwise 1S with unbalanced four-card spades; 18-19 balanced bids 1NT. Without
 a four-card major, opener bids 2C with at most 15 and exactly 4D-5C, 2D with
 16+ and at least 4D-5C, or with six clubs bids 2C with at most 14, 3C with
 15-17, and 2NT with 18+. These rules apply in that order.
+
+After `1C-P-1D-(1H)`, 12-14 balanced passes; 18-19 balanced bids 1NT with a
+heart stopper and doubles without one, even with four or only two spades.
+Unbalanced hands with four spades bid 1S, except that exactly five clubs and
+four hearts pass. With 2=4=2=5, 17-19 bids 1NT and 20+ bids 3NT with a heart
+stopper; otherwise it passes. With no four-card major, 5C-4D bids 2D with 16+,
+or doubles with 12-15 and three spades; a doubleton spade passes. Six clubs
+rebid 2C through 14, 3C with 15-17, and with 18+ bid 2NT with a heart stopper
+or game-forcing 2H without one. Other strong hands with three spades and no
+natural action double.
+
+After the double, responder uses takeout-double-style advances, requiring five
+spades for a spade bid, cues with 11+, or passes with five hearts. After 1S or
+2C, responder's 2H is game-forcing; after 1NT, the 1NT system remains on,
+including transfers to either major. After the 2D reverse, 2H is unavailable.
+Natural notrump bids require a heart stopper; artificial notrump relays are
+unaffected.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and

@@ -1395,6 +1395,11 @@ class BiddingRule:
             if isinstance(observed_call, Bid) and observed_call in (
                 Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
             ):
+                if any(
+                    context.has_tag(seat, f"game_force_exclude_{_SUIT_NAMES[observed_call.denomination]}")
+                    for seat in (context.seat, context.seat.next.next)
+                ):
+                    return DealerCallCondition()
                 assessment = context.fit_states.get(observed_call.denomination, SuitFitAssessment())
                 if assessment.public is PublicFitState.FIT_ESTABLISHED:
                     return DealerCallCondition(selects_call=True)
@@ -1732,6 +1737,7 @@ class BiddingModule:
     activation_prefixes: frozenset[tuple[Call, ...]] = frozenset()
     fourth_seat_notrump: bool = False
     nonforcing_only: bool = False
+    simulation_preserve_opponents: tuple[tuple[Call, ...], ...] = ()
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -2022,6 +2028,7 @@ def _load_module(
         "support_doubles",
         "index_exact_auctions",
         "nonforcing_only",
+        "simulation_preserve_opponents",
     }
     expected_keys = module_keys | (optional_keys & set(config))
     _require_keys(config, expected_keys, f"module file {module_path}")
@@ -2061,6 +2068,12 @@ def _load_module(
     nonforcing_only = config.get("nonforcing_only", False)
     if not isinstance(nonforcing_only, bool):
         raise ValueError("nonforcing_only must be a boolean.")
+    raw_preserve = config.get("simulation_preserve_opponents", [])
+    if not isinstance(raw_preserve, list) or any(
+        not isinstance(prefix, list) or len(prefix) != 4 for prefix in raw_preserve
+    ):
+        raise ValueError("simulation_preserve_opponents must contain four-call auction prefixes.")
+    preserve_opponents = tuple(tuple(_parse_call(call) for call in prefix) for prefix in raw_preserve)
     strength_ranges = _parse_strength_ranges(config.get("strength_ranges"))
     if strength_overrides:
         unknown = set(strength_overrides) - set(strength_ranges)
@@ -2227,6 +2240,7 @@ def _load_module(
         allow_opening=allow_opening,
         activation_prefixes=frozenset(activation_prefixes) if all_rules_imported_with_prefixes else frozenset(),
         nonforcing_only=nonforcing_only,
+        simulation_preserve_opponents=preserve_opponents,
     )
 
 
@@ -3362,7 +3376,7 @@ def _load_module_reference(
                 "after_reopening_notrump",
                 "partner_opening_calls", "rule_hcp_ranges", "rule_id_prefix", "auction_remap",
                 "exclude_rule_ids", "rule_call_overrides", "after_opponent_opening_overcall",
-                "fourth_seat_advances", "also_after_jump_overcall",
+                "fourth_seat_advances", "also_after_jump_overcall", "rule_stopper_requirements",
             ) if key in reference
         )
     if allow_game_force_activation and "game_force_activation_strengths" in reference:
@@ -3457,6 +3471,22 @@ def _load_module_reference(
             if rule.rule_id in parsed_overrides else rule
             for rule in module.rules
         ))
+    if "rule_stopper_requirements" in reference:
+        requirements = reference["rule_stopper_requirements"]
+        if not isinstance(requirements, dict) or set(requirements) - {rule.rule_id for rule in module.rules}:
+            raise ValueError(f"{label} rule_stopper_requirements contains unknown rules.")
+        if any(not isinstance(suit, str) for suit in requirements.values()):
+            raise ValueError(f"{label} rule_stopper_requirements must map rule IDs to suits.")
+        stoppers = {rule_id: _parse_suit(suit, 0) for rule_id, suit in requirements.items()}
+        module = replace(module, rules=tuple(
+            replace(rule, condition=replace(
+                rule.condition,
+                additional_stopper_suits=tuple(dict.fromkeys(
+                    (*rule.condition.additional_stopper_suits, stoppers[rule.rule_id])
+                )),
+            )) if rule.rule_id in stoppers else rule
+            for rule in module.rules
+        ))
     if "auction_remap" in reference:
         remap = reference["auction_remap"]
         required_fields = {"opening_call", "from", "to", "partner_opening_calls"}
@@ -3507,10 +3537,10 @@ def _load_module_reference(
             if (rule.condition.opening_call == opening
                 or (include_unscoped and rule.condition.opening_call is None))
             and (matches_source(rule.condition.after_opening_calls)
-                 or (include_unscoped and any(
+                 or any(
                      matches_source(calls)
                      for calls in rule.condition.after_opening_calls_any or ()
-                 )))
+                 ))
         )
         excluded_signals = remap.get("exclude_signal_calls", [])
         if not isinstance(excluded_signals, list):
@@ -3538,13 +3568,16 @@ def _load_module_reference(
                 replace(rule, condition=replace(
                     rule.condition,
                     opening_call=opening,
-                    after_opening_calls=target_calls + (
-                        rule.condition.after_opening_calls or next(
-                            calls for calls in rule.condition.after_opening_calls_any or ()
-                            if matches_source(calls)
-                        )
-                    )[len(source_calls):],
-                    after_opening_calls_any=None,
+                    after_opening_calls=(
+                        target_calls + rule.condition.after_opening_calls[len(source_calls):]
+                        if matches_source(rule.condition.after_opening_calls)
+                        and rule.condition.after_opening_calls is not None else None
+                    ),
+                    after_opening_calls_any=tuple(
+                        target_calls + calls[len(source_calls):]
+                        for calls in rule.condition.after_opening_calls_any or ()
+                        if matches_source(calls)
+                    ) or None,
                 ))
                 for rule in selected_rules
             ),
@@ -8503,16 +8536,25 @@ def _jump_to_game_in_gf(
         Denomination.CLUBS: Bid(5, Denomination.CLUBS),
         Denomination.DIAMONDS: Bid(5, Denomination.DIAMONDS),
     }
+    game_calls_by_suit = {
+        suit: call for suit, call in game_calls_by_suit.items()
+        if not any(
+            context.has_tag(seat, f"game_force_exclude_{_SUIT_NAMES[suit]}")
+            for seat in (context.seat, context.seat.next.next)
+        )
+    }
     private_fits = {
         suit
         for suit, assessment in context.fit_states.items()
-        if assessment.private is PrivateFitState.FIT
+        if suit in game_calls_by_suit and assessment.private is PrivateFitState.FIT
     }
     major_fits = private_fits.intersection(
         {Denomination.HEARTS, Denomination.SPADES}
     )
     possible_major_fits = set()
     for suit in (Denomination.HEARTS, Denomination.SPADES):
+        if suit not in game_calls_by_suit:
+            continue
         assessment = context.fit_states.get(suit, SuitFitAssessment())
         own_length = context.hand.shape[_SUIT_ORDER.index(suit)]
         if (
@@ -8601,7 +8643,8 @@ def _jump_to_game_in_gf(
                 *(
                     call
                     for suit in _possible_fit_suits(context)
-                    if (call := game_calls_by_suit[suit]) in context.legal_calls
+                    if suit in game_calls_by_suit
+                    and (call := game_calls_by_suit[suit]) in context.legal_calls
                     and call not in legal_candidates
                 ),
             ]
@@ -8829,22 +8872,38 @@ def _first_notrump_needs_diamond_stopper(context: DecisionContext) -> bool:
     )
 
 
+def _required_notrump_stoppers(context: DecisionContext) -> tuple[Denomination, ...]:
+    required: list[Denomination] = []
+    if _first_notrump_needs_diamond_stopper(context):
+        required.append(Denomination.DIAMONDS)
+    if any(
+        context.has_tag(seat, "notrump_needs_heart_stopper")
+        for seat in (context.seat, context.seat.next.next)
+    ):
+        required.append(Denomination.HEARTS)
+    return tuple(required)
+
+
 def _can_bid_first_notrump(context: DecisionContext) -> bool:
-    if not _first_notrump_needs_diamond_stopper(context):
+    required = _required_notrump_stoppers(context)
+    if not required:
         return True
     if context.hand.suit_honors is None:
-        raise ValueError("The first notrump bid requires suit honors to check the diamond stopper.")
-    index = _SUIT_ORDER.index(Denomination.DIAMONDS)
-    return _has_stopper(context.hand.suit_honors[index], context.hand.shape[index])
+        raise ValueError("The notrump bid requires suit honors to check its stoppers.")
+    return all(
+        _has_stopper(
+            context.hand.suit_honors[_SUIT_ORDER.index(suit)],
+            context.hand.shape[_SUIT_ORDER.index(suit)],
+        )
+        for suit in required
+    )
 
 
 def _first_notrump_dealer_condition(context: DecisionContext) -> DealerCallCondition:
-    if _first_notrump_needs_diamond_stopper(context):
-        return DealerCallCondition(
-            (_dealer_stopper_expression(_SEAT_NAMES[context.seat], Denomination.DIAMONDS),),
-            selects_call=True,
-        )
-    return DealerCallCondition(selects_call=True)
+    return DealerCallCondition(tuple(
+        _dealer_stopper_expression(_SEAT_NAMES[context.seat], suit)
+        for suit in _required_notrump_stoppers(context)
+    ), selects_call=True)
 
 
 def _has_stopper(

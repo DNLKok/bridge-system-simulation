@@ -1,0 +1,219 @@
+schema_version = 1
+kind = "module"
+id = "dutch-one-diamond-over-one-heart"
+version = "1.0.0"
+name = "Dutch Doubleton after fourth-seat 1H"
+
+partner_opening_calls = ["1C"]
+simulation_preserve_opponents = [["1C", "PASS", "1D", "1H"]]
+
+rules = [
+  { id = "weak-balanced-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 12, max_hcp = 14, shapes = ["4333", "4432", "5332"] } },
+  { id = "special-shape-game-notrump", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 20, suit_lengths = { spades = { min = 2, max = 2 }, hearts = { min = 4, max = 4 }, diamonds = { min = 2, max = 2 }, clubs = { min = 5, max = 5 } }, stopper_suit = "hearts", has_stopper = true } },
+  { id = "special-shape-notrump", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 17, max_hcp = 19, suit_lengths = { spades = { min = 2, max = 2 }, hearts = { min = 4, max = 4 }, diamonds = { min = 2, max = 2 }, clubs = { min = 5, max = 5 } }, stopper_suit = "hearts", has_stopper = true } },
+  { id = "five-clubs-four-hearts-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], suit_lengths = { hearts = { min = 4, max = 4 }, clubs = { min = 5, max = 5 } } } },
+  { id = "strong-balanced-notrump", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "strong-balanced-double", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 18, max_hcp = 19, shapes = ["4333", "4432", "5332"], stopper_suit = "hearts", has_stopper = false } },
+  { id = "unbalanced-spades", call = "1S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], exclude_shapes = ["4333", "4432", "5332"], suit_lengths = { spades = { min = 4 } } } },
+  { id = "minimum-six-clubs", call = "2C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], max_hcp = 14, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "intermediate-six-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 15, max_hcp = 17, suit_lengths = { clubs = { min = 6 } } } },
+  { id = "strong-six-clubs-notrump", call = "2NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suit = "hearts", has_stopper = true } },
+  { id = "strong-six-clubs-cue", call = "2H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 18, suit_lengths = { clubs = { min = 6 } }, stopper_suit = "hearts", has_stopper = false } },
+  { id = "strong-both-minors", call = "2D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 16, suit_lengths = { spades = { max = 3 }, hearts = { max = 3 }, diamonds = { min = 4 }, clubs = { min = 5 } } } },
+  { id = "weak-both-minors-double", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 12, max_hcp = 15, suit_lengths = { spades = { min = 3, max = 3 }, diamonds = { min = 4, max = 4 }, clubs = { min = 5, max = 5 } } } },
+  { id = "weak-both-minors-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], max_hcp = 15, suit_lengths = { spades = { max = 2 }, diamonds = { min = 4, max = 4 }, clubs = { min = 5, max = 5 } } } },
+  { id = "strong-no-natural-call", call = "DOUBLE", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"], min_hcp = 16, suit_lengths = { spades = { min = 3, max = 3 } } } },
+  { id = "otherwise-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H"] } },
+  { id = "double-penalty-pass", call = "PASS", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], suit_lengths = { hearts = { min = 5 } } } },
+  { id = "double-strong-cue", call = "2H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], min_hcp = 11 } },
+  { id = "double-spade-jump", call = "2S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], min_hcp = 9, max_hcp = 10, suit_lengths = { spades = { min = 5 } } } },
+  { id = "double-notrump", call = "1NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], min_hcp = 8, max_hcp = 10, suit_lengths = { spades = { max = 4 }, diamonds = { max = 4 }, clubs = { max = 4 } }, stopper_suit = "hearts", has_stopper = true } },
+  { id = "double-diamond-jump", call = "3D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], min_hcp = 9, max_hcp = 10, suit_lengths = { diamonds = { min = 5 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "double-club-jump", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], min_hcp = 9, max_hcp = 10, suit_lengths = { clubs = { min = 5 } } } },
+  { id = "double-spades", call = "1S", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], max_hcp = 10, suit_lengths = { spades = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = ">=", other_suit = "diamonds" }, { suit = "spades", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "double-diamonds", call = "2D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], max_hcp = 10, suit_lengths = { diamonds = { min = 4 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "clubs" }] } },
+  { id = "double-clubs", call = "2C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], max_hcp = 10, suit_lengths = { clubs = { min = 4 } } } },
+  { id = "double-three-clubs", call = "2C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], max_hcp = 10, suit_lengths = { clubs = { min = 3 } } } },
+  { id = "double-three-diamonds", call = "2D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"], max_hcp = 10, suit_lengths = { diamonds = { min = 3 } } } },
+  { id = "after-double-cue-minimum-diamonds", call = "3D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], max_hcp = 13, suit_length_comparisons = [{ suit = "diamonds", comparison = ">", other_suit = "clubs" }] } },
+  { id = "after-double-cue-minimum-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], max_hcp = 13 } },
+  { id = "after-double-cue-extra-stopped", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], min_hcp = 14, stopper_suit = "hearts", has_stopper = true } },
+  { id = "after-double-cue-extra-unstopped", call = "3H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], min_hcp = 14, stopper_suit = "hearts", has_stopper = false } },
+  { id = "strong-two-notrump-stopped", evaluate_calls = ["PASS", "3C", "3NT", "5C"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2NT", "PASS"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "strong-two-notrump-unstopped", evaluate_calls = ["PASS", "3C", "5C"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2NT", "PASS"], stopper_suit = "hearts", has_stopper = false } },
+  { id = "nt-heart-transfer-invitation-stopped", evaluate_calls = ["PASS", "2NT", "3H", "3NT", "4H", "4S"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "nt-heart-transfer-invitation-unstopped", evaluate_calls = ["PASS", "3H", "4H", "4S"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "2D", "PASS", "2H", "PASS", "2S", "PASS"], stopper_suit = "hearts", has_stopper = false } },
+  { id = "nt-three-spades-stopped", evaluate_calls = ["3NT", "4H", "5C", "5D"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "3S", "PASS"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "nt-three-spades-unstopped", evaluate_calls = ["4H", "5C", "5D"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "3S", "PASS"], stopper_suit = "hearts", has_stopper = false } },
+  { id = "nt-three-hearts-stopped", evaluate_calls = ["3NT", "4S", "5C", "5D"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "3H", "PASS"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "nt-three-hearts-unstopped", evaluate_calls = ["4S", "5C", "5D"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "1NT", "PASS", "3H", "PASS"], stopper_suit = "hearts", has_stopper = false } },
+]
+
+[[imports]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "dutch-doubleton.toml"
+rule_id_prefix = "after-spades-"
+rule_stopper_requirements = { one-diamond-one-spade-weak-notrump = "hearts", one-diamond-one-spade-invitational-notrump = "hearts" }
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "1S", "PASS"], to = ["PASS", "1D", "1H", "1S", "PASS"], partner_opening_calls = ["1C"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "dutch-doubleton"
+version = "1.6.0"
+path = "dutch-doubleton.toml"
+rule_id_prefix = "after-notrump-"
+exclude_rule_ids = ["simulate-continuation-over-invitational-two-spades", "simulate-over-three-spades", "simulate-over-three-hearts"]
+rule_stopper_requirements = { 3nt-gf-or-slam-interest-without-four-card-major = "hearts", 3nt-gf-or-slam-interest-with-4333-shape = "hearts", 2nt-invitational-without-four-card-major = "hearts", 2nt-invitational-with-4333-shape = "hearts", opener-bids-two-notrump-over-two-hearts-16-17-hcp-with-four-plus-spades = "hearts", invitational-responder-bids-two-notrump-over-two-spades = "hearts", responder-bids-three-notrump-with-five-spades-and-no-four-card-side-suit = "hearts", opener-bids-two-notrump-over-two-diamonds-16-17-hcp-with-four-plus-hearts = "hearts", invitational-responder-bids-two-notrump-over-two-hearts = "hearts", responder-bids-three-notrump-with-five-hearts-and-no-four-card-side-suit = "hearts", gf-responder-without-major-shortage-bids-three-notrump = "hearts", invitational-responder-bids-two-notrump-over-stayman-two-spades = "hearts", gf-or-slam-responder-bids-three-notrump-over-stayman-two-spades = "hearts", gf-or-slam-responder-bids-three-notrump-over-stayman-two-hearts = "hearts", invitational-responder-bids-two-notrump-with-four-card-major-over-stayman-two-diamonds = "hearts", invitational-responder-bids-two-notrump-with-four-card-heart-over-stayman-two-diamonds = "hearts", gf-or-slam-responder-bids-three-notrump-with-four-hearts-over-stayman-two-diamonds = "hearts", gf-or-slam-responder-bids-three-notrump-with-four-spades-over-stayman-two-diamonds = "hearts", gf-responder-without-shortage-bids-three-notrump-over-three-clubs = "hearts", invitational-responder-bids-three-notrump-over-two-notrump = "hearts", gf-responder-without-shortage-bids-three-notrump-over-two-notrump = "hearts" }
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "1NT", "PASS"], to = ["PASS", "1D", "1H", "1NT", "PASS"], partner_opening_calls = ["1C"], include_descendants = true, include_unscoped = true }
+
+[[imports]]
+id = "third-suit-game-forcing"
+version = "1.0.0"
+path = "third-suit-game-forcing.toml"
+rule_id_prefix = "after-clubs-"
+rule_stopper_requirements = { notrump-invitation-clubs = "hearts" }
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "2C", "PASS"], to = ["PASS", "1D", "1H", "2C", "PASS"], partner_opening_calls = ["1C"], include_descendants = true }
+
+[[imports]]
+id = "reverses"
+version = "1.0.0"
+path = "reverses.toml"
+rule_id_prefix = "after-diamonds-"
+exclude_rule_ids = ["club-diamond-heart-fit", "club-diamond-five-hearts", "club-diamond-heart-signoff", "club-diamond-hearts-over-3nt", "club-diamond-two-hearts-game-force-raise", "club-diamond-two-hearts-minimum-raise", "club-diamond-two-hearts-maximum-raise", "club-diamond-two-hearts-long-diamonds", "club-diamond-two-hearts-game-force-clubs", "club-diamond-two-hearts-game-force-fourth-suit", "club-diamond-two-hearts-maximum-fourth-suit", "club-diamond-two-hearts-game-force-notrump", "club-diamond-two-hearts-maximum-notrump", "club-diamond-two-hearts-minimum-clubs", "club-diamond-two-hearts-minimum-notrump"]
+rule_stopper_requirements = { club-reverse-game-notrump = "hearts", club-reverse-notrump-relay-break = "hearts", club-diamond-two-spades-game-force-notrump = "hearts", club-diamond-two-spades-maximum-notrump = "hearts", club-diamond-two-spades-minimum-notrump = "hearts" }
+auction_remap = { opening_call = "1C", from = ["PASS", "1D", "PASS", "2D", "PASS"], to = ["PASS", "1D", "1H", "2D", "PASS"], partner_opening_calls = ["1C"], include_descendants = true, exclude_signal_calls = ["2H", "4H"] }
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "2H"
+min_hcp = 18
+suit_lengths = { clubs = { min = 6 }, spades = { max = 3 } }
+stopper_suits = ["hearts"]
+denies_all_stoppers = true
+establishes_game_force = true
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "2H"
+min_hcp = 11
+suit_lengths = { hearts = { max = 4 } }
+establishes_one_round_force = true
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"]
+call = "3H"
+establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "1S"
+max_hcp = 10
+suit_lengths = { spades = { min = 5 } }
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "2S"
+min_hcp = 9
+max_hcp = 10
+suit_lengths = { spades = { min = 5 } }
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "2C"
+max_hcp = 10
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "2D"
+max_hcp = 10
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "3C"
+min_hcp = 9
+max_hcp = 10
+suit_lengths = { clubs = { min = 5 } }
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS"]
+call = "3D"
+min_hcp = 9
+max_hcp = 10
+suit_lengths = { diamonds = { min = 5 } }
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "DOUBLE"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "1S"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "1NT"
+add_tags = ["notrump_needs_heart_stopper"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "2C"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "2D"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "2H"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "2NT"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "3C"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H"]
+call = "3NT"
+add_tags = ["notrump_needs_heart_stopper", "game_force_exclude_hearts"]

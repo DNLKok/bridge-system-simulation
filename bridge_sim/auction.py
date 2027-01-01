@@ -31,12 +31,17 @@ DEFAULT_SIMULATION_N = 64
 
 def _simulation_unconstrained_entries(
     auction: Sequence[AuctionEntry], perspective: Seat,
+    system: CompositeBiddingSystem | None = None,
 ) -> tuple[int, ...]:
     start = next(
         (index for index, entry in enumerate(auction) if entry.call is not PassCall.PASS),
         len(auction),
     )
     calls = tuple(entry.call for entry in auction[start:start + 4])
+    if system is not None and any(
+        calls in module.simulation_preserve_opponents for module in system.modules
+    ):
+        return ()
     if len(calls) == 4:
         from .support_doubles import support_auction_prefixes
 
@@ -154,7 +159,7 @@ def run_auction(
             )
 
             auction = tuple(entries)
-            unconstrained_entries = _simulation_unconstrained_entries(auction, current_seat)
+            unconstrained_entries = _simulation_unconstrained_entries(auction, current_seat, system)
             try:
                 ratings = rate_candidate_calls(
                     perspective=current_seat,
@@ -328,7 +333,7 @@ def run_auction(
                 auction=tuple(entries), partner_system=system, opponent_system=opponent_system,
                 dealer=dealer, vulnerability=vulnerability, candidates=candidates,
                 n=simulation_n, seed=resolved_simulation_seed,
-                unconstrained_entries=_simulation_unconstrained_entries(entries, current_seat),
+                unconstrained_entries=_simulation_unconstrained_entries(entries, current_seat, system),
             )
 
         context = DecisionContext(
