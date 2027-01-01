@@ -50,6 +50,9 @@ rules = [
   { id = "after-double-cue-minimum-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], max_hcp = 13 } },
   { id = "after-double-cue-extra-stopped", call = "3NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], min_hcp = 14, stopper_suit = "hearts", has_stopper = true } },
   { id = "after-double-cue-extra-unstopped", call = "3H", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"], min_hcp = 14, stopper_suit = "hearts", has_stopper = false } },
+  { id = "after-clubs-cue-notrump", call = "2NT", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"], stopper_suit = "hearts", has_stopper = true } },
+  { id = "after-clubs-cue-diamonds", call = "3D", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"], stopper_suit = "hearts", has_stopper = false, suit_lengths = { diamonds = { min = 4 } } } },
+  { id = "after-clubs-cue-clubs", call = "3C", when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"], stopper_suit = "hearts", has_stopper = false, suit_lengths = { diamonds = { max = 3 } } } },
   { id = "strong-two-notrump-stopped", evaluate_calls = ["PASS", "3C", "3NT", "5C"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2NT", "PASS"], stopper_suit = "hearts", has_stopper = true } },
   { id = "strong-two-notrump-unstopped", evaluate_calls = ["PASS", "3C", "5C"], dealer_constraint_from_when = true, when = { opening_call = "1C", after_opening_calls = ["PASS", "1D", "1H", "2NT", "PASS"], stopper_suit = "hearts", has_stopper = false } },
 ]
@@ -193,8 +196,42 @@ dealer_constraint_only = true
 [[public_signals]]
 opening_call = "1C"
 after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"]
+call = "3C"
+suit_lengths = { clubs = { min = 5 } }
+add_tags = ["limited_hand"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "DOUBLE", "PASS", "2H", "PASS"]
 call = "3H"
 establishes_game_force = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"]
+call = "2NT"
+suit_lengths = { clubs = { min = 6 } }
+stopper_suits = ["hearts"]
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"]
+call = "3D"
+suit_lengths = { clubs = { min = 6 }, diamonds = { min = 4 } }
+stopper_suits = ["hearts"]
+denies_all_stoppers = true
+dealer_constraint_only = true
+
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["PASS", "1D", "1H", "2C", "PASS", "2H", "PASS"]
+call = "3C"
+suit_lengths = { clubs = { min = 6 }, diamonds = { max = 3 } }
+stopper_suits = ["hearts"]
+denies_all_stoppers = true
+dealer_constraint_only = true
 
 [[public_signals]]
 opening_call = "1C"

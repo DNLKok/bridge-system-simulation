@@ -99,6 +99,17 @@ class CompetitiveOpenerTests(unittest.TestCase):
         self.assertEqual(self.system.choose_call(turn), call("5C"))
         evaluate.assert_called_once_with((call("P"), call("3NT"), call("5C")), (15, 17))
 
+    def test_dutch_one_diamond_double_cue_three_clubs_uses_limited_continuation(self):
+        for stopped in (False, True):
+            with self.subTest(stopped=stopped):
+                turn = context("1C P 1D 1H X P 2H P 3C P", 15, (3, 3, 3, 4))
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A" if stopped else "", "", "")))
+                evaluate = Mock(return_value=call("5C"))
+                turn = replace(turn, opposite_hcp_simulation_evaluator=evaluate)
+                self.assertEqual(self.system.choose_call(turn), call("5C"))
+                candidates = ("P", "3NT", "5C") if stopped else ("P", "5C")
+                evaluate.assert_called_once_with(tuple(call(item) for item in candidates), (12, 13))
+
     def test_dutch_one_diamond_responder_after_opener_pass(self):
         for hcp, shape, stopped, expected in (
             (4, (4, 2, 3, 4), False, "P"),
@@ -211,6 +222,63 @@ class CompetitiveOpenerTests(unittest.TestCase):
                 turn = context(auction, hcp, shape)
                 turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A" if stopped else "", "", "")))
                 self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_club_rebid_after_game_force(self):
+        for shape, stopped, expected in (
+            ((2, 1, 4, 6), True, "2NT"),
+            ((2, 2, 3, 6), True, "2NT"),
+            ((2, 1, 4, 6), False, "3D"),
+            ((3, 1, 3, 6), False, "3C"),
+        ):
+            with self.subTest(shape=shape, stopped=stopped):
+                turn = context("1C P 1D 1H 2C P 2H P", 13, shape)
+                turn = replace(turn, hand=replace(turn.hand, suit_honors=("", "A" if stopped else "", "", "")))
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
+    def test_dutch_one_diamond_club_game_force_uses_generic_continuation(self):
+        hand = CardHand(("", "KQ3", "AKT964", "T982"))
+        generic = next(m for m in self.system.modules if m.module_id == "jump-to-game-in-GF")
+        for rebid in ("2NT", "3D", "3C"):
+            with self.subTest(rebid=rebid):
+                turn = context(f"1C P 1D 1H 2C P 2H P {rebid} P", hand.hcp, hand.shape)
+                evaluate = Mock(return_value=call("5C"))
+                turn = replace(turn, hand=hand.profile, simulation_evaluator=evaluate)
+                state = _context_with_public_signals(turn, self.system.modules, self.system.fallback)
+                self.assertEqual(state.auction_strength, AuctionStrength.GAME_FORCING)
+                self.assertGreaterEqual(state.fit_states[Denomination.CLUBS].partner_length.minimum, 6)
+                if rebid == "3D":
+                    self.assertGreaterEqual(state.fit_states[Denomination.DIAMONDS].partner_length.minimum, 4)
+                decision = generic.choose(state)
+                self.assertIsNotNone(decision)
+                self.assertEqual(decision.rule_id, "bid-game-after-public-game-force")
+                self.assertEqual(self.system.choose_call(turn), call("5C"))
+                self.assertIn(call("5C"), evaluate.call_args.args[0])
+
+    def test_dutch_one_diamond_club_game_force_dealer_constraints(self):
+        module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-heart")
+        for response, cards, expected in (
+            ("2NT", "S9, HA8, DQJ98, CKQJ987", True),
+            ("3D", "S9, HA8, DQJ98, CKQJ987", False),
+            ("3D", "S9, H98, DKQ98, CAKJ987", True),
+            ("3C", "S9, H98, DKQ98, CAKJ987", False),
+            ("3C", "SQJ9, H2, DQ87, CAKJ765", True),
+            ("2NT", "SQJ9, H2, DQ87, CAKJ765", False),
+        ):
+            with self.subTest(response=response, cards=cards), tempfile.TemporaryDirectory() as directory:
+                turn = context("1C P 1D 1H 2C P 2H P", 13, (3, 1, 3, 6))
+                condition = module.dealer_call_condition(turn, call(response))
+                self.assertTrue(condition.selects_call)
+                script = _conditional_dealer_script(turn.seat, Vulnerability.NONE, condition.expressions)
+                script = script.replace("generate 100000000", "generate 1000").replace(
+                    "vulnerable none", f"vulnerable none\npredeal north {cards}",
+                )
+                path = Path(directory) / "opener.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
 
     def test_dutch_one_diamond_notrump_dealer_constraint_includes_stopper(self):
         module = next(m for m in self.system.modules if m.module_id == "dutch-one-diamond-over-one-heart")

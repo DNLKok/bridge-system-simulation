@@ -332,12 +332,16 @@ stopper, responder also doubles with longer hearts. Otherwise, responder bids
 minor-suit and natural notrump responses are limited.
 
 After the double, responder uses takeout-double-style advances, requiring five
-spades for a spade bid, cues with 11+, or passes with five hearts. After 1S or
-2C, responder's 2H is game-forcing; after 1NT, the 1NT system remains on,
-including transfers to either major, without requiring responder to have a
-heart stopper. After the 2D reverse, 2H is unavailable. Elsewhere in this
-sequence, responder's natural notrump rebids after 1S, 2C or 2D require a
-heart stopper; artificial notrump relays are unaffected.
+spades for a spade bid, cues with 11+, or passes with five hearts. After the
+2H cue, opener's 3C is limited and uses the generic limited-hand continuation.
+After 1S or 2C, responder's 2H is game-forcing; after 1NT, the 1NT system
+remains on, including transfers to either major, without requiring responder to
+have a heart stopper. After `2C-(P)-2H-(P)`, opener bids 2NT with a heart
+stopper, 3D without one and with four diamonds, or 3C otherwise; responder
+then uses the generic game-force continuation. After the 2D reverse, 2H is
+unavailable. Elsewhere in this sequence, responder's natural notrump rebids
+after 1S, 2C or 2D require a heart stopper; artificial notrump relays are
+unaffected.
 
 After 1C-1D-1S, the 0-7 HCP diamond-club hand described above bids 2C,
 even with four spades. Otherwise, responder raises spades to 2S with 6-9 or 3S with 10-11 and
