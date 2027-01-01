@@ -2603,226 +2603,27 @@ def _opener_reopening_rules() -> tuple[
     list[BiddingRule], list[PublicAuctionSignal], set[tuple[Call, ...]]
 ]:
     passed, doubled = PassCall.PASS, DoubleCall.DOUBLE
-    majors = (Denomination.HEARTS, Denomination.SPADES)
     rules: list[BiddingRule] = []
-    signals: list[PublicAuctionSignal] = []
     prefixes: set[tuple[Call, ...]] = set()
     for own in _SUIT_ORDER:
         opening = Bid(1, own)
-        overcalls = (
-            *(Bid(4, suit) for suit in _SUIT_ORDER if suit is not own),
-            Bid(5, Denomination.CLUBS),
-            Bid(5, Denomination.DIAMONDS),
-        )
-        for overcall in overcalls:
-            enemy = overcall.denomination
-            prefix = (overcall, passed, passed)
-            prefixes.add((opening, *prefix))
-            base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
-            available = tuple(suit for suit in _SUIT_ORDER if suit is not enemy)
-            bids = {
-                suit: Bid(
-                    overcall.level + (Bid(overcall.level, suit).order <= overcall.order),
-                    suit,
-                )
-                for suit in available
-            }
-
-            def simulate_suits(stem: str, suits: tuple[Denomination, ...], condition: RuleCondition) -> None:
-                calls = tuple(sorted((bids[suit] for suit in suits), key=lambda bid: bid.order))
-                rules.append(BiddingRule(
-                    f"{opening}-{overcall}-{stem}",
-                    condition, (passed, *calls),
-                    evaluate_calls=True, dealer_constraint_from_when=True,
-                ))
-
-            for first, second in combinations(available, 2):
-                limits = tuple(
-                    (suit, 4 if suit in (first, second) else 3, None)
-                    for suit in available
-                )
-                rules.append(BiddingRule(
-                    f"{opening}-{overcall}-takeout-{first.value}{second.value}",
-                    replace(base, suit_lengths=((enemy, None, 2), *limits)),
-                    (doubled,),
-                ))
-            for first, second in combinations(available, 2):
-                simulate_suits(
-                    f"two-suits-{first.value}{second.value}", (first, second),
-                    replace(base, suit_lengths=((first, 5, None), (second, 5, None))),
-                )
-            for suit in available:
-                simulate_suits(
-                    f"six-{suit.value}", (suit,),
-                    replace(base, suit_lengths=((suit, 6, None),)),
-                )
-            rules.append(BiddingRule(f"{opening}-{overcall}-pass", base, (passed,)))
-            signals.append(PublicAuctionSignal(
-                after_opening_calls=prefix, call=doubled, call_above=None,
-                establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
-                establishes_invitation=False, opening_call=opening, min_hcp=12,
-                suit_lengths=((enemy, None, 2), *((suit, 3, None) for suit in available)),
-                dealer_constraint_only=True,
-            ))
-            for suit, bid in bids.items():
-                signals.append(PublicAuctionSignal(
-                    after_opening_calls=prefix, call=bid, call_above=None,
-                    establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
-                    establishes_invitation=False, opening_call=opening,
-                    min_hcp=12 if bid.level == 4 else 13,
-                    suit_lengths=((suit, 5, None),),
-                    dealer_constraint_only=True,
-                ))
-
-            response_prefix = (*prefix, doubled, passed)
-            response_bids = tuple(sorted(bids.values(), key=lambda bid: bid.order))
-            response_lengths = tuple(
-                (
-                    suit,
-                    (3 if bid.level == 4 else 4)
-                    if suit is own and own in majors else
-                    (4 if bid.level == 4 and suit in majors else 5),
-                    None,
-                )
-                for suit, bid in bids.items()
-            )
-            rules.append(BiddingRule(
-                f"{opening}-{overcall}-takeout-response-pass",
-                replace(
-                    base, after_opening_calls=response_prefix,
-                    suit_lengths=tuple((suit, None, minimum - 1) for suit, minimum, _ in response_lengths),
-                ),
-                (passed,),
-            ))
-            rules.append(BiddingRule(
-                f"{opening}-{overcall}-takeout-response",
-                replace(base, after_opening_calls=response_prefix),
-                (passed, *response_bids), evaluate_calls=True,
-                evaluate_suit_lengths=response_lengths,
-            ))
-            for suit, minimum, _ in response_lengths:
-                bid = bids[suit]
-                signals.append(PublicAuctionSignal(
-                    after_opening_calls=response_prefix, call=bid, call_above=None,
-                    establishes_fit=None, rejects_fit=None, sets_auction_strength=None,
-                    establishes_invitation=False, opening_call=opening,
-                    suit_lengths=((suit, minimum, None),),
-                ))
-                rules.append(BiddingRule(
-                    f"{opening}-{overcall}-takeout-response-{bid}-pass",
-                    replace(base, after_opening_calls=(*response_prefix, bid, passed)),
-                    (passed,),
-                ))
-    two_suit_shapes = frozenset({
-        (5, 5, 3, 0), (5, 5, 2, 1), (6, 5, 2, 0), (6, 5, 1, 1),
-        (6, 6, 1, 0), (7, 5, 1, 0), (7, 6, 0, 0), (8, 5, 0, 0),
-    })
-    games = tuple(sorted((_preempt_game(suit) for suit in _SUIT_ORDER), key=lambda bid: bid.order))
-    candidates = (passed, *(Bid(2, suit) for suit in reversed(_SUIT_ORDER)), *games)
-    lengths = tuple((suit, 5, None) for suit in _SUIT_ORDER)
-    for own in _SUIT_ORDER:
-        opening = Bid(1, own)
-        prefix = (Bid(1, Denomination.NOTRUMP), passed, passed)
-        prefixes.add((opening, *prefix))
-        base = RuleCondition(opening_call=opening, after_opening_calls=prefix)
-        qualifying = (
-            replace(base, shapes=two_suit_shapes),
-            replace(base, suit_lengths=((own, 6, None),)),
-        )
-        for long_major in (*majors, None):
-            mapping = tuple(
-                (game, game if game.denomination is long_major else Bid(3, game.denomination))
-                for game in games
-            )
-            for condition in qualifying:
-                if long_major is not None:
-                    condition = replace(
-                        condition,
-                        suit_lengths=(*condition.suit_lengths, (long_major, 7, None)),
-                    )
-                rules.append(BiddingRule(
-                    f"{opening}-1NT-reopen-{len(rules) + 1}", condition, candidates,
-                    evaluate_calls=True, simulated_call_map=mapping,
-                    evaluate_suit_lengths=lengths, dealer_constraint_from_when=True,
-                ))
-        rules.append(BiddingRule(f"{opening}-1NT-reopen-pass", base, (passed,)))
-        for suit in _SUIT_ORDER:
-            for level in (2, 3):
-                signals.append(PublicAuctionSignal(
-                    opening_call=opening, after_opening_calls=prefix,
-                    call=Bid(level, suit), call_above=None, establishes_fit=None,
-                    rejects_fit=None, sets_auction_strength=None, establishes_invitation=False,
-                    min_hcp=17 if level == 3 else None,
-                    suit_lengths=((suit, 5, None),),
-                    add_tags=frozenset({"limited_hand"}) if level == 3 else frozenset(),
-                ))
-    redoubled = RedoubleCall.REDOUBLE
-    for own in _SUIT_ORDER:
-        opening = Bid(1, own)
-        prefix = (doubled, passed, passed)
-        prefixes.add((opening, *prefix))
-        ordered_bids = tuple(sorted(
+        bids = tuple(sorted(
             (Bid(1 if Bid(1, suit).order > opening.order else 2, suit)
-             for suit in _SUIT_ORDER),
+             for suit in _SUIT_ORDER if suit is not own),
             key=lambda bid: bid.order,
         ))
-        rules.append(BiddingRule(
-            f"{opening}-double-reopen",
-            RuleCondition(opening_call=opening, after_opening_calls=prefix),
-            (passed, redoubled, *(bid for bid in ordered_bids if bid.denomination is not own)),
-            opener_double_reopening=True,
-        ))
-        response_prefix = (*prefix, redoubled, passed)
-        for index, bid in enumerate(ordered_bids):
-            comparisons = tuple(
-                (bid.denomination, ">" if earlier.order < bid.order else ">=",
-                 earlier.denomination, None, 0)
-                for earlier in ordered_bids if earlier != bid
-            )
+        for suffix, prefix in (
+            ("", (doubled, passed, passed)),
+            ("-fourth-seat", (passed, passed, doubled)),
+        ):
+            prefixes.add((opening, *prefix))
             rules.append(BiddingRule(
-                f"{opening}-redouble-response-{bid}",
-                RuleCondition(
-                    opening_call=opening, after_opening_calls=response_prefix,
-                    suit_length_comparisons=comparisons,
-                ),
-                (bid,),
+                f"{opening}-double-reopen{suffix}",
+                RuleCondition(opening_call=opening, after_opening_calls=prefix),
+                (passed, RedoubleCall.REDOUBLE, *bids),
+                opener_double_reopening=True,
             ))
-            opener_prefix = (*response_prefix, bid, passed)
-            if index < len(ordered_bids) - 1:
-                next_bid = ordered_bids[index + 1]
-                rules.append(BiddingRule(
-                    f"{opening}-redouble-reject-{bid}",
-                    RuleCondition(
-                        opening_call=opening, after_opening_calls=opener_prefix,
-                        suit_lengths=((bid.denomination, None, 2),),
-                    ),
-                    (next_bid,),
-                ))
-            rules.append(BiddingRule(
-                f"{opening}-redouble-accept-{bid}",
-                RuleCondition(opening_call=opening, after_opening_calls=opener_prefix),
-                (passed,),
-            ))
-    def fourth_seat(calls: tuple[Call, ...]) -> tuple[Call, ...]:
-        assert calls[1:3] == (passed, passed)
-        return (passed, passed, calls[0], *calls[3:])
-
-    for rule in tuple(rules):
-        assert rule.condition.after_opening_calls is not None
-        rules.append(replace(
-            rule,
-            rule_id=f"{rule.rule_id}-fourth-seat",
-            condition=replace(
-                rule.condition,
-                after_opening_calls=fourth_seat(rule.condition.after_opening_calls),
-            ),
-        ))
-    for signal in tuple(signals):
-        signals.append(replace(
-            signal, after_opening_calls=fourth_seat(signal.after_opening_calls),
-        ))
-    prefixes.update((opening, passed, passed, overcall) for opening, overcall, _, _ in tuple(prefixes))
-    return rules, signals, prefixes
+    return rules, [], prefixes
 
 
 @dataclass(frozen=True)
@@ -4692,6 +4493,10 @@ def _parse_public_signals(
         "length_on_non_bid",
         "stopper_suits",
         "dealer_excludes",
+        "balanced",
+        "denies_balanced_stopped",
+        "denies_all_stoppers",
+        "selects_call",
     }
     for index, signal in enumerate(value):
         if not isinstance(signal, dict):
@@ -4899,6 +4704,13 @@ def _parse_public_signals(
         stopper_suits = tuple(_parse_suit(suit, index) for suit in raw_stoppers)
         if len(set(stopper_suits)) != len(stopper_suits):
             raise ValueError(f"Public signal {index} stopper_suits cannot repeat suits.")
+        flags = {}
+        for key in ("balanced", "denies_balanced_stopped", "denies_all_stoppers", "selects_call"):
+            flags[key] = signal.get(key, False)
+            if not isinstance(flags[key], bool):
+                raise ValueError(f"Public signal {index} {key} must be a boolean.")
+        if flags["denies_all_stoppers"] and not stopper_suits:
+            raise ValueError(f"Public signal {index} denies_all_stoppers requires stopper_suits.")
         raw_excludes = signal.get("dealer_excludes", [])
         if not isinstance(raw_excludes, list):
             raise ValueError(f"Public signal {index} dealer_excludes must be an array of conditions.")
@@ -4912,6 +4724,8 @@ def _parse_public_signals(
             raise ValueError(
                 f"Public signal {index} dealer_constraint_only must be a boolean."
             )
+        if dealer_constraint_only and flags["selects_call"]:
+            raise ValueError(f"Public signal {index} cannot select a call and only constrain Dealer.")
         if dealer_constraint_only and not (
             min_hcp is not None or max_hcp is not None or suit_lengths
         ):
@@ -4932,6 +4746,9 @@ def _parse_public_signals(
             and max_hcp is None
             and not suit_lengths
             and not stopper_suits
+            and not flags["balanced"]
+            and not flags["denies_balanced_stopped"]
+            and not flags["selects_call"]
         ):
             raise ValueError(
                 f"Public signal {index} must update a fit, auction strength, "
@@ -4970,6 +4787,9 @@ def _parse_public_signals(
                 length_on_non_bid=length_on_non_bid,
                 stopper_suits=stopper_suits,
                 dealer_excludes=dealer_excludes,
+                balanced=flags["balanced"],
+                denies_balanced_stopped=flags["denies_balanced_stopped"],
+                denies_all_stoppers=flags["denies_all_stoppers"],
             )
         )
     return tuple(signals)
@@ -5012,6 +4832,7 @@ def _parse_condition(
         "stopper_suit",
         "has_stopper",
         "stopper_strength",
+        "additional_stopper_suits",
         "nonjump_new_suit_overcall",
         "suit_overcall_tiers",
         "after_opening_calls",
@@ -5158,6 +4979,18 @@ def _parse_condition(
         raise ValueError(
             f"Module rule {index} must define stopper_suit and has_stopper together."
         )
+    raw_additional_stoppers = value.get("additional_stopper_suits", [])
+    if not isinstance(raw_additional_stoppers, list) or any(
+        not isinstance(suit, str) for suit in raw_additional_stoppers
+    ):
+        raise ValueError(f"Module rule {index} additional_stopper_suits must be an array of suits.")
+    additional_stopper_suits = tuple(_parse_suit(suit, index) for suit in raw_additional_stoppers)
+    if additional_stopper_suits and (
+        stopper_suit is None or has_stopper is not True
+        or stopper_suit in additional_stopper_suits
+        or len(set(additional_stopper_suits)) != len(additional_stopper_suits)
+    ):
+        raise ValueError(f"Module rule {index} has invalid additional stopper suits.")
     stopper_strength = value.get("stopper_strength", "full")
     if stopper_strength not in ("full", "half") or (
         stopper_suit is None and "stopper_strength" in value
@@ -5337,6 +5170,7 @@ def _parse_condition(
         stopper_suit=stopper_suit,
         has_stopper=has_stopper,
         stopper_strength=stopper_strength,
+        additional_stopper_suits=additional_stopper_suits,
         nonjump_new_suit_overcall=nonjump_new_suit_overcall,
         suit_overcall_tiers=suit_overcall_tiers,
         after_opening_calls=after_opening_calls,

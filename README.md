@@ -1630,6 +1630,10 @@ another module's call selection rather than selecting the call itself.
 `length_on_non_bid` enables suit-length inference for doubles and passes;
 `stopper_suits` records stopper requirements, and `dealer_excludes` lists
 higher-priority hand conditions excluded from Dealer sampling.
+Signals can use `balanced`, `denies_balanced_stopped`, or `denies_all_stoppers`
+to constrain Dealer sampling. `selects_call = true` permits an otherwise
+unconstrained signal. Rule conditions can require multiple stoppers with
+`stopper_suit`, `has_stopper = true`, and `additional_stopper_suits`.
 Modules with exclusively exact auction prefixes can set
 `index_exact_auctions = true` to skip unrelated auctions efficiently.
 Alternative auction patterns are indexable when their first three calls are

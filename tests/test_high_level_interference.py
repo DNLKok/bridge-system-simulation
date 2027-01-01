@@ -197,6 +197,10 @@ def test_blocked_minor_rebid_is_an_invitation_when_below_game(system):
         'public_signals = [{ after_opening_calls = [], call = "PASS", min_hcp = 1, dealer_excludes = [{}] }]',
         'rules = [{ id = "r", call = "PASS", when = { min_top_three_honors = 2 } }]',
         'rules = [{ id = "r", call = "PASS", when = { suit = "hearts", min_top_three_honors = 4 } }]',
+        'rules = [{ id = "r", call = "PASS", when = { additional_stopper_suits = ["hearts"] } }]',
+        'public_signals = [{ after_opening_calls = [], call = "PASS", denies_all_stoppers = true }]',
+        'public_signals = [{ after_opening_calls = [], call = "PASS", selects_call = "yes" }]',
+        'public_signals = [{ after_opening_calls = [], call = "PASS", min_hcp = 1, selects_call = true, dealer_constraint_only = true }]',
     ],
 )
 def test_module_rejects_invalid_declarative_options(tmp_path, extra):
