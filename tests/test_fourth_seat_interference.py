@@ -14,6 +14,7 @@ from bridge_sim import (
     Vulnerability,
 )
 from bridge_sim.auction import _legal_calls
+from bridge_sim.auction_assistant import _auction_conditions
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import load_module, load_system
@@ -57,6 +58,62 @@ def _fourth_seat_context(
 
 
 class FourthSeatInterferenceTests(unittest.TestCase):
+    def test_balanced_fourth_seat_one_notrump_over_suit_responses(self) -> None:
+        auctions = (
+            ("1C", "1D"), ("1C", "1H"), ("1C", "1S"),
+            ("1D", "1H"), ("1D", "1S"), ("1H", "1S"),
+        )
+        for system_path in ("simple-overcalls.toml", "standard-test.toml", "dutch-doubleton.toml"):
+            system = load_system(ROOT / "systems" / system_path)
+            for opening, response in auctions:
+                for hcp, shape, expected in (
+                    (14, (4, 3, 3, 3), False),
+                    (15, (4, 3, 3, 3), True),
+                    (18, (5, 3, 3, 2), True),
+                    (19, (4, 3, 3, 3), False),
+                    (16, (5, 4, 2, 2), False),
+                ):
+                    with self.subTest(system=system_path, opening=opening, response=response, hcp=hcp, shape=shape):
+                        hand = HandProfile(hcp, shape, suit_honors=("", "", "", ""))
+                        bid = system.choose_call(_fourth_seat_context(hand, opening, response))
+                        self.assertEqual(bid == _bid("1NT"), expected)
+
+    def test_fourth_seat_one_notrump_dealer_constraints(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        hand = HandProfile(17, (4, 3, 3, 3), suit_honors=("AKQJ", "AK", "", ""))
+        turn = _fourth_seat_context(hand, "1C", "1D")
+        condition = system.dealer_call_condition(turn, _bid("1NT"))
+        self.assertTrue(condition.selects_call)
+        for cards, expected in (
+            ("SAKQJ, HAKT, D432, C432", True),
+            ("SAKQT, HKQ9, D432, C432", False),
+            ("SAKQJ, HAKQ, D432, C432", False),
+            ("SAKQJ9, HAKT8, D43, C42", False),
+        ):
+            with self.subTest(cards=cards), TemporaryDirectory() as directory:
+                script = _conditional_dealer_script(
+                    Seat.WEST, Vulnerability.NONE, condition.expressions, generate=1000,
+                ).replace("vulnerable none", f"vulnerable none\npredeal west {cards}")
+                path = Path(directory) / "fourth-seat-1nt.dealer"
+                path.write_text(script, encoding="utf-8")
+                if expected:
+                    self.assertEqual(len(tuple(DealerProvider().generate(path, seed=3))), 1)
+                else:
+                    with self.assertRaises(NoDealsGeneratedError):
+                        tuple(DealerProvider().generate(path, seed=3))
+
+        auction = turn.auction + (
+            AuctionEntry(Seat.WEST, _bid("1NT")),
+            AuctionEntry(Seat.NORTH, _bid("2C")),
+            AuctionEntry(Seat.EAST, PassCall.PASS),
+        )
+        conditions = dict(_auction_conditions(
+            Seat.SOUTH, auction, Seat.NORTH, system, system, Vulnerability.NONE, frozenset(),
+        ))
+        self.assertIn("hcp(west) >= 15", conditions["west 1NT"])
+        self.assertIn("hcp(west) <= 18", conditions["west 1NT"])
+        self.assertIn("shape(west", conditions["west 1NT"])
+
     def test_dutch_doubleton_enables_fourth_seat_after_preempt_overcalls(self) -> None:
         system = load_system(ROOT / "systems/dutch-doubleton.toml")
         takeout = HandProfile(12, (4, 2, 5, 2), (4, 0, 8, 0))

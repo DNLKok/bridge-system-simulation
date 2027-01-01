@@ -1333,6 +1333,9 @@ then prefers S-H-D-C. Suit overcalls show 5+ cards; they require 8+ HCP at the
 cards or 11+ with six at the 3-level, with a 17-HCP maximum. It also defines
 balanced notrump overcalls/doubles and takeout doubles. Card-derived profiles
 include the suit-honor details needed to evaluate stopper rules.
+After a one-level suit opening, partner's pass and a one-level suit response,
+a fourth-seat 1NT shows 15-18 HCP and a balanced hand without requiring
+stoppers in either opposing suit.
 After an opposing suit opening and two passes, use the same overcall and
 double rules as in direct seat. Over a one-level suit opening, pass with 9 HCP
 or fewer in this seat, including hands that would otherwise make a jump
