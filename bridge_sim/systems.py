@@ -3,6 +3,7 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from functools import cached_property
 from itertools import combinations, permutations
 from pathlib import Path
 from typing import Callable, Mapping, Protocol, Sequence
@@ -1751,6 +1752,15 @@ class BiddingModule:
     fourth_seat_notrump: bool = False
     nonforcing_only: bool = False
     simulation_preserve_opponents: tuple[tuple[Call, ...], ...] = ()
+
+    @cached_property
+    def _pass_blast_priority_parts(
+        self,
+    ) -> tuple[
+        BiddingModule | None, BiddingModule | None,
+        BiddingModule | None, BiddingModule | None,
+    ] | None:
+        return _split_pass_blast_priority_module(self)
 
     def _context_for_activation(self, context: DecisionContext) -> DecisionContext:
         if (
@@ -6114,6 +6124,8 @@ def _parse_partner_opening_calls(value: object) -> frozenset[Bid]:
 def _matches_required_tags(
     context: DecisionContext, requirements: Sequence[tuple[str, frozenset[str]]],
 ) -> bool:
+    if not requirements:
+        return True
     seats = {
         "self": context.seat,
         "left_opponent": context.seat.next,
@@ -7919,6 +7931,40 @@ def _is_generic_pass_blast_rule(rule: BiddingRule) -> bool:
     )
 
 
+def _split_pass_blast_priority_module(
+    module: BiddingModule,
+) -> tuple[
+    BiddingModule | None, BiddingModule | None,
+    BiddingModule | None, BiddingModule | None,
+] | None:
+    invitation_rules = tuple(
+        rule for rule in module.rules
+        if rule.after_partner_limited and rule.condition.invitation is True
+        and rule.condition.opening_call is None
+        and rule.condition.after_opening_calls is None
+        and rule.condition.after_opening_calls_any is None
+    )
+    ordinary_rules = tuple(
+        rule for rule in module.rules
+        if not _is_generic_pass_blast_rule(rule) and rule not in invitation_rules
+    )
+    limited_rules = tuple(
+        rule for rule in ordinary_rules
+        if rule.after_partner_limited and rule.condition.invitation is None
+    )
+    if limited_rules:
+        ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)
+    pass_blast_rules = tuple(rule for rule in module.rules if _is_generic_pass_blast_rule(rule))
+    if not pass_blast_rules and not invitation_rules and not limited_rules:
+        return None
+    return (
+        replace(module, rules=ordinary_rules) if ordinary_rules or module.public_signals else None,
+        replace(module, rules=invitation_rules, public_signals=()) if invitation_rules else None,
+        replace(module, rules=pass_blast_rules, public_signals=()) if pass_blast_rules else None,
+        replace(module, rules=limited_rules, public_signals=()) if limited_rules else None,
+    )
+
+
 def _pass_blast_priority_modules(
     context: DecisionContext, modules: Sequence[BiddingModule],
 ) -> Sequence[BiddingModule]:
@@ -7928,36 +7974,20 @@ def _pass_blast_priority_modules(
     scoped_limited: list[BiddingModule] = []
     tagged_limited: list[BiddingModule] = []
     for module in modules:
-        invitation_rules = tuple(
-            rule for rule in module.rules
-            if rule.after_partner_limited and rule.condition.invitation is True
-            and rule.condition.opening_call is None
-            and rule.condition.after_opening_calls is None
-            and rule.condition.after_opening_calls_any is None
-        )
-        ordinary_rules = tuple(
-            rule for rule in module.rules
-            if not _is_generic_pass_blast_rule(rule) and rule not in invitation_rules
-        )
-        limited_rules = tuple(
-            rule for rule in ordinary_rules
-            if rule.after_partner_limited and rule.condition.invitation is None
-        )
-        if limited_rules:
-            ordinary_rules = tuple(rule for rule in ordinary_rules if rule not in limited_rules)
-        pass_blast_rules = tuple(rule for rule in module.rules if _is_generic_pass_blast_rule(rule))
-        if not pass_blast_rules and not invitation_rules and not limited_rules:
+        parts = module._pass_blast_priority_parts
+        if parts is None:
             ordinary.append(module)
             continue
-        if ordinary_rules or module.public_signals:
-            ordinary.append(replace(module, rules=ordinary_rules))
-        if invitation_rules:
-            invitations.append(replace(module, rules=invitation_rules, public_signals=()))
-        if pass_blast_rules:
-            pass_blast.append(replace(module, rules=pass_blast_rules, public_signals=()))
-        if limited_rules:
+        ordinary_part, invitation_part, pass_blast_part, limited_part = parts
+        if ordinary_part is not None:
+            ordinary.append(ordinary_part)
+        if invitation_part is not None:
+            invitations.append(invitation_part)
+        if pass_blast_part is not None:
+            pass_blast.append(pass_blast_part)
+        if limited_part is not None:
             target = scoped_limited if _matches_enabled_auction(context, module) else tagged_limited
-            target.append(replace(module, rules=limited_rules, public_signals=()))
+            target.append(limited_part)
 
     has_specific_logic = _earlier_auction_logic(context, ordinary, include_metadata_only=False)
     ordinary.extend(scoped_limited)

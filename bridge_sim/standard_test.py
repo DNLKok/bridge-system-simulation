@@ -9,7 +9,10 @@ import sys
 import tempfile
 import time
 import tomllib
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Collection, Iterator, Mapping
+from concurrent.futures import Future, ProcessPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import datetime
 from math import sqrt
@@ -133,6 +136,7 @@ class StandardTestSettings:
     auction_prefix_alternatives: tuple[tuple[AuctionEntry, ...], ...] = ()
     east_west_uncontested_only: bool = False
     scoring_mode: str = "teams"
+    bidding_workers: int = 12
 
     @property
     def auction_prefix_options(
@@ -227,7 +231,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
     systems = config["systems"]
     condition = config.get("condition")
     if not isinstance(simulation, dict) or set(simulation) - {
-        "pass_unresolved_forcing", "scoring_mode"
+        "pass_unresolved_forcing", "scoring_mode", "bidding_workers"
     } != {
         "deal_count",
         "seed",
@@ -309,6 +313,11 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         "decision_simulation_n",
         minimum=1,
     )
+    bidding_workers = _integer_setting(
+        {"bidding_workers": simulation.get("bidding_workers", 12)},
+        "bidding_workers",
+        minimum=1,
+    )
     if simulation["seed"] == "unix":
         seed = int(time.time())
     else:
@@ -359,6 +368,7 @@ def load_settings(path: str | Path = _DEFAULT_CONFIG) -> StandardTestSettings:
         auction_prefix_alternatives=auction_prefix_alternatives,
         pass_unresolved_forcing=simulate_unresolved,
         scoring_mode=scoring_mode,
+        bidding_workers=bidding_workers,
     )
 
 
@@ -513,42 +523,129 @@ def _run_board_auctions(
     results = list(completed)
     total = len(boards)
     _report_progress(f"Starting auction processing (board count: {total}).")
-    for index, board in enumerate(boards[len(results):], start=len(results) + 1):
-        forcing_passes: list[int] = []
-        default_passes: list[tuple[int, DefaultPassReason]] = []
-        auction = run_auction(
-            board,
-            north_south,
-            east_west,
-            dealer=board.dealer,
-            vulnerability=board.vulnerability,
-            simulation_n=settings.decision_simulation_n,
-            simulation_seed=settings.seed,
-            on_unresolved_forcing_pass=forcing_passes.append,
-            on_default_pass=lambda index, reason: default_passes.append((index, reason)),
-        )
-        result = _complete_board_auction(
-            board, auction, tuple(forcing_passes), tuple(default_passes),
-            settings, north_south, east_west,
-        )
+    remaining = boards[len(results):]
+
+    def save_result(index: int, result: BoardAuction) -> None:
         if checkpoint is not None:
             if settings.auction_prefix_options:
                 _validate_auction_prefix((result,), settings.auction_prefix_options)
             checkpoint.save(index, result)
         results.append(result)
-        if forcing_passes:
-            _report_progress(
-                f"Board {board.board_number}: {len(forcing_passes)} "
-                "unresolved one-round forcing pass(es)."
-            )
-        if result.second_unresolved_forcing_passes:
-            _report_progress(
-                f"Board {board.board_number} (second table): "
-                f"{len(result.second_unresolved_forcing_passes)} "
-                "unresolved one-round forcing pass(es)."
-            )
-        _report_progress(f"Auction progress: {index}/{total} deals complete.")
+        _report_auction_progress(index, total, result)
+
+    if settings.bidding_workers == 1 or len(remaining) < 2:
+        for index, board in enumerate(remaining, start=len(results) + 1):
+            save_result(index, _bid_report_board(board, settings, north_south, east_west))
+    else:
+        _report_progress(f"Using {min(settings.bidding_workers, len(remaining))} bidding workers.")
+        with closing(_parallel_board_auctions(
+            remaining, settings, north_south, east_west,
+        )) as pending_results:
+            for index, result in enumerate(pending_results, start=len(results) + 1):
+                save_result(index, result)
     return tuple(results)
+
+
+def _bid_report_board(
+    board: PBNBoard,
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> BoardAuction:
+    forcing_passes: list[int] = []
+    default_passes: list[tuple[int, DefaultPassReason]] = []
+    auction = run_auction(
+        board,
+        north_south,
+        east_west,
+        dealer=board.dealer,
+        vulnerability=board.vulnerability,
+        simulation_n=settings.decision_simulation_n,
+        simulation_seed=settings.seed,
+        on_unresolved_forcing_pass=forcing_passes.append,
+        on_default_pass=lambda index, reason: default_passes.append((index, reason)),
+    )
+    return _complete_board_auction(
+        board, auction, tuple(forcing_passes), tuple(default_passes),
+        settings, north_south, east_west,
+    )
+
+
+@dataclass
+class _ReportWorkerState:
+    settings: StandardTestSettings
+    north_south: CompositeBiddingSystem
+    east_west: CompositeBiddingSystem
+    dealer_timeout: float | None
+    condition_cache: dict[tuple[Seat, Vulnerability, int], tuple[str, ...]]
+
+
+_report_worker_state: _ReportWorkerState | None = None
+
+
+def _initialize_report_worker(
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+    dealer_timeout: float | None,
+) -> None:
+    global _report_worker_state
+    _report_worker_state = _ReportWorkerState(
+        settings, north_south, east_west, dealer_timeout, {},
+    )
+
+
+def _report_worker() -> _ReportWorkerState:
+    if _report_worker_state is None:
+        raise RuntimeError("Report worker was not initialized.")
+    return _report_worker_state
+
+
+def _worker_bid_report_board(board: PBNBoard) -> BoardAuction:
+    worker = _report_worker()
+    return _bid_report_board(board, worker.settings, worker.north_south, worker.east_west)
+
+
+def _parallel_board_auctions(
+    boards: Sequence[PBNBoard],
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> Iterator[BoardAuction]:
+    worker_count = min(settings.bidding_workers, len(boards))
+    with ProcessPoolExecutor(
+        max_workers=worker_count,
+        initializer=_initialize_report_worker,
+        initargs=(settings, north_south, east_west, None),
+    ) as executor:
+        pending: deque[Future[BoardAuction]] = deque()
+        board_iter = iter(boards)
+        for _ in range(worker_count):
+            pending.append(executor.submit(_worker_bid_report_board, next(board_iter)))
+        try:
+            while pending:
+                yield pending.popleft().result()
+                board = next(board_iter, None)
+                if board is not None:
+                    pending.append(executor.submit(_worker_bid_report_board, board))
+        finally:
+            for future in pending:
+                future.cancel()
+
+
+def _report_auction_progress(index: int, total: int, result: BoardAuction) -> None:
+    if result.unresolved_forcing_passes:
+        _report_progress(
+            f"Board {result.board.board_number}: {len(result.unresolved_forcing_passes)} "
+            "unresolved one-round forcing pass(es)."
+        )
+    if result.second_unresolved_forcing_passes:
+        _report_progress(
+            f"Board {result.board.board_number} (second table): "
+            f"{len(result.second_unresolved_forcing_passes)} "
+            "unresolved one-round forcing pass(es)."
+        )
+    _report_progress(f"Auction progress: {index}/{total} deals complete.")
 
 
 def _complete_board_auction(
@@ -997,161 +1094,170 @@ def _run_conditional_auctions(
         "Generating auction-conditioned deals: "
         f"{settings.deal_count} requested."
     )
-    provider = DealerProvider(timeout=dealer_timeout)
     results = list(completed)
     seen_deals = {_deal_fingerprint(result.board) for result in results}
-    condition_cache: dict[tuple[Seat, Vulnerability, int], tuple[str, ...]] = {}
-    for board_number in range(len(results) + 1, settings.deal_count + 1):
-        dealer, vulnerability = _standard_rotation(board_number)
-        configured_prefixes = settings.auction_prefix_options
-        expected_prefixes = tuple(
-            _conditional_prefix_for_dealer(prefix, dealer)
-            for prefix in configured_prefixes
-        )
-        accepted = False
-        alternative_count = len(expected_prefixes)
-        infeasible: dict[int, str] = {}
-        for attempt in range(_CONDITIONAL_MAX_ATTEMPTS):
-            if len(infeasible) == alternative_count:
-                raise RuntimeError(
-                    f"No configured auction prefix can be generated for board "
-                    f"{board_number} with dealer {dealer.value}:\n"
-                    + "\n".join(
-                        f"  {_format_prefix(expected_prefixes[index])}: {reason}"
-                        for index, reason in sorted(infeasible.items())
-                    )
-                )
-            # Start each board at a different alternative so the first
-            # feasible one does not take every board.
-            for offset in range(alternative_count):
-                alternative_index = (
-                    board_number - 1 + offset
-                ) % alternative_count
-                expected_prefix = expected_prefixes[alternative_index]
-                if alternative_index in infeasible:
-                    continue
-                condition_key = (dealer, vulnerability, alternative_index)
-                if condition_key not in condition_cache:
-                    condition_cache[condition_key] = _conditional_dealer_conditions(
-                        expected_prefix,
-                        dealer,
-                        vulnerability,
-                        north_south,
-                        east_west,
-                    )
-                conditions = condition_cache[condition_key]
-                generation_seed = (
-                    settings.seed
-                    + (board_number - 1)
-                    * _CONDITIONAL_MAX_ATTEMPTS
-                    * alternative_count
-                    + attempt * alternative_count
-                    + alternative_index
-                )
-                try:
-                    generated = _generate_conditional_deals(
-                        provider,
-                        dealer,
-                        vulnerability,
-                        conditions,
-                        generation_seed,
-                    )
-                except InfeasibleConstraintsError as error:
-                    infeasible[alternative_index] = str(error)
-                    continue
-                if not generated:
-                    raise RuntimeError(
-                        f"Dealer produced no deals for board {board_number}."
-                    )
-                if len(generated) != 1:
-                    raise RuntimeError(
-                        f"Dealer produced {len(generated)} deals; expected one."
-                    )
-                candidate = generated[0]
-                if candidate.seed != generation_seed:
-                    raise RuntimeError(
-                        "Dealer output did not retain the requested "
-                        "conditional-test seed."
-                    )
+    remaining = range(len(results) + 1, settings.deal_count + 1)
 
-                tags = dict(candidate.tags)
-                tags["Board"] = str(board_number)
-                candidate = _apply_standard_rotation(
-                    replace(
-                        candidate,
-                        board_number=board_number,
-                        tags=tags,
-                    )
-                )
-                fingerprint = _deal_fingerprint(candidate)
-                if fingerprint in seen_deals:
-                    continue
+    def save_result(board_number: int, result: BoardAuction) -> None:
+        fingerprint = _deal_fingerprint(result.board)
+        if fingerprint in seen_deals:
+            raise RuntimeError(f"Conditional board {board_number} is a duplicate.")
+        if checkpoint is not None:
+            checkpoint.save(board_number, result)
+        seen_deals.add(fingerprint)
+        results.append(result)
+        _report_auction_progress(board_number, settings.deal_count, result)
 
-                prefix_matches = _matches_prefix_without_simulation(
-                    candidate,
-                    expected_prefix,
-                    north_south,
-                    east_west,
-                )
-                if prefix_matches is False:
-                    continue
-                forcing_passes: list[int] = []
-                default_passes: list[tuple[int, DefaultPassReason]] = []
-                auction = run_auction(
-                    candidate,
-                    north_south,
-                    east_west,
-                    dealer=dealer,
-                    vulnerability=vulnerability,
-                    simulation_n=settings.decision_simulation_n,
-                    simulation_seed=settings.seed,
-                    on_unresolved_forcing_pass=forcing_passes.append,
-                    on_default_pass=lambda index, reason: default_passes.append((index, reason)),
-                )
-                if (
-                    tuple(auction.entries[: len(expected_prefix)])
-                    != expected_prefix
-                ):
-                    continue
-
-                seen_deals.add(fingerprint)
-                result = _complete_board_auction(
-                    candidate, auction, tuple(forcing_passes), tuple(default_passes),
-                    settings, north_south, east_west,
-                )
-                if checkpoint is not None:
-                    checkpoint.save(board_number, result)
-                results.append(result)
-                if forcing_passes:
-                    _report_progress(
-                        f"Board {board_number}: {len(forcing_passes)} "
-                        "unresolved one-round forcing pass(es)."
-                    )
-                if result.second_unresolved_forcing_passes:
-                    _report_progress(
-                        f"Board {board_number} (second table): "
-                        f"{len(result.second_unresolved_forcing_passes)} "
-                        "unresolved one-round forcing pass(es)."
-                    )
-                _report_progress(
-                    f"Auction progress: {board_number}/{settings.deal_count} deals complete."
-                )
-                accepted = True
-                break
-            if accepted:
-                break
-        if not accepted:
-            raise RuntimeError(
-                f"Could not generate board {board_number} matching the "
-                f"configured auction prefix(es) after "
-                f"{_CONDITIONAL_MAX_ATTEMPTS} attempts."
+    if settings.bidding_workers == 1 or len(remaining) < 2:
+        provider = DealerProvider(timeout=dealer_timeout)
+        condition_cache: dict[tuple[Seat, Vulnerability, int], tuple[str, ...]] = {}
+        for board_number in remaining:
+            result = _generate_conditional_board(
+                board_number, settings, north_south, east_west,
+                provider, condition_cache, seen_deals,
             )
+            save_result(board_number, result)
+    else:
+        worker_count = min(settings.bidding_workers, len(remaining))
+        _report_progress(f"Using {worker_count} bidding workers.")
+        with ProcessPoolExecutor(
+            max_workers=worker_count,
+            initializer=_initialize_report_worker,
+            initargs=(settings, north_south, east_west, dealer_timeout),
+        ) as executor:
+            pending: deque[tuple[int, Future[BoardAuction]]] = deque()
+            board_numbers = iter(remaining)
+            for _ in range(worker_count):
+                number = next(board_numbers)
+                pending.append((
+                    number,
+                    executor.submit(_worker_generate_conditional_board, number, frozenset(seen_deals)),
+                ))
+            try:
+                while pending:
+                    number, future = pending.popleft()
+                    result = future.result()
+                    if _deal_fingerprint(result.board) in seen_deals:
+                        result = executor.submit(
+                            _worker_generate_conditional_board, number, frozenset(seen_deals),
+                        ).result()
+                    save_result(number, result)
+                    next_number = next(board_numbers, None)
+                    if next_number is not None:
+                        pending.append((
+                            next_number,
+                            executor.submit(
+                                _worker_generate_conditional_board, next_number,
+                                frozenset(seen_deals),
+                            ),
+                        ))
+            finally:
+                for _, future in pending:
+                    future.cancel()
 
     dealer_seeds = tuple(
         result.board.seed if result.board.seed is not None else settings.seed
         for result in results
     )
     return tuple(results), dealer_seeds
+
+
+def _worker_generate_conditional_board(
+    board_number: int, seen_deals: frozenset[tuple[tuple[str, ...], ...]],
+) -> BoardAuction:
+    worker = _report_worker()
+    return _generate_conditional_board(
+        board_number, worker.settings, worker.north_south, worker.east_west,
+        DealerProvider(timeout=worker.dealer_timeout), worker.condition_cache, seen_deals,
+    )
+
+
+def _generate_conditional_board(
+    board_number: int,
+    settings: StandardTestSettings,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+    provider: DealerProvider,
+    condition_cache: dict[tuple[Seat, Vulnerability, int], tuple[str, ...]],
+    seen_deals: Collection[tuple[tuple[str, ...], ...]],
+) -> BoardAuction:
+    dealer, vulnerability = _standard_rotation(board_number)
+    expected_prefixes = tuple(
+        _conditional_prefix_for_dealer(prefix, dealer)
+        for prefix in settings.auction_prefix_options
+    )
+    alternative_count = len(expected_prefixes)
+    infeasible: dict[int, str] = {}
+    for attempt in range(_CONDITIONAL_MAX_ATTEMPTS):
+        if len(infeasible) == alternative_count:
+            raise RuntimeError(
+                f"No configured auction prefix can be generated for board "
+                f"{board_number} with dealer {dealer.value}:\n"
+                + "\n".join(
+                    f"  {_format_prefix(expected_prefixes[index])}: {reason}"
+                    for index, reason in sorted(infeasible.items())
+                )
+            )
+        # Rotate alternatives to avoid always selecting the first feasible one.
+        for offset in range(alternative_count):
+            alternative_index = (board_number - 1 + offset) % alternative_count
+            expected_prefix = expected_prefixes[alternative_index]
+            if alternative_index in infeasible:
+                continue
+            condition_key = (dealer, vulnerability, alternative_index)
+            if condition_key not in condition_cache:
+                condition_cache[condition_key] = _conditional_dealer_conditions(
+                    expected_prefix, dealer, vulnerability, north_south, east_west,
+                )
+            generation_seed = (
+                settings.seed
+                + (board_number - 1) * _CONDITIONAL_MAX_ATTEMPTS * alternative_count
+                + attempt * alternative_count + alternative_index
+            )
+            try:
+                generated = _generate_conditional_deals(
+                    provider, dealer, vulnerability, condition_cache[condition_key], generation_seed,
+                )
+            except InfeasibleConstraintsError as error:
+                infeasible[alternative_index] = str(error)
+                continue
+            if not generated:
+                raise RuntimeError(f"Dealer produced no deals for board {board_number}.")
+            if len(generated) != 1:
+                raise RuntimeError(f"Dealer produced {len(generated)} deals; expected one.")
+            candidate = generated[0]
+            if candidate.seed != generation_seed:
+                raise RuntimeError("Dealer output did not retain the requested conditional-test seed.")
+            tags = dict(candidate.tags)
+            tags["Board"] = str(board_number)
+            candidate = _apply_standard_rotation(
+                replace(candidate, board_number=board_number, tags=tags)
+            )
+            if _deal_fingerprint(candidate) in seen_deals:
+                continue
+            if _matches_prefix_without_simulation(
+                candidate, expected_prefix, north_south, east_west,
+            ) is False:
+                continue
+            forcing_passes: list[int] = []
+            default_passes: list[tuple[int, DefaultPassReason]] = []
+            auction = run_auction(
+                candidate, north_south, east_west,
+                dealer=dealer, vulnerability=vulnerability,
+                simulation_n=settings.decision_simulation_n, simulation_seed=settings.seed,
+                on_unresolved_forcing_pass=forcing_passes.append,
+                on_default_pass=lambda index, reason: default_passes.append((index, reason)),
+            )
+            if tuple(auction.entries[:len(expected_prefix)]) != expected_prefix:
+                continue
+            return _complete_board_auction(
+                candidate, auction, tuple(forcing_passes), tuple(default_passes),
+                settings, north_south, east_west,
+            )
+    raise RuntimeError(
+        f"Could not generate board {board_number} matching the "
+        f"configured auction prefix(es) after {_CONDITIONAL_MAX_ATTEMPTS} attempts."
+    )
 
 
 def _conditional_prefix_for_dealer(
@@ -2524,6 +2630,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="number of samples for simulation-based bidding decisions",
     )
     parser.add_argument(
+        "--bidding-workers",
+        type=int,
+        help="number of parallel board-bidding processes (default: 12)",
+    )
+    parser.add_argument(
         "--replay-deals",
         type=Path,
         help="reuse exact PBN deals saved beside a previous report",
@@ -2584,6 +2695,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             {"decision_simulation_n": arguments.decision_simulation_n},
             "decision_simulation_n",
             minimum=1,
+        )
+    if arguments.bidding_workers is not None:
+        overrides["bidding_workers"] = _integer_setting(
+            {"bidding_workers": arguments.bidding_workers}, "bidding_workers", minimum=1,
         )
 
     replay_boards = (

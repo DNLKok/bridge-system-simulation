@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from concurrent.futures import Future
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from unittest.mock import patch
 from weasyprint import HTML
 
 from bridge_sim.auction import _legal_calls, run_auction
+from bridge_sim.dds import TablesPBN4Solver
 from bridge_sim.feasibility import InfeasibleConstraintsError
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
@@ -50,6 +52,7 @@ from bridge_sim.standard_test import (
     _generate_conditional_deals,
     _first_seat_opening_system,
     _load_report_deals,
+    _matches_prefix_without_simulation,
     _matches_prefix_without_simulation,
     _render_pdf,
     _report_html,
@@ -276,7 +279,7 @@ class StandardTestReportTests(unittest.TestCase):
         settings = replace(
             load_settings(CONFIG), deal_count=2, seed=12345,
             north_south_system=always_pass, east_west_system=always_pass,
-            pass_unresolved_forcing=True,
+            pass_unresolved_forcing=True, bidding_workers=1,
         )
         entries = _parse_auction_prefix([
             "N:1H", "E:DOUBLE", "S:PASS", "W:PASS", "N:PASS",
@@ -334,6 +337,7 @@ class StandardTestReportTests(unittest.TestCase):
             load_settings(CONFIG), deal_count=2, seed=12345,
             north_south_system=always_pass, east_west_system=always_pass,
             auction_prefix=_parse_auction_prefix(["N:PASS"]),
+            bidding_workers=1,
         )
         first = _statistics_board(1)
         other_hands = {seat: first.hands[seat.next] for seat in Seat}
@@ -403,6 +407,188 @@ class StandardTestReportTests(unittest.TestCase):
                 "[standard-test] Auction progress: 1/1 deals complete.",
             ],
         )
+
+    def test_parallel_boards_match_sequential_and_checkpoint_in_order(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 4))
+        settings = replace(load_settings(CONFIG), deal_count=3, seed=123, bidding_workers=1)
+        system = load_system(ROOT / "systems/always-pass.toml")
+        with redirect_stderr(StringIO()):
+            sequential = _run_board_auctions(boards, settings, system, system)
+            with tempfile.TemporaryDirectory() as directory:
+                parallel_settings = replace(settings, bidding_workers=2)
+                checkpoint = _AuctionCheckpoint(Path(directory) / "saved.checkpoint", parallel_settings)
+                checkpoint.create(boards)
+                parallel = _run_board_auctions(
+                    boards, parallel_settings, system, system, checkpoint=checkpoint,
+                )
+                _, saved = checkpoint.load()
+                _, resumed_with_one_worker = _AuctionCheckpoint(
+                    checkpoint.path, replace(parallel_settings, bidding_workers=1),
+                ).load()
+        self.assertEqual(parallel, sequential)
+        self.assertEqual([result.board.board_number for result in saved], [1, 2, 3])
+        self.assertEqual(resumed_with_one_worker, saved)
+        self.assertEqual(
+            [result.default_passes for result in saved],
+            [result.default_passes for result in sequential],
+        )
+        self.assertEqual(
+            [result.second_default_passes for result in saved],
+            [result.second_default_passes for result in sequential],
+        )
+
+    def test_parallel_board_failure_preserves_completed_checkpoint(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 3))
+        settings = replace(load_settings(CONFIG), deal_count=2, seed=123, bidding_workers=2)
+        system = load_system(ROOT / "systems/always-pass.toml")
+        auction = AuctionResult(_parse_auction_prefix(
+            ["N:PASS", "E:PASS", "S:PASS", "W:PASS"],
+        ), None)
+
+        def submit(_function, board):
+            future = Future()
+            if board.board_number == 1:
+                future.set_result(BoardAuction(
+                    board, auction, second_auction=auction,
+                    default_passes=(), second_default_passes=(),
+                ))
+            else:
+                future.set_exception(RuntimeError("worker failed"))
+            return future
+
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = _AuctionCheckpoint(Path(directory) / "saved.checkpoint", settings)
+            checkpoint.create(boards)
+            with (
+                patch("bridge_sim.standard_test.ProcessPoolExecutor") as executor,
+                redirect_stderr(StringIO()),
+            ):
+                executor.return_value.__enter__.return_value.submit.side_effect = submit
+                with self.assertRaisesRegex(RuntimeError, "worker failed"):
+                    _run_board_auctions(boards, settings, system, system, checkpoint=checkpoint)
+            _, saved = checkpoint.load()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0].board.board_number, 1)
+        self.assertEqual(saved[0].auction, auction)
+
+    def test_parallel_boards_preserve_simulation_decisions(self) -> None:
+        if not (ROOT / "bin/dealer").is_file() or not TablesPBN4Solver().executable.is_file():
+            self.skipTest("Dealer or double-dummy solver is unavailable")
+        boards = tuple(_statistics_board(number) for number in range(1, 3))
+        settings = replace(
+            load_settings(CONFIG), deal_count=2, seed=123,
+            decision_simulation_n=1, bidding_workers=1,
+        )
+        opening = Bid(1, Denomination.CLUBS)
+        rule = BiddingRule(
+            "simulation", RuleCondition(min_hcp=30),
+            (PassCall.PASS, opening), evaluate_calls=True,
+        )
+        system = CompositeBiddingSystem(
+            "simulation", "1", "Simulation",
+            (BiddingModule("simulation", "1", "Simulation", (rule,)),), PassCall.PASS,
+        )
+        opponent = replace(system, system_id="pass", modules=())
+        with redirect_stderr(StringIO()):
+            sequential = _run_board_auctions(boards, settings, system, opponent)
+            parallel = _run_board_auctions(
+                boards, replace(settings, bidding_workers=2), system, opponent,
+            )
+        self.assertEqual(parallel, sequential)
+        self.assertEqual(sequential[0].auction.entries[0].call, opening)
+
+    def test_parallel_conditional_retries_later_duplicate(self) -> None:
+        settings = replace(
+            load_settings(CONFIG), deal_count=2, seed=123, bidding_workers=2,
+            auction_prefix=_parse_auction_prefix(["N:PASS"]),
+        )
+        system = load_system(ROOT / "systems/always-pass.toml")
+        first = _statistics_board(1)
+        duplicate = replace(first, board_number=2)
+        unique = replace(
+            duplicate, hands={seat: first.hands[seat.next] for seat in Seat},
+        )
+        auction = AuctionResult(_parse_auction_prefix(
+            ["N:PASS", "E:PASS", "S:PASS", "W:PASS"],
+        ), None)
+        submitted = []
+
+        def submit(_function, number, seen):
+            submitted.append((number, len(seen)))
+            board = first if number == 1 else unique if seen else duplicate
+            future = Future()
+            future.set_result(BoardAuction(board, auction, second_auction=auction))
+            return future
+
+        with (
+            patch("bridge_sim.standard_test.ProcessPoolExecutor") as executor,
+            redirect_stderr(StringIO()),
+        ):
+            executor.return_value.__enter__.return_value.submit.side_effect = submit
+            results, _ = _run_conditional_auctions(settings, system, system)
+        self.assertEqual(submitted, [(1, 0), (2, 0), (2, 1)])
+        self.assertEqual([result.board.hands for result in results], [first.hands, unique.hands])
+
+    @unittest.skipUnless((ROOT / "bin/dealer").is_file(), "Dealer executable is unavailable")
+    def test_parallel_conditional_matches_sequential(self) -> None:
+        system = load_system(ROOT / "systems/always-pass.toml")
+        alternatives = (
+            (_parse_auction_prefix(["N:PASS"]),),
+            (
+                _parse_auction_prefix(["N:PASS"]),
+                _parse_auction_prefix(["S:PASS"]),
+            ),
+        )
+        for prefixes in alternatives:
+            settings = replace(
+                load_settings(CONFIG), deal_count=2, seed=123, bidding_workers=1,
+                auction_prefix_alternatives=prefixes,
+            )
+            with self.subTest(alternatives=len(prefixes)), redirect_stderr(StringIO()):
+                sequential, sequential_seeds = _run_conditional_auctions(settings, system, system)
+                parallel, parallel_seeds = _run_conditional_auctions(
+                    replace(settings, bidding_workers=2), system, system,
+                )
+                self.assertEqual(parallel_seeds, sequential_seeds)
+                for actual, expected in zip(parallel, sequential, strict=True):
+                    self.assertEqual(actual.board.hands, expected.board.hands)
+                    self.assertEqual(actual.board.dealer, expected.board.dealer)
+                    self.assertEqual(actual.board.vulnerability, expected.board.vulnerability)
+                    self.assertEqual(actual.auction, expected.auction)
+                    self.assertEqual(actual.second_auction, expected.second_auction)
+                    self.assertEqual(actual.default_passes, expected.default_passes)
+                    self.assertEqual(actual.second_default_passes, expected.second_default_passes)
+
+    def test_conditional_prefix_can_require_simulation(self) -> None:
+        if not (ROOT / "bin/dealer").is_file() or not TablesPBN4Solver().executable.is_file():
+            self.skipTest("Dealer or double-dummy solver is unavailable")
+        settings = replace(
+            load_settings(CONFIG), deal_count=1, seed=123, bidding_workers=1,
+            decision_simulation_n=1, auction_prefix=_parse_auction_prefix(["N:1C"]),
+        )
+        opening = Bid(1, Denomination.CLUBS)
+        rule = BiddingRule(
+            "simulation", RuleCondition(no_contract_bid=True), (opening,), evaluate_calls=True,
+        )
+        system = CompositeBiddingSystem(
+            "simulation", "1", "Simulation",
+            (BiddingModule("simulation", "1", "Simulation", (rule,)),), PassCall.PASS,
+        )
+        opponent = replace(system, system_id="pass", modules=())
+        preliminary = []
+
+        def check_prefix(*args):
+            decision = _matches_prefix_without_simulation(*args)
+            preliminary.append(decision)
+            return decision
+
+        with (
+            patch("bridge_sim.standard_test._matches_prefix_without_simulation", side_effect=check_prefix),
+            redirect_stderr(StringIO()),
+        ):
+            results, _ = _run_conditional_auctions(settings, system, opponent)
+        self.assertEqual(preliminary, [None])
+        self.assertEqual(results[0].auction.entries[0].call, opening)
 
     def test_teams_board_uses_both_seatings_with_same_deal_and_seed(self) -> None:
         settings = replace(load_settings(CONFIG), deal_count=1, seed=123)
@@ -720,6 +906,8 @@ class StandardTestReportTests(unittest.TestCase):
                     "32",
                     "--decision-simulation-n",
                     "128",
+                    "--bidding-workers",
+                    "3",
                     "--dealer-timeout",
                     "12.5",
                 ]
@@ -737,6 +925,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertEqual(settings.seed, 24680)
         self.assertEqual(settings.deal_count, 32)
         self.assertEqual(settings.decision_simulation_n, 128)
+        self.assertEqual(settings.bidding_workers, 3)
         self.assertEqual(
             tuple((entry.seat, str(entry.call)) for entry in settings.auction_prefix),
             (
@@ -793,6 +982,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertEqual(settings.decision_simulation_n, 64)
         self.assertFalse(settings.advanced_out_of_book)
         self.assertEqual(settings.scoring_mode, "teams")
+        self.assertEqual(settings.bidding_workers, 12)
         self.assertEqual(
             settings.north_south_system,
             ROOT / "systems/standard-test.toml",
@@ -834,6 +1024,22 @@ class StandardTestReportTests(unittest.TestCase):
             settings = load_settings(config)
             self.assertEqual(settings.seed, 20261128)
             self.assertEqual(settings.decision_simulation_n, 3)
+
+    def test_bidding_workers_setting_requires_positive_integer(self) -> None:
+        original = CONFIG.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "standard-test.toml"
+            for value, expected in (("4", 4), ("0", None), ("true", None)):
+                with self.subTest(value=value):
+                    config.write_text(
+                        original.replace("[simulation]", f"[simulation]\nbidding_workers = {value}"),
+                        encoding="utf-8",
+                    )
+                    if expected is None:
+                        with self.assertRaisesRegex(ValueError, "bidding_workers"):
+                            load_settings(config)
+                    else:
+                        self.assertEqual(load_settings(config).bidding_workers, expected)
 
     def test_standard_board_rotation_repeats_after_sixteen_boards(self) -> None:
         expected_vulnerability = (
@@ -1039,6 +1245,7 @@ class StandardTestReportTests(unittest.TestCase):
         settings = replace(
             load_settings(CONFIG), deal_count=4, seed=12345,
             auction_prefix=(), auction_prefix_alternatives=prefixes,
+            bidding_workers=1,
         )
         system = load_system(ROOT / "systems/always-pass.toml")
         board = _statistics_board(1)
