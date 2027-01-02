@@ -131,6 +131,18 @@ class PBNBoard:
     def hand_for(self, seat: Seat) -> HandProfile:
         return self.hands[seat].profile
 
+    def __reduce__(
+        self,
+    ) -> tuple[
+        type[PBNBoard],
+        tuple[int, Seat, Vulnerability, dict[Seat, CardHand], int | None, dict[str, str]],
+    ]:
+        return (
+            PBNBoard,
+            (self.board_number, self.dealer, self.vulnerability,
+             dict(self.hands), self.seed, dict(self.tags)),
+        )
+
 
 def parse_pbn(lines: Iterable[str]) -> Iterator[PBNBoard]:
     """Parse PBN board records from dealer output, ignoring its text summary."""

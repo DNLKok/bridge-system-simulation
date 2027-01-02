@@ -58,6 +58,15 @@ The auction prefix uses clockwise `SEAT:CALL` entries. Omit it for an
 unconditional standard run. Deal count and decision simulation size default
 from `simulation/standard-test.toml`.
 
+Board auctions use up to 12 worker processes by default. Override this with
+`--bidding-workers N` or `bidding_workers = N` in the TOML `[simulation]`
+section; use `1` for sequential bidding. Each worker holds its own systems,
+so parallel runs use more memory and may be slower for small reports.
+Conditional reports generate and bid candidates in parallel, accepting boards
+in order and retrying duplicates to preserve deterministic deal selection.
+Checkpoints are saved in board order, and the worker count can be changed when
+resuming.
+
 For a full-vs-uncontested comparison, `--ew-uncontested-only` keeps the
 configured East–West system (System 2 in teams mode) for openings and quiet
 continuations, but makes it pass once its opponents have bid, doubled, or

@@ -1,7 +1,9 @@
+import pickle
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import MappingProxyType
 
 from bridge_sim import (
     HandProfile,
@@ -20,6 +22,13 @@ SYSTEM_FILE = ROOT / "systems" / "one-no-trump-15-17.toml"
 
 
 class PBNTests(unittest.TestCase):
+    def test_pbn_board_round_trips_between_processes(self) -> None:
+        with PBN_SAMPLE.open(encoding="utf-8") as sample:
+            board = next(parse_pbn(sample))
+        restored = pickle.loads(pickle.dumps(board))
+        self.assertEqual(restored, board)
+        self.assertIsInstance(restored.hands, MappingProxyType)
+
     def test_parse_multi_board_dealer_output(self) -> None:
         with PBN_SAMPLE.open(encoding="utf-8") as sample:
             boards = list(parse_pbn(sample))

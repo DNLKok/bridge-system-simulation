@@ -26,8 +26,10 @@ from bridge_sim.systems import (
     SuitFitAssessment,
     SuitLengthRange,
     _context_with_public_signals,
+    _pass_blast_priority_modules,
     _parse_condition,
     _parse_public_signals,
+    _split_pass_blast_priority_module,
     load_module,
     load_system,
 )
@@ -69,6 +71,35 @@ class PassBlastInviteTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = load_module(ROOT / "systems/modules/pass-blast-invite.toml")
         cls.openings = load_module(ROOT / "systems/modules/standard-openings.toml")
+
+    def test_priority_cache_preserves_context_and_replaced_modules(self) -> None:
+        specific = BiddingModule(
+            "specific", "1", "Specific",
+            (BiddingRule("specific", RuleCondition(), (bid("1C"),)),),
+        )
+        limited_rule = BiddingRule(
+            "limited", RuleCondition(), (bid("2C"),), after_partner_limited=True,
+        )
+        limited = BiddingModule(
+            "limited", "1", "Limited", (limited_rule,),
+            enabled_auctions=((bid("1H"), P),),
+        )
+        matching = context((bid("1H"), P))
+        other = context((bid("1S"), P))
+        with patch(
+            "bridge_sim.systems._split_pass_blast_priority_module",
+            wraps=_split_pass_blast_priority_module,
+        ) as split:
+            first = _pass_blast_priority_modules(matching, (specific, limited))
+            second = _pass_blast_priority_modules(other, (specific, limited))
+            self.assertEqual([module.module_id for module in first], ["specific", "limited"])
+            self.assertEqual([module.module_id for module in second], ["specific"])
+            self.assertEqual(split.call_count, 2)
+
+            changed = replace(limited, rules=())
+            _pass_blast_priority_modules(matching, (changed,))
+            self.assertEqual(split.call_count, 3)
+            self.assertIsNone(changed._pass_blast_priority_parts)
 
     def test_outcomes_and_standing_partscore(self) -> None:
         for opening, expected_partscore in (("1H", bid("2H")), ("2H", P)):
