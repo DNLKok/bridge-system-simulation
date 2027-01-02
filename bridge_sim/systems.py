@@ -738,12 +738,56 @@ class RuleCondition:
 
 
 @dataclass(frozen=True)
+class SimulationCandidate:
+    options: tuple[tuple[Call, RuleCondition], ...]
+    legal_only: bool = False
+    requires_partscore: tuple[Call, ...] = ()
+
+    def select(self, context: DecisionContext, partscores: tuple[Call, ...]) -> Call | None:
+        if self.requires_partscore and not any(call in partscores for call in self.requires_partscore):
+            return None
+        for call, condition in self.options:
+            if not self.legal_only or call in context.legal_calls:
+                return call if condition.matches(context) else None
+        return None
+
+
+@dataclass(frozen=True)
+class SimulationInvitation:
+    calls: tuple[Call, ...]
+    condition: RuleCondition
+    best_game: Call | None = None
+    requires_partscore: tuple[Call, ...] = ()
+    require_stoppers: bool = False
+
+
+@dataclass(frozen=True)
 class StrengthSimulation:
     partscores: tuple[Call, ...]
     games: tuple[Call, ...]
     invitations: tuple[Call, ...]
     fallback_invitation: Call
     fit_requirements: tuple[tuple[Call, Denomination], ...]
+    partscore_candidates: tuple[SimulationCandidate, ...] = ()
+    game_candidates: tuple[SimulationCandidate, ...] = ()
+    stopper_suits: tuple[Denomination, ...] = ()
+    restricted_game: Call | None = None
+    restricted_game_when: RuleCondition = RuleCondition()
+    restricted_game_unconditional: bool = False
+    restricted_game_fallback: Call | None = None
+    invitation_rules: tuple[SimulationInvitation, ...] = ()
+    dealer_select_calls: tuple[Call, ...] = ()
+
+    @staticmethod
+    def compare(context: DecisionContext, rule_id: str, choices: tuple[Call, ...]) -> Call:
+        if len(choices) == 1:
+            return choices[0]
+        if context.simulation_evaluator is None:
+            raise RuntimeError(f"Rule {rule_id!r} requires a simulation evaluator.")
+        choice = context.simulation_evaluator(choices)
+        if choice not in choices:
+            raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
+        return choice
 
     def choose(self, context: DecisionContext, rule_id: str) -> Call:
         requirements = dict(self.fit_requirements)
@@ -752,8 +796,35 @@ class StrengthSimulation:
             suit = requirements.get(call)
             return suit is None or context.fit_states[suit].private is PrivateFitState.FIT
 
-        partscores = tuple(call for call in self.partscores if eligible(call))
-        games = tuple(call for call in self.games if eligible(call))
+        stopped = True
+        if self.partscore_candidates:
+            if self.stopper_suits:
+                if context.hand.suit_honors is None:
+                    raise ValueError("Stopper-dependent simulation decisions require suit honors.")
+                stopped = all(
+                    _has_stopper(
+                        context.hand.suit_honors[_SUIT_ORDER.index(suit)],
+                        context.hand.shape[_SUIT_ORDER.index(suit)],
+                    )
+                    for suit in self.stopper_suits
+                )
+            def select_candidates(
+                candidates: tuple[SimulationCandidate, ...], eligible_partscores: tuple[Call, ...],
+            ) -> tuple[Call, ...]:
+                selected: list[Call] = []
+                for candidate in candidates:
+                    call = candidate.select(context, eligible_partscores)
+                    if call is not None:
+                        selected.append(call)
+                return tuple(selected)
+
+            partscores = select_candidates(self.partscore_candidates, ())
+            games = select_candidates(self.game_candidates, partscores)
+            if not partscores or not games:
+                raise RuntimeError(f"Rule {rule_id!r} has no eligible partscore or game.")
+        else:
+            partscores = tuple(call for call in self.partscores if eligible(call))
+            games = tuple(call for call in self.games if eligible(call))
         evaluator = context.preempt_response_evaluator
         if evaluator is None:
             raise RuntimeError(f"Rule {rule_id!r} requires a pass-blast-invite simulation evaluator.")
@@ -763,22 +834,41 @@ class StrengthSimulation:
         if game not in games or partscore not in partscores:
             raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
         if game_wins:
+            if (
+                game == self.restricted_game
+                and not self.restricted_game_unconditional
+                and not (stopped and self.restricted_game_when.matches(context))
+            ):
+                alternatives = tuple(call for call in games if call != game)
+                if alternatives:
+                    return self.compare(context, rule_id, alternatives)
+                if self.restricted_game_fallback is None:
+                    raise RuntimeError(f"Rule {rule_id!r} has no restricted-game fallback.")
+                return self.restricted_game_fallback
             return game
         if partscore_wins:
+            return partscore
+        if self.partscore_candidates:
+            for invitation in self.invitation_rules:
+                if (
+                    (invitation.best_game is None or invitation.best_game == game)
+                    and (
+                        not invitation.requires_partscore
+                        or any(call in partscores for call in invitation.requires_partscore)
+                    )
+                    and (not invitation.require_stoppers or stopped)
+                    and invitation.condition.matches(context)
+                ):
+                    return self.compare(context, rule_id, invitation.calls)
             return partscore
         invitations = tuple(call for call in self.invitations if eligible(call))
         if not invitations:
             return self.fallback_invitation
-        if len(invitations) == 1:
-            return invitations[0]
-        if context.simulation_evaluator is None:
-            raise RuntimeError(f"Rule {rule_id!r} requires a simulation evaluator.")
-        choice = context.simulation_evaluator(invitations)
-        if choice not in invitations:
-            raise RuntimeError(f"Simulation for rule {rule_id!r} returned an unconfigured call.")
-        return choice
+        return self.compare(context, rule_id, invitations)
 
     def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
+        if self.partscore_candidates:
+            return DealerCallCondition(selects_call=observed_call in self.dealer_select_calls)
         requirements = dict(self.fit_requirements)
         if observed_call == self.fallback_invitation:
             suits = tuple(dict.fromkeys(requirements[call] for call in self.invitations if call in requirements))
@@ -797,6 +887,12 @@ class StrengthSimulation:
             (f"({_SUIT_NAMES[suit]}({_SEAT_NAMES[context.seat]}) >= {minimum})",),
             selects_call=True,
         )
+
+
+class _SimulationChoice(Protocol):
+    def choose(self, context: DecisionContext, rule_id: str) -> Call: ...
+
+    def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition: ...
 
 
 @dataclass(frozen=True)
@@ -834,7 +930,7 @@ class BiddingRule:
     competitive_pass_blast: bool = False
     opener_double_reopening: bool = False
     expected_fit_runout: bool = False
-    support_double_response: bool = False
+    support_double_response: _SimulationChoice | None = None
     require_configured_simulation: bool = False
     strength_simulation: StrengthSimulation | None = None
 
@@ -982,10 +1078,8 @@ class BiddingRule:
             return None
         if self.strength_simulation is not None:
             call = self.strength_simulation.choose(context, self.rule_id)
-        elif self.support_double_response:
-            from .support_doubles import choose_response
-
-            call = choose_response(context, self.rule_id)
+        elif self.support_double_response is not None:
+            call = self.support_double_response.choose(context, self.rule_id)
         elif self.opener_double_reopening:
             call = _opener_double_reopening_call(context, self.rule_id)
         elif self.expected_fit_runout:
@@ -1225,10 +1319,8 @@ class BiddingRule:
             return DealerCallCondition()
         if self.strength_simulation is not None:
             return self.strength_simulation.dealer_condition(context, observed_call)
-        if self.support_double_response:
-            from .support_doubles import response_dealer_condition
-
-            return response_dealer_condition(context, observed_call)
+        if self.support_double_response is not None:
+            return self.support_double_response.dealer_condition(context, observed_call)
         if self.opener_double_reopening:
             return _opener_double_reopening_dealer_condition(context, observed_call)
         if self.expected_fit_runout:
@@ -2056,6 +2148,7 @@ def _load_module(
         "one_notrump_competition",
         "stolen_bid_after",
         "support_doubles",
+        "support_double_responses",
         "index_exact_auctions",
         "nonforcing_only",
         "simulation_preserve_opponents",
@@ -2135,12 +2228,14 @@ def _load_module(
     imported_ids: set[tuple[str, str]] = set()
     activation_prefixes: set[tuple[Call, ...]] = set()
     all_rules_imported_with_prefixes = not rules and not public_signals
+    if "support_double_responses" in config and config.get("support_doubles") is not True:
+        raise ValueError("support_double_responses requires support_doubles = true.")
     if "support_doubles" in config:
         if config["support_doubles"] is not True:
             raise ValueError("support_doubles must be true.")
         from .support_doubles import build_rules, support_auction_prefixes
 
-        added_rules, added_signals = build_rules()
+        added_rules, added_signals = build_rules(config.get("support_double_responses"))
         rules.extend(added_rules)
         public_signals.extend(added_signals)
         prefixes = support_auction_prefixes()
@@ -4127,6 +4222,8 @@ def _legacy_system(
 
 
 def _parse_strength_simulation(value: object, index: int) -> StrengthSimulation:
+    if isinstance(value, dict) and "restricted_game" in value:
+        return _parse_conditional_strength_simulation(value, index)
     if not isinstance(value, dict) or set(value) != {
         "partscores", "games", "invitations", "fallback_invitation", "fit_requirements",
     }:
@@ -4161,6 +4258,122 @@ def _parse_strength_simulation(value: object, index: int) -> StrengthSimulation:
     ):
         raise ValueError(f"Module rule {index} has incompatible strength_simulation calls.")
     return StrengthSimulation(partscores, games, invitations, fallback, requirements)
+
+
+def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthSimulation:
+    required = {
+        "stopper_suits", "partscores", "games", "restricted_game",
+        "restricted_game_when", "restricted_game_unconditional", "restricted_game_fallback",
+        "invitations", "dealer_select_calls",
+    }
+    if set(value) != required:
+        raise ValueError(f"Module rule {index} conditional strength_simulation has invalid fields.")
+
+    def calls(raw: object, label: str) -> tuple[Call, ...]:
+        if not isinstance(raw, list) or not raw:
+            raise ValueError(f"{label} must be a non-empty array of calls.")
+        result = tuple(_parse_call(call) for call in raw)
+        if len(set(result)) != len(result):
+            raise ValueError(f"{label} cannot repeat calls.")
+        return result
+
+    def candidates(raw: object, label: str) -> tuple[SimulationCandidate, ...]:
+        if not isinstance(raw, list) or not raw:
+            raise ValueError(f"{label} must be a non-empty array.")
+        result = []
+        for group in raw:
+            if not isinstance(group, dict) or "options" not in group or set(group) - {
+                "options", "legal_only", "requires_partscore",
+            }:
+                raise ValueError(f"Invalid candidate group in {label}.")
+            options = group["options"]
+            if not isinstance(options, list) or not options:
+                raise ValueError(f"{label} candidate options must be a non-empty array.")
+            parsed = []
+            for option in options:
+                if not isinstance(option, dict) or "call" not in option or set(option) - {"call", "when"}:
+                    raise ValueError(f"Invalid candidate option in {label}.")
+                parsed.append((
+                    _parse_call(option["call"]),
+                    _parse_condition(option["when"], index, {}) if "when" in option else RuleCondition(),
+                ))
+            if len({call for call, _ in parsed}) != len(parsed):
+                raise ValueError(f"{label} candidate options cannot repeat calls.")
+            legal_only = group.get("legal_only", False)
+            if not isinstance(legal_only, bool):
+                raise ValueError(f"{label} legal_only must be a boolean.")
+            required_calls = (
+                calls(group["requires_partscore"], f"{label} requires_partscore")
+                if "requires_partscore" in group else ()
+            )
+            result.append(SimulationCandidate(tuple(parsed), legal_only, required_calls))
+        return tuple(result)
+
+    raw_suits = value["stopper_suits"]
+    if not isinstance(raw_suits, list) or any(not isinstance(suit, str) for suit in raw_suits):
+        raise ValueError("stopper_suits must be an array of suit names.")
+    suits = tuple(_parse_suit(suit, index) for suit in raw_suits)
+    if len(set(suits)) != len(suits):
+        raise ValueError("stopper_suits cannot repeat suits.")
+    unrestricted = value["restricted_game_unconditional"]
+    if not isinstance(unrestricted, bool):
+        raise ValueError("restricted_game_unconditional must be a boolean.")
+    partscores = candidates(value["partscores"], "partscores")
+    games = candidates(value["games"], "games")
+    raw_invitations = value["invitations"]
+    if not isinstance(raw_invitations, list):
+        raise ValueError("invitations must be an array.")
+    invitations = []
+    for raw in raw_invitations:
+        if not isinstance(raw, dict) or "calls" not in raw or set(raw) - {
+            "calls", "when", "best_game", "requires_partscore", "require_stoppers",
+        }:
+            raise ValueError("Invalid simulation invitation.")
+        require_stoppers = raw.get("require_stoppers", False)
+        if not isinstance(require_stoppers, bool):
+            raise ValueError("invitation require_stoppers must be a boolean.")
+        invitations.append(SimulationInvitation(
+            calls(raw["calls"], "invitation calls"),
+            _parse_condition(raw["when"], index, {}) if "when" in raw else RuleCondition(),
+            _parse_call(raw["best_game"]) if "best_game" in raw else None,
+            calls(raw["requires_partscore"], "invitation requires_partscore")
+            if "requires_partscore" in raw else (),
+            require_stoppers,
+        ))
+    if any(group.requires_partscore for group in partscores):
+        raise ValueError("partscores cannot require another partscore.")
+    partscore_calls = {call for group in partscores for call, _ in group.options}
+    game_calls = {call for group in games for call, _ in group.options}
+    restricted_game = _parse_call(value["restricted_game"])
+    if restricted_game not in game_calls:
+        raise ValueError("restricted_game must be a configured game.")
+    if any(set(group.requires_partscore) - partscore_calls for group in games):
+        raise ValueError("candidate requires an unconfigured partscore.")
+    if any(
+        set(invitation.requires_partscore) - partscore_calls
+        or (invitation.best_game is not None and invitation.best_game not in game_calls)
+        for invitation in invitations
+    ):
+        raise ValueError("invitation references an unconfigured call.")
+    fallback = _parse_call(value["restricted_game_fallback"])
+    dealer_calls = calls(value["dealer_select_calls"], "dealer_select_calls")
+    possible_calls = partscore_calls | game_calls | {fallback} | {
+        call for invitation in invitations for call in invitation.calls
+    }
+    if set(dealer_calls) - possible_calls:
+        raise ValueError("dealer_select_calls references an unconfigured call.")
+    return StrengthSimulation(
+        (), (), (), fallback, (),
+        partscore_candidates=partscores,
+        game_candidates=games,
+        stopper_suits=suits,
+        restricted_game=restricted_game,
+        restricted_game_when=_parse_condition(value["restricted_game_when"], index, {}),
+        restricted_game_unconditional=unrestricted,
+        restricted_game_fallback=fallback,
+        invitation_rules=tuple(invitations),
+        dealer_select_calls=dealer_calls,
+    )
 
 
 def _parse_rule(

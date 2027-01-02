@@ -661,6 +661,21 @@ redouble, 2S over 1H or 3H over 1S is the artificial game force. These
 responder HCP ranges are indicative public meanings; simulated choices are not
 selected by fixed HCP thresholds.
 
+The module's `support_double_responses` tables use the shared
+`strength_simulation` engine to configure candidates, stopper suits,
+restricted-game fallback and ordered invitations. Candidate options are tried
+in order; `legal_only` selects the
+first legal option before checking its `when` condition. The restricted game
+requires the listed stoppers and `restricted_game_when`, unless
+`restricted_game_unconditional` is true; otherwise, available alternatives
+are compared before the fallback is used. Invitation entries are checked in
+order, and multiple calls are compared by simulation. `dealer_select_calls`
+specifies the calls selected for Dealer constraints; public signals describe
+the other calls. When changing plans,
+also update their corresponding public signals. A remapped response uses the
+target auction's plan when available; other remapped auctions retain the
+historical response logic.
+
 Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
 and the generic limited-hand and game-force continuations where applicable.
 Two of responder's major does not itself establish an eight-card fit; when it

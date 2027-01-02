@@ -2844,3 +2844,2473 @@ rules = [
   { "id" = "support-85-raise-3", "when" = { "opening_call" = "1H", "after_opening_calls" = ["X", "1S", "2H"], "suit_lengths" = { "spades" = { "min" = 4 } }, "min_hcp" = 15, "max_hcp" = 17 }, "call" = "3S" },
   { "id" = "support-85-raise-4", "when" = { "opening_call" = "1H", "after_opening_calls" = ["X", "1S", "2H"], "suit_lengths" = { "spades" = { "min" = 4 } }, "min_hcp" = 18 }, "call" = "4S" },
 ]
+
+[[support_double_responses]]
+id = "support-0-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-1-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-2-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-3-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-4-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-5-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "1S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-6-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-7-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-8-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-9-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1H", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-10-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-11-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-12-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-13-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-14-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1H", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-15-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-16-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-17-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-18-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-19-response"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-20-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-21-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-22-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-23-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-24-response"
+when = { opening_call = "1C", after_opening_calls = ["X", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-25-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-26-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-27-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-28-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-29-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-30-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-31-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-32-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-33-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-34-response"
+when = { opening_call = "1C", after_opening_calls = ["1D", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-35-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-36-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-37-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-38-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-39-response"
+when = { opening_call = "1C", after_opening_calls = ["1H", "X", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-40-response"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-41-response"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-42-response"
+when = { opening_call = "1C", after_opening_calls = ["1S", "X", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5C" }], requires_partscore = ["2C", "3C"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3C", "2NT"], requires_partscore = ["2C", "3C"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"], requires_partscore = ["2C", "3C"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-43-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-44-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-45-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-46-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-47-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1H", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-48-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "1S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-49-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-50-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-51-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-52-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1H", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-53-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-54-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-55-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-56-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-57-response"
+when = { opening_call = "1D", after_opening_calls = ["PASS", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-58-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-59-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-60-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-61-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-62-response"
+when = { opening_call = "1D", after_opening_calls = ["X", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-63-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-64-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-65-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-66-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-67-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-68-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "1S", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-69-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-70-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-71-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-72-response"
+when = { opening_call = "1D", after_opening_calls = ["1H", "X", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-73-response"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-74-response"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+  { options = [{ call = "5D" }], requires_partscore = ["2D", "3D"] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["3D"], requires_partscore = ["2D", "3D"] },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-75-response"
+when = { opening_call = "1D", after_opening_calls = ["1S", "X", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["spades"]
+partscores = [
+  { options = [{ call = "2H" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "2S"
+invitations = [
+  { calls = ["3H"], best_game = "4H" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-76-response"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-77-response"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-78-response"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-79-response"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-80-response"
+when = { opening_call = "1H", after_opening_calls = ["PASS", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-81-response"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "X", "XX", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-82-response"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "1NT", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = []
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = true
+restricted_game_fallback = "3NT"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-83-response"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "2C", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["clubs"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3C"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-84-response"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "2D", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["diamonds"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3D"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
+
+[[support_double_responses]]
+id = "support-85-response"
+when = { opening_call = "1H", after_opening_calls = ["X", "1S", "2H", "X", "PASS"] }
+
+[support_double_responses.strength_simulation]
+dealer_select_calls = ["PASS"]
+stopper_suits = ["hearts"]
+partscores = [
+  { options = [{ call = "2S" }] },
+  { options = [{ call = "PASS" }], legal_only = true },
+  { options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+games = [
+  { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] },
+  { options = [{ call = "3NT" }] },
+]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+restricted_game_unconditional = false
+restricted_game_fallback = "3H"
+invitations = [
+  { calls = ["3S"], best_game = "4S" },
+  { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } },
+]
