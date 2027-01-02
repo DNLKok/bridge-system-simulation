@@ -41,6 +41,10 @@ required.
 
 ## Running reproducible standard reports
 
+For a complete command and configuration reference, including progress
+monitoring, auction restrictions, replay and resume, see the
+[standard report guide](docs/standard-report-guide.md).
+
 Pass system TOML paths, an optional auction prefix, a fixed seed, and optional
 simulation sizes directly to the report command:
 
@@ -2157,8 +2161,8 @@ solver. Each deal
 shows a compass hand diagram, a double-dummy tricks table, the PAR score from
 North-South's perspective with all tied PAR contracts, and its complete
 auction. Double-dummy tables list North and South first, followed by East and
-West, and are included for passed-out deals as well. PDF
-rendering requires Chromium on `PATH`.
+West, and are included for passed-out deals as well. PDF rendering uses
+WeasyPrint.
 
 ### Conditional auction tests
 
