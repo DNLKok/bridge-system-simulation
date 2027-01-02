@@ -138,12 +138,16 @@ Policy compilation resolves and validates module metadata, rules, imports,
 and adaptations before live selection. Each compiled rule has one action;
 the existing TOML options and programmatic rule constructors still describe
 that action. Named staged simulations are stored as immutable plans on their
-compiled rules rather than loaded during call selection.
+compiled rules rather than loaded during call selection. Ordinary simulation
+actions keep candidate bounds, evaluator selection, call mapping, and Dealer
+options together; the legacy rule fields remain inputs to that action.
 
 At runtime the rule-ordering step owns module precedence and the point at
 which a generic rule yields to a specific auction. Live selection and Dealer
 translation share that ordering; public inference uses the same order while
-retaining its own rules for interpreting signals and ambiguous calls.
+retaining its own rules for interpreting signals and ambiguous calls. Each
+observed call reuses its order across inference consumers; description-aware
+and narrower module searches keep their own order.
 
 Live decisions include the bidder's hand and permitted simulation callbacks.
 An observed call uses `PublicAuctionObservation`, which contains only the
@@ -177,10 +181,11 @@ contract bids that are no longer legal. Every candidate must map to a
 configured call, and the selected call must still be legal.
 Mapped simulation rules do not change public
 call declarations; separately declared rules remain responsible for them.
-Unmapped simulation rules may opt in to `dealer_constraint_from_when = true`
-to constrain simulated calls and exclude their conditions from lower-priority
-calls when generating hands. Existing simulation rules retain their prior
-Dealer behavior by default.
+Simulation rules translated to Dealer apply `evaluate_suit_lengths` to the
+observed candidate, or to any eligible source candidate that maps to it.
+`dealer_constraint_from_when = true` also uses the rule's `when` conditions
+and excludes eligible hands from lower-priority rules. Mapped simulations
+without that option leave Dealer inference to their public signals.
 
 The standalone 2NT opening imports a response-only module, allowing its
 continuations to be rebased on a later 2NT bid. Import overrides propagate

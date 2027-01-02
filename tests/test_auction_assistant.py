@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from bridge_sim.auction_assistant import generate_dealer_script
@@ -99,13 +100,91 @@ class AuctionAssistantTests(unittest.TestCase):
         self.assertTrue(policy.dealer_call_condition(context(4), bid).selects_call)
         with self.assertRaisesRegex(ValueError, "Call 2H is inconsistent"):
             policy.dealer_call_condition(context(3), bid)
-        with self.assertRaisesRegex(ValueError, "Call 2H is inconsistent"):
-            policy.dealer_call_condition(
-                PublicAuctionObservation(
-                    (), context(3).legal_calls, Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
-                ),
-                bid,
-            )
+
+    def test_public_dealer_simulation_uses_candidate_bounds_for_each_suit(self) -> None:
+        spades, hearts = (Bid(2, suit) for suit in (Denomination.SPADES, Denomination.HEARTS))
+        passed = PassCall.PASS
+        rule = BiddingRule(
+            "compare-majors", RuleCondition(), (passed, spades, hearts), evaluate_calls=True,
+            evaluate_suit_lengths=((Denomination.SPADES, 4, 5), (Denomination.HEARTS, 4, 5)),
+        )
+        module = BiddingModule("example", "1", "Example", (rule,))
+        policy = CompositeBiddingSystem("example", "1", "Example", (module,), passed)
+        observation = PublicAuctionObservation(
+            (), frozenset((passed, spades, hearts)), Seat.EAST, Seat.EAST, Vulnerability.NONE,
+        )
+
+        for bid, suit in ((spades, "spades"), (hearts, "hearts")):
+            with self.subTest(bid=bid):
+                condition = policy.dealer_call_condition(observation, bid)
+                self.assertTrue(condition.selects_call)
+                self.assertEqual(condition.expressions, (f"({suit}(east) >= 4)", f"({suit}(east) <= 5)"))
+        self.assertEqual(policy.dealer_call_condition(observation, passed).expressions, ())
+
+    def test_public_dealer_simulation_opt_in_uses_source_bounds_for_mapped_calls(self) -> None:
+        spades, hearts = (Bid(4, suit) for suit in (Denomination.SPADES, Denomination.HEARTS))
+        notrump, clubs = Bid(2, Denomination.NOTRUMP), Bid(3, Denomination.CLUBS)
+        rule = BiddingRule(
+            "show-major", RuleCondition(min_hcp=10), (spades, hearts), evaluate_calls=True,
+            evaluate_suit_lengths=((Denomination.SPADES, 5, None), (Denomination.HEARTS, 5, None)),
+            simulated_call_map=((spades, notrump), (hearts, notrump)),
+            simulate_hypothetical_contracts=True, dealer_constraint_from_when=True,
+        )
+        module = BiddingModule("example", "1", "Example", (rule, BiddingRule("clubs", RuleCondition(), (clubs,))))
+        policy = CompositeBiddingSystem("example", "1", "Example", (module,), PassCall.PASS)
+        observation = PublicAuctionObservation(
+            (), frozenset((notrump, clubs)), Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+        )
+
+        either_major = "((spades(north) >= 5) || (hearts(north) >= 5))"
+        condition = policy.dealer_call_condition(observation, notrump)
+        self.assertTrue(condition.selects_call)
+        self.assertEqual(condition.expressions, ("(hcp(north) >= 10)", either_major))
+        self.assertEqual(
+            policy.dealer_call_condition(observation, clubs).expressions,
+            (f"!((hcp(north) >= 10) && {either_major})",),
+        )
+
+    def test_public_dealer_simulation_opt_in_checks_availability_before_later_rules(self) -> None:
+        bid = Bid(2, Denomination.HEARTS)
+        passed = PassCall.PASS
+        rule = BiddingRule(
+            "compare-hearts", RuleCondition(), (bid, passed), evaluate_calls=True,
+            evaluate_suit_lengths=((Denomination.HEARTS, 5, None),),
+            dealer_constraint_from_when=True,
+        )
+        module = BiddingModule("example", "1", "Example", (rule, BiddingRule("hearts", RuleCondition(), (bid,))))
+        policy = CompositeBiddingSystem("example", "1", "Example", (module,), passed)
+        observation = PublicAuctionObservation(
+            (), frozenset((passed, bid)), Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+        )
+
+        # A short-heart hand still activates the higher rule via its PASS candidate.
+        self.assertEqual(policy.dealer_call_condition(observation, bid).expressions, ("(hearts(north) >= 5)",))
+
+    def test_public_dealer_simulation_implicit_pass_requires_an_eligible_candidate(self) -> None:
+        bid = Bid(2, Denomination.HEARTS)
+        passed = PassCall.PASS
+        rule = BiddingRule(
+            "compare-hearts", RuleCondition(), (bid,), evaluate_calls=True,
+            evaluate_suit_lengths=((Denomination.HEARTS, 5, None),),
+            dealer_constraint_from_when=True,
+        )
+        observation = PublicAuctionObservation(
+            (), frozenset((passed, bid)), Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+        )
+        for require_configured, expected, selects_call in (
+            (False, "(hearts(north) >= 5)", True),
+            (True, "!((hearts(north) >= 5))", False),
+        ):
+            with self.subTest(require_configured=require_configured):
+                module = BiddingModule("example", "1", "Example", (
+                    replace(rule, require_configured_simulation=require_configured),
+                ))
+                policy = CompositeBiddingSystem("example", "1", "Example", (module,), passed)
+                condition = policy.dealer_call_condition(observation, passed)
+                self.assertEqual(condition.expressions, (expected,))
+                self.assertEqual(condition.selects_call, selects_call)
 
     def test_standard_opening_dealer_constraints_enforce_rule_of_20_and_suit_choice(
         self,

@@ -8,6 +8,7 @@ from bridge_sim.auction import _legal_calls
 from bridge_sim import (
     AuctionEntry,
     Bid,
+    BiddingRule,
     Call,
     DecisionContext,
     Denomination,
@@ -15,6 +16,7 @@ from bridge_sim import (
     HandProfile,
     OutOfBookDecision,
     PassCall,
+    RuleCondition,
     Seat,
     Vulnerability,
     load_system,
@@ -232,6 +234,24 @@ def _simple_overcall_context(
 
 
 class BiddingModuleTests(unittest.TestCase):
+    def test_replacing_a_simulation_rule_uses_the_new_candidate_mapping(self) -> None:
+        hearts = Bid(2, Denomination.HEARTS)
+        spades = Bid(2, Denomination.SPADES)
+        rule = BiddingRule(
+            "compare-major", RuleCondition(), (hearts,), evaluate_calls=True,
+            simulated_call_map=((hearts, spades),),
+        )
+        turn = replace(
+            context(HandProfile(10, (4, 3, 3, 3)), (), frozenset({hearts, spades}), Seat.NORTH),
+            simulation_evaluator=lambda candidates: candidates[0],
+        )
+        decision = rule.decide(turn, "example")
+        assert decision is not None
+        self.assertEqual(decision.call, spades)
+        revised_decision = replace(rule, simulated_call_map=()).decide(turn, "example")
+        assert revised_decision is not None
+        self.assertEqual(revised_decision.call, hearts)
+
     def test_responding_after_double_minor_scaffolds_are_inactive(self) -> None:
         module = load_module(ROOT / "systems/modules/responding-after-double.toml")
         for suit in (Denomination.CLUBS, Denomination.DIAMONDS):

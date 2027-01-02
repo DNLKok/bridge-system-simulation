@@ -1077,7 +1077,9 @@ undefined continuations use the generic GF module. Unlike the three-level
 opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
-filter contract candidates without restricting the whole hand.
+filter individual contract candidates. Public Dealer replay translates
+those bounds into constraints for the observed call, rather than assuming
+a particular hand shape.
 Suit conditions may use `min_top_three_honors` to require a number of the
 ace, king and queen in the specified suit.
 `require_configured_simulation = true` rejects a result outside those
