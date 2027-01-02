@@ -1351,7 +1351,9 @@ class StandardTestReportTests(unittest.TestCase):
             (HandProfile(12, (6, 4, 3, 0)), ("Minimum opening", "Short two-suiter")),
             (HandProfile(12, (6, 3, 2, 2)), ("Minimum opening", "Single-suiter")),
             (HandProfile(12, (5, 5, 2, 1)), ("Minimum opening", "Long two-suiter")),
-            (HandProfile(12, (7, 4, 1, 1)), ("Minimum opening", "Other")),
+            (HandProfile(12, (7, 4, 1, 1)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(12, (8, 4, 1, 0)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(12, (9, 4, 0, 0)), ("Minimum opening", "Short two-suiter")),
         )
         for hand, expected in cases:
             with self.subTest(hand=hand):
@@ -1390,6 +1392,9 @@ class StandardTestReportTests(unittest.TestCase):
             score_summary=_ReportScoreSummary(0, None, None, 1),
         )
         self.assertIn("Teams results by hand type", document)
+        self.assertIn("System 1 gains over System 2", document)
+        self.assertIn("Frequency is out of 2 partnership-deals", document)
+        self.assertNotIn("System 2 (Always pass): top 10", document)
         self.assertIn("System 1: +0 IMPs", document)
         self.assertIn("Table 1: System 1 NS, System 2 EW", document)
         self.assertIn("Table 2: System 2 NS, System 1 EW", document)
@@ -1414,8 +1419,13 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("Category 11 / Shape", document)
         self.assertNotIn("Category 01 / Shape", document)
         self.assertNotIn("Category 02 / Shape", document)
-        self.assertIn("-11</td>", document)
-        self.assertIn("+11</td>", document)
+        self.assertLess(document.index("Category 12 / Shape"), document.index("Category 10 / Shape"))
+        self.assertLess(document.index("Category 04 / Shape"), document.index("Category 03 / Shape"))
+        self.assertLess(document.index("Category 03 / Shape"), document.index("Category 11 / Shape"))
+        self.assertIn('<td class="number gain">+12</td>', document)
+        self.assertIn('<td class="number loss">-11</td>', document)
+        self.assertIn('<td class="number gain">+12.00</td>', document)
+        self.assertIn('<td class="number loss">-11.00</td>', document)
         self.assertEqual(len(HTML(string=document).render().pages), 3)
 
     def test_report_score_summary_marks_single_deal_interval_unavailable(self) -> None:

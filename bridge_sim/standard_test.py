@@ -1476,7 +1476,7 @@ def _hand_type(hand: HandProfile) -> tuple[str, str]:
         shape = "Long two-suiter"
     elif lengths[0] >= 6 and lengths[1] <= 3:
         shape = "Single-suiter"
-    elif lengths[0] in (5, 6) and lengths[1] == 4:
+    elif lengths[0] >= 5 and lengths[1] == 4:
         shape = "Short two-suiter"
     else:
         shape = "Other"
@@ -1967,20 +1967,28 @@ def _report_html(
     if settings.scoring_mode == "teams":
         hand_stats = _hand_type_statistics(results, trick_tables)
 
-        def ranking(title: str, sign: int) -> str:
-            ordered = sorted(
+        def ranking(title: str) -> str:
+            selected = sorted(
                 hand_stats,
                 key=lambda item: (
                     -abs(item.total_imps), item.strength, item.shape,
                 ),
             )[:10]
+            ordered = sorted(
+                selected, key=lambda item: (-item.total_imps, item.strength, item.shape),
+            )
+
+            def score_cell(value: int | float, precision: str) -> str:
+                colour = " gain" if value > 0 else " loss" if value < 0 else ""
+                return f'<td class="number{colour}">{value:{precision}}</td>'
+
             rows = "".join(
                 "<tr>"
                 f"<td>{html.escape(item.strength)} / {html.escape(item.shape)}</td>"
                 f'<td class="number">{item.frequency}</td>'
                 f'<td class="number">{100 * item.frequency / (2 * len(results)):.1f}%</td>'
-                f'<td class="number">{sign * item.total_imps:+d}</td>'
-                f'<td class="number">{sign * item.average_imps:+.2f}</td>'
+                f'{score_cell(item.total_imps, "+d")}'
+                f'{score_cell(item.average_imps, "+.2f")}'
                 "</tr>"
                 for item in ordered
             )
@@ -1995,13 +2003,13 @@ def _report_html(
             '<section class="hand-analysis"><h2>Teams results by hand type</h2>'
             '<p class="small">Exploratory rankings by absolute total IMPs, not a significance test. '
             'Each matching partnership is counted once per deal; each system plays both '
-            'partnerships. Frequency is out of twice the number of deals. IMPs are '
-            'attributed to the system playing that partnership, compared with the other '
-            'system playing the same hands. Categories combine strength and shape. '
+            f'partnerships. Frequency is out of {2 * len(results)} partnership-deals '
+            f'(twice {len(results)} deals). IMPs are '
+            'System 1 gains over System 2 playing the same hands; negative values '
+            'are losses. Categories combine strength and shape. '
             'Opening strength is 12+ HCP or the rule of 20; shapes are exclusive, '
             'with balanced and three-suited taking priority over short two-suiters.</p>'
-            + ranking(f"System 1 ({north_south.name}): top 10", 1)
-            + ranking(f"System 2 ({east_west.name}): top 10", -1)
+            + ranking(f"System 1 ({north_south.name}): top 10")
             + "</section>"
         )
     condition_details = ""
@@ -2067,6 +2075,8 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .hand-analysis h3 {{ text-align: left; margin: 2mm 0 0; }}
 .hand-analysis .statistics-table {{ margin-top: 0.5mm; font-size: 8pt; }}
 .hand-analysis .statistics-table th, .hand-analysis .statistics-table td {{ padding: 0.5mm 1mm; }}
+.hand-analysis .gain {{ color: #08752c; }}
+.hand-analysis .loss {{ color: #b00020; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}

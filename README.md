@@ -74,9 +74,11 @@ The first page reports the average and a 95% normal-approximation confidence
 interval. Each board shows both auctions and scores. Passed-out deals score
 zero at that table. The usual outcome statistics describe table 1.
 
-The second summary page ranks the ten strength-and-shape combinations with
-the largest absolute total IMP swing for each system, including their sign,
-frequency and average IMPs per matching partnership-deal. Each system's score
+The second summary page selects the ten strength-and-shape combinations with
+the largest absolute total IMP swing, then lists them from the largest gain
+to the largest loss for System 1 over System 2. It shows frequency and
+average IMPs per matching partnership-deal; gains are green and losses red.
+Each system's score
 for North-South hands is its board IMP result; its score for East-West hands
 is the opposite. Each matching partnership counts once per deal, even if both
 players match. Frequency is measured against twice the deal count. These
@@ -87,7 +89,7 @@ Strength buckets are below opening, minimum opening through 14 HCP, 15–17,
 suits totalling at least 20. Shapes are mutually exclusive: balanced
 (4333, 4432, 5332), three-suited (4441, 5440), long two-suiter (5-5 or
 longer), single-suiter (6+ with all other suits at most three), short
-two-suiter (a 5- or 6-card suit and a four-card suit), and Other. Balanced
+two-suiter (a 5+ card suit and a four-card suit), and Other. Balanced
 and three-suited shapes take priority over overlapping short two-suiters.
 
 Use `--scoring par`, or `scoring_mode = "par"` in `[simulation]`, to retain
