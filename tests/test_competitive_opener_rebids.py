@@ -12,7 +12,7 @@ from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandPr
 from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength, DecisionContext, PublicFitState, _context_with_public_signals,
-    _jump_to_game_in_gf, load_system,
+    _jump_to_game_in_gf, load_module, load_system,
 )
 
 
@@ -49,6 +49,33 @@ def context(auction, hcp, shape):
         dealer=Seat.NORTH, vulnerability=Vulnerability.NONE,
         legal_calls=_legal_calls(standing, bidder, multiplier, seat),
     )
+
+
+def test_one_notrump_competition_rule_is_editable_in_toml(tmp_path):
+    source = (ROOT / "systems/modules/one-notrump-competition.toml").read_text()
+    rule_start = source.index('id = "1H-2C-takeout"')
+    threshold = source.index('"min_hcp" = 13', rule_start)
+    edited = source[:threshold] + source[threshold:].replace('"min_hcp" = 13', '"min_hcp" = 16', 1)
+    path = tmp_path / "competition.toml"
+    path.write_text(edited)
+    decision = load_module(path).choose(context("1H P 1NT 2C", 13, (4, 5, 3, 1)))
+    assert decision is not None
+    assert decision.call is PassCall.PASS
+
+
+def test_one_notrump_competition_legacy_flag_loads_toml(tmp_path):
+    path = tmp_path / "legacy.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "legacy"\n'
+        'version = "1.0.0"\nname = "Legacy"\n'
+        'one_notrump_competition = true\nindex_exact_auctions = true\n'
+    )
+    legacy = load_module(path)
+    module = load_module(ROOT / "systems/modules/one-notrump-competition.toml")
+    assert legacy.rules == module.rules
+    assert legacy.public_signals == module.public_signals
+    assert legacy.activation_prefixes == module.activation_prefixes
+    assert set(legacy.simulation_preserve_opponents) == set(module.simulation_preserve_opponents)
 
 
 class CompetitiveOpenerTests(unittest.TestCase):

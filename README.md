@@ -1291,6 +1291,12 @@ provides natural rebids, shape-based takeout doubles and passes. At higher
 levels it compares eligible calls by simulation. Existing specific treatments
 take priority.
 
+Competition after a natural one-notrump response, including the doubled
+notrump runout, is defined in
+[one-notrump-competition.toml](systems/modules/one-notrump-competition.toml).
+Its ordered rules, public signals and preserved simulation auctions can be
+edited there.
+
 After covered negative doubles and a pass or natural new-suit bid by
 advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
 compares passing, rebidding opener's suit, and eligible new suits. Three-level
