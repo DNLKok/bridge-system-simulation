@@ -144,8 +144,10 @@ def test_routes_preserve_opponent_calls_and_are_active_in_any_seat(module, openi
     assert decision.call is PassCall.PASS
 
 
-def test_family_two_toml_threshold_controls_candidates_and_public_signals(tmp_path):
-    source = (MODULES / "family-two-rebids.toml").read_text()
+def test_family_two_legacy_table_threshold_controls_candidates_and_public_signals(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text().split(
+        "\n[family_two_rebids.continuation]", 1,
+    )[0]
     path = tmp_path / "family-two.toml"
     path.write_text(source.replace("invitation_min_combined_hcp = 21", "invitation_min_combined_hcp = 22"))
     configured = load_module(path)
@@ -159,6 +161,32 @@ def test_family_two_toml_threshold_controls_candidates_and_public_signals(tmp_pa
         and signal.call == call("3S")
     )
     assert signal.min_hcp == 14
+
+
+def test_family_two_toml_continuation_controls_candidates_public_signals_and_dealer(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text()
+    path = tmp_path / "continuation.toml"
+    path.write_text(
+        source.replace('["pass", "cheapest", "jump"]', '["jump", "cheapest", "pass"]')
+        .replace("jump_level = 3", "jump_level = 4")
+        .replace("fallback_to_opening_suit = true", "fallback_to_opening_suit = false")
+        .replace("establishes_invitation = true", "establishes_invitation = false")
+    )
+    configured = load_module(path)
+    rule = next(rule for rule in configured.rules if rule.rule_id == "negative-double-1H-2C")
+    turn = context("1H 2C X PASS", 13, (4, 5, 4, 0))
+    assert rule._simulation_candidates(turn) == tuple(map(call, ("4S", "2D", "2S", "PASS")))
+    assert rule._simulation_candidates(context("1H 2C X PASS", 13)) == (PassCall.PASS,)
+    assert rule.dealer_call_condition(turn, call("2H")).expressions == ("(hearts(north) >= 6)",)
+    assert rule.dealer_call_condition(turn, call("4S")).selects_call
+    assert not rule.dealer_call_condition(turn, call("3S")).selects_call
+    signal = next(
+        signal for signal in configured.public_signals
+        if signal.opening_call == call("1H") and signal.call == call("4S")
+        and signal.after_opening_calls == (call("2C"), DoubleCall.DOUBLE, PassCall.PASS)
+    )
+    assert (signal.min_hcp, signal.max_hcp) == (13, 15)
+    assert not signal.establishes_invitation
 
 
 def test_family_two_toml_route_controls_strength_and_jump(tmp_path):
@@ -303,10 +331,24 @@ def test_fourth_seat_dealer_replay_uses_last_bid_and_only_unbid_suits(module):
     turn = context("1H 2C X 2D")
     condition = module.dealer_call_condition(turn, call("2H"))
     assert condition.selects_call
-    assert "spades(north) < 4" in condition.expressions[0]
-    assert "diamonds(north) < 4" not in condition.expressions[0]
+    assert condition.expressions == ("((hearts(north) >= 6) || (spades(north) <= 3))",)
     assert not module.dealer_call_condition(turn, call("3D")).selects_call
     assert not module.dealer_call_condition(turn, call("2D")).selects_call
+
+
+def test_fallback_uses_length_before_filtering_illegal_calls(module):
+    turn = context("1H 2C X PASS", shape=(3, 5, 4, 1))
+    rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1H-2C")
+    assert rule._simulation_candidates(turn) == (PassCall.PASS, call("2D"))
+    filtered = replace(turn, legal_calls=turn.legal_calls - {call("2D")})
+    assert rule._simulation_candidates(filtered) == (PassCall.PASS,)
+
+
+def test_opening_fallback_without_other_cheapest_suits_is_unconditional(module):
+    turn = context("1S 2C X 7H", shape=(4, 2, 5, 2))
+    rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1S-2C-7H")
+    assert rule._simulation_candidates(turn) == (PassCall.PASS, call("7S"))
+    assert rule.dealer_call_condition(turn, call("7S")).expressions == ("(1)",)
 
 
 @pytest.mark.parametrize("fourth", ("PASS", "2D"))
@@ -353,14 +395,16 @@ def test_dealer_replay_describes_jump_and_fallback_constraints(module, system):
     rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1H-2C")
     invite = rule.dealer_call_condition(turn, call("3S"))
     assert invite.selects_call
-    assert "spades(north) >= 4" in invite.expressions[0]
-    assert "hcp(north) >= 13" in invite.expressions[0]
-    assert "hcp(north) <= 15" in invite.expressions[0]
+    assert invite.expressions == ("(hcp(north) >= 13) && (hcp(north) <= 15) && (spades(north) >= 4)",)
+    assert rule.dealer_call_condition(turn, call("3D")).expressions == (
+        "(hcp(north) >= 16) && (diamonds(north) >= 4)",
+    )
     replay = system.dealer_call_condition(turn, call("3S"))
     assert replay.selects_call
     assert any("hcp(north) >= 13" in expression for expression in replay.expressions)
     assert any("hcp(north) <= 15" in expression for expression in replay.expressions)
     fallback = rule.dealer_call_condition(turn, call("2H"))
-    assert "diamonds(north) < 4" in fallback.expressions[0]
-    assert "spades(north) < 4" in fallback.expressions[0]
+    assert fallback.expressions == (
+        "((hearts(north) >= 6) || (diamonds(north) <= 3) && (spades(north) <= 3))",
+    )
     assert not rule.dealer_call_condition(turn, call("2C")).selects_call

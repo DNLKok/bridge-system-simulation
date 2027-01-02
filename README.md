@@ -226,10 +226,14 @@ An import can add a stopper requirement to individual rules by original ID
 with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
 also applies to Dealer constraints. Modules may list four-call prefixes in
 `simulation_preserve_opponents` to retain the opponents' observed calls when
-sampling continuations of those auctions.
-The public tags `notrump_needs_heart_stopper` and
-`notrump_needs_spade_stopper` require the corresponding stopper for generic
-game and limited-hand notrump choices. Tags such as `game_force_exclude_hearts`
+sampling continuations of those auctions. The built-in
+[simulation policy](systems/simulation-policy.toml) records the default
+exceptions to opponent sampling and the auction-specific pass/blast/invite
+patterns shared by systems.
+The policy's `notrump_stoppers` table maps public tags to stopper requirements
+for generic game and limited-hand notrump choices. An entry with
+`first_only = true` applies only until either partner's first notrump bid.
+Tags such as `game_force_exclude_hearts`
 exclude that suit from generic game-force game choices.
 The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
 of the four direct advancing modules. The adaptation keeps their rules and
@@ -673,8 +677,9 @@ order, and multiple calls are compared by simulation. `dealer_select_calls`
 specifies the calls selected for Dealer constraints; public signals describe
 the other calls. When changing plans,
 also update their corresponding public signals. A remapped response uses the
-target auction's plan when available; other remapped auctions retain the
-historical response logic.
+target auction's plan when available. Otherwise, live bidding resolves the
+target auction against the `remapped` template compiled at module load.
+Dealer replay keeps using the source auction's plan for those uncommon remaps.
 
 Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
 and the generic limited-hand and game-force continuations where applicable.
@@ -1030,7 +1035,10 @@ Opener continues using the generic game-forcing module, also included in the
 standalone preempt systems.
 
 The shared [natural weak-two continuations](systems/modules/responding-to-two-level-preempts.toml)
-cover 2D/2H/2S, also in competition. Responder compares pass and the cheapest
+cover 2D/2H/2S, also in competition. The shared
+[simulation policy](systems/simulation-policy.toml) configures the available
+contracts, shortage thresholds, and the calls selected for each simulation
+outcome. Responder compares pass and the cheapest
 contracts in other five-plus-card suits against 3NT, game in opener's suit,
 and game in those other suits. The minimum/maximum sampling rule is the same
 as for pass-blast-invite: use exact HCP endpoints for ranges narrower than
@@ -1070,7 +1078,9 @@ undefined continuations use the generic GF module. Unlike the three-level
 opening responses, these weak-two bids do not promise 14 HCP.
 
 Simulation rules can use `evaluate_suit_lengths` (suit-to-min/max bounds) to
-filter contract candidates without restricting the whole hand.
+filter individual contract candidates. Public Dealer replay translates
+those bounds into constraints for the observed call, rather than assuming
+a particular hand shape.
 Suit conditions may use `min_top_three_honors` to require a number of the
 ace, king and queen in the specified suit.
 `require_configured_simulation = true` rejects a result outside those
@@ -1310,7 +1320,9 @@ Competition after a natural one-notrump response, including the doubled
 notrump runout, is defined in
 [one-notrump-competition.toml](systems/modules/one-notrump-competition.toml).
 Its ordered rules, public signals and preserved simulation auctions can be
-edited there.
+edited there. Both families load directly from TOML; the older
+`family_one_rebids = true` and `one_notrump_competition = true` module flags
+still resolve those files through the common loader.
 
 After covered negative doubles and a pass or natural new-suit bid by
 advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
@@ -1319,8 +1331,9 @@ jumps use opener's HCP plus responder's publicly promised minimum: 21-23
 for an invitational jump in a promised suit, or 24+ for a game-forcing jump
 in an unpromised suit. Responder may hold more than that minimum. Dedicated
 negative-double and support-double treatments retain priority. The module
-defines the routes, double meanings and rebid thresholds in TOML; its
-simulation and Dealer handling use those settings.
+defines the routes, double meanings, candidate order, fallback and jump
+meanings in TOML. Live simulation and Dealer replay use the same compiled
+candidate conditions; public signals describe the configured meanings.
 
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below

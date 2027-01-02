@@ -25,6 +25,7 @@ from bridge_sim.systems import (
     RuleCondition,
     SuitFitAssessment,
     SuitLengthRange,
+    _auction_rule_order,
     _context_with_public_signals,
     _pass_blast_priority_modules,
     _parse_condition,
@@ -100,6 +101,42 @@ class PassBlastInviteTests(unittest.TestCase):
             _pass_blast_priority_modules(matching, (changed,))
             self.assertEqual(split.call_count, 3)
             self.assertIsNone(changed._pass_blast_priority_parts)
+
+    def test_public_inference_reuses_rule_order_per_observed_call(self) -> None:
+        system = load_system(ROOT / "systems/dutch-doubleton.toml")
+        opening = (bid("1H"), P)
+        raise_call = bid("2H")
+        double = DoubleCall.DOUBLE
+        state = AuctionStateGenerator(system.modules, context(opening), fallback=system.fallback)
+        last_context = None
+
+        for prefix, call in ((opening, raise_call), ((*opening, raise_call), double)):
+            with self.subTest(call=call), patch(
+                "bridge_sim.systems._auction_rule_order", wraps=_auction_rule_order,
+            ) as order:
+                turn = context(prefix)
+                state.advance(AuctionEntry(turn.seat, call), turn)
+                calls = order.call_args_list
+                inputs = [(tuple(map(id, args[1])), kwargs.get("descriptions", False))
+                          for args, kwargs in calls]
+                self.assertEqual(len(inputs), len(set(inputs)))
+                original = tuple(map(id, system.modules))
+                self.assertIn((original, False), inputs)
+                self.assertTrue(any(modules != original and not descriptions
+                                    for modules, descriptions in inputs))
+                if call is raise_call:
+                    self.assertIn((original, True), inputs)
+                    self.assertTrue(any(len(modules) == 1 for modules, _ in inputs))
+                else:
+                    self.assertEqual(len(inputs), 2)
+                current_context = calls[0].args[0]
+                self.assertIsNot(current_context, last_context)
+                self.assertTrue(all(args[0] is current_context for args, _ in calls))
+                last_context = current_context
+
+        result = state.context_for(context((*opening, raise_call, double)))
+        self.assertEqual(result.partner_hcp_range, (6, 9))
+        self.assertEqual(result.fit_states[H].public, PublicFitState.FIT_ESTABLISHED)
 
     def test_outcomes_and_standing_partscore(self) -> None:
         for opening, expected_partscore in (("1H", bid("2H")), ("2H", P)):

@@ -1,9 +1,11 @@
 from dataclasses import replace
 from pathlib import Path
+import tomllib
 from unittest.mock import Mock
 
 import pytest
 
+from bridge_sim import support_doubles
 from bridge_sim.auction import _simulation_unconstrained_entries
 from bridge_sim.deals import DealerProvider, NoDealsGeneratedError, Vulnerability
 from bridge_sim.model import Denomination, HandProfile, Seat
@@ -11,7 +13,7 @@ from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength, PublicFitState, _context_with_public_signals, _matches_module_opening, load_module, load_system,
 )
-from bridge_sim.support_doubles import _auctions
+from bridge_sim.support_doubles import support_auction_prefixes
 from tests.test_competitive_opener_rebids import call, context
 
 
@@ -47,9 +49,9 @@ def test_four_card_support_is_raised(system, hcp, expected):
     assert system.choose_call(context("1C P 1H 1S", hcp, (2, 4, 3, 4))) == call(expected)
 
 
-def test_all_generated_auction_prefixes_have_a_legal_support_action(system):
+def test_all_configured_auction_prefixes_have_a_legal_support_action(system):
     module = next(module for module in system.modules if module.module_id == "support-doubles")
-    for opening, left, response, right, major in _auctions():
+    for opening, left, response, right in support_auction_prefixes():
         auction = " ".join(
             "P" if item == call("P") else "X" if item == call("X") else str(item)
             for item in (opening, left, response, right)
@@ -246,6 +248,35 @@ def test_support_response_remapping_outside_configured_routes_preserves_behavior
     decision = module.choose(turn)
     assert decision is not None
     assert decision.call == call("3NT")
+
+
+@pytest.mark.parametrize(("custom_header", "cue"), [(False, "3D"), (True, "4D")])
+def test_uncommon_remap_uses_compiled_live_template_and_source_dealer_plan(monkeypatch, custom_header, cue):
+    source = (ROOT / "systems/modules/support-doubles.toml").read_text()
+    header, plan, *_ = tomllib.loads(source)["support_double_responses"]
+    header["remapped"]["cue_calls"]["D"] = ["4D"]
+    plan["strength_simulation"]["dealer_select_calls"] = ["2H"]
+    rules = support_doubles.build_response_rules([header, plan] if custom_header else [plan])
+    route = rules[0].support_double_response
+    assert route is not None
+
+    def fail(*args, **kwargs):
+        pytest.fail("A live remap must not read TOML or parse a simulation plan")
+
+    for name in ("_compile_remapped", "_parse_call", "_parse_condition", "_parse_strength_simulation"):
+        monkeypatch.setattr(support_doubles, name, fail)
+    monkeypatch.setattr(tomllib, "load", fail)
+
+    turn = context("1C 1D 1H 2S X P", 10, (3, 4, 3, 3))
+    evaluate = Mock(return_value=(True, False, call("3NT"), call("2H")))
+    turn = replace(
+        turn, hand=replace(turn.hand, suit_honors=("A", "", "", "")),
+        preempt_response_evaluator=evaluate,
+    )
+    assert route.choose(turn, rules[0].rule_id) == call(cue)
+    assert evaluate.call_args.args[:2] == ((call("2H"), call("P")), (call("3NT"),))
+    assert route.dealer_condition(turn, call("2H")).selects_call
+    assert not route.dealer_condition(turn, call("P")).selects_call
 
 
 def test_support_response_requires_stopper_information(system):

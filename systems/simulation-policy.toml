@@ -1,0 +1,126 @@
+preserve_opponents = [
+  # One-level suit openings followed by an overcall or double and two passes,
+  # or two passes followed by a balancing overcall or double.
+  ["1C", "ANY_BID", "PASS", "PASS"], ["1C", "DOUBLE", "PASS", "PASS"],
+  ["1C", "PASS", "PASS", "ANY_BID"], ["1C", "PASS", "PASS", "DOUBLE"],
+  ["1D", "ANY_BID", "PASS", "PASS"], ["1D", "DOUBLE", "PASS", "PASS"],
+  ["1D", "PASS", "PASS", "ANY_BID"], ["1D", "PASS", "PASS", "DOUBLE"],
+  ["1H", "ANY_BID", "PASS", "PASS"], ["1H", "DOUBLE", "PASS", "PASS"],
+  ["1H", "PASS", "PASS", "ANY_BID"], ["1H", "PASS", "PASS", "DOUBLE"],
+  ["1S", "ANY_BID", "PASS", "PASS"], ["1S", "DOUBLE", "PASS", "PASS"],
+  ["1S", "PASS", "PASS", "ANY_BID"], ["1S", "PASS", "PASS", "DOUBLE"],
+
+  # High-level interference in a new suit after a one-level major response.
+  ["1C", "PASS", "1H", "3D"], ["1C", "PASS", "1H", "4D"], ["1C", "PASS", "1H", "5D"],
+  ["1C", "PASS", "1H", "3S"], ["1C", "PASS", "1H", "4S"], ["1C", "PASS", "1H", "5S"],
+  ["1C", "PASS", "1S", "3D"], ["1C", "PASS", "1S", "4D"], ["1C", "PASS", "1S", "5D"],
+  ["1C", "PASS", "1S", "3H"], ["1C", "PASS", "1S", "4H"], ["1C", "PASS", "1S", "5H"],
+  ["1D", "PASS", "1H", "3C"], ["1D", "PASS", "1H", "4C"], ["1D", "PASS", "1H", "5C"],
+  ["1D", "PASS", "1H", "3S"], ["1D", "PASS", "1H", "4S"], ["1D", "PASS", "1H", "5S"],
+  ["1D", "PASS", "1S", "3C"], ["1D", "PASS", "1S", "4C"], ["1D", "PASS", "1S", "5C"],
+  ["1D", "PASS", "1S", "3H"], ["1D", "PASS", "1S", "4H"], ["1D", "PASS", "1S", "5H"],
+  ["1H", "PASS", "1S", "3C"], ["1H", "PASS", "1S", "4C"], ["1H", "PASS", "1S", "5C"],
+  ["1H", "PASS", "1S", "3D"], ["1H", "PASS", "1S", "4D"], ["1H", "PASS", "1S", "5D"],
+]
+
+# Treat these weak jump responses like raised majors when scoring Pass.
+competitive_cross_suit_raises = [
+  ["1C", "1D", "2H"], ["1C", "1D", "2S"],
+  ["1C", "1H", "2S"], ["1D", "1H", "2S"],
+]
+
+# Calls to leave unconstrained after a competitive major raise.
+ignore_after_competitive_raise = [["2NT"]]
+
+# Auctions where pass/blast/invite may also compare diamond contracts.
+diamond_pass_blast = [
+  ["1C", "1D", "PASS", "2D", "PASS"],
+  ["1C", "1D", "DOUBLE", "2D", "PASS"],
+  ["1C", "1D", "PASS", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "DOUBLE", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1NT", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "2D", "PASS"],
+]
+
+[notrump_stoppers]
+first_notrump_needs_diamond_stopper = { suit = "diamonds", first_only = true }
+notrump_needs_heart_stopper = { suit = "hearts" }
+notrump_needs_spade_stopper = { suit = "spades" }
+
+# Calls after the weak-two opening, including any opponent interference.
+# The opener and responder stages also require the inquiry as responder's
+# first call. Test the opener stage before the nonforcing new-suit signoff.
+[two_level_preempt_response]
+after_opening = { initial = 1, opener = 3, responder = 5, signoff = 3 }
+inquiry = "2NT"
+notrump_game = "3NT"
+# Candidate order breaks score ties.
+suit_games = ["4S", "4H", "5D", "5C"]
+preferred_fit_games = ["4S", "4H"]
+new_suit_min_length = 5
+# Without a known fit, ask about shortness with length in either suit;
+# otherwise place the contract in the notrump game.
+unfitted_game_inquiry_suits = ["spades", "hearts"]
+
+# Minimum replies stop at the opening strain's partscore. Responder can sit
+# for that partscore or 3NT when it is our side's standing contract.
+opening_partscores = { "2D" = "3D", "2H" = "3H", "2S" = "3S" }
+other_keep_contracts = ["3NT"]
+shortness_min_level = 3
+shortness_max_length = 1
+maximum_without_shortness = "3NT"
+ranking_contract = "3NT"
+
+# The first comparison supplies the default winner. Later stages may return a
+# different call; an unmatched result leaves that original winner in place.
+[[staged_simulations.maas-major-raise."1H"]]
+opposite_hcp_range = [10, 10]
+evaluate_calls = ["3H", "3NT", "4H"]
+
+[[staged_simulations.maas-major-raise."1H"]]
+after = ["3H"]
+opposite_hcp_range = [11, 11]
+evaluate_calls = ["3H", "3NT", "4H"]
+results = [{ winners = ["3NT", "4H"], call = "3D" }]
+
+[[staged_simulations.maas-major-raise."1H"]]
+after = ["3NT", "4H"]
+when = { unpassed_responder = true }
+opposite_hcp_range = [13, 13]
+evaluate_calls = ["4H", "6H"]
+results = [
+  { winners = ["6H"], call = "4D", when = { suit_lengths = { diamonds = { max = 1 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { winners = ["6H"], call = "4C", when = { suit_lengths = { clubs = { max = 1 } } } },
+  { winners = ["6H"], call = "3C" },
+]
+
+[[staged_simulations.maas-major-raise."1H"]]
+after = ["4H"]
+results = [{ winners = ["4H"], call = "3S", when = { suit_lengths = { spades = { min = 4 } } } }]
+
+[[staged_simulations.maas-major-raise."1S"]]
+opposite_hcp_range = [10, 10]
+evaluate_calls = ["3S", "3NT", "4S"]
+
+[[staged_simulations.maas-major-raise."1S"]]
+after = ["3S"]
+opposite_hcp_range = [11, 11]
+evaluate_calls = ["3S", "3NT", "4S"]
+results = [{ winners = ["3NT", "4S"], call = "3D" }]
+
+[[staged_simulations.maas-major-raise."1S"]]
+after = ["3NT", "4S"]
+when = { unpassed_responder = true }
+opposite_hcp_range = [13, 13]
+evaluate_calls = ["4S", "6S"]
+results = [
+  { winners = ["6S"], call = "4H", when = { suit_lengths = { hearts = { max = 1 } }, suit_length_comparisons = [{ suit = "diamonds", comparison = ">=", other_suit = "hearts" }, { suit = "clubs", comparison = ">=", other_suit = "hearts" }] } },
+  { winners = ["6S"], call = "4D", when = { suit_lengths = { diamonds = { max = 1 } }, suit_length_comparisons = [{ suit = "clubs", comparison = ">=", other_suit = "diamonds" }] } },
+  { winners = ["6S"], call = "4C", when = { suit_lengths = { clubs = { max = 1 } } } },
+  { winners = ["6S"], call = "3C" },
+]
+
+[[staged_simulations.maas-major-raise."1S"]]
+after = ["4S"]
+results = [{ winners = ["4S"], call = "3H", when = { suit_lengths = { hearts = { min = 4 } } } }]

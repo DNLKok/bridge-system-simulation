@@ -1859,21 +1859,6 @@ after_opening_calls_any = [
 suit_lengths = { diamonds = { min = 3 } }
 
 [[rules]]
-id = "opener-third-support-1s-3h-48"
-call = "3H"
-[rules.when]
-opening_call = "1S"
-after_opening_calls_any = [
-  ["PASS", "2H", "PASS", "2NT", "PASS", "3C", "PASS"],
-  ["PASS", "2H", "PASS", "2NT", "PASS", "3D", "PASS"],
-  ["PASS", "2H", "PASS", "2S", "PASS", "2NT", "PASS"],
-  ["PASS", "2H", "PASS", "2S", "PASS", "3C", "PASS"],
-  ["PASS", "2H", "PASS", "2S", "PASS", "3D", "PASS"],
-  ["PASS", "2H", "PASS", "3C", "PASS", "3D", "PASS"],
-]
-suit_lengths = { hearts = { min = 3 } }
-
-[[rules]]
 id = "opener-third-support-1h-4c-49"
 call = "4C"
 [rules.when]

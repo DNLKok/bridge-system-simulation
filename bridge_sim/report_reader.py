@@ -10,7 +10,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .auction import _legal_calls, _make_contract
+from .auction import _AuctionState
 from .deals import PBNBoard, parse_pbn
 from .model import (
     AuctionEntry,
@@ -202,23 +202,13 @@ def _parse_call(text: str) -> Call:
 
 def _replay(board: PBNBoard, calls: Sequence[Call]) -> AuctionResult:
     entries: list[AuctionEntry] = []
-    seat = board.dealer
-    bid: Bid | None = None
-    bidder: Seat | None = None
-    multiplier = 1
+    state = _AuctionState(board.dealer)
     for call in calls:
-        if call not in _legal_calls(bid, bidder, multiplier, seat):
-            raise ValueError(f"Board {board.board_number}: illegal call {call} by {seat.value}.")
-        entries.append(AuctionEntry(seat, call))
-        if isinstance(call, Bid):
-            bid, bidder, multiplier = call, seat, 1
-        elif call is DoubleCall.DOUBLE:
-            multiplier = 2
-        elif call is RedoubleCall.REDOUBLE:
-            multiplier = 4
-        seat = seat.next
-    closing = 4 if bid is None else 3
-    if len(entries) < closing or any(e.call is not PassCall.PASS for e in entries[-closing:]):
+        if call not in state.legal_calls():
+            raise ValueError(f"Board {board.board_number}: illegal call {call} by {state.seat.value}.")
+        entries.append(AuctionEntry(state.seat, call))
+        state.advance(call)
+    closing = state.closing_passes
+    if len(entries) < closing or any(entry.call is not PassCall.PASS for entry in entries[-closing:]):
         raise ValueError(f"Board {board.board_number}: auction is not complete.")
-    contract = None if bid is None else _make_contract(bid, entries, multiplier)
-    return AuctionResult(tuple(entries), contract)
+    return AuctionResult(tuple(entries), state.contract(entries))

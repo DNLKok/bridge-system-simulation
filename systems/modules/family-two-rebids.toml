@@ -30,3 +30,28 @@ routes = [
   { opening = "1D", overcall = "2S", responder_minimum_hcp = 10, promised_suits = [] },
   { opening = "1H", overcall = "2S", responder_minimum_hcp = 9, promised_suits = [], double_suit_lengths = { hearts = { max = 2 } }, rejects_fit = "hearts" },
 ]
+
+[family_two_rebids.continuation]
+fourth_seat = ["pass", "new_suit"]
+candidate_order = ["pass", "cheapest", "jump"]
+suit_order = ["clubs", "diamonds", "hearts", "spades"]
+allow_forcing_pass = true
+fallback_to_opening_suit = true
+jump_level = 3
+double_public = { length_on_non_bid = true }
+
+# At the cheapest level, exclude suits bid by the opponents. A jump must skip
+# that level and meet its length minimum. Project HCP from responder's public
+# minimum, not their actual strength.
+[family_two_rebids.continuation.cheapest]
+opening = {}
+promised = { public = { show_length = true, establishes_fit = "bid_suit" } }
+other = { public = { show_length = true } }
+
+[family_two_rebids.continuation.jump]
+promised = { strength = "invitation", public = { show_length = true, show_hcp = true, establishes_fit = "bid_suit", establishes_invitation = true, add_tags = ["limited_hand"] } }
+other = { strength = "game_force", public = { show_length = true, show_hcp = true, establishes_game_force = true } }
+
+# Live bidding and Dealer share candidate conditions: the cheapest opening-suit
+# bid can bypass its length minimum only when no other cheapest suit qualifies.
+# Unlike a jump, that rebid therefore publishes no extra length.

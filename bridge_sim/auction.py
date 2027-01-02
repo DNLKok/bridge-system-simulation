@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 
 from . import model as _model
 from .deals import NoDealsGeneratedError, PBNBoard, Vulnerability
@@ -16,6 +17,7 @@ from .model import (
     PassCall,
     RedoubleCall,
     Seat,
+    _same_partnership,
 )
 from .systems import (
     AuctionStateGenerator,
@@ -24,10 +26,20 @@ from .systems import (
     DecisionContext,
     DefaultPassReason,
     OutOfBookDecision,
+    _auction_call_pattern_matches,
+    _simulation_auction_patterns,
 )
+from .support_doubles import support_auction_prefixes
 
 
 DEFAULT_SIMULATION_N = 64
+
+
+def _preserve_opponent_calls(calls: tuple[Call, ...]) -> bool:
+    return calls in support_auction_prefixes() or any(
+        _auction_call_pattern_matches(prefix, calls)
+        for prefix in _simulation_auction_patterns("preserve_opponents")
+    )
 
 
 def _simulation_unconstrained_entries(
@@ -43,37 +55,61 @@ def _simulation_unconstrained_entries(
         calls in module.simulation_preserve_opponents for module in system.modules
     ):
         return ()
-    if len(calls) == 4:
-        from .support_doubles import support_auction_prefixes
-
-        if calls in support_auction_prefixes():
-            return ()
-        opening, left, responder, right = calls
-        if (
-            isinstance(opening, Bid) and opening.level == 1
-            and opening.denomination in (Denomination.CLUBS, Denomination.DIAMONDS, Denomination.HEARTS)
-            and left is PassCall.PASS and isinstance(responder, Bid)
-            and responder.level == 1
-            and responder.denomination in (Denomination.HEARTS, Denomination.SPADES)
-            and responder.order > opening.order and isinstance(right, Bid)
-            and 3 <= right.level <= 5 and right.denomination is not Denomination.NOTRUMP
-            and right.denomination not in (opening.denomination, responder.denomination)
-        ):
-            return ()
-        if (
-            isinstance(opening, Bid) and opening.level == 1
-            and opening.denomination is not Denomination.NOTRUMP
-            and responder is PassCall.PASS
-            and (
-                (left is PassCall.PASS and isinstance(right, (Bid, DoubleCall)))
-                or (isinstance(left, (Bid, DoubleCall)) and right is PassCall.PASS)
-            )
-        ):
-            return ()
+    if len(calls) == 4 and _preserve_opponent_calls(calls):
+        return ()
     return tuple(
         index for index, entry in enumerate(auction)
-        if _partnership(entry.seat) != _partnership(perspective)
+        if not _same_partnership(entry.seat, perspective)
     )
+
+
+@dataclass
+class _AuctionState:
+    seat: Seat
+    bid: Bid | None = field(init=False, default=None)
+    bidder: Seat | None = field(init=False, default=None)
+    multiplier: int = field(init=False, default=1)
+    consecutive_passes: int = field(init=False, default=0)
+
+    def legal_calls(self) -> frozenset[Call]:
+        return _legal_calls(self.bid, self.bidder, self.multiplier, self.seat)
+
+    def legal_calls_for_entry(self, entry: AuctionEntry) -> frozenset[Call]:
+        if entry.seat is not self.seat:
+            raise ValueError(
+                f"Auction turn expected {self.seat.value}, got {entry.seat.value}."
+            )
+        legal_calls = self.legal_calls()
+        if entry.call not in legal_calls:
+            raise ValueError(
+                f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
+            )
+        return legal_calls
+
+    @property
+    def closing_passes(self) -> int:
+        return 4 if self.bid is None else 3
+
+    @property
+    def complete(self) -> bool:
+        return self.consecutive_passes == self.closing_passes
+
+    def advance(self, call: Call) -> None:
+        if isinstance(call, Bid):
+            self.bid, self.bidder, self.multiplier = call, self.seat, 1
+        elif call is DoubleCall.DOUBLE:
+            self.multiplier = 2
+        elif call is RedoubleCall.REDOUBLE:
+            self.multiplier = 4
+        else:
+            self.consecutive_passes += 1
+            self.seat = self.seat.next
+            return
+        self.consecutive_passes = 0
+        self.seat = self.seat.next
+
+    def contract(self, entries: Sequence[AuctionEntry]) -> Contract | None:
+        return None if self.bid is None else _make_contract(self.bid, entries, self.multiplier)
 
 
 def run_auction(
@@ -107,11 +143,7 @@ def run_auction(
         int(time.time()) if simulation_seed is None else simulation_seed
     )
     entries: list[AuctionEntry] = []
-    current_seat = dealer
-    current_bid: Bid | None = None
-    current_bidder: Seat | None = None
-    multiplier = 1
-    consecutive_passes = 0
+    state = _AuctionState(dealer)
     state_generators = {
         id(system): AuctionStateGenerator(system.modules, fallback=system.fallback)
         for system in (north_south_system, east_west_system)
@@ -119,22 +151,12 @@ def run_auction(
     }
 
     while True:
-        legal_calls = _legal_calls(
-            current_bid,
-            current_bidder,
-            multiplier,
-            current_seat,
-        )
-        system = (
-            north_south_system
-            if current_seat in (Seat.NORTH, Seat.SOUTH)
-            else east_west_system
-        )
-        opponent_system = (
-            east_west_system
-            if current_seat in (Seat.NORTH, Seat.SOUTH)
-            else north_south_system
-        )
+        current_seat = state.seat
+        legal_calls = state.legal_calls()
+        if _partnership(current_seat) == "NS":
+            system, opponent_system = north_south_system, east_west_system
+        else:
+            system, opponent_system = east_west_system, north_south_system
 
         def evaluate_candidate_calls(
             candidates: Sequence[Call],
@@ -391,29 +413,9 @@ def run_auction(
         for state_generator in state_generators.values():
             state_generator.advance(entry, context)
         entries.append(entry)
-        if isinstance(call, Bid):
-            current_bid = call
-            current_bidder = current_seat
-            multiplier = 1
-            consecutive_passes = 0
-        elif call is DoubleCall.DOUBLE:
-            multiplier = 2
-            consecutive_passes = 0
-        elif call is RedoubleCall.REDOUBLE:
-            multiplier = 4
-            consecutive_passes = 0
-        else:
-            consecutive_passes += 1
-
-        if current_bid is None and consecutive_passes == 4:
-            return _model.AuctionResult(tuple(entries), None)
-        if current_bid is not None and consecutive_passes == 3:
-            return _model.AuctionResult(
-                tuple(entries),
-                _make_contract(current_bid, entries, multiplier),
-            )
-
-        current_seat = current_seat.next
+        state.advance(call)
+        if state.complete:
+            return _model.AuctionResult(tuple(entries), state.contract(entries))
 
 
 def _legal_calls(
@@ -429,36 +431,29 @@ def _legal_calls(
             if current_bid is None or bid.order > current_bid.order:
                 calls.add(bid)
     if current_bid is not None and current_bidder is not None:
-        if multiplier == 1 and _partnership(current_seat) != _partnership(current_bidder):
+        same_side = _same_partnership(current_seat, current_bidder)
+        if multiplier == 1 and not same_side:
             calls.add(DoubleCall.DOUBLE)
-        elif multiplier == 2 and _partnership(current_seat) == _partnership(current_bidder):
+        elif multiplier == 2 and same_side:
             calls.add(RedoubleCall.REDOUBLE)
     return frozenset(calls)
 
 
 def _make_contract(
     final_bid: Bid,
-    entries: list[AuctionEntry],
+    entries: Sequence[AuctionEntry],
     multiplier: int,
 ) -> Contract:
-    declaring_side = _partnership(_final_bidder(entries, final_bid))
+    final_bidder = next(entry.seat for entry in reversed(entries) if entry.call == final_bid)
     declarer = next(
         entry.seat
         for entry in entries
-        if _partnership(entry.seat) == declaring_side
+        if _same_partnership(entry.seat, final_bidder)
         and isinstance(entry.call, Bid)
         and entry.call.denomination == final_bid.denomination
     )
     return Contract(final_bid.level, final_bid.denomination, declarer, multiplier)
 
 
-def _final_bidder(entries: list[AuctionEntry], final_bid: Bid) -> Seat:
-    return next(
-        entry.seat
-        for entry in reversed(entries)
-        if entry.call == final_bid
-    )
-
-
 def _partnership(seat: Seat) -> str:
-    return "NS" if seat in (Seat.NORTH, Seat.SOUTH) else "EW"
+    return "NS" if _same_partnership(seat, Seat.NORTH) else "EW"

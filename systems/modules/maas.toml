@@ -174,7 +174,7 @@ when = { opening_call = "1S", after_opening_calls = ["PASS"], min_hcp = 10, max_
 
 [[rules]]
 id = "maas-one-heart-two-notrump-continuations"
-maas_1m_2nt_continuation = true
+staged_simulation = "maas-major-raise"
 
 [rules.when]
 opening_call = "1H"
@@ -182,7 +182,7 @@ after_opening_calls = ["PASS", "2NT", "PASS"]
 
 [[rules]]
 id = "maas-one-spade-two-notrump-continuations"
-maas_1m_2nt_continuation = true
+staged_simulation = "maas-major-raise"
 
 [rules.when]
 opening_call = "1S"

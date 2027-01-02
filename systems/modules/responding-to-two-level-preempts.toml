@@ -4,6 +4,8 @@ id = "responding-to-two-level-preempts"
 version = "1.0.0"
 name = "Responses and shortness inquiry after natural weak twos"
 
+# The policy lives in ../simulation-policy.toml so boolean rules in other
+# modules use the same auction, bidding, and sampling decisions.
 [[rules]]
 id = "respond-to-weak-two-diamonds"
 two_level_preempt_response = true

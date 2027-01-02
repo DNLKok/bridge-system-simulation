@@ -20,6 +20,10 @@ class Seat(str, Enum):
         return order[(order.index(self) + 1) % len(order)]
 
 
+def _same_partnership(left: Seat, right: Seat) -> bool:
+    return (left in (Seat.NORTH, Seat.SOUTH)) == (right in (Seat.NORTH, Seat.SOUTH))
+
+
 class Denomination(str, Enum):
     CLUBS = "C"
     DIAMONDS = "D"

@@ -16,11 +16,13 @@ from .model import (
     PassCall,
     RedoubleCall,
     Seat,
+    _same_partnership,
 )
 from .systems import (
+    AuctionStateGenerator,
     BiddingSystem,
     CompositeBiddingSystem,
-    DecisionContext,
+    PublicAuctionObservation,
     load_system,
 )
 
@@ -38,7 +40,6 @@ _VULNERABILITY_NAMES = {
     Vulnerability.EAST_WEST: "ew",
     Vulnerability.ALL: "all",
 }
-_PASSOUT_HAND = CardHand(("AKQJ", "AKQ", "AKQ", "AKQ"))
 DEFAULT_GENERATE_LIMIT = 100_000_000
 
 
@@ -197,35 +198,17 @@ def _auction_conditions(
     include_own_calls: bool = False,
 ) -> list[tuple[str, str]]:
     conditions: list[tuple[str, str]] = []
-    current_seat = dealer
-    current_bid: Bid | None = None
-    current_bidder: Seat | None = None
-    multiplier = 1
-    consecutive_passes = 0
+    state = _auction._AuctionState(dealer)
     previous_entries: list[AuctionEntry] = []
+    replays: dict[tuple[int, frozenset[Call]], AuctionStateGenerator] = {}
 
     for entry_index, entry in enumerate(auction):
         if not isinstance(entry, AuctionEntry):
             raise TypeError("auction must contain AuctionEntry values.")
         if not isinstance(entry.seat, Seat):
             raise TypeError("Auction entry seats must be Seat values.")
-        if entry.seat is not current_seat:
-            raise ValueError(
-                f"Auction turn expected {current_seat.value}, got {entry.seat.value}."
-            )
-        legal_calls = _auction._legal_calls(
-            current_bid,
-            current_bidder,
-            multiplier,
-            current_seat,
-        )
-        if entry.call not in legal_calls:
-            raise ValueError(
-                f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
-            )
-        if consecutive_passes == 3 and current_bid is not None:
-            raise ValueError("The auction already ended before its final call.")
-        if consecutive_passes == 4 and current_bid is None:
+        legal_calls = state.legal_calls_for_entry(entry)
+        if state.complete:
             raise ValueError("The auction already ended before its final call.")
 
         if (
@@ -237,13 +220,21 @@ def _auction_conditions(
                 if _same_partnership(entry.seat, perspective)
                 else opponent_system
             )
+            # Legacy replay uses the target's legal calls for every
+            # historical entry, so only share states with identical sets.
+            key = id(policy), legal_calls
+            replay = replays.get(key)
+            if replay is None:
+                replay = replays[key] = AuctionStateGenerator(
+                    policy.modules, fallback=policy.fallback,
+                )
             condition = _call_condition(
                 entry,
-                previous_entries,
-                legal_calls,
+                PublicAuctionObservation(
+                    tuple(previous_entries), legal_calls, entry.seat, dealer, vulnerability,
+                ),
                 policy,
-                dealer,
-                vulnerability,
+                replay,
             )
             if condition is not None:
                 conditions.append(
@@ -251,28 +242,13 @@ def _auction_conditions(
                 )
 
         previous_entries.append(entry)
-        if isinstance(entry.call, Bid):
-            current_bid = entry.call
-            current_bidder = entry.seat
-            multiplier = 1
-            consecutive_passes = 0
-        elif entry.call is DoubleCall.DOUBLE:
-            multiplier = 2
-            consecutive_passes = 0
-        elif entry.call is RedoubleCall.REDOUBLE:
-            multiplier = 4
-            consecutive_passes = 0
-        else:
-            consecutive_passes += 1
-        current_seat = current_seat.next
+        state.advance(entry.call)
 
-    if consecutive_passes == 3 and current_bid is not None:
+    if state.complete:
         raise ValueError("The auction is complete; provide an unfinished auction.")
-    if consecutive_passes == 4 and current_bid is None:
-        raise ValueError("The auction is complete; provide an unfinished auction.")
-    if current_seat is not perspective:
+    if state.seat is not perspective:
         raise ValueError(
-            f"The auction is currently awaiting {current_seat.value}, not "
+            f"The auction is currently awaiting {state.seat.value}, not "
             f"{perspective.value}."
         )
     return conditions
@@ -280,22 +256,14 @@ def _auction_conditions(
 
 def _call_condition(
     entry: AuctionEntry,
-    previous_entries: Sequence[AuctionEntry],
-    legal_calls: frozenset[Call],
+    observation: PublicAuctionObservation,
     policy: _SupportedSystem,
-    dealer: Seat,
-    vulnerability: Vulnerability,
+    state_generator: AuctionStateGenerator,
 ) -> str | None:
     condition = policy.dealer_call_condition(
-        DecisionContext(
-            hand=_PASSOUT_HAND.profile,
-            auction=tuple(previous_entries),
-            legal_calls=legal_calls,
-            seat=entry.seat,
-            dealer=dealer,
-            vulnerability=vulnerability,
-        ),
+        observation,
         entry.call,
+        state_generator=state_generator,
     )
     if condition.impossible:
         raise ValueError(
@@ -313,12 +281,6 @@ def _load_policy(
     if isinstance(policy, CompositeBiddingSystem):
         return policy
     raise TypeError("System must be a supported policy or a TOML file path.")
-
-
-def _same_partnership(left: Seat, right: Seat) -> bool:
-    return (left in (Seat.NORTH, Seat.SOUTH)) == (
-        right in (Seat.NORTH, Seat.SOUTH)
-    )
 
 
 def _validate_count(value: int, name: str) -> None:
