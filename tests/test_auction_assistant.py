@@ -4,9 +4,20 @@ from pathlib import Path
 
 from bridge_sim.auction_assistant import generate_dealer_script
 from bridge_sim.deals import CardHand, DealerProvider, NoDealsGeneratedError, Vulnerability
-from bridge_sim.model import AuctionEntry, Bid, Denomination, PassCall, Seat
+from bridge_sim.model import AuctionEntry, Bid, Denomination, HandProfile, PassCall, Seat
 from bridge_sim.standard_test import _conditional_dealer_script
-from bridge_sim.systems import DecisionContext, load_system
+from bridge_sim.systems import (
+    AuctionStrength,
+    BiddingModule,
+    BiddingRule,
+    CompositeBiddingSystem,
+    DecisionContext,
+    OutOfBookDecision,
+    PublicAuctionObservation,
+    PublicAuctionSignal,
+    RuleCondition,
+    load_system,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +33,80 @@ HAND = CardHand(("AKQ", "JT9", "876", "5432"))
 
 
 class AuctionAssistantTests(unittest.TestCase):
+    def test_dealer_replay_keeps_target_legal_calls_for_historical_signals(self) -> None:
+        two_hearts, three_hearts, four_hearts = (
+            Bid(level, Denomination.HEARTS) for level in (2, 3, 4)
+        )
+        passed = PassCall.PASS
+        rule = BiddingRule(
+            "forcing-raise",
+            RuleCondition(
+                auction_strength=AuctionStrength.GAME_FORCING,
+                after_opening_calls=(passed, three_hearts, passed),
+                min_hcp=9,
+            ),
+            (four_hearts,),
+        )
+        signal = PublicAuctionSignal(
+            after_opening_calls=(passed,),
+            call=three_hearts,
+            call_above=None,
+            establishes_fit=None,
+            rejects_fit=None,
+            sets_auction_strength=AuctionStrength.GAME_FORCING,
+            establishes_invitation=False,
+            opening_call=two_hearts,
+            preempt_response_stage="blocked_initial",
+        )
+        module = BiddingModule("example", "1", "Example", (rule,), public_signals=(signal,))
+        policy = CompositeBiddingSystem(
+            "example", "1", "Example", (module,), OutOfBookDecision.OUT_OF_BOOK,
+        )
+        script = generate_dealer_script(
+            perspective=Seat.EAST,
+            hand=None,
+            auction=(
+                AuctionEntry(Seat.NORTH, two_hearts),
+                AuctionEntry(Seat.EAST, passed),
+                AuctionEntry(Seat.SOUTH, three_hearts),
+                AuctionEntry(Seat.WEST, passed),
+                AuctionEntry(Seat.NORTH, four_hearts),
+            ),
+            partner_system=policy,
+            opponent_system=policy,
+            dealer=Seat.NORTH,
+            vulnerability=Vulnerability.NONE,
+        )
+
+        # The historical 3H is replayed with 2NT blocked for the 4H target.
+        self.assertIn("// north 4H: (hcp(north) >= 9)", script)
+
+    def test_legacy_dealer_context_keeps_hand_dependent_candidate_selection(self) -> None:
+        bid = Bid(2, Denomination.HEARTS)
+        rule = BiddingRule(
+            "compare-hearts", RuleCondition(), (bid,), evaluate_calls=True,
+            evaluate_suit_lengths=((Denomination.HEARTS, 4, None),),
+        )
+        module = BiddingModule("example", "1.0", "Example", (rule,))
+        policy = CompositeBiddingSystem("example", "1.0", "Example", (module,), PassCall.PASS)
+
+        def context(hearts: int) -> DecisionContext:
+            return DecisionContext(
+                HandProfile(10, (7 - hearts, hearts, 3, 3)), (),
+                frozenset((PassCall.PASS, bid)), Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+            )
+
+        self.assertTrue(policy.dealer_call_condition(context(4), bid).selects_call)
+        with self.assertRaisesRegex(ValueError, "Call 2H is inconsistent"):
+            policy.dealer_call_condition(context(3), bid)
+        with self.assertRaisesRegex(ValueError, "Call 2H is inconsistent"):
+            policy.dealer_call_condition(
+                PublicAuctionObservation(
+                    (), context(3).legal_calls, Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+                ),
+                bid,
+            )
+
     def test_standard_opening_dealer_constraints_enforce_rule_of_20_and_suit_choice(
         self,
     ) -> None:

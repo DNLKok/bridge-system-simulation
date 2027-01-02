@@ -16,6 +16,7 @@ from .systems import (
     PublicAuctionSignal,
     SimulationCandidate,
     StrengthSimulation,
+    _PublicInferenceContext,
     _parse_call,
     _parse_condition,
     _parse_strength_simulation,
@@ -141,7 +142,9 @@ class _ResponseRoute:
             simulation = _remapped_simulation(context, prefix, policy)
         return simulation.choose(context, rule_id)
 
-    def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
+    def dealer_condition(
+        self, context: DecisionContext | _PublicInferenceContext, observed_call: Call,
+    ) -> DealerCallCondition:
         simulation = self.routes.get(_support_prefix(context.auction), self.simulation)
         return simulation.dealer_condition(context, observed_call)
 

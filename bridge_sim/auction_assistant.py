@@ -19,9 +19,10 @@ from .model import (
     _same_partnership,
 )
 from .systems import (
+    AuctionStateGenerator,
     BiddingSystem,
     CompositeBiddingSystem,
-    DecisionContext,
+    PublicAuctionObservation,
     load_system,
 )
 
@@ -39,7 +40,6 @@ _VULNERABILITY_NAMES = {
     Vulnerability.EAST_WEST: "ew",
     Vulnerability.ALL: "all",
 }
-_PASSOUT_HAND = CardHand(("AKQJ", "AKQ", "AKQ", "AKQ"))
 DEFAULT_GENERATE_LIMIT = 100_000_000
 
 
@@ -200,6 +200,7 @@ def _auction_conditions(
     conditions: list[tuple[str, str]] = []
     state = _auction._AuctionState(dealer)
     previous_entries: list[AuctionEntry] = []
+    replays: dict[tuple[int, frozenset[Call]], AuctionStateGenerator] = {}
 
     for entry_index, entry in enumerate(auction):
         if not isinstance(entry, AuctionEntry):
@@ -219,13 +220,21 @@ def _auction_conditions(
                 if _same_partnership(entry.seat, perspective)
                 else opponent_system
             )
+            # Legacy replay uses the target's legal calls for every
+            # historical entry, so only share states with identical sets.
+            key = id(policy), legal_calls
+            replay = replays.get(key)
+            if replay is None:
+                replay = replays[key] = AuctionStateGenerator(
+                    policy.modules, fallback=policy.fallback,
+                )
             condition = _call_condition(
                 entry,
-                previous_entries,
-                legal_calls,
+                PublicAuctionObservation(
+                    tuple(previous_entries), legal_calls, entry.seat, dealer, vulnerability,
+                ),
                 policy,
-                dealer,
-                vulnerability,
+                replay,
             )
             if condition is not None:
                 conditions.append(
@@ -247,22 +256,14 @@ def _auction_conditions(
 
 def _call_condition(
     entry: AuctionEntry,
-    previous_entries: Sequence[AuctionEntry],
-    legal_calls: frozenset[Call],
+    observation: PublicAuctionObservation,
     policy: _SupportedSystem,
-    dealer: Seat,
-    vulnerability: Vulnerability,
+    state_generator: AuctionStateGenerator,
 ) -> str | None:
     condition = policy.dealer_call_condition(
-        DecisionContext(
-            hand=_PASSOUT_HAND.profile,
-            auction=tuple(previous_entries),
-            legal_calls=legal_calls,
-            seat=entry.seat,
-            dealer=dealer,
-            vulnerability=vulnerability,
-        ),
+        observation,
         entry.call,
+        state_generator=state_generator,
     )
     if condition.impossible:
         raise ValueError(

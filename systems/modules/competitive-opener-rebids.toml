@@ -118,3 +118,17 @@ auction_remap = { opening_call = "1D", from = ["PASS", "1S", "PASS", "2H", "PASS
 id = "competitive-opener-rebid-rules"
 version = "1.0.0"
 path = "competitive-opener-rebid-rules.toml"
+# The remapped heart reverse above already supplies these defaults.
+# Keep the local IDs available to standalone users of the rules module.
+exclude_rule_ids = [
+  "1d-x-1s-reverse-hearts-five-spades",
+  "1d-x-1s-reverse-hearts-raise-spades-3",
+  "1d-x-1s-reverse-hearts-raise-spades-4",
+  "1d-x-1s-reverse-hearts-no-fit-spades-game",
+  "1d-x-1s-reverse-hearts-game-minor",
+  "1d-x-1s-reverse-hearts-game-notrump",
+  "1d-x-1s-reverse-hearts-relay",
+  "1d-x-1s-reverse-hearts-accept",
+  "1d-x-1s-reverse-hearts-fit-after-relay-3",
+  "1d-x-1s-reverse-hearts-fit-after-relay-4",
+]

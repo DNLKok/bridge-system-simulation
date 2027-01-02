@@ -134,9 +134,23 @@ references. The loader derives those auctions from the modules' natural
 one-round forcing advances (after any fourth-seat adaptation), reusing the
 opener rule builder with overcaller-specific strength and support requirements.
 
-The runtime decision context includes hand, auction, legal calls, seat, dealer, and
-vulnerability, allowing future rules to use only information available to that
-bidder.
+Policy compilation resolves and validates module metadata, rules, imports,
+and adaptations before live selection. Each compiled rule has one action;
+the existing TOML options and programmatic rule constructors still describe
+that action. Named staged simulations are stored as immutable plans on their
+compiled rules rather than loaded during call selection.
+
+At runtime the rule-ordering step owns module precedence and the point at
+which a generic rule yields to a specific auction. Live selection and Dealer
+translation share that ordering; public inference uses the same order while
+retaining its own rules for interpreting signals and ambiguous calls.
+
+Live decisions include the bidder's hand and permitted simulation callbacks.
+An observed call uses `PublicAuctionObservation`, which contains only the
+auction, legal calls, seat, dealer, and vulnerability. Dealer replay can reuse
+an already interpreted prefix for the same system and legal-call set; the
+historical convention of using the observation's legal calls during replay
+is preserved.
 
 The shared [simulation policy](systems/simulation-policy.toml) records auction
 patterns that apply even without a matching module: default opponent sampling,

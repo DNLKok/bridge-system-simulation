@@ -18,7 +18,7 @@ import tomllib
 from .model import Bid, Call, Denomination, DoubleCall, PassCall, Seat
 from .systems import (
     BiddingModule, BiddingRule, DealerCallCondition, DecisionContext, RuleCondition,
-    _parse_call, _parse_public_signals, _parse_suit, _parse_suit_lengths,
+    _PublicInferenceContext, _parse_call, _parse_public_signals, _parse_suit, _parse_suit_lengths,
 )
 
 
@@ -176,7 +176,9 @@ class _ContinuationRule(BiddingRule):
             if self._allows_call(context, call := candidate if candidate is PassCall.PASS else candidate.call)
         )
 
-    def dealer_call_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
+    def dealer_call_condition(
+        self, context: DecisionContext | _PublicInferenceContext, observed_call: Call,
+    ) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
         if observed_call is PassCall.PASS:
