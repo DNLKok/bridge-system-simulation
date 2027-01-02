@@ -8,6 +8,9 @@ the workspace `bin/dealer` and
 `Dealer-Version-2--main/DDS_Demo/SolveTables/TablesPBN4` executables.
 PDF rendering uses WeasyPrint, not Chromium.
 
+To find surprising results in a finished report, see
+[weird-deal analysis](weird-deal-analysis.md).
+
 ## Standard run and progress
 
 The following runs the default configuration, displays progress and errors on

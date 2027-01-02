@@ -1,0 +1,171 @@
+# Red flags for post-report analysis (see docs/weird-deal-analysis.md).
+# `check` names a detector in bridge_sim/weird_deals.py. Everything else here
+# (tier, wording, thresholds, which flags exist) can be edited freely.
+# `worklist = true` flags are reported as a table of auction positions rather
+# than as ranked cause groups.
+
+schema_version = 1
+
+[report]
+examples_per_group = 6
+worklist_rows = 60
+
+[tier_weights]
+1 = 10
+2 = 4
+3 = 1
+
+# Final bids that are artificial, so passing them out is suspect. Written from
+# the opening side; opponents' calls are in parentheses, opponents' passes are
+# omitted and the opening side's own passes are "P".
+[artificial]
+auctions = [
+    "2C", "2C 2D",
+    "1NT 2C", "1NT 2D", "1NT 2H", "1NT 2S", "1NT 3C", "1NT 4D", "1NT 4H",
+    "2NT 3C", "2NT 3D", "2NT 3H",
+    "1NT (2C)", "1NT (2D)",
+]
+# Also flag a suit that is new to the bidding side, held this short by its bidder.
+# One-level openings are exempt, and so is a suit partner holds this long
+# (a transfer completion or pass-or-correct).
+short_suit_max = 2
+long_partner_suit = 5
+
+[[flags]]
+id = "A"
+tier = 1
+check = "forced_pass"
+title = "Forcing bid passed"
+explanation = "A call that was forcing for one round was passed because no continuation matched."
+
+[[flags]]
+id = "B"
+tier = 1
+check = "artificial_passed"
+title = "Artificial bid passed out"
+explanation = "The final bid looks like a transfer, cue bid or other conventional call, and it became the contract."
+
+[[flags]]
+id = "C"
+tier = 1
+check = "short_fit"
+max_trumps = 5
+title = "Trump fit of 5 cards or fewer"
+explanation = "The declaring side plays a suit contract with almost no fit."
+
+[[flags]]
+id = "D"
+tier = 1
+check = "nomatch_strong"
+min_hcp = 12
+title = "No rule matched: 12+ HCP after partner has acted"
+explanation = "A good hand passed by default after partner bid or doubled."
+
+[[flags]]
+id = "F"
+tier = 1
+check = "short_fit"
+min_trumps = 6
+max_trumps = 6
+title = "Trump fit of exactly 6 cards"
+explanation = "The declaring side plays a suit contract in a six-card fit."
+
+[[flags]]
+id = "H"
+tier = 1
+check = "strong_silent"
+min_hcp = 15
+title = "15+ HCP never bids or doubles"
+explanation = "A strong hand passed at every turn."
+
+[[flags]]
+id = "G1"
+tier = 1
+check = "missed_major_fit"
+situation = "uncontested"
+min_fit = 8
+# An opening is opening_hcp or more, or HCP plus the two longest suits
+# reaching opening_rule_of.
+opening_hcp = 12
+opening_rule_of = 20
+partner_min_hcp = 6
+title = "Opening opposite 6+ HCP, 8+ card major fit missed, uncontested"
+explanation = "Only one side bid. With an opening and a response, it missed its major fit at a cost against par."
+
+[[flags]]
+id = "I"
+tier = 2
+check = "bad_doubled"
+min_down = 3
+title = "Doubled contract down 3+, not a good sacrifice"
+explanation = "The penalty is at least as large as the opponents' best double-dummy contract."
+
+[[flags]]
+id = "J"
+tier = 2
+check = "slam_missing_controls"
+title = "Slam with two cashable aces or AK missing"
+explanation = "The defence can cash two tricks against the slam."
+
+[[flags]]
+id = "L1"
+tier = 2
+check = "par_gap"
+par = "slam"
+min_imps = 12
+min_hcp = 32
+title = "Missed par slam by 12+ IMPs with 32+ HCP"
+explanation = "Par is a slam for a side holding slam values, and the result is far below it."
+
+[[flags]]
+id = "L2"
+tier = 2
+check = "par_gap"
+par = "game"
+min_imps = 10
+min_hcp = 25
+title = "Missed par game by 10+ IMPs with 25+ HCP"
+explanation = "Par is a game for a side holding game values, and the result is far below it."
+
+[[flags]]
+id = "N"
+tier = 2
+check = "nomatch_other"
+worklist = true
+title = "Other passes with no matching rule"
+explanation = "The pass was a fallback, not an agreement. Each position needs an explicit pass or another call."
+
+[[flags]]
+id = "G2"
+tier = 3
+check = "missed_major_fit"
+situation = "contested"
+min_fit = 8
+title = "8+ card major fit missed, contested"
+explanation = "Both sides bid, and a side with a major fit did not play in it, at a cost against par."
+
+[[flags]]
+id = "G3"
+tier = 3
+check = "missed_major_fit"
+situation = "notrump_raise"
+min_fit = 8
+title = "8+ card major fit missed via 1NT passed out, 1NT-3NT or 2NT-3NT"
+explanation = "A natural notrump sequence skipped a major fit, at a cost against par."
+
+[[flags]]
+id = "M"
+tier = 3
+check = "undoubled_down"
+min_down = 3
+title = "Undoubled contract down 3+"
+explanation = "The contract fails badly even double dummy."
+
+[[flags]]
+id = "L3"
+tier = 3
+check = "par_gap"
+par = "other"
+min_imps = 10
+title = "10+ IMPs from par, other cases"
+explanation = "A large double-dummy swing not covered by L1 or L2."
