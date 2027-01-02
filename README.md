@@ -677,8 +677,9 @@ order, and multiple calls are compared by simulation. `dealer_select_calls`
 specifies the calls selected for Dealer constraints; public signals describe
 the other calls. When changing plans,
 also update their corresponding public signals. A remapped response uses the
-target auction's plan when available. Other remaps use the `remapped` template
-in the same TOML to derive candidates and invitations from the target auction.
+target auction's plan when available. Otherwise, live bidding resolves the
+target auction against the `remapped` template compiled at module load.
+Dealer replay keeps using the source auction's plan for those uncommon remaps.
 
 Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
 and the generic limited-hand and game-force continuations where applicable.
@@ -1319,7 +1320,9 @@ Competition after a natural one-notrump response, including the doubled
 notrump runout, is defined in
 [one-notrump-competition.toml](systems/modules/one-notrump-competition.toml).
 Its ordered rules, public signals and preserved simulation auctions can be
-edited there.
+edited there. Both families load directly from TOML; the older
+`family_one_rebids = true` and `one_notrump_competition = true` module flags
+still resolve those files through the common loader.
 
 After covered negative doubles and a pass or natural new-suit bid by
 advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
@@ -1329,8 +1332,8 @@ for an invitational jump in a promised suit, or 24+ for a game-forcing jump
 in an unpromised suit. Responder may hold more than that minimum. Dedicated
 negative-double and support-double treatments retain priority. The module
 defines the routes, double meanings, candidate order, fallback and jump
-meanings in TOML. Simulation, Dealer constraints, and public signals use the
-same thresholds.
+meanings in TOML. Live simulation and Dealer replay use the same compiled
+candidate conditions; public signals describe the configured meanings.
 
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below

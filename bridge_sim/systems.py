@@ -2257,10 +2257,6 @@ def load_module(path: str | Path) -> BiddingModule:
     return _load_module(Path(path), ())
 
 
-def _load_builtin_module(module_id: str) -> BiddingModule:
-    return load_module(Path(__file__).resolve().parent.parent / "systems/modules" / f"{module_id}.toml")
-
-
 @cache
 def _simulation_policy():
     path = Path(__file__).resolve().parent.parent / "systems/simulation-policy.toml"
@@ -2500,15 +2496,29 @@ def _parse_module_rules(
     return _ModuleRuleSet(rules, public_signals, preserve_opponents, not rules and not public_signals)
 
 
+def _expand_builtin_module_flag(
+    config: Mapping[str, object], contents: _ModuleRuleSet, flag: str,
+) -> None:
+    if flag not in config:
+        return
+    if config[flag] is not True:
+        raise ValueError(f"{flag} must be true.")
+    path = Path(__file__).resolve().parent.parent / "systems/modules" / f"{flag.replace('_', '-')}.toml"
+    module = load_module(path)
+    contents.extend(module.rules, module.public_signals)
+    contents.prefixes.update(module.simulation_preserve_opponents)
+    contents.preserve_opponents += module.simulation_preserve_opponents
+
+
 def _generate_module_rules(config: Mapping[str, object], contents: _ModuleRuleSet) -> None:
     if "support_double_responses" in config and config.get("support_doubles") is not True:
         raise ValueError("support_double_responses requires support_doubles = true.")
     if "support_doubles" in config:
         if config["support_doubles"] is not True:
             raise ValueError("support_doubles must be true.")
-        from .support_doubles import build_rules, support_auction_prefixes
+        from .support_doubles import build_response_rules, support_auction_prefixes
 
-        contents.extend(*build_rules(config.get("support_double_responses")))
+        contents.rules.extend(build_response_rules(config.get("support_double_responses")))
         prefixes = support_auction_prefixes()
         contents.prefixes.update(prefixes)
         contents.prefixes.update(prefix[:2] for prefix in prefixes if prefix[2] is DoubleCall.DOUBLE)
@@ -2518,15 +2528,7 @@ def _generate_module_rules(config: Mapping[str, object], contents: _ModuleRuleSe
         added_rules, added_signals, prefixes = _opener_reopening_rules()
         contents.extend(added_rules, added_signals)
         contents.prefixes.update(prefixes)
-    if "family_one_rebids" in config:
-        if config["family_one_rebids"] is not True:
-            raise ValueError("family_one_rebids must be true.")
-        from .family_one_rebids import build_rules as build_family_one_rules
-
-        added_rules, added_signals, prefixes = build_family_one_rules()
-        contents.extend(added_rules, added_signals)
-        contents.prefixes.update(prefixes)
-        contents.preserve_opponents += tuple(prefixes)
+    _expand_builtin_module_flag(config, contents, "family_one_rebids")
     if "family_two_rebids" in config:
         family_two_config = config["family_two_rebids"]
         if family_two_config is not True and not isinstance(family_two_config, dict):
@@ -2539,15 +2541,7 @@ def _generate_module_rules(config: Mapping[str, object], contents: _ModuleRuleSe
         contents.prefixes.update(prefixes)
         contents.prefixes.update(prefix[:2] for prefix in prefixes)
         contents.preserve_opponents += prefixes
-    if "one_notrump_competition" in config:
-        if config["one_notrump_competition"] is not True:
-            raise ValueError("one_notrump_competition must be true.")
-        from .one_notrump_competition import build_rules as build_one_notrump_rules
-
-        added_rules, added_signals, prefixes = build_one_notrump_rules()
-        contents.extend(added_rules, added_signals)
-        contents.prefixes.update(prefixes)
-        contents.preserve_opponents += tuple(prefixes)
+    _expand_builtin_module_flag(config, contents, "one_notrump_competition")
     for key, minor_cue_raises in (
         ("competitive_new_suit_rebids", False), ("competitive_minor_cue_raises", True),
     ):
@@ -4553,6 +4547,61 @@ def _parse_strength_simulation(value: object, index: int) -> StrengthSimulation:
     return StrengthSimulation(partscores, games, invitations, fallback, requirements)
 
 
+def _parse_simulation_calls(raw: object, label: str) -> tuple[Call, ...]:
+    if not isinstance(raw, list) or not raw:
+        raise ValueError(f"{label} must be a non-empty array of calls.")
+    result = tuple(_parse_call(call) for call in raw)
+    if len(set(result)) != len(result):
+        raise ValueError(f"{label} cannot repeat calls.")
+    return result
+
+
+def _parse_simulation_candidate(group: object, index: int, label: str) -> SimulationCandidate:
+    if not isinstance(group, dict) or "options" not in group or set(group) - {
+        "options", "legal_only", "requires_partscore",
+    }:
+        raise ValueError(f"Invalid candidate group in {label}.")
+    options = group["options"]
+    if not isinstance(options, list) or not options:
+        raise ValueError(f"{label} candidate options must be a non-empty array.")
+    parsed = []
+    for option in options:
+        if not isinstance(option, dict) or "call" not in option or set(option) - {"call", "when"}:
+            raise ValueError(f"Invalid candidate option in {label}.")
+        parsed.append((
+            _parse_call(option["call"]),
+            _parse_condition(option["when"], index, {}) if "when" in option else RuleCondition(),
+        ))
+    if len({call for call, _ in parsed}) != len(parsed):
+        raise ValueError(f"{label} candidate options cannot repeat calls.")
+    legal_only = group.get("legal_only", False)
+    if not isinstance(legal_only, bool):
+        raise ValueError(f"{label} legal_only must be a boolean.")
+    required_calls = (
+        _parse_simulation_calls(group["requires_partscore"], f"{label} requires_partscore")
+        if "requires_partscore" in group else ()
+    )
+    return SimulationCandidate(tuple(parsed), legal_only, required_calls)
+
+
+def _parse_simulation_invitation(raw: object, index: int) -> SimulationInvitation:
+    if not isinstance(raw, dict) or "calls" not in raw or set(raw) - {
+        "calls", "when", "best_game", "requires_partscore", "require_stoppers",
+    }:
+        raise ValueError("Invalid simulation invitation.")
+    require_stoppers = raw.get("require_stoppers", False)
+    if not isinstance(require_stoppers, bool):
+        raise ValueError("invitation require_stoppers must be a boolean.")
+    return SimulationInvitation(
+        _parse_simulation_calls(raw["calls"], "invitation calls"),
+        _parse_condition(raw["when"], index, {}) if "when" in raw else RuleCondition(),
+        _parse_call(raw["best_game"]) if "best_game" in raw else None,
+        _parse_simulation_calls(raw["requires_partscore"], "invitation requires_partscore")
+        if "requires_partscore" in raw else (),
+        require_stoppers,
+    )
+
+
 def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthSimulation:
     required = {
         "stopper_suits", "partscores", "games", "restricted_game",
@@ -4562,45 +4611,10 @@ def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthS
     if set(value) != required:
         raise ValueError(f"Module rule {index} conditional strength_simulation has invalid fields.")
 
-    def calls(raw: object, label: str) -> tuple[Call, ...]:
-        if not isinstance(raw, list) or not raw:
-            raise ValueError(f"{label} must be a non-empty array of calls.")
-        result = tuple(_parse_call(call) for call in raw)
-        if len(set(result)) != len(result):
-            raise ValueError(f"{label} cannot repeat calls.")
-        return result
-
     def candidates(raw: object, label: str) -> tuple[SimulationCandidate, ...]:
         if not isinstance(raw, list) or not raw:
             raise ValueError(f"{label} must be a non-empty array.")
-        result = []
-        for group in raw:
-            if not isinstance(group, dict) or "options" not in group or set(group) - {
-                "options", "legal_only", "requires_partscore",
-            }:
-                raise ValueError(f"Invalid candidate group in {label}.")
-            options = group["options"]
-            if not isinstance(options, list) or not options:
-                raise ValueError(f"{label} candidate options must be a non-empty array.")
-            parsed = []
-            for option in options:
-                if not isinstance(option, dict) or "call" not in option or set(option) - {"call", "when"}:
-                    raise ValueError(f"Invalid candidate option in {label}.")
-                parsed.append((
-                    _parse_call(option["call"]),
-                    _parse_condition(option["when"], index, {}) if "when" in option else RuleCondition(),
-                ))
-            if len({call for call, _ in parsed}) != len(parsed):
-                raise ValueError(f"{label} candidate options cannot repeat calls.")
-            legal_only = group.get("legal_only", False)
-            if not isinstance(legal_only, bool):
-                raise ValueError(f"{label} legal_only must be a boolean.")
-            required_calls = (
-                calls(group["requires_partscore"], f"{label} requires_partscore")
-                if "requires_partscore" in group else ()
-            )
-            result.append(SimulationCandidate(tuple(parsed), legal_only, required_calls))
-        return tuple(result)
+        return tuple(_parse_simulation_candidate(group, index, label) for group in raw)
 
     raw_suits = value["stopper_suits"]
     if not isinstance(raw_suits, list) or any(not isinstance(suit, str) for suit in raw_suits):
@@ -4616,23 +4630,7 @@ def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthS
     raw_invitations = value["invitations"]
     if not isinstance(raw_invitations, list):
         raise ValueError("invitations must be an array.")
-    invitations = []
-    for raw in raw_invitations:
-        if not isinstance(raw, dict) or "calls" not in raw or set(raw) - {
-            "calls", "when", "best_game", "requires_partscore", "require_stoppers",
-        }:
-            raise ValueError("Invalid simulation invitation.")
-        require_stoppers = raw.get("require_stoppers", False)
-        if not isinstance(require_stoppers, bool):
-            raise ValueError("invitation require_stoppers must be a boolean.")
-        invitations.append(SimulationInvitation(
-            calls(raw["calls"], "invitation calls"),
-            _parse_condition(raw["when"], index, {}) if "when" in raw else RuleCondition(),
-            _parse_call(raw["best_game"]) if "best_game" in raw else None,
-            calls(raw["requires_partscore"], "invitation requires_partscore")
-            if "requires_partscore" in raw else (),
-            require_stoppers,
-        ))
+    invitations = tuple(_parse_simulation_invitation(raw, index) for raw in raw_invitations)
     if any(group.requires_partscore for group in partscores):
         raise ValueError("partscores cannot require another partscore.")
     partscore_calls = {call for group in partscores for call, _ in group.options}
@@ -4649,7 +4647,7 @@ def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthS
     ):
         raise ValueError("invitation references an unconfigured call.")
     fallback = _parse_call(value["restricted_game_fallback"])
-    dealer_calls = calls(value["dealer_select_calls"], "dealer_select_calls")
+    dealer_calls = _parse_simulation_calls(value["dealer_select_calls"], "dealer_select_calls")
     possible_calls = partscore_calls | game_calls | {fallback} | {
         call for invitation in invitations for call in invitation.calls
     }
@@ -4664,7 +4662,7 @@ def _parse_conditional_strength_simulation(value: dict, index: int) -> StrengthS
         restricted_game_when=_parse_condition(value["restricted_game_when"], index, {}),
         restricted_game_unconditional=unrestricted,
         restricted_game_fallback=fallback,
-        invitation_rules=tuple(invitations),
+        invitation_rules=invitations,
         dealer_select_calls=dealer_calls,
     )
 

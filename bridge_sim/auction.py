@@ -29,14 +29,13 @@ from .systems import (
     _auction_call_pattern_matches,
     _simulation_auction_patterns,
 )
+from .support_doubles import support_auction_prefixes
 
 
 DEFAULT_SIMULATION_N = 64
 
 
 def _preserve_opponent_calls(calls: tuple[Call, ...]) -> bool:
-    from .support_doubles import support_auction_prefixes
-
     return calls in support_auction_prefixes() or any(
         _auction_call_pattern_matches(prefix, calls)
         for prefix in _simulation_auction_patterns("preserve_opponents")

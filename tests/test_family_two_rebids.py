@@ -331,10 +331,24 @@ def test_fourth_seat_dealer_replay_uses_last_bid_and_only_unbid_suits(module):
     turn = context("1H 2C X 2D")
     condition = module.dealer_call_condition(turn, call("2H"))
     assert condition.selects_call
-    assert "spades(north) < 4" in condition.expressions[0]
-    assert "diamonds(north) < 4" not in condition.expressions[0]
+    assert condition.expressions == ("((hearts(north) >= 6) || (spades(north) <= 3))",)
     assert not module.dealer_call_condition(turn, call("3D")).selects_call
     assert not module.dealer_call_condition(turn, call("2D")).selects_call
+
+
+def test_fallback_uses_length_before_filtering_illegal_calls(module):
+    turn = context("1H 2C X PASS", shape=(3, 5, 4, 1))
+    rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1H-2C")
+    assert rule._simulation_candidates(turn) == (PassCall.PASS, call("2D"))
+    filtered = replace(turn, legal_calls=turn.legal_calls - {call("2D")})
+    assert rule._simulation_candidates(filtered) == (PassCall.PASS,)
+
+
+def test_opening_fallback_without_other_cheapest_suits_is_unconditional(module):
+    turn = context("1S 2C X 7H", shape=(4, 2, 5, 2))
+    rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1S-2C-7H")
+    assert rule._simulation_candidates(turn) == (PassCall.PASS, call("7S"))
+    assert rule.dealer_call_condition(turn, call("7S")).expressions == ("(1)",)
 
 
 @pytest.mark.parametrize("fourth", ("PASS", "2D"))
@@ -381,14 +395,16 @@ def test_dealer_replay_describes_jump_and_fallback_constraints(module, system):
     rule = next(rule for rule in module.rules if rule.rule_id == "negative-double-1H-2C")
     invite = rule.dealer_call_condition(turn, call("3S"))
     assert invite.selects_call
-    assert "spades(north) >= 4" in invite.expressions[0]
-    assert "hcp(north) >= 13" in invite.expressions[0]
-    assert "hcp(north) <= 15" in invite.expressions[0]
+    assert invite.expressions == ("(hcp(north) >= 13) && (hcp(north) <= 15) && (spades(north) >= 4)",)
+    assert rule.dealer_call_condition(turn, call("3D")).expressions == (
+        "(hcp(north) >= 16) && (diamonds(north) >= 4)",
+    )
     replay = system.dealer_call_condition(turn, call("3S"))
     assert replay.selects_call
     assert any("hcp(north) >= 13" in expression for expression in replay.expressions)
     assert any("hcp(north) <= 15" in expression for expression in replay.expressions)
     fallback = rule.dealer_call_condition(turn, call("2H"))
-    assert "diamonds(north) < 4" in fallback.expressions[0]
-    assert "spades(north) < 4" in fallback.expressions[0]
+    assert fallback.expressions == (
+        "((hearts(north) >= 6) || (diamonds(north) <= 3) && (spades(north) <= 3))",
+    )
     assert not rule.dealer_call_condition(turn, call("2C")).selects_call
