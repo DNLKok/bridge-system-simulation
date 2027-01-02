@@ -121,6 +121,24 @@ id = "one-spade-five-five"
 call = "1S"
 when = { opening_call = "1C", after_opening_calls = ["DOUBLE"], min_hcp = 6, suit_lengths = { spades = { min = 5 }, hearts = { min = 5 } }, suit_length_comparisons = [{ suit = "spades", comparison = "==", other_suit = "hearts" }] }
 
+[[public_signals]]
+opening_call = "1C"
+after_opening_calls = ["DOUBLE"]
+call = "1H"
+add_tags = ["responded_over_double"]
+
+# After the double, 1NT and 2S also cover the 6-7 HCP hands that the
+# uncontested 1H-1S continuations (8-9 HCP) leave without a call.
+[[rules]]
+id = "doubled-1h-1s-weak-notrump"
+call = "1NT"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "PASS", "1S", "PASS"], tags = { self = ["responded_over_double"] }, min_hcp = 6, max_hcp = 7, suit_lengths = { spades = { max = 3 } } }
+
+[[rules]]
+id = "doubled-1h-1s-weak-spade-raise"
+call = "2S"
+when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "PASS", "1S", "PASS"], tags = { self = ["responded_over_double"] }, min_hcp = 6, max_hcp = 7, suit_lengths = { spades = { min = 4 } } }
+
 [[rules]]
 id = "one-heart-longer"
 call = "1H"

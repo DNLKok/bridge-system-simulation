@@ -2191,6 +2191,19 @@ class CompetitiveOpenerTests(unittest.TestCase):
         )
         self.assertEqual(state.partner_hcp_range[1], 17)
 
+    def test_weak_responder_continuations_apply_only_after_the_double(self):
+        for auction, hcp, shape, expected in (
+            ("1C X 1H P 1S P", 7, (1, 5, 4, 3), "1NT"),
+            ("1D X 1H P 1S P", 6, (3, 4, 2, 4), "1NT"),
+            ("1C X 1H P 1S P", 6, (4, 4, 3, 2), "2S"),
+            ("1D X 1H P 1S P", 7, (4, 5, 2, 2), "2S"),
+            ("1C X 1H P 1S P", 8, (3, 4, 2, 4), "2C"),
+            ("1C P 1H P 1S P", 7, (1, 5, 4, 3), "P"),
+        ):
+            with self.subTest(auction=auction, hcp=hcp, shape=shape):
+                turn = context(auction, hcp, shape)
+                self.assertEqual(self.system.choose_call(turn), call(expected))
+
     def test_doubled_diamond_opening_keeps_the_competitive_auction(self):
         for auction, hcp, shape, expected in (
             ("1D X 1H P", 13, (2, 3, 5, 3), "1NT"),
