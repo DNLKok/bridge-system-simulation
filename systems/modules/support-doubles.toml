@@ -2845,6 +2845,75 @@ rules = [
   { "id" = "support-85-raise-4", "when" = { "opening_call" = "1H", "after_opening_calls" = ["X", "1S", "2H"], "suit_lengths" = { "spades" = { "min" = 4 } }, "min_hcp" = 18 }, "call" = "4S" },
 ]
 
+# Defaults for imported auction remaps that do not match an exact response below.
+[[support_double_responses]]
+[support_double_responses.remapped]
+shown_by_double = { H = "S", default = "H" }
+unrestricted_openings = ["H"]
+unrestricted_fourth_seat = ["NT"]
+cue_calls = { S = ["1S", "2S", "3S", "4S"], H = ["1H", "2H", "3H", "4H"], D = ["1D", "2D", "3D", "4D"], C = ["1C", "2C", "3C", "4C"] }
+pass = { options = [{ call = "PASS" }], legal_only = true }
+notrump_game = { options = [{ call = "3NT" }] }
+notrump_invitation = { calls = ["2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true }
+unbid_suits = [
+  { suit = "S", options = [{ call = "1S", when = { suit_lengths = { spades = { min = 4 } } } }, { call = "2S", when = { suit_lengths = { spades = { min = 5 } } } }, { call = "3S", when = { suit_lengths = { spades = { min = 5 } } } }], legal_only = true },
+  { suit = "H", options = [{ call = "1H", when = { suit_lengths = { hearts = { min = 4 } } } }, { call = "2H", when = { suit_lengths = { hearts = { min = 5 } } } }, { call = "3H", when = { suit_lengths = { hearts = { min = 5 } } } }], legal_only = true },
+  { suit = "D", options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, { call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 5 } } } }], legal_only = true },
+  { suit = "C", options = [{ call = "1C", when = { suit_lengths = { clubs = { min = 4 } } } }, { call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true },
+]
+
+[support_double_responses.remapped.strength_simulation]
+# Dealer still uses the source response when a target has no exact plan.
+dealer_select_calls = ["PASS"]
+restricted_game = "3NT"
+restricted_game_when = { shapes = ["4333", "4432", "5332"] }
+
+[support_double_responses.remapped.shown_suits.S]
+cue_floor = "1S"
+cue_after_double = "3H"
+partscore = { options = [{ call = "2S" }] }
+game = { options = [{ call = "4S", when = { suit_lengths = { spades = { min = 5 } } } }] }
+game_invitation = { calls = ["3S"], best_game = "4S" }
+length_invitation = { calls = ["3S"], when = { suit_lengths = { spades = { min = 5 } } } }
+
+[support_double_responses.remapped.shown_suits.H]
+double_stopper = "S"
+cue_floor = "1H"
+cue_after_double = "2S"
+partscore = { options = [{ call = "2H" }] }
+game = { options = [{ call = "4H", when = { suit_lengths = { hearts = { min = 5 } } } }] }
+game_invitation = { calls = ["3H"], best_game = "4H" }
+length_invitation = { calls = ["3H"], when = { suit_lengths = { hearts = { min = 5 } } } }
+
+[support_double_responses.remapped.shown_suits.D]
+cue_floor = "1D"
+cue_after_double = "3H"
+partscore = { options = [{ call = "2D" }] }
+game = { options = [{ call = "4D", when = { suit_lengths = { diamonds = { min = 5 } } } }] }
+game_invitation = { calls = ["3D"], best_game = "4D" }
+length_invitation = { calls = ["3D"], when = { suit_lengths = { diamonds = { min = 5 } } } }
+
+[support_double_responses.remapped.shown_suits.C]
+cue_floor = "1C"
+cue_after_double = "3H"
+partscore = { options = [{ call = "2C" }] }
+game = { options = [{ call = "4C", when = { suit_lengths = { clubs = { min = 5 } } } }] }
+game_invitation = { calls = ["3C"], best_game = "4C" }
+length_invitation = { calls = ["3C"], when = { suit_lengths = { clubs = { min = 5 } } } }
+
+[support_double_responses.remapped.opening_minors.D]
+partscore = { options = [{ call = "2D", when = { suit_lengths = { diamonds = { min = 3 } } } }, { call = "3D", when = { suit_lengths = { diamonds = { min = 3 } } } }], legal_only = true }
+game = { options = [{ call = "5D" }] }
+invitations = [{ calls = ["3D"] }]
+
+[support_double_responses.remapped.opening_minors.C]
+partscore = { options = [{ call = "2C", when = { suit_lengths = { clubs = { min = 5 } } } }, { call = "3C", when = { suit_lengths = { clubs = { min = 5 } } } }], legal_only = true }
+game = { options = [{ call = "5C" }] }
+invitations = [
+  { calls = ["3C", "2NT"], when = { shapes = ["4333", "4432", "5332"] }, require_stoppers = true },
+  { calls = ["3C"] },
+]
+
 [[support_double_responses]]
 id = "support-0-response"
 when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "X", "XX", "PASS"] }

@@ -14,9 +14,7 @@ from .systems import (
     DealerCallCondition,
     DecisionContext,
     PublicAuctionSignal,
-    RuleCondition,
     SimulationCandidate,
-    SimulationInvitation,
     StrengthSimulation,
     _parse_call,
     _parse_condition,
@@ -24,14 +22,8 @@ from .systems import (
 )
 
 
-_SUITS = (Denomination.SPADES, Denomination.HEARTS, Denomination.DIAMONDS, Denomination.CLUBS)
 _P = PassCall.PASS
 _X = DoubleCall.DOUBLE
-_BALANCED = frozenset(((4, 3, 3, 3), (4, 4, 3, 2), (5, 3, 3, 2)))
-
-
-def _bid(level: int, suit: Denomination) -> Bid:
-    return Bid(level, suit)
 
 
 def _default_response_plans() -> list[dict]:
@@ -40,11 +32,24 @@ def _default_response_plans() -> list[dict]:
         return tomllib.load(file)["support_double_responses"]
 
 
+def _split_response_plans(config: list) -> tuple[dict | None, list]:
+    first = config[0]
+    if isinstance(first, dict) and set(first) == {"remapped"} and isinstance(first["remapped"], dict):
+        return first["remapped"], config[1:]
+    return None, config
+
+
+@lru_cache(maxsize=1)
+def _default_remapped_policy() -> dict:
+    return _default_response_plans()[0]["remapped"]
+
+
 @lru_cache(maxsize=1)
 def support_auction_prefixes() -> frozenset[tuple[Call, ...]]:
+    _, plans = _split_response_plans(_default_response_plans())
     return frozenset(
         (_parse_call(when["opening_call"]), *map(_parse_call, when["after_opening_calls"][:3]))
-        for plan in _default_response_plans() for when in (plan["when"],)
+        for plan in plans for when in (plan["when"],)
     )
 
 
@@ -53,121 +58,87 @@ def _support_prefix(auction: Sequence[AuctionEntry]) -> tuple[Call, ...]:
     return tuple(entry.call for entry in auction[start:start + 4])
 
 
-def _legacy_remapped_response(
-    context: DecisionContext, rule_id: str, prefix: tuple[Call, ...],
-) -> Call:
-    """Build a simulation for remapped auctions without a configured response."""
+def _remapped_simulation(
+    context: DecisionContext, prefix: tuple[Call, ...], policy: dict,
+) -> StrengthSimulation:
     opening, left, response, right = prefix
     if not isinstance(opening, Bid):
         raise RuntimeError("Support-double auction has no opening bid.")
     if isinstance(response, Bid):
-        major = response.denomination
+        shown_suit = response.denomination
     elif response is _X and isinstance(left, Bid):
-        major = Denomination.SPADES if left.denomination is Denomination.HEARTS else Denomination.HEARTS
+        doubles = policy["shown_by_double"]
+        shown_suit = Denomination(doubles.get(left.denomination, doubles["default"]))
     else:
         raise RuntimeError("Support-double auction has no shown major.")
+    shown = policy["shown_suits"][shown_suit]
     opponents = tuple(dict.fromkeys(
         bid.denomination for bid in (left, right)
         if isinstance(bid, Bid) and bid.denomination is not Denomination.NOTRUMP
     ))
-    if not opponents and left is _X and right is _X and major is Denomination.HEARTS:
-        opponents = (Denomination.SPADES,)
-    stopper_suits = (
-        (left.denomination,) if isinstance(left, Bid) and left.denomination is not Denomination.NOTRUMP
-        else opponents
-    )
-    standing = right if isinstance(right, Bid) else _bid(1, major)
-    cues = [
-        _bid(level, suit) for level in range(1, 5) for suit in stopper_suits
-        if suit is not major and _bid(level, suit).order > standing.order
-    ]
-    cue = min(cues, key=lambda bid: bid.order) if cues else None
-    if not stopper_suits and right is _X and opening.denomination in (Denomination.CLUBS, Denomination.DIAMONDS):
-        cue = _bid(2, Denomination.SPADES) if major is Denomination.HEARTS else _bid(3, Denomination.HEARTS)
-    lengths: dict[Denomination, int] = dict(zip(_SUITS, context.hand.shape, strict=True))
-    partscores: list[Call] = [_bid(2, major)]
-    if _P in context.legal_calls:
-        partscores.append(_P)
-    minor_length = (
-        5 if opening.denomination is Denomination.CLUBS
-        else 3 if opening.denomination is Denomination.DIAMONDS
-        else None
-    )
-    minor_partscore = None
-    if (
-        minor_length is not None and opening.denomination not in opponents
-        and lengths[opening.denomination] >= minor_length
-    ):
-        minor_partscore = next((
-            _bid(level, opening.denomination) for level in (2, 3)
-            if _bid(level, opening.denomination) in context.legal_calls
-        ), None)
-        if minor_partscore is not None:
-            partscores.append(minor_partscore)
-    for suit in _SUITS:
-        if suit in (opening.denomination, major, *opponents):
-            continue
-        action = next((
-            _bid(level, suit) for level in (1, 2, 3)
-            if _bid(level, suit) in context.legal_calls and _bid(level, suit) != cue
-        ), None)
-        if action is not None and lengths[suit] >= (4 if action.level == 1 else 5):
-            partscores.append(action)
-    games: list[Call] = [_bid(3, Denomination.NOTRUMP)]
-    if lengths[major] >= 5:
-        games.insert(0, _bid(4, major))
-    if minor_partscore is not None:
-        games.append(_bid(5, opening.denomination))
+    if left is _X and right is _X and "double_stopper" in shown:
+        opponents = (Denomination(shown["double_stopper"]),)
+    # A suit bid by the second seat takes priority over the fourth-seat bid.
+    stoppers = opponents[:1]
+    standing = right if isinstance(right, Bid) else _parse_call(shown["cue_floor"])
+    assert isinstance(standing, Bid)
+    cue = next((
+        str(bid) for suit in stoppers if suit != shown_suit
+        for bid in map(_parse_call, policy["cue_calls"][suit])
+        if isinstance(bid, Bid) and bid.order > standing.order
+    ), None)
 
-    balanced = RuleCondition(shapes=_BALANCED)
-    invitations = [SimulationInvitation((_bid(3, major),), RuleCondition(), best_game=_bid(4, major))]
-    if minor_partscore is not None and opening.denomination is Denomination.DIAMONDS:
-        invitations.append(SimulationInvitation((_bid(3, Denomination.DIAMONDS),), RuleCondition()))
-    if minor_partscore is not None and opening.denomination is Denomination.CLUBS:
-        invitations.extend((
-            SimulationInvitation(
-                (_bid(3, Denomination.CLUBS), _bid(2, Denomination.NOTRUMP)),
-                balanced, require_stoppers=True,
-            ),
-            SimulationInvitation((_bid(3, Denomination.CLUBS),), RuleCondition()),
-        ))
-    invitations.append(SimulationInvitation(
-        (_bid(2, Denomination.NOTRUMP),), balanced, require_stoppers=True,
-    ))
-    if lengths[major] >= 5:
-        invitations.append(SimulationInvitation((_bid(3, major),), RuleCondition()))
-
-    def candidates(calls: list[Call]) -> tuple[SimulationCandidate, ...]:
-        return tuple(SimulationCandidate(((call, RuleCondition()),)) for call in calls)
-
-    notrump = _bid(3, Denomination.NOTRUMP)
-    simulation = StrengthSimulation(
-        (), (), (), cue or notrump, (),
-        partscore_candidates=candidates(partscores),
-        game_candidates=candidates(games),
-        stopper_suits=stopper_suits,
-        restricted_game=notrump,
-        restricted_game_when=balanced,
-        restricted_game_unconditional=not opponents and (
-            isinstance(right, Bid) and right.denomination is Denomination.NOTRUMP
-            or opening.denomination is Denomination.HEARTS
+    minor = policy["opening_minors"].get(opening.denomination, {})
+    if not stoppers and right is _X and minor:
+        cue = shown["cue_after_double"]
+    partscores = [shown["partscore"], policy["pass"]]
+    games = [shown["game"], policy["notrump_game"]]
+    invitations = [shown["game_invitation"]]
+    if minor and opening.denomination not in opponents:
+        group = minor["partscore"]
+        # Check this specific candidate: a remap can show the opening suit, so
+        # the same call may already be available as the shown-suit partscore.
+        candidate = SimulationCandidate(tuple(
+            (_parse_call(option["call"]), _parse_condition(option.get("when", {}), 0, {}))
+            for option in group["options"]
+        ), legal_only=group.get("legal_only", False))
+        if candidate.select(context, ()) is not None:
+            partscores.append(group)
+            games.append(minor["game"])
+            invitations.extend(minor["invitations"])
+    for group in policy["unbid_suits"]:
+        if group["suit"] not in (opening.denomination, shown_suit, *opponents):
+            partscores.append({
+                "legal_only": group.get("legal_only", False),
+                "options": [option for option in group["options"] if option["call"] != cue],
+            })
+    invitations.extend((policy["notrump_invitation"], shown["length_invitation"]))
+    return _parse_strength_simulation({
+        **policy["strength_simulation"],
+        "partscores": partscores,
+        "games": games,
+        "invitations": invitations,
+        "stopper_suits": [suit.name.lower() for suit in stoppers],
+        "restricted_game_unconditional": not opponents and (
+            isinstance(right, Bid) and right.denomination in policy["unrestricted_fourth_seat"]
+            or opening.denomination in policy["unrestricted_openings"]
         ),
-        restricted_game_fallback=cue or notrump,
-        invitation_rules=tuple(invitations),
-    )
-    return simulation.choose(context, rule_id)
+        "restricted_game_fallback": cue or policy["strength_simulation"]["restricted_game"],
+    }, 0)
 
 
 @dataclass(frozen=True)
 class _ResponseRoute:
     simulation: StrengthSimulation
     routes: Mapping[tuple[Call, ...], StrengthSimulation] = field(compare=False, hash=False, repr=False)
+    remapped: dict | None = field(compare=False, hash=False, repr=False)
 
     def choose(self, context: DecisionContext, rule_id: str) -> Call:
         prefix = _support_prefix(context.auction)
         simulation = self.routes.get(prefix)
         if simulation is None:
-            return _legacy_remapped_response(context, rule_id, prefix)
+            policy = self.remapped if self.remapped is not None else _default_remapped_policy()
+            simulation = _remapped_simulation(context, prefix, policy)
         return simulation.choose(context, rule_id)
 
     def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
@@ -179,6 +150,9 @@ def build_rules(config: object = None) -> tuple[list[BiddingRule], list[PublicAu
     if config is None:
         config = _default_response_plans()
     if not isinstance(config, list) or not config:
+        raise ValueError("support_double_responses must be a non-empty array.")
+    remapped, config = _split_response_plans(config)
+    if not config:
         raise ValueError("support_double_responses must be a non-empty array.")
     rules = []
     routes: dict[tuple[Call, ...], StrengthSimulation] = {}
@@ -199,7 +173,9 @@ def build_rules(config: object = None) -> tuple[list[BiddingRule], list[PublicAu
         if prefix in routes:
             raise ValueError("support_double_responses cannot repeat auction prefixes.")
         routes[prefix] = simulation
-        rules.append(BiddingRule(rule_id, condition, (), support_double_response=_ResponseRoute(simulation, routes)))
+        rules.append(BiddingRule(
+            rule_id, condition, (), support_double_response=_ResponseRoute(simulation, routes, remapped),
+        ))
     if len({rule.rule_id for rule in rules}) != len(rules):
         raise ValueError("support_double_responses cannot repeat rule IDs.")
     return rules, []

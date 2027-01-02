@@ -206,15 +206,7 @@ def _auction_conditions(
             raise TypeError("auction must contain AuctionEntry values.")
         if not isinstance(entry.seat, Seat):
             raise TypeError("Auction entry seats must be Seat values.")
-        if entry.seat is not state.seat:
-            raise ValueError(
-                f"Auction turn expected {state.seat.value}, got {entry.seat.value}."
-            )
-        legal_calls = state.legal_calls()
-        if entry.call not in legal_calls:
-            raise ValueError(
-                f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
-            )
+        legal_calls = state.legal_calls_for_entry(entry)
         if state.complete:
             raise ValueError("The auction already ended before its final call.")
 

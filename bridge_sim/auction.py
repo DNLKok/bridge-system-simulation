@@ -75,9 +75,25 @@ class _AuctionState:
     def legal_calls(self) -> frozenset[Call]:
         return _legal_calls(self.bid, self.bidder, self.multiplier, self.seat)
 
+    def legal_calls_for_entry(self, entry: AuctionEntry) -> frozenset[Call]:
+        if entry.seat is not self.seat:
+            raise ValueError(
+                f"Auction turn expected {self.seat.value}, got {entry.seat.value}."
+            )
+        legal_calls = self.legal_calls()
+        if entry.call not in legal_calls:
+            raise ValueError(
+                f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
+            )
+        return legal_calls
+
+    @property
+    def closing_passes(self) -> int:
+        return 4 if self.bid is None else 3
+
     @property
     def complete(self) -> bool:
-        return self.consecutive_passes == (4 if self.bid is None else 3)
+        return self.consecutive_passes == self.closing_passes
 
     def advance(self, call: Call) -> None:
         if isinstance(call, Bid):

@@ -677,8 +677,8 @@ order, and multiple calls are compared by simulation. `dealer_select_calls`
 specifies the calls selected for Dealer constraints; public signals describe
 the other calls. When changing plans,
 also update their corresponding public signals. A remapped response uses the
-target auction's plan when available; other remapped auctions retain the
-historical response logic.
+target auction's plan when available. Other remaps use the `remapped` template
+in the same TOML to derive candidates and invitations from the target auction.
 
 Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
 and the generic limited-hand and game-force continuations where applicable.
@@ -1034,7 +1034,10 @@ Opener continues using the generic game-forcing module, also included in the
 standalone preempt systems.
 
 The shared [natural weak-two continuations](systems/modules/responding-to-two-level-preempts.toml)
-cover 2D/2H/2S, also in competition. Responder compares pass and the cheapest
+cover 2D/2H/2S, also in competition. The shared
+[simulation policy](systems/simulation-policy.toml) configures the available
+contracts, shortage thresholds, and the calls selected for each simulation
+outcome. Responder compares pass and the cheapest
 contracts in other five-plus-card suits against 3NT, game in opener's suit,
 and game in those other suits. The minimum/maximum sampling rule is the same
 as for pass-blast-invite: use exact HCP endpoints for ranges narrower than
@@ -1323,8 +1326,9 @@ jumps use opener's HCP plus responder's publicly promised minimum: 21-23
 for an invitational jump in a promised suit, or 24+ for a game-forcing jump
 in an unpromised suit. Responder may hold more than that minimum. Dedicated
 negative-double and support-double treatments retain priority. The module
-defines the routes, double meanings and rebid thresholds in TOML; its
-simulation and Dealer handling use those settings.
+defines the routes, double meanings, candidate order, fallback and jump
+meanings in TOML. Simulation, Dealer constraints, and public signals use the
+same thresholds.
 
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below

@@ -12,11 +12,10 @@ projection: responder's actual strength may be higher, so the projected
 """
 
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
 import tomllib
 
-from .model import Bid, Call, Denomination, DoubleCall, PassCall
+from .model import Bid, Call, Denomination, DoubleCall, PassCall, Seat
 from .systems import (
     BiddingModule, BiddingRule, DealerCallCondition, DecisionContext, RuleCondition,
     _parse_call, _parse_public_signals, _parse_suit, _parse_suit_lengths,
@@ -36,6 +35,14 @@ class _RebidPolicy:
     opening_minor_min_length: int
     new_suit_min_length: int
 
+    def projected_hcp(self, strength: str, partner_minimum: int) -> tuple[int, int | None]:
+        if strength == "invitation":
+            return (self.invitation_min_combined_hcp - partner_minimum,
+                    self.invitation_max_combined_hcp - partner_minimum)
+        if strength == "game_force":
+            return self.game_force_min_combined_hcp - partner_minimum, None
+        raise ValueError(f"Unknown family_two_rebids projected strength: {strength!r}.")
+
 
 @dataclass(frozen=True)
 class _Route:
@@ -47,13 +54,17 @@ class _Route:
     rejects_fit: Denomination | None
 
 
-def _parse_config(config: object) -> tuple[_RebidPolicy, tuple[_Route, ...]]:
+def _parse_config(config: object) -> tuple[_RebidPolicy, tuple[_Route, ...], dict]:
     fields = {
         "invitation_min_combined_hcp", "invitation_max_combined_hcp",
         "game_force_min_combined_hcp", "opening_major_min_length",
         "opening_minor_min_length", "new_suit_min_length",
     }
-    if not isinstance(config, dict) or set(config) != fields | {"routes"}:
+    required_fields = fields | {"routes"}
+    if (
+        not isinstance(config, dict) or not required_fields <= set(config)
+        or set(config) - required_fields - {"continuation"}
+    ):
         raise ValueError("family_two_rebids must define its bidding thresholds and routes.")
     for key in fields:
         value = config[key]
@@ -110,124 +121,151 @@ def _parse_config(config: object) -> tuple[_RebidPolicy, tuple[_Route, ...]]:
             opening, overcall, minimum, frozenset(promised), lengths,
             _parse_suit(rejects, 0) if rejects is not None else None,
         ))
-    return policy, tuple(routes)
-
-
-def _bid(text: str) -> Bid:
-    return Bid(int(text[0]), Denomination(text[1]))
+    continuation = config["continuation"] if "continuation" in config else _builtin_config()["continuation"]
+    if not isinstance(continuation, dict):
+        raise ValueError("family_two_rebids continuation must be a table.")
+    return policy, tuple(routes), continuation
 
 
 def _cheapest(last_bid: Bid, suit: Denomination) -> Bid | None:
-    level = last_bid.level + (suit.value <= last_bid.denomination.value)
+    level = last_bid.level + (Bid(last_bid.level, suit).order <= last_bid.order)
     return Bid(level, suit) if level <= 7 else None
 
 
-def _extra_length(opening: Bid, policy: _RebidPolicy) -> int:
-    return (policy.opening_major_min_length
-            if opening.denomination in (Denomination.HEARTS, Denomination.SPADES)
-            else policy.opening_minor_min_length)
+@dataclass(frozen=True)
+class _SuitCandidate:
+    call: Bid
+    minimum_length: int
+    min_hcp: int | None = None
+    max_hcp: int | None = None
+
+    def matches(self, context: DecisionContext) -> bool:
+        return (
+            context.hand.shape[_SHAPE_INDEX[self.call.denomination]] >= self.minimum_length
+            and (self.min_hcp is None or context.hand.hcp >= self.min_hcp)
+            and (self.max_hcp is None or context.hand.hcp <= self.max_hcp)
+        )
+
+    def length_expression(self, seat: Seat, operator: str = ">=") -> str:
+        return f"{_NAMES[self.call.denomination]}({seat.name.lower()}) {operator} {self.minimum_length}"
+
+    def dealer_expression(self, seat: Seat) -> str:
+        bounds = [self.length_expression(seat)]
+        if self.min_hcp is not None:
+            bounds.append(f"hcp({seat.name.lower()}) >= {self.min_hcp}")
+        if self.max_hcp is not None:
+            bounds.append(f"hcp({seat.name.lower()}) <= {self.max_hcp}")
+        return "(" + " && ".join(bounds) + ")"
 
 
 @dataclass(frozen=True, kw_only=True)
-class _NegativeDoubleRule(BiddingRule):
-    opening: Bid
-    overcall: Bid
-    fourth: Bid | PassCall
-    responder_minimum: int
-    promised: frozenset[Denomination]
-    policy: _RebidPolicy
-
-    def _minimum_length(self, suit: Denomination) -> int:
-        return (_extra_length(self.opening, self.policy) if suit is self.opening.denomination
-                else self.policy.new_suit_min_length)
-
-    @cached_property
-    def natural_rebids(self) -> tuple[Bid, ...]:
-        last_bid = self.fourth if isinstance(self.fourth, Bid) else self.overcall
-        opponents = {self.overcall.denomination, last_bid.denomination}
-        return tuple(
-            bid for suit in _SUITS if suit not in opponents
-            if (bid := _cheapest(last_bid, suit)) is not None
-        )
-
-    def _jump_hcp_bounds(self, suit: Denomination) -> tuple[int, int | None]:
-        if suit in self.promised:
-            return (
-                self.policy.invitation_min_combined_hcp - self.responder_minimum,
-                self.policy.invitation_max_combined_hcp - self.responder_minimum,
-            )
-        return self.policy.game_force_min_combined_hcp - self.responder_minimum, None
+class _ContinuationRule(BiddingRule):
+    candidates: tuple[_SuitCandidate | PassCall, ...]
+    fallback: _SuitCandidate | None
+    fallback_blockers: tuple[_SuitCandidate, ...]
 
     def _simulation_candidates(self, context: DecisionContext) -> tuple[Call, ...]:
-        natural = tuple(
-            bid for bid in self.natural_rebids
-            if context.hand.shape[_SHAPE_INDEX[bid.denomination]] >= self._minimum_length(bid.denomination)
+        enabled = {
+            candidate for candidate in self.candidates
+            if isinstance(candidate, _SuitCandidate) and candidate.matches(context)
+        }
+        if self.fallback is not None and not enabled.intersection(self.fallback_blockers):
+            enabled.add(self.fallback)
+        return tuple(
+            call for candidate in self.candidates if candidate is PassCall.PASS or candidate in enabled
+            if self._allows_call(context, call := candidate if candidate is PassCall.PASS else candidate.call)
         )
-        jumps = []
-        for bid in natural:
-            low, high = self._jump_hcp_bounds(bid.denomination)
-            if bid.level < 3 and low <= context.hand.hcp and (high is None or context.hand.hcp <= high):
-                jumps.append(Bid(3, bid.denomination))
-        if not natural:
-            natural = tuple(bid for bid in self.natural_rebids if bid.denomination is self.opening.denomination)
-        return tuple(call for call in (PassCall.PASS, *natural, *jumps) if self._allows_call(context, call))
 
     def dealer_call_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
         if not self.condition.matches_public_context(context):
             return DealerCallCondition()
         if observed_call is PassCall.PASS:
-            return DealerCallCondition(selects_call=True)
-        if not isinstance(observed_call, Bid):
+            return DealerCallCondition(selects_call=observed_call in self.candidates)
+        candidate = next((
+            option for option in self.candidates
+            if isinstance(option, _SuitCandidate) and option.call == observed_call
+        ), None)
+        if candidate is None:
             return DealerCallCondition()
-        suit = observed_call.denomination
-        cheap = next((bid for bid in self.natural_rebids if bid.denomination is suit), None)
-        if cheap is None:
-            return DealerCallCondition()
-        seat = context.seat.name.lower()
-        length = f"{_NAMES[suit]}({seat})"
-        minimum = self._minimum_length(suit)
-        if observed_call == cheap:
-            expression = f"({length} >= {minimum})"
-            if suit is self.opening.denomination:
-                no_other = " && ".join(
-                    f"{_NAMES[bid.denomination]}({seat}) < {self.policy.new_suit_min_length}"
-                    for bid in self.natural_rebids if bid != cheap
-                )
-                if no_other:
-                    expression = f"({expression} || ({no_other}))"
-                else:
-                    expression = "(1)"
-            return DealerCallCondition((expression,), selects_call=True)
-        if observed_call != Bid(3, suit) or cheap.level >= 3:
-            return DealerCallCondition()
-        low, high = self._jump_hcp_bounds(suit)
-        bounds = f"hcp({seat}) >= {low}"
-        if high is not None:
-            bounds += f" && hcp({seat}) <= {high}"
-        return DealerCallCondition((f"({length} >= {minimum} && {bounds})",), selects_call=True)
+        expression = candidate.dealer_expression(context.seat)
+        if candidate == self.fallback:
+            no_other = " && ".join(
+                option.length_expression(context.seat, "<") for option in self.fallback_blockers
+            )
+            expression = f"({expression} || ({no_other}))" if no_other else "(1)"
+        return DealerCallCondition((expression,), selects_call=True)
+
+
+def _candidate_signal(candidate: _SuitCandidate, public: dict) -> dict:
+    public = dict(public)
+    suit = _NAMES[candidate.call.denomination]
+    if public.pop("show_length", False):
+        public["suit_lengths"] = {suit: {"min": candidate.minimum_length}}
+    if public.pop("show_hcp", False):
+        if candidate.min_hcp is not None:
+            public["min_hcp"] = candidate.min_hcp
+        if candidate.max_hcp is not None:
+            public["max_hcp"] = candidate.max_hcp
+    if public.get("establishes_fit") == "bid_suit":
+        public["establishes_fit"] = suit
+    return {**public, "call": str(candidate.call)}
+
+
+def _rebids(
+    route: _Route, fourth: Bid | PassCall, policy: _RebidPolicy, continuation: dict,
+    suit_order: tuple[Denomination, ...],
+):
+    last_bid = fourth if isinstance(fourth, Bid) else route.overcall
+    opponents = {route.overcall.denomination, last_bid.denomination}
+    order = continuation["candidate_order"]
+    for suit in suit_order:
+        if suit in opponents or (cheap := _cheapest(last_bid, suit)) is None:
+            continue
+        opening_suit = suit is route.opening.denomination
+        promised_suit = suit in route.promised
+        role = "opening" if opening_suit else "promised" if promised_suit else "other"
+        spec = continuation["cheapest"].get(role)
+        if spec is None:
+            continue
+        minimum = policy.new_suit_min_length
+        if opening_suit:
+            minimum = (policy.opening_major_min_length if suit in (Denomination.HEARTS, Denomination.SPADES)
+                       else policy.opening_minor_min_length)
+        if "cheapest" in order:
+            yield "cheapest", _SuitCandidate(cheap, minimum), spec
+        if "jump" in order and cheap.level < continuation["jump_level"]:
+            jump_spec = continuation["jump"].get("promised" if promised_suit else "other")
+            if jump_spec is not None:
+                low, high = policy.projected_hcp(jump_spec["strength"], route.responder_minimum_hcp)
+                yield "jump", _SuitCandidate(Bid(continuation["jump_level"], suit), minimum, low, high), jump_spec
+
+
+def _builtin_config() -> dict:
+    path = Path(__file__).resolve().parent.parent / "systems/modules/family-two-rebids.toml"
+    with path.open("rb") as file:
+        return tomllib.load(file)["family_two_rebids"]
 
 
 def family_two_module(config: object = None) -> BiddingModule:
     """Build the module used by the TOML loader and in-memory compositions."""
-    if config is None:
-        path = Path(__file__).resolve().parent.parent / "systems/modules/family-two-rebids.toml"
-        with path.open("rb") as file:
-            config = tomllib.load(file)["family_two_rebids"]
-    policy, routes = _parse_config(config)
+    policy, routes, continuation = _parse_config(_builtin_config() if config is None else config)
+    order = continuation["candidate_order"]
+    suit_order = tuple(_parse_suit(name, 0) for name in continuation["suit_order"])
+    fourth_seat = continuation["fourth_seat"]
     rules = []
     signals = []
     preserve = []
     for route in routes:
         opening, overcall = route.opening, route.overcall
         opening_text, overcall_text = str(opening), str(overcall)
-        minimum, promised = route.responder_minimum_hcp, route.promised
+        minimum = route.responder_minimum_hcp
         lengths = {
             _NAMES[suit]: {key: value for key, value in (("min", low), ("max", high)) if value is not None}
             for suit, low, high in route.double_suit_lengths
         }
         double_signal = {
             "opening_call": opening_text, "after_opening_calls": [overcall_text],
-            "call": "DOUBLE", "min_hcp": minimum, "length_on_non_bid": True,
+            "call": "DOUBLE", "min_hcp": minimum, **continuation["double_public"],
         }
         if lengths:
             double_signal["suit_lengths"] = lengths
@@ -235,54 +273,45 @@ def family_two_module(config: object = None) -> BiddingModule:
             double_signal["rejects_fit"] = _NAMES[route.rejects_fit]
         signals.append(double_signal)
         fourth_calls = (
-            PassCall.PASS,
+            *((PassCall.PASS,) if "pass" in fourth_seat else ()),
             *(Bid(level, suit) for level in range(1, 8) for suit in _SUITS
-              if suit not in (opening.denomination, overcall.denomination)
+              if "new_suit" in fourth_seat and suit not in (opening.denomination, overcall.denomination)
               and Bid(level, suit).order > overcall.order),
         )
         for fourth in fourth_calls:
             prefix = (overcall, DoubleCall.DOUBLE, fourth)
             preserve.append((opening, *prefix))
             suffix = "" if fourth is PassCall.PASS else f"-{fourth}"
-            rule = _NegativeDoubleRule(
+            after = [overcall_text, "DOUBLE", str(fourth)]
+            groups: dict[str, list[_SuitCandidate]] = {"cheapest": [], "jump": []}
+            for group, candidate, spec in _rebids(route, fourth, policy, continuation, suit_order):
+                groups[group].append(candidate)
+                if "public" in spec:
+                    signals.append({
+                        "opening_call": opening_text, "after_opening_calls": after,
+                        **_candidate_signal(candidate, spec["public"]),
+                    })
+            fallback = next((
+                candidate for candidate in groups["cheapest"]
+                if candidate.call.denomination is opening.denomination
+            ), None) if continuation["fallback_to_opening_suit"] else None
+            rules.append(_ContinuationRule(
                 rule_id=f"negative-double-{opening_text}-{overcall_text}{suffix}",
                 condition=RuleCondition(opening_call=opening, after_opening_calls=prefix),
-                preferred_calls=(PassCall.PASS,), evaluate_calls=True, allow_forcing_pass=True,
-                opening=opening, overcall=overcall, fourth=fourth,
-                responder_minimum=minimum, promised=promised, policy=policy,
-            )
-            rules.append(rule)
-            after = [overcall_text, "DOUBLE", str(fourth)]
-            for cheap in rule.natural_rebids:
-                suit = cheap.denomination
-                suit_name = _NAMES[suit]
-                if suit is not opening.denomination:
-                    signal = {
-                        "opening_call": opening_text, "after_opening_calls": after,
-                        "call": str(cheap), "suit_lengths": {suit_name: {"min": policy.new_suit_min_length}},
-                    }
-                    if suit in promised:
-                        signal["establishes_fit"] = suit_name
-                    signals.append(signal)
-                if cheap.level >= 3:
-                    continue
-                jump = Bid(3, suit)
-                low, high = rule._jump_hcp_bounds(suit)
-                signal = {
-                    "opening_call": opening_text, "after_opening_calls": after,
-                    "call": str(jump), "min_hcp": low,
-                    "suit_lengths": {suit_name: {"min": rule._minimum_length(suit)}},
-                }
-                if high is not None:
-                    signal.update(establishes_invitation=True, establishes_fit=suit_name,
-                                  max_hcp=high, add_tags=["limited_hand"])
-                else:
-                    signal["establishes_game_force"] = True
-                signals.append(signal)
+                # Suit bids are described by the configured signals, not generic inference.
+                preferred_calls=(PassCall.PASS,) if "pass" in order else (),
+                candidates=tuple(
+                    option for group in order
+                    for option in ((PassCall.PASS,) if group == "pass" else groups[group])
+                ),
+                evaluate_calls=True, allow_forcing_pass=continuation["allow_forcing_pass"],
+                fallback=fallback,
+                fallback_blockers=tuple(option for option in groups["cheapest"] if option != fallback),
+            ))
     return BiddingModule(
         module_id="family-two-rebids", version="1.0.0",
         name="Opener rebids after negative doubles", rules=tuple(rules),
-        partner_opening_calls=frozenset(_bid(text) for text in ("1C", "1D", "1H", "1S")),
+        partner_opening_calls=frozenset(Bid(1, suit) for suit in _SUITS),
         public_signals=_parse_public_signals(signals, {}),
         simulation_preserve_opponents=tuple(preserve),
     )

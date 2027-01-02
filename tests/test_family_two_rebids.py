@@ -144,8 +144,10 @@ def test_routes_preserve_opponent_calls_and_are_active_in_any_seat(module, openi
     assert decision.call is PassCall.PASS
 
 
-def test_family_two_toml_threshold_controls_candidates_and_public_signals(tmp_path):
-    source = (MODULES / "family-two-rebids.toml").read_text()
+def test_family_two_legacy_table_threshold_controls_candidates_and_public_signals(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text().split(
+        "\n[family_two_rebids.continuation]", 1,
+    )[0]
     path = tmp_path / "family-two.toml"
     path.write_text(source.replace("invitation_min_combined_hcp = 21", "invitation_min_combined_hcp = 22"))
     configured = load_module(path)
@@ -159,6 +161,32 @@ def test_family_two_toml_threshold_controls_candidates_and_public_signals(tmp_pa
         and signal.call == call("3S")
     )
     assert signal.min_hcp == 14
+
+
+def test_family_two_toml_continuation_controls_candidates_public_signals_and_dealer(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text()
+    path = tmp_path / "continuation.toml"
+    path.write_text(
+        source.replace('["pass", "cheapest", "jump"]', '["jump", "cheapest", "pass"]')
+        .replace("jump_level = 3", "jump_level = 4")
+        .replace("fallback_to_opening_suit = true", "fallback_to_opening_suit = false")
+        .replace("establishes_invitation = true", "establishes_invitation = false")
+    )
+    configured = load_module(path)
+    rule = next(rule for rule in configured.rules if rule.rule_id == "negative-double-1H-2C")
+    turn = context("1H 2C X PASS", 13, (4, 5, 4, 0))
+    assert rule._simulation_candidates(turn) == tuple(map(call, ("4S", "2D", "2S", "PASS")))
+    assert rule._simulation_candidates(context("1H 2C X PASS", 13)) == (PassCall.PASS,)
+    assert rule.dealer_call_condition(turn, call("2H")).expressions == ("(hearts(north) >= 6)",)
+    assert rule.dealer_call_condition(turn, call("4S")).selects_call
+    assert not rule.dealer_call_condition(turn, call("3S")).selects_call
+    signal = next(
+        signal for signal in configured.public_signals
+        if signal.opening_call == call("1H") and signal.call == call("4S")
+        and signal.after_opening_calls == (call("2C"), DoubleCall.DOUBLE, PassCall.PASS)
+    )
+    assert (signal.min_hcp, signal.max_hcp) == (13, 15)
+    assert not signal.establishes_invitation
 
 
 def test_family_two_toml_route_controls_strength_and_jump(tmp_path):

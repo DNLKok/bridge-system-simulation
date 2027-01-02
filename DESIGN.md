@@ -42,8 +42,8 @@ and makes a decision reproducible from its inputs.
 
 The auction engine owns bridge call legality, turn order, and termination.
 Bidding systems choose among legal calls; they do not implement auction
-mechanics themselves. Live auctions and both assistants share the same
-auction state transitions. The initial implementation supports pass, contract
+mechanics themselves. Live auctions, both assistants, and report replay
+share the same auction state transitions. The initial implementation supports pass, contract
 bids, doubles, and redoubles. Invalid calls and ambiguous rules should produce
 clear validation errors, not be silently ignored.
 
@@ -145,6 +145,12 @@ pass/blast/invite. It also maps public auction tags to notrump stopper requireme
 Modules can additionally preserve opponent calls for their
 own prefixes. The support-double module's response plans supply its default
 prefixes without a second auction table in Python.
+
+`staged_simulation` rules name a plan from the same policy file, with a route
+per opening. A plan can compare candidates at fixed partner HCP ranges, then
+use the first winner to gate later comparisons or select a descriptive call.
+Its stages use ordinary hand and auction conditions. MAAS uses this for its
+game and slam comparisons; separate public signals still describe the bids.
 
 Suit-length comparisons may specify `other_offset` to add a signed integer to
 the other suit's length before comparing. The optional `other_min_length`
