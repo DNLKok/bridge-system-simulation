@@ -56,6 +56,7 @@ from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
     OutOfBookDecision,
+    _context_with_public_signals,
     _matches_module_opening,
     load_system,
 )
@@ -1476,7 +1477,7 @@ def _hand_type(hand: HandProfile) -> tuple[str, str]:
         shape = "Long two-suiter"
     elif lengths[0] >= 6 and lengths[1] <= 3:
         shape = "Single-suiter"
-    elif lengths[0] in (5, 6) and lengths[1] == 4:
+    elif lengths[0] >= 5 and lengths[1] == 4:
         shape = "Short two-suiter"
     else:
         shape = "Other"
@@ -1765,16 +1766,37 @@ def _report_opening_statistics(
     seed = _OPENING_SAMPLE_SEED
     while seed in excluded_seeds:
         seed += 1
-    sample_deals = min(_OPENING_SAMPLE_DEALS, 8 * len(results))
     _report_progress(
-        f"Estimating first-seat openings from {sample_deals * 4} hands."
+        f"Estimating first-seat openings from {_OPENING_SAMPLE_DEALS * 4} hands."
     )
     statistics = _sample_opening_statistics(
         north_south, east_west, dealer_timeout=dealer_timeout, seed=seed,
-        sample_deals=sample_deals,
+        sample_deals=_OPENING_SAMPLE_DEALS,
     )
     _report_progress("First-seat opening estimates complete.")
     return statistics
+
+
+def _first_seat_opening_system(
+    system: CompositeBiddingSystem, context: DecisionContext,
+) -> CompositeBiddingSystem:
+    if context.auction or context.seat is not context.dealer:
+        raise ValueError("Opening statistics require an empty first-seat auction.")
+    context = _context_with_public_signals(context, system.modules, system.fallback)
+    modules = []
+    for module in system.modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        # Public conditions are independent of the private hand and vulnerability.
+        rules = tuple(
+            rule for rule in module.rules
+            if rule.systemic_preempt_overcall
+            or rule.condition.matches_public_context(module_context)
+        )
+        if rules or module.public_signals:
+            modules.append(replace(module, rules=rules))
+    return replace(system, modules=tuple(modules))
 
 
 def _sample_opening_statistics(
@@ -1817,6 +1839,7 @@ def _sample_opening_statistics(
     opened = [[0] * 38 for _ in systems]
     open_counts = [0, 0]
     call_indices = [0, 0]
+    opening_systems: tuple[CompositeBiddingSystem, ...] | None = None
     for board in boards:
         rotated = _apply_standard_rotation(board)
         for seat in Seat:
@@ -1830,7 +1853,11 @@ def _sample_opening_statistics(
                 dealer=seat,
                 vulnerability=rotated.vulnerability,
             )
-            for index, system in enumerate(systems):
+            if opening_systems is None:
+                opening_systems = tuple(
+                    _first_seat_opening_system(system, context) for system in systems
+                )
+            for index, system in enumerate(opening_systems):
                 call = system.choose_call(context)
                 if call is PassCall.PASS:
                     continue
@@ -1920,7 +1947,7 @@ def _report_html(
     if opening_statistics is not None:
         ns_openings, ew_openings = opening_statistics
         opening_note = (
-            f"First-seat opening estimates use {min(_OPENING_SAMPLE_DEALS, 8 * settings.deal_count) * 4:,} "
+            f"First-seat opening estimates use {_OPENING_SAMPLE_DEALS * 4:,} "
             "random hands, half vulnerable, independent of the report deals. "
         )
         statistics_header = (
@@ -1967,20 +1994,28 @@ def _report_html(
     if settings.scoring_mode == "teams":
         hand_stats = _hand_type_statistics(results, trick_tables)
 
-        def ranking(title: str, sign: int) -> str:
-            ordered = sorted(
+        def ranking(title: str) -> str:
+            selected = sorted(
                 hand_stats,
                 key=lambda item: (
                     -abs(item.total_imps), item.strength, item.shape,
                 ),
             )[:10]
+            ordered = sorted(
+                selected, key=lambda item: (-item.total_imps, item.strength, item.shape),
+            )
+
+            def score_cell(value: int | float, precision: str) -> str:
+                colour = " gain" if value > 0 else " loss" if value < 0 else ""
+                return f'<td class="number{colour}">{value:{precision}}</td>'
+
             rows = "".join(
                 "<tr>"
                 f"<td>{html.escape(item.strength)} / {html.escape(item.shape)}</td>"
                 f'<td class="number">{item.frequency}</td>'
                 f'<td class="number">{100 * item.frequency / (2 * len(results)):.1f}%</td>'
-                f'<td class="number">{sign * item.total_imps:+d}</td>'
-                f'<td class="number">{sign * item.average_imps:+.2f}</td>'
+                f'{score_cell(item.total_imps, "+d")}'
+                f'{score_cell(item.average_imps, "+.2f")}'
                 "</tr>"
                 for item in ordered
             )
@@ -1995,13 +2030,13 @@ def _report_html(
             '<section class="hand-analysis"><h2>Teams results by hand type</h2>'
             '<p class="small">Exploratory rankings by absolute total IMPs, not a significance test. '
             'Each matching partnership is counted once per deal; each system plays both '
-            'partnerships. Frequency is out of twice the number of deals. IMPs are '
-            'attributed to the system playing that partnership, compared with the other '
-            'system playing the same hands. Categories combine strength and shape. '
+            f'partnerships. Frequency is out of {2 * len(results)} partnership-deals '
+            f'(twice {len(results)} deals). IMPs are '
+            'System 1 gains over System 2 playing the same hands; negative values '
+            'are losses. Categories combine strength and shape. '
             'Opening strength is 12+ HCP or the rule of 20; shapes are exclusive, '
             'with balanced and three-suited taking priority over short two-suiters.</p>'
-            + ranking(f"System 1 ({north_south.name}): top 10", 1)
-            + ranking(f"System 2 ({east_west.name}): top 10", -1)
+            + ranking(f"System 1 ({north_south.name}): top 10")
             + "</section>"
         )
     condition_details = ""
@@ -2067,6 +2102,8 @@ h3 {{ font-size: 10pt; margin: 0 0 1mm; text-align: center; }}
 .hand-analysis h3 {{ text-align: left; margin: 2mm 0 0; }}
 .hand-analysis .statistics-table {{ margin-top: 0.5mm; font-size: 8pt; }}
 .hand-analysis .statistics-table th, .hand-analysis .statistics-table td {{ padding: 0.5mm 1mm; }}
+.hand-analysis .gain {{ color: #08752c; }}
+.hand-analysis .loss {{ color: #b00020; }}
 .board {{ break-before: page; page-break-before: always; }}
 .board.first {{ break-before: auto; page-break-before: auto; }}
 .board-meta {{ color: #536978; display: flex; gap: 7mm; margin-bottom: 3mm; }}

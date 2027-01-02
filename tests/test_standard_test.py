@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from weasyprint import HTML
 
-from bridge_sim.auction import run_auction
+from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.feasibility import InfeasibleConstraintsError
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
@@ -47,6 +47,7 @@ from bridge_sim.standard_test import (
     _conditional_prefix_for_dealer,
     _double_dummy_table_html,
     _generate_conditional_deals,
+    _first_seat_opening_system,
     _load_report_deals,
     _matches_prefix_without_simulation,
     _render_pdf,
@@ -69,8 +70,11 @@ from bridge_sim.standard_test import (
 )
 from bridge_sim.systems import (
     AuctionStateGenerator,
+    BiddingModule,
+    BiddingRule,
     CompositeBiddingSystem,
     DecisionContext,
+    RuleCondition,
     load_module,
     load_system,
 )
@@ -482,6 +486,10 @@ class StandardTestReportTests(unittest.TestCase):
 
         with (
             patch("bridge_sim.standard_test.DealerProvider") as provider,
+            patch(
+                "bridge_sim.standard_test._first_seat_opening_system",
+                side_effect=lambda system, context: system,
+            ),
             patch.object(
                 CompositeBiddingSystem, "choose_call",
                 autospec=True, side_effect=choose_opening,
@@ -498,6 +506,73 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertEqual(ew.opening_percentage, 100.0)
         self.assertEqual(ew.mean_call_index, 6.0)
 
+    def test_opening_projection_matches_full_systems(self) -> None:
+        hands = (
+            CardHand(("AKQ", "KQJ", "AQJ", "KQJT")),
+            CardHand(("KQJT98", "43", "432", "32")),
+            CardHand(("987", "654", "JT98", "765")),
+            CardHand(("AKT98", "KQ43", "J2", "32")),
+            CardHand(("32", "AKQJ987", "32", "32")),
+        )
+        contexts = tuple(
+            DecisionContext(
+                hand.profile, (), _legal_calls(None, None, 1, seat),
+                seat, seat, vulnerability,
+            )
+            for hand in hands for seat in Seat for vulnerability in Vulnerability
+        )
+        for path in (
+            DUTCH_DOUBLETON,
+            ROOT / "systems/standard-2-1-gf.toml",
+            ROOT / "systems/always-pass.toml",
+        ):
+            with self.subTest(system=path.name):
+                system = load_system(path)
+                projected = _first_seat_opening_system(system, contexts[0])
+                self.assertEqual(
+                    [projected.choose_call(context) for context in contexts],
+                    [system.choose_call(context) for context in contexts],
+                )
+
+    def test_opening_projection_keeps_unscoped_rules_and_fallback(self) -> None:
+        opening = Bid(1, Denomination.CLUBS)
+        continuation = BiddingRule(
+            "continuation", RuleCondition(opening_call=opening),
+            (Bid(2, Denomination.CLUBS),),
+        )
+        unscoped = BiddingRule(
+            "unscoped", RuleCondition(min_hcp=12), (opening,),
+        )
+        module = BiddingModule("unscoped", "1", "Unscoped", (continuation, unscoped))
+        system = replace(
+            load_system(ROOT / "systems/always-pass.toml"), modules=(module,),
+        )
+        board = _statistics_board(1)
+        context = DecisionContext(
+            board.hand_for(Seat.NORTH), (), _legal_calls(None, None, 1, Seat.NORTH),
+            Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+        )
+        projected = _first_seat_opening_system(system, context)
+        self.assertEqual(projected.modules[0].rules, (unscoped,))
+        self.assertEqual(projected.choose_call(context), opening)
+        weak = replace(context, hand=board.hand_for(Seat.WEST))
+        self.assertEqual(projected.choose_call(weak), system.choose_call(weak))
+        self.assertEqual(projected.choose_call(weak), PassCall.PASS)
+
+    def test_opening_sample_matches_full_system_statistics(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 17))
+        first = load_system(DUTCH_DOUBLETON)
+        second = load_system(ROOT / "systems/always-pass.toml")
+        with patch("bridge_sim.standard_test.DealerProvider") as provider:
+            provider.return_value.generate.side_effect = lambda *args, **kwargs: iter(boards)
+            actual = _sample_opening_statistics(first, second, dealer_timeout=12, sample_deals=16)
+            with patch(
+                "bridge_sim.standard_test._first_seat_opening_system",
+                side_effect=lambda system, context: system,
+            ):
+                expected = _sample_opening_statistics(first, second, dealer_timeout=12, sample_deals=16)
+        self.assertEqual(actual, expected)
+
     def test_opening_sample_avoids_report_deal_seeds(self) -> None:
         board = replace(_statistics_board(1), seed=917352)
         result = BoardAuction(board, AuctionResult((), None))
@@ -511,20 +586,20 @@ class StandardTestReportTests(unittest.TestCase):
             )
         self.assertEqual(actual, OPENING_STATS)
         self.assertEqual(sample.call_args.kwargs["seed"], 917353)
-        self.assertEqual(sample.call_args.kwargs["sample_deals"], 8)
+        self.assertEqual(sample.call_args.kwargs["sample_deals"], 4096)
 
-    def test_opening_sample_scales_with_report_size_up_to_cap(self) -> None:
+    def test_opening_sample_is_independent_of_report_size(self) -> None:
         board = _statistics_board(1)
         result = BoardAuction(board, AuctionResult((), None))
         system = load_system(ROOT / "systems/always-pass.toml")
-        for deal_count, expected_deals in ((1, 8), (32, 256), (512, 4096), (1024, 4096)):
+        for deal_count in (1, 32, 512, 1024):
             with (
                 self.subTest(deal_count=deal_count),
                 patch("bridge_sim.standard_test._sample_opening_statistics", return_value=OPENING_STATS) as sample,
                 redirect_stderr(StringIO()),
             ):
                 _report_opening_statistics(system, system, (result,) * deal_count, 123, 12)
-                self.assertEqual(sample.call_args.kwargs["sample_deals"], expected_deals)
+                self.assertEqual(sample.call_args.kwargs["sample_deals"], 4096)
 
     def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
         output = ROOT / "reports" / "cli-test.pdf"
@@ -1166,7 +1241,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
         self.assertIn("First-seat opening estimates", html)
-        self.assertIn("512 random hands, half vulnerable", html)
+        self.assertIn("16,384 random hands, half vulnerable", html)
         without_opening_statistics = _report_html(
             settings,
             load_system(settings.north_south_system),
@@ -1351,7 +1426,9 @@ class StandardTestReportTests(unittest.TestCase):
             (HandProfile(12, (6, 4, 3, 0)), ("Minimum opening", "Short two-suiter")),
             (HandProfile(12, (6, 3, 2, 2)), ("Minimum opening", "Single-suiter")),
             (HandProfile(12, (5, 5, 2, 1)), ("Minimum opening", "Long two-suiter")),
-            (HandProfile(12, (7, 4, 1, 1)), ("Minimum opening", "Other")),
+            (HandProfile(12, (7, 4, 1, 1)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(12, (8, 4, 1, 0)), ("Minimum opening", "Short two-suiter")),
+            (HandProfile(12, (9, 4, 0, 0)), ("Minimum opening", "Short two-suiter")),
         )
         for hand, expected in cases:
             with self.subTest(hand=hand):
@@ -1390,6 +1467,9 @@ class StandardTestReportTests(unittest.TestCase):
             score_summary=_ReportScoreSummary(0, None, None, 1),
         )
         self.assertIn("Teams results by hand type", document)
+        self.assertIn("System 1 gains over System 2", document)
+        self.assertIn("Frequency is out of 2 partnership-deals", document)
+        self.assertNotIn("System 2 (Always pass): top 10", document)
         self.assertIn("System 1: +0 IMPs", document)
         self.assertIn("Table 1: System 1 NS, System 2 EW", document)
         self.assertIn("Table 2: System 2 NS, System 1 EW", document)
@@ -1414,8 +1494,13 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("Category 11 / Shape", document)
         self.assertNotIn("Category 01 / Shape", document)
         self.assertNotIn("Category 02 / Shape", document)
-        self.assertIn("-11</td>", document)
-        self.assertIn("+11</td>", document)
+        self.assertLess(document.index("Category 12 / Shape"), document.index("Category 10 / Shape"))
+        self.assertLess(document.index("Category 04 / Shape"), document.index("Category 03 / Shape"))
+        self.assertLess(document.index("Category 03 / Shape"), document.index("Category 11 / Shape"))
+        self.assertIn('<td class="number gain">+12</td>', document)
+        self.assertIn('<td class="number loss">-11</td>', document)
+        self.assertIn('<td class="number gain">+12.00</td>', document)
+        self.assertIn('<td class="number loss">-11.00</td>', document)
         self.assertEqual(len(HTML(string=document).render().pages), 3)
 
     def test_report_score_summary_marks_single_deal_interval_unavailable(self) -> None:

@@ -74,9 +74,11 @@ The first page reports the average and a 95% normal-approximation confidence
 interval. Each board shows both auctions and scores. Passed-out deals score
 zero at that table. The usual outcome statistics describe table 1.
 
-The second summary page ranks the ten strength-and-shape combinations with
-the largest absolute total IMP swing for each system, including their sign,
-frequency and average IMPs per matching partnership-deal. Each system's score
+The second summary page selects the ten strength-and-shape combinations with
+the largest absolute total IMP swing, then lists them from the largest gain
+to the largest loss for System 1 over System 2. It shows frequency and
+average IMPs per matching partnership-deal; gains are green and losses red.
+Each system's score
 for North-South hands is its board IMP result; its score for East-West hands
 is the opposite. Each matching partnership counts once per deal, even if both
 players match. Frequency is measured against twice the deal count. These
@@ -87,7 +89,7 @@ Strength buckets are below opening, minimum opening through 14 HCP, 15–17,
 suits totalling at least 20. Shapes are mutually exclusive: balanced
 (4333, 4432, 5332), three-suited (4441, 5440), long two-suiter (5-5 or
 longer), single-suiter (6+ with all other suits at most three), short
-two-suiter (a 5- or 6-card suit and a four-card suit), and Other. Balanced
+two-suiter (a 5+ card suit and a four-card suit), and Other. Balanced
 and three-suited shapes take priority over overlapping short two-suiters.
 
 Use `--scoring par`, or `scoring_mode = "par"` in `[simulation]`, to retain
@@ -99,8 +101,10 @@ same deals are then played at table 2 without requiring that auction again.
 For each system, the summary also estimates the first-seat opening percentage,
 mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
 the HCP at which 50% of hands open. These estimates use the same separate,
-fixed-seed sample of random hands: 32 times the report deal count, up to 16,384
-hands. Each seat is treated as dealer, and half of the hands are vulnerable.
+fixed-seed sample of 16,384 random hands. Each seat is treated as dealer, and
+half of the hands are vulnerable.
+The sample excludes rules that cannot apply to an empty first-seat auction
+wherever safe; the full bidding systems are still used for the report auctions.
 The sample seed changes if it
 matches a known report-deal seed. The sample is separate from the report deals,
 including for conditional and replayed reports. The HCP estimate uses
