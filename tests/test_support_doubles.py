@@ -143,6 +143,128 @@ def test_responder_simulates_contracts_after_support_redouble(system, auction, s
     assert call("3NT") in games
 
 
+def test_support_response_candidates_are_editable_in_toml(system, tmp_path):
+    source = (ROOT / "systems/modules/support-doubles.toml").read_text()
+    start = source.index('id = "support-0-response"')
+    threshold = source.index('call = "2C", when = { suit_lengths = { clubs = { min = 5 } } }', start)
+    edited = source[:threshold] + source[threshold:].replace(
+        'call = "2C", when = { suit_lengths = { clubs = { min = 5 } } }',
+        'call = "2C", when = { suit_lengths = { clubs = { min = 6 } } }',
+        1,
+    )
+    path = tmp_path / "support-doubles.toml"
+    path.write_text(edited)
+    configured = load_module(path)
+    original = next(module for module in system.modules if module.module_id == "support-doubles")
+    evaluate = Mock(return_value=(False, True, call("3NT"), call("2H")))
+    turn = replace(
+        context("1C P 1H X XX P", 10, (2, 4, 2, 5)),
+        preempt_response_evaluator=evaluate,
+    )
+    decision = original.choose(turn)
+    assert decision is not None
+    assert decision.call == call("2H")
+    assert call("2C") in evaluate.call_args.args[0]
+    assert call("5C") in evaluate.call_args.args[1]
+    decision = configured.choose(turn)
+    assert decision is not None
+    assert decision.call == call("2H")
+    assert call("2C") not in evaluate.call_args.args[0]
+    assert call("5C") not in evaluate.call_args.args[1]
+
+
+def test_support_response_rejects_unconfigured_restricted_game(tmp_path):
+    source = (ROOT / "systems/modules/support-doubles.toml").read_text()
+    start = source.index('id = "support-0-response"')
+    threshold = source.index('restricted_game = "3NT"', start)
+    edited = source[:threshold] + source[threshold:].replace(
+        'restricted_game = "3NT"', 'restricted_game = "7NT"', 1,
+    )
+    path = tmp_path / "invalid-support.toml"
+    path.write_text(edited)
+    with pytest.raises(ValueError, match="restricted_game must be a configured game"):
+        load_module(path)
+
+
+def test_support_response_legacy_flag_loads_toml(system, tmp_path):
+    path = tmp_path / "legacy.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "legacy"\n'
+        'version = "1.0.0"\nname = "Legacy"\n'
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"]\n'
+        'support_doubles = true\n'
+    )
+    legacy = load_module(path)
+    module = next(module for module in system.modules if module.module_id == "support-doubles")
+    responses = tuple(rule for rule in module.rules if rule.support_double_response is not None)
+    assert legacy.rules == responses
+
+
+def test_support_response_remapping_uses_target_auction_stopper(tmp_path):
+    support_path = ROOT / "systems/modules/support-doubles.toml"
+    path = tmp_path / "remapped.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "remapped"\n'
+        'version = "1.0.0"\nname = "Remapped"\n'
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"]\n'
+        '[[imports]]\nid = "support-doubles"\nversion = "1.0.0"\n'
+        f'path = "{support_path}"\n'
+        'auction_remap = { opening_call = "1C", from = ["PASS", "1H", "1S"], '
+        'to = ["1D", "1H", "1S"], include_descendants = true, '
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"] }\n'
+    )
+    module = load_module(path)
+    turn = context("1C 1D 1H 1S X P", 10, (3, 4, 3, 3))
+    turn = replace(
+        turn, hand=HandProfile(10, (3, 4, 3, 3), suit_honors=("A", "", "", "")),
+        preempt_response_evaluator=Mock(return_value=(True, False, call("3NT"), call("2H"))),
+    )
+    decision = module.choose(turn)
+    assert decision is not None
+    assert decision.call == call("2D")
+
+
+def test_support_response_remapping_outside_configured_routes_preserves_behavior(tmp_path):
+    support_path = ROOT / "systems/modules/support-doubles.toml"
+    path = tmp_path / "remapped.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "remapped"\n'
+        'version = "1.0.0"\nname = "Remapped"\n'
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"]\n'
+        '[[imports]]\nid = "support-doubles"\nversion = "1.0.0"\n'
+        f'path = "{support_path}"\n'
+        'auction_remap = { opening_call = "1H", from = ["PASS", "1S", "2D"], '
+        'to = ["2C", "X", "2D"], include_descendants = true, '
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"] }\n'
+    )
+    module = load_module(path)
+    turn = context("1H 2C X 2D X P", 10, (2, 4, 4, 3))
+    turn = replace(
+        turn, hand=HandProfile(10, (2, 4, 4, 3), suit_honors=("", "", "", "A")),
+        preempt_response_evaluator=Mock(return_value=(True, False, call("3NT"), call("2H"))),
+    )
+    decision = module.choose(turn)
+    assert decision is not None
+    assert decision.call == call("3NT")
+
+
+def test_support_response_requires_stopper_information(system):
+    module = next(module for module in system.modules if module.module_id == "support-doubles")
+    turn = context("1C P 1H 1S X P", 10, (4, 4, 3, 2))
+    with pytest.raises(ValueError, match="require suit honors"):
+        module.choose(turn)
+
+
+def test_support_response_rejects_unconfigured_simulation_result(system):
+    module = next(module for module in system.modules if module.module_id == "support-doubles")
+    turn = context("1C P 1H X XX P", 10, (4, 4, 3, 2))
+    turn = replace(
+        turn, preempt_response_evaluator=Mock(return_value=(True, False, call("5C"), call("2H"))),
+    )
+    with pytest.raises(RuntimeError, match="unconfigured call"):
+        module.choose(turn)
+
+
 def test_diamond_invitation_has_priority_over_notrump(system):
     turn = context("1D P 1H 1S X P", 10, (3, 4, 3, 3))
     turn = replace(
@@ -550,6 +672,42 @@ def test_strength_simulation_requires_fit_for_every_invitation(tmp_path):
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="incompatible strength_simulation calls"):
+        load_module(path)
+
+
+def test_conditional_strength_simulation_is_available_to_other_modules(tmp_path):
+    path = tmp_path / "conditional.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "conditional"\n'
+        'version = "1.0.0"\nname = "Conditional"\n'
+        '[[rules]]\nid = "response"\n'
+        'when = { opening_call = "1C", after_opening_calls = ["PASS", "1H", "1S", "X", "PASS"] }\n'
+        '[rules.strength_simulation]\n'
+        'dealer_select_calls = ["PASS"]\nstopper_suits = ["spades"]\n'
+        'partscores = [{ options = [{ call = "2H" }] }, { options = [{ call = "PASS" }] }, '
+        '{ options = [{ call = "1D", when = { suit_lengths = { diamonds = { min = 4 } } } }, '
+        '{ call = "2D", when = { suit_lengths = { diamonds = { min = 5 } } } }, '
+        '{ call = "3D", when = { suit_lengths = { diamonds = { min = 4 } } } }], legal_only = true }]\n'
+        'games = [{ options = [{ call = "3NT" }] }]\n'
+        'restricted_game = "3NT"\nrestricted_game_when = { shapes = ["4333", "4432", "5332"] }\n'
+        'restricted_game_unconditional = false\nrestricted_game_fallback = "2S"\n'
+        'invitations = [{ calls = ["2NT"], require_stoppers = true }]\n',
+        encoding="utf-8",
+    )
+    module = load_module(path)
+    evaluate = Mock(return_value=(True, False, call("3NT"), call("2H")))
+    turn = context("1C P 1H 1S X P", 10, (3, 4, 4, 2))
+    turn = replace(
+        turn, hand=HandProfile(10, turn.hand.shape, suit_honors=("", "", "", "")),
+        preempt_response_evaluator=evaluate,
+    )
+    decision = module.choose(turn)
+    assert decision is not None and decision.call == call("2S")
+    assert evaluate.call_args.args[0] == (call("2H"), call("P"))
+    assert module.rules[0].dealer_call_condition(turn, call("P")).selects_call
+    assert not module.rules[0].dealer_call_condition(turn, call("2S")).selects_call
+    path.write_text(path.read_text().replace('dealer_select_calls = ["PASS"]', 'dealer_select_calls = ["XX"]'))
+    with pytest.raises(ValueError, match="dealer_select_calls references an unconfigured call"):
         load_module(path)
 
 

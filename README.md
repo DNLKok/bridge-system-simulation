@@ -661,6 +661,21 @@ redouble, 2S over 1H or 3H over 1S is the artificial game force. These
 responder HCP ranges are indicative public meanings; simulated choices are not
 selected by fixed HCP thresholds.
 
+The module's `support_double_responses` tables use the shared
+`strength_simulation` engine to configure candidates, stopper suits,
+restricted-game fallback and ordered invitations. Candidate options are tried
+in order; `legal_only` selects the
+first legal option before checking its `when` condition. The restricted game
+requires the listed stoppers and `restricted_game_when`, unless
+`restricted_game_unconditional` is true; otherwise, available alternatives
+are compared before the fallback is used. Invitation entries are checked in
+order, and multiple calls are compared by simulation. `dealer_select_calls`
+specifies the calls selected for Dealer constraints; public signals describe
+the other calls. When changing plans,
+also update their corresponding public signals. A remapped response uses the
+target auction's plan when available; other remapped auctions retain the
+historical response logic.
+
 Opener uses pass/blast/invite after responder's 2M or two of opener's minor,
 and the generic limited-hand and game-force continuations where applicable.
 Two of responder's major does not itself establish an eight-card fit; when it
@@ -1289,7 +1304,13 @@ After `1X-(suit)-Pass-(new suit)`, the
 [competitive reopening module](systems/modules/family-one-rebids.toml)
 provides natural rebids, shape-based takeout doubles and passes. At higher
 levels it compares eligible calls by simulation. Existing specific treatments
-take priority.
+take priority. Its ordered rules and public signals are defined in the module.
+
+Competition after a natural one-notrump response, including the doubled
+notrump runout, is defined in
+[one-notrump-competition.toml](systems/modules/one-notrump-competition.toml).
+Its ordered rules, public signals and preserved simulation auctions can be
+edited there.
 
 After covered negative doubles and a pass or natural new-suit bid by
 advancer, the [negative-double rebid module](systems/modules/family-two-rebids.toml)
@@ -1297,7 +1318,9 @@ compares passing, rebidding opener's suit, and eligible new suits. Three-level
 jumps use opener's HCP plus responder's publicly promised minimum: 21-23
 for an invitational jump in a promised suit, or 24+ for a game-forcing jump
 in an unpromised suit. Responder may hold more than that minimum. Dedicated
-negative-double and support-double treatments retain priority.
+negative-double and support-double treatments retain priority. The module
+defines the routes, double meanings and rebid thresholds in TOML; its
+simulation and Dealer handling use those settings.
 
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below
