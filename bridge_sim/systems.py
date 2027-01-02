@@ -25,6 +25,11 @@ class OutOfBookDecision(str, Enum):
     OUT_OF_BOOK = "OUT_OF_BOOK"
 
 
+class DefaultPassReason(str, Enum):
+    NO_RULE_SELECTED = "no_rule_selected"
+    UNRESOLVED_FORCING = "unresolved_forcing"
+
+
 class AuctionStrength(str, Enum):
     SLAM_INTEREST = "slam_interest"
     GAME_FORCING = "game_forcing"
@@ -128,6 +133,7 @@ class DecisionContext:
     preempt_maximum_evaluator: Callable[[], bool] | None = None
     expected_fit_evaluator: Callable[[Sequence[Call]], Call] | None = None
     announced_suit_lengths: Mapping[Denomination, SuitLengthRange] | None = None
+    on_default_pass: Callable[[DefaultPassReason], None] | None = None
 
     def has_tag(self, seat: Seat, tag: str) -> bool:
         return tag in self.public_tags.get(seat, frozenset())
@@ -1943,6 +1949,8 @@ class CompositeBiddingSystem:
             if self.pass_unresolved_forcing:
                 if context.on_unresolved_forcing_pass is not None:
                     context.on_unresolved_forcing_pass()
+                if context.on_default_pass is not None:
+                    context.on_default_pass(DefaultPassReason.UNRESOLVED_FORCING)
                 return PassCall.PASS
             raise RuntimeError("No continuation is configured for the one-round forcing bid.")
         if self.fallback is OutOfBookDecision.OUT_OF_BOOK:
@@ -1951,6 +1959,8 @@ class CompositeBiddingSystem:
             raise RuntimeError(
                 f"System fallback {self.fallback!s} is not legal in this auction."
             )
+        if self.fallback is PassCall.PASS and context.on_default_pass is not None:
+            context.on_default_pass(DefaultPassReason.NO_RULE_SELECTED)
         return self.fallback
 
     def dealer_call_condition(

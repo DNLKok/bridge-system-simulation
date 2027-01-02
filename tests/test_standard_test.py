@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -62,6 +63,7 @@ from bridge_sim.standard_test import (
     _standard_rotation,
     _validate_auction_prefix,
     _write_report_deals,
+    _write_default_passes,
     _write_forcing_passes,
     load_settings,
     main,
@@ -74,6 +76,7 @@ from bridge_sim.systems import (
     BiddingRule,
     CompositeBiddingSystem,
     DecisionContext,
+    DefaultPassReason,
     RuleCondition,
     load_module,
     load_system,
@@ -263,6 +266,9 @@ class StandardTestReportTests(unittest.TestCase):
             self.assertEqual(archived.tags["BridgeSimRunSeed"], str(settings.seed))
             cached, = _load_report_deals(cached_output.with_suffix(".pbn"))
             self.assertEqual(cached.hands, board.hands)
+            default_passes = json.loads(output.with_suffix(".default-passes.json").read_text())
+            self.assertTrue(default_passes["complete"])
+            self.assertEqual(len(default_passes["passes"]), 8)
 
     def test_resume_reuses_saved_auction_after_next_board_fails(self) -> None:
         boards = (_statistics_board(1), _statistics_board(2))
@@ -434,11 +440,102 @@ class StandardTestReportTests(unittest.TestCase):
             results = _run_board_auctions((board,), settings, system, system)
 
         self.assertEqual(results[0].unresolved_forcing_passes, (1,))
+        assert results[0].default_passes is not None
+        self.assertIn(
+            (1, DefaultPassReason.UNRESOLVED_FORCING), results[0].default_passes,
+        )
         self.assertIn("Board 1: 1 unresolved one-round forcing pass", progress.getvalue())
         with tempfile.TemporaryDirectory() as directory:
             path = _write_forcing_passes(results, Path(directory) / "report.pdf")
             self.assertEqual(path.name, "report.forcing-passes.txt")
             self.assertIn("Board 1: N:PASS E:PASS", path.read_text(encoding="utf-8"))
+
+    def test_default_passes_distinguish_rules_and_survive_checkpoint(self) -> None:
+        board = _statistics_board(1)
+        settings = replace(load_settings(CONFIG), deal_count=1, scoring_mode="teams")
+        fallback = load_system(ROOT / "systems/always-pass.toml")
+        deliberate = replace(
+            fallback,
+            system_id="deliberate-pass",
+            name="Deliberate pass",
+            modules=(BiddingModule(
+                "pass", "1", "Pass",
+                (BiddingRule("pass", RuleCondition(), (PassCall.PASS,)),),
+            ),),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = _AuctionCheckpoint(Path(directory) / "saved.checkpoint", settings)
+            checkpoint.create((board,))
+            with redirect_stderr(StringIO()):
+                result, = _run_board_auctions(
+                    (board,), settings, deliberate, fallback, checkpoint=checkpoint,
+                )
+            reason = DefaultPassReason.NO_RULE_SELECTED
+            self.assertEqual(result.default_passes, ((1, reason), (3, reason)))
+            self.assertEqual(result.second_default_passes, ((0, reason), (2, reason)))
+            _, saved = checkpoint.load()
+            self.assertEqual(saved[0].auction, result.auction)
+            self.assertEqual(saved[0].second_auction, result.second_auction)
+            self.assertEqual(saved[0].default_passes, result.default_passes)
+            self.assertEqual(saved[0].second_default_passes, result.second_default_passes)
+
+            output = Path(directory) / "report.pdf"
+            path = _write_default_passes(saved, output, deliberate, fallback)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(data["complete"])
+            self.assertEqual(data["unavailable_auctions"], [])
+            self.assertEqual(
+                [(item["table"], item["seat"]) for item in data["passes"]],
+                [(1, "E"), (1, "W"), (2, "N"), (2, "S")],
+            )
+            self.assertTrue(all(item["system_id"] == fallback.system_id for item in data["passes"]))
+            self.assertTrue(all(item["system_number"] == 2 for item in data["passes"]))
+            self.assertEqual(data["passes"][0]["auction_before_pass"], ["N:PASS"])
+            self.assertEqual(
+                data["passes"][0]["hand"],
+                dict(zip(("S", "H", "D", "C"), board.hands[Seat.EAST].suits)),
+            )
+            self.assertEqual(data["passes"][0]["hcp"], board.hands[Seat.EAST].hcp)
+            self.assertEqual(data["passes"][0]["shape"], list(board.hands[Seat.EAST].shape))
+            self.assertEqual(data["passes"][0]["reason"], "no_rule_selected")
+
+            record_path = checkpoint.path / "auction-00000001.json"
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            invalid = dict(record, default_passes=[[99, "no_rule_selected"]])
+            record_path.write_text(json.dumps(invalid), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Invalid default pass"):
+                checkpoint.load()
+            del record["default_passes"]
+            del record["second_default_passes"]
+            record_path.write_text(json.dumps(record), encoding="utf-8")
+            _, legacy = checkpoint.load()
+            _write_default_passes(legacy, output, deliberate, fallback)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertFalse(data["complete"])
+            self.assertEqual(data["unavailable_auctions"], [
+                {"board": 1, "table": 1}, {"board": 1, "table": 2},
+            ])
+
+    def test_default_pass_callback_excludes_nonpass_and_uncontested_policy(self) -> None:
+        board = _statistics_board(1)
+        opening = Bid(1, Denomination.CLUBS)
+        events: list[DefaultPassReason] = []
+        context = DecisionContext(
+            board.hand_for(Seat.NORTH), (), _legal_calls(None, None, 1, Seat.NORTH),
+            Seat.NORTH, Seat.NORTH, Vulnerability.NONE, on_default_pass=events.append,
+        )
+        system = replace(load_system(ROOT / "systems/always-pass.toml"), fallback=opening)
+        self.assertEqual(system.choose_call(context), opening)
+        self.assertEqual(events, [])
+
+        context = replace(
+            context, seat=Seat.EAST, hand=board.hand_for(Seat.EAST),
+            auction=(AuctionEntry(Seat.NORTH, opening),),
+        )
+        self.assertIs(
+            replace(system, uncontested_only=True).choose_call(context), PassCall.PASS,
+        )
+        self.assertEqual(events, [])
 
     def test_opening_threshold_interpolation_and_edge_cases(self) -> None:
         totals = [0] * 38

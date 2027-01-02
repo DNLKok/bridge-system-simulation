@@ -55,6 +55,7 @@ from .scoring import calculate_score_ns
 from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
+    DefaultPassReason,
     OutOfBookDecision,
     _context_with_public_signals,
     _matches_module_opening,
@@ -151,6 +152,8 @@ class BoardAuction:
     unresolved_forcing_passes: tuple[int, ...] = ()
     second_auction: AuctionResult | None = None
     second_unresolved_forcing_passes: tuple[int, ...] = ()
+    default_passes: tuple[tuple[int, DefaultPassReason], ...] | None = None
+    second_default_passes: tuple[tuple[int, DefaultPassReason], ...] | None = None
 
 
 _TrickTable = Mapping[Denomination, Mapping[Seat, int]]
@@ -468,6 +471,7 @@ def _run_standard_test(
         opening_statistics=opening_statistics,
     )
     _write_report_deals(results, output_path, settings)
+    _write_default_passes(results, output_path, north_south, east_west)
     if settings.pass_unresolved_forcing:
         _write_forcing_passes(results, output_path)
     _render_pdf(document, output_path)
@@ -511,6 +515,7 @@ def _run_board_auctions(
     _report_progress(f"Starting auction processing (board count: {total}).")
     for index, board in enumerate(boards[len(results):], start=len(results) + 1):
         forcing_passes: list[int] = []
+        default_passes: list[tuple[int, DefaultPassReason]] = []
         auction = run_auction(
             board,
             north_south,
@@ -520,9 +525,11 @@ def _run_board_auctions(
             simulation_n=settings.decision_simulation_n,
             simulation_seed=settings.seed,
             on_unresolved_forcing_pass=forcing_passes.append,
+            on_default_pass=lambda index, reason: default_passes.append((index, reason)),
         )
         result = _complete_board_auction(
-            board, auction, tuple(forcing_passes), settings, north_south, east_west,
+            board, auction, tuple(forcing_passes), tuple(default_passes),
+            settings, north_south, east_west,
         )
         if checkpoint is not None:
             if settings.auction_prefix_options:
@@ -548,13 +555,15 @@ def _complete_board_auction(
     board: PBNBoard,
     auction: AuctionResult,
     forcing_passes: tuple[int, ...],
+    default_passes: tuple[tuple[int, DefaultPassReason], ...],
     settings: StandardTestSettings,
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
 ) -> BoardAuction:
     if settings.scoring_mode == "par":
-        return BoardAuction(board, auction, forcing_passes)
+        return BoardAuction(board, auction, forcing_passes, default_passes=default_passes)
     second_forcing_passes: list[int] = []
+    second_default_passes: list[tuple[int, DefaultPassReason]] = []
     second = run_auction(
         board, east_west, north_south,
         dealer=board.dealer,
@@ -562,8 +571,71 @@ def _complete_board_auction(
         simulation_n=settings.decision_simulation_n,
         simulation_seed=settings.seed,
         on_unresolved_forcing_pass=second_forcing_passes.append,
+        on_default_pass=lambda index, reason: second_default_passes.append((index, reason)),
     )
-    return BoardAuction(board, auction, forcing_passes, second, tuple(second_forcing_passes))
+    return BoardAuction(
+        board, auction, forcing_passes, second, tuple(second_forcing_passes),
+        default_passes, tuple(second_default_passes),
+    )
+
+
+def _write_default_passes(
+    results: Sequence[BoardAuction],
+    output_path: Path,
+    north_south: CompositeBiddingSystem,
+    east_west: CompositeBiddingSystem,
+) -> Path:
+    passes: list[dict[str, object]] = []
+    unavailable: list[dict[str, int]] = []
+    for result in results:
+        auctions = (
+            (1, result.auction, result.default_passes, north_south, east_west),
+            (2, result.second_auction, result.second_default_passes, east_west, north_south),
+        )
+        for table, auction, defaults, ns_system, ew_system in auctions:
+            if auction is None:
+                continue
+            if defaults is None:
+                unavailable.append({"board": result.board.board_number, "table": table})
+                continue
+            for index, reason in defaults:
+                entry = auction.entries[index]
+                is_north_south = entry.seat in (Seat.NORTH, Seat.SOUTH)
+                system = ns_system if is_north_south else ew_system
+                hand = result.board.hands[entry.seat]
+                passes.append({
+                    "board": result.board.board_number,
+                    "table": table,
+                    "seat": entry.seat.value,
+                    "system_number": 1 if (table == 1) == is_north_south else 2,
+                    "system_id": system.system_id,
+                    "system_name": system.name,
+                    "dealer": result.board.dealer.value,
+                    "vulnerability": result.board.vulnerability.value,
+                    "hand": dict(zip(("S", "H", "D", "C"), hand.suits)),
+                    "hcp": hand.hcp,
+                    "shape": hand.shape,
+                    "auction_before_pass": [
+                        f"{previous.seat.value}:{previous.call}"
+                        for previous in auction.entries[:index]
+                    ],
+                    "reason": reason.value,
+                })
+    path = output_path.with_suffix(".default-passes.json")
+    _write_text_atomically(
+        path,
+        json.dumps({
+            "complete": not unavailable,
+            "unavailable_auctions": unavailable,
+            "passes": passes,
+        }, indent=2) + "\n",
+    )
+    if unavailable:
+        _report_progress(
+            f"Default-pass records are unavailable for {len(unavailable)} "
+            "checkpoint auction(s); the saved analysis is incomplete."
+        )
+    return path
 
 
 def _write_forcing_passes(
@@ -807,12 +879,14 @@ class _AuctionCheckpoint:
             "deal": _report_deal_record(result.board, self.settings),
             "calls": [f"{entry.seat.value}:{entry.call}" for entry in result.auction.entries],
             "forcing_passes": result.unresolved_forcing_passes,
+            "default_passes": result.default_passes,
         }
         if result.second_auction is not None:
             record["second_calls"] = [
                 f"{entry.seat.value}:{entry.call}" for entry in result.second_auction.entries
             ]
             record["second_forcing_passes"] = result.second_unresolved_forcing_passes
+            record["second_default_passes"] = result.second_default_passes
         _write_text_atomically(
             self.path / f"auction-{position:08d}.json",
             json.dumps(record) + "\n",
@@ -839,7 +913,12 @@ class _AuctionCheckpoint:
                     raise ValueError(f"Checkpoint auction deal does not match saved input: {path}")
             elif board.board_number != position or board.seed is None:
                 raise ValueError(f"Invalid generated deal in checkpoint: {path}")
-            def read_auction(calls_key: str, passes_key: str) -> tuple[AuctionResult, tuple[int, ...]]:
+            def read_auction(
+                calls_key: str, passes_key: str, defaults_key: str,
+            ) -> tuple[
+                AuctionResult, tuple[int, ...],
+                tuple[tuple[int, DefaultPassReason], ...] | None,
+            ]:
                 entries = _parse_auction_prefix(record[calls_key])
                 last = entries[-1]
                 legal_calls, contract = _auction_state(entries[:-1], board.dealer, last.seat)
@@ -857,14 +936,38 @@ class _AuctionCheckpoint:
                     for index in forcing_passes
                 ):
                     raise ValueError(f"Invalid forcing-pass index in checkpoint: {path}")
-                return AuctionResult(entries, contract), forcing_passes
+                saved_defaults = record.get(defaults_key)
+                defaults: list[tuple[int, DefaultPassReason]] = []
+                if saved_defaults is not None:
+                    if not isinstance(saved_defaults, list):
+                        raise ValueError(f"Invalid default passes in checkpoint: {path}")
+                    for item in saved_defaults:
+                        if (
+                            not isinstance(item, list) or len(item) != 2
+                            or type(item[0]) is not int
+                            or not 0 <= item[0] < len(entries)
+                            or entries[item[0]].call is not PassCall.PASS
+                            or not isinstance(item[1], str)
+                            or item[1] not in {reason.value for reason in DefaultPassReason}
+                        ):
+                            raise ValueError(f"Invalid default pass in checkpoint: {path}")
+                        defaults.append((item[0], DefaultPassReason(item[1])))
+                return (
+                    AuctionResult(entries, contract), forcing_passes,
+                    tuple(defaults) if saved_defaults is not None else None,
+                )
 
-            auction, forcing_passes = read_auction("calls", "forcing_passes")
-            second, second_passes = (
-                read_auction("second_calls", "second_forcing_passes")
-                if self.settings.scoring_mode == "teams" else (None, ())
+            auction, forcing_passes, defaults = read_auction(
+                "calls", "forcing_passes", "default_passes",
             )
-            results.append(BoardAuction(board, auction, forcing_passes, second, second_passes))
+            second, second_passes, second_defaults = (
+                read_auction("second_calls", "second_forcing_passes", "second_default_passes")
+                if self.settings.scoring_mode == "teams" else (None, (), None)
+            )
+            results.append(BoardAuction(
+                board, auction, forcing_passes, second, second_passes,
+                defaults, second_defaults,
+            ))
         if self.settings.auction_prefix_options:
             _validate_auction_prefix(results, self.settings.auction_prefix_options)
         return boards, tuple(results)
@@ -993,6 +1096,7 @@ def _run_conditional_auctions(
                 if prefix_matches is False:
                     continue
                 forcing_passes: list[int] = []
+                default_passes: list[tuple[int, DefaultPassReason]] = []
                 auction = run_auction(
                     candidate,
                     north_south,
@@ -1002,6 +1106,7 @@ def _run_conditional_auctions(
                     simulation_n=settings.decision_simulation_n,
                     simulation_seed=settings.seed,
                     on_unresolved_forcing_pass=forcing_passes.append,
+                    on_default_pass=lambda index, reason: default_passes.append((index, reason)),
                 )
                 if (
                     tuple(auction.entries[: len(expected_prefix)])
@@ -1011,7 +1116,8 @@ def _run_conditional_auctions(
 
                 seen_deals.add(fingerprint)
                 result = _complete_board_auction(
-                    candidate, auction, tuple(forcing_passes), settings, north_south, east_west,
+                    candidate, auction, tuple(forcing_passes), tuple(default_passes),
+                    settings, north_south, east_west,
                 )
                 if checkpoint is not None:
                     checkpoint.save(board_number, result)
