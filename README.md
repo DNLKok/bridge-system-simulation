@@ -59,16 +59,42 @@ unconditional standard run. Deal count and decision simulation size default
 from `simulation/standard-test.toml`.
 
 For a full-vs-uncontested comparison, `--ew-uncontested-only` keeps the
-configured East–West system for openings and quiet continuations, but makes it
-pass once North–South has bid, doubled, or redoubled. For example, run
+configured East–West system (System 2 in teams mode) for openings and quiet
+continuations, but makes it pass once its opponents have bid, doubled, or
+redoubled. For example, run
 `python -m bridge_sim.standard_test --config simulation/dutch-doubleton-512.toml --ew-uncontested-only`.
 Omit the flag for full Dutch Doubleton on both sides. Pass a different
 `--seed` to generate a different set of deals.
 
-The first page reports North-South's average IMPs relative to double-dummy par
-per deal, with a 95% normal-approximation confidence interval. Score differences
-are converted to IMPs per deal; passed-out deals are included with an actual
-score of zero.
+By default, teams scoring plays each deal twice: System 1 (the configured
+North-South system) plays North-South at table 1 and East-West at table 2.
+System 2 takes the opposite seats. The board result is table 1's North-South
+score minus table 2's North-South score, converted to IMPs for System 1.
+The first page reports the average and a 95% normal-approximation confidence
+interval. Each board shows both auctions and scores. Passed-out deals score
+zero at that table. The usual outcome statistics describe table 1.
+
+The second summary page ranks the ten strength-and-shape combinations with
+the largest absolute total IMP swing for each system, including their sign,
+frequency and average IMPs per matching partnership-deal. Each system's score
+for North-South hands is its board IMP result; its score for East-West hands
+is the opposite. Each matching partnership counts once per deal, even if both
+players match. Frequency is measured against twice the deal count. These
+rankings are exploratory, not statistical-significance tests.
+
+Strength buckets are below opening, minimum opening through 14 HCP, 15–17,
+18–21 and 22+. Opening strength means 12+ HCP or HCP plus the two longest
+suits totalling at least 20. Shapes are mutually exclusive: balanced
+(4333, 4432, 5332), three-suited (4441, 5440), long two-suiter (5-5 or
+longer), single-suiter (6+ with all other suits at most three), short
+two-suiter (a 5- or 6-card suit and a four-card suit), and Other. Balanced
+and three-suited shapes take priority over overlapping short two-suiters.
+
+Use `--scoring par`, or `scoring_mode = "par"` in `[simulation]`, to retain
+the single-table report and North-South IMPs versus double-dummy par. Set
+`scoring_mode = "teams"` explicitly to select the default. In a conditional
+teams report, deals are selected by the configured auction at table 1; the
+same deals are then played at table 2 without requiring that auction again.
 
 For each system, the summary also estimates the first-seat opening percentage,
 mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
@@ -89,8 +115,8 @@ markers to stderr. Each Dealer process has a five-minute timeout by default;
 override it with `--dealer-timeout SECONDS`, or use `--dealer-timeout 0` to
 disable the deadline.
 
-The report saves each completed deal, auction, and forcing-pass diagnostic
-before moving to the next board. If it stops, repeat the original command
+The report saves each completed deal, its auction or both teams auctions, and
+forcing-pass diagnostics before moving to the next board. If it stops, repeat the original command
 with `--resume --output <original-report.pdf>` and the original settings.
 Use `--seed` with the original seed if the config uses `"unix"`; the seed
 is in `manifest.json` inside the `.checkpoint` directory beside the PDF.
@@ -98,6 +124,7 @@ Resume reuses completed auctions without bidding them again, even if the
 failure happened during scoring or PDF rendering. Do not run two processes
 against the same checkpoint. For a clean rerun after changing bidding rules,
 use a new output path; resume deliberately keeps the previously saved auctions.
+Older single-table checkpoints require `--scoring par` when resumed.
 
 Every report also saves the exact generated PBN deals beside the PDF using the
 same filename stem. To replay those deals with current bidding rules, pass
