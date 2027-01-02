@@ -1766,13 +1766,12 @@ def _report_opening_statistics(
     seed = _OPENING_SAMPLE_SEED
     while seed in excluded_seeds:
         seed += 1
-    sample_deals = min(_OPENING_SAMPLE_DEALS, 8 * len(results))
     _report_progress(
-        f"Estimating first-seat openings from {sample_deals * 4} hands."
+        f"Estimating first-seat openings from {_OPENING_SAMPLE_DEALS * 4} hands."
     )
     statistics = _sample_opening_statistics(
         north_south, east_west, dealer_timeout=dealer_timeout, seed=seed,
-        sample_deals=sample_deals,
+        sample_deals=_OPENING_SAMPLE_DEALS,
     )
     _report_progress("First-seat opening estimates complete.")
     return statistics
@@ -1948,7 +1947,7 @@ def _report_html(
     if opening_statistics is not None:
         ns_openings, ew_openings = opening_statistics
         opening_note = (
-            f"First-seat opening estimates use {min(_OPENING_SAMPLE_DEALS, 8 * settings.deal_count) * 4:,} "
+            f"First-seat opening estimates use {_OPENING_SAMPLE_DEALS * 4:,} "
             "random hands, half vulnerable, independent of the report deals. "
         )
         statistics_header = (

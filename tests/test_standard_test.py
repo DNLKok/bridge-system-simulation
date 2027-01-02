@@ -586,20 +586,20 @@ class StandardTestReportTests(unittest.TestCase):
             )
         self.assertEqual(actual, OPENING_STATS)
         self.assertEqual(sample.call_args.kwargs["seed"], 917353)
-        self.assertEqual(sample.call_args.kwargs["sample_deals"], 8)
+        self.assertEqual(sample.call_args.kwargs["sample_deals"], 4096)
 
-    def test_opening_sample_scales_with_report_size_up_to_cap(self) -> None:
+    def test_opening_sample_is_independent_of_report_size(self) -> None:
         board = _statistics_board(1)
         result = BoardAuction(board, AuctionResult((), None))
         system = load_system(ROOT / "systems/always-pass.toml")
-        for deal_count, expected_deals in ((1, 8), (32, 256), (512, 4096), (1024, 4096)):
+        for deal_count in (1, 32, 512, 1024):
             with (
                 self.subTest(deal_count=deal_count),
                 patch("bridge_sim.standard_test._sample_opening_statistics", return_value=OPENING_STATS) as sample,
                 redirect_stderr(StringIO()),
             ):
                 _report_opening_statistics(system, system, (result,) * deal_count, 123, 12)
-                self.assertEqual(sample.call_args.kwargs["sample_deals"], expected_deals)
+                self.assertEqual(sample.call_args.kwargs["sample_deals"], 4096)
 
     def test_cli_overrides_systems_auction_seed_and_simulation_sizes(self) -> None:
         output = ROOT / "reports" / "cli-test.pdf"
@@ -1241,7 +1241,7 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertIn("3NT by N; 5C by N", html)
         self.assertIn("Outcome statistics", html)
         self.assertIn("First-seat opening estimates", html)
-        self.assertIn("512 random hands, half vulnerable", html)
+        self.assertIn("16,384 random hands, half vulnerable", html)
         without_opening_statistics = _report_html(
             settings,
             load_system(settings.north_south_system),
