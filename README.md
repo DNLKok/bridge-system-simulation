@@ -120,7 +120,7 @@ override it with `--dealer-timeout SECONDS`, or use `--dealer-timeout 0` to
 disable the deadline.
 
 The report saves each completed deal, its auction or both teams auctions, and
-forcing-pass diagnostics before moving to the next board. If it stops, repeat the original command
+default-pass diagnostics before moving to the next board. If it stops, repeat the original command
 with `--resume --output <original-report.pdf>` and the original settings.
 Use `--seed` with the original seed if the config uses `"unix"`; the seed
 is in `manifest.json` inside the `.checkpoint` directory beside the PDF.
@@ -129,6 +129,13 @@ failure happened during scoring or PDF rendering. Do not run two processes
 against the same checkpoint. For a clean rerun after changing bidding rules,
 use a new output path; resume deliberately keeps the previously saved auctions.
 Older single-table checkpoints require `--scoring par` when resumed.
+
+Every report writes a `.default-passes.json` file beside the PDF. It records
+each pass caused by no rule selecting a call or an unresolved forcing continuation in
+the played auctions, including the board, table, system, hand and preceding
+auction. Rule-selected passes, configured uncontested-only passes, simulations
+and the separate opening sample are excluded. When resuming an older checkpoint without these records,
+`complete` is false and `unavailable_auctions` identifies the missing data.
 
 Every report also saves the exact generated PBN deals beside the PDF using the
 same filename stem. To replay those deals with current bidding rules, pass

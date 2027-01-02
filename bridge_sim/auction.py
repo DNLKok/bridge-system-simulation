@@ -22,6 +22,7 @@ from .systems import (
     BiddingSystem,
     CompositeBiddingSystem,
     DecisionContext,
+    DefaultPassReason,
     OutOfBookDecision,
 )
 
@@ -85,6 +86,7 @@ def run_auction(
     simulation_n: int = DEFAULT_SIMULATION_N,
     simulation_seed: int | None = None,
     on_unresolved_forcing_pass: Callable[[int], None] | None = None,
+    on_default_pass: Callable[[int, DefaultPassReason], None] | None = None,
 ) -> _model.AuctionResult:
     """Run an auction from an existing deal's HCP/shape profiles.
 
@@ -359,6 +361,11 @@ def run_auction(
             on_unresolved_forcing_pass=(
                 (lambda: on_unresolved_forcing_pass(len(entries)))
                 if on_unresolved_forcing_pass is not None
+                else None
+            ),
+            on_default_pass=(
+                (lambda reason: on_default_pass(len(entries), reason))
+                if on_default_pass is not None
                 else None
             ),
         )
