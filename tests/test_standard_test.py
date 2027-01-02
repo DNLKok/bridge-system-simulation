@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from weasyprint import HTML
 
-from bridge_sim.auction import run_auction
+from bridge_sim.auction import _legal_calls, run_auction
 from bridge_sim.feasibility import InfeasibleConstraintsError
 from bridge_sim.deals import CardHand, DealerProvider, PBNBoard, Vulnerability, parse_pbn
 from bridge_sim.model import (
@@ -47,6 +47,7 @@ from bridge_sim.standard_test import (
     _conditional_prefix_for_dealer,
     _double_dummy_table_html,
     _generate_conditional_deals,
+    _first_seat_opening_system,
     _load_report_deals,
     _matches_prefix_without_simulation,
     _render_pdf,
@@ -69,8 +70,11 @@ from bridge_sim.standard_test import (
 )
 from bridge_sim.systems import (
     AuctionStateGenerator,
+    BiddingModule,
+    BiddingRule,
     CompositeBiddingSystem,
     DecisionContext,
+    RuleCondition,
     load_module,
     load_system,
 )
@@ -482,6 +486,10 @@ class StandardTestReportTests(unittest.TestCase):
 
         with (
             patch("bridge_sim.standard_test.DealerProvider") as provider,
+            patch(
+                "bridge_sim.standard_test._first_seat_opening_system",
+                side_effect=lambda system, context: system,
+            ),
             patch.object(
                 CompositeBiddingSystem, "choose_call",
                 autospec=True, side_effect=choose_opening,
@@ -497,6 +505,73 @@ class StandardTestReportTests(unittest.TestCase):
         self.assertEqual(ns.mean_call_index, 2.5)
         self.assertEqual(ew.opening_percentage, 100.0)
         self.assertEqual(ew.mean_call_index, 6.0)
+
+    def test_opening_projection_matches_full_systems(self) -> None:
+        hands = (
+            CardHand(("AKQ", "KQJ", "AQJ", "KQJT")),
+            CardHand(("KQJT98", "43", "432", "32")),
+            CardHand(("987", "654", "JT98", "765")),
+            CardHand(("AKT98", "KQ43", "J2", "32")),
+            CardHand(("32", "AKQJ987", "32", "32")),
+        )
+        contexts = tuple(
+            DecisionContext(
+                hand.profile, (), _legal_calls(None, None, 1, seat),
+                seat, seat, vulnerability,
+            )
+            for hand in hands for seat in Seat for vulnerability in Vulnerability
+        )
+        for path in (
+            DUTCH_DOUBLETON,
+            ROOT / "systems/standard-2-1-gf.toml",
+            ROOT / "systems/always-pass.toml",
+        ):
+            with self.subTest(system=path.name):
+                system = load_system(path)
+                projected = _first_seat_opening_system(system, contexts[0])
+                self.assertEqual(
+                    [projected.choose_call(context) for context in contexts],
+                    [system.choose_call(context) for context in contexts],
+                )
+
+    def test_opening_projection_keeps_unscoped_rules_and_fallback(self) -> None:
+        opening = Bid(1, Denomination.CLUBS)
+        continuation = BiddingRule(
+            "continuation", RuleCondition(opening_call=opening),
+            (Bid(2, Denomination.CLUBS),),
+        )
+        unscoped = BiddingRule(
+            "unscoped", RuleCondition(min_hcp=12), (opening,),
+        )
+        module = BiddingModule("unscoped", "1", "Unscoped", (continuation, unscoped))
+        system = replace(
+            load_system(ROOT / "systems/always-pass.toml"), modules=(module,),
+        )
+        board = _statistics_board(1)
+        context = DecisionContext(
+            board.hand_for(Seat.NORTH), (), _legal_calls(None, None, 1, Seat.NORTH),
+            Seat.NORTH, Seat.NORTH, Vulnerability.NONE,
+        )
+        projected = _first_seat_opening_system(system, context)
+        self.assertEqual(projected.modules[0].rules, (unscoped,))
+        self.assertEqual(projected.choose_call(context), opening)
+        weak = replace(context, hand=board.hand_for(Seat.WEST))
+        self.assertEqual(projected.choose_call(weak), system.choose_call(weak))
+        self.assertEqual(projected.choose_call(weak), PassCall.PASS)
+
+    def test_opening_sample_matches_full_system_statistics(self) -> None:
+        boards = tuple(_statistics_board(number) for number in range(1, 17))
+        first = load_system(DUTCH_DOUBLETON)
+        second = load_system(ROOT / "systems/always-pass.toml")
+        with patch("bridge_sim.standard_test.DealerProvider") as provider:
+            provider.return_value.generate.side_effect = lambda *args, **kwargs: iter(boards)
+            actual = _sample_opening_statistics(first, second, dealer_timeout=12, sample_deals=16)
+            with patch(
+                "bridge_sim.standard_test._first_seat_opening_system",
+                side_effect=lambda system, context: system,
+            ):
+                expected = _sample_opening_statistics(first, second, dealer_timeout=12, sample_deals=16)
+        self.assertEqual(actual, expected)
 
     def test_opening_sample_avoids_report_deal_seeds(self) -> None:
         board = replace(_statistics_board(1), seed=917352)

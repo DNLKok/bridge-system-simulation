@@ -103,6 +103,8 @@ mean opening-call index (pass = 0, 1C = 1, 1D = 2, ..., 2C = 6), and
 the HCP at which 50% of hands open. These estimates use the same separate,
 fixed-seed sample of random hands: 32 times the report deal count, up to 16,384
 hands. Each seat is treated as dealer, and half of the hands are vulnerable.
+The sample excludes rules that cannot apply to an empty first-seat auction
+wherever safe; the full bidding systems are still used for the report auctions.
 The sample seed changes if it
 matches a known report-deal seed. The sample is separate from the report deals,
 including for conditional and replayed reports. The HCP estimate uses

@@ -56,6 +56,7 @@ from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
     OutOfBookDecision,
+    _context_with_public_signals,
     _matches_module_opening,
     load_system,
 )
@@ -1777,6 +1778,28 @@ def _report_opening_statistics(
     return statistics
 
 
+def _first_seat_opening_system(
+    system: CompositeBiddingSystem, context: DecisionContext,
+) -> CompositeBiddingSystem:
+    if context.auction or context.seat is not context.dealer:
+        raise ValueError("Opening statistics require an empty first-seat auction.")
+    context = _context_with_public_signals(context, system.modules, system.fallback)
+    modules = []
+    for module in system.modules:
+        module_context = module._context_for_activation(context)
+        if not _matches_module_opening(module_context, module):
+            continue
+        # Public conditions are independent of the private hand and vulnerability.
+        rules = tuple(
+            rule for rule in module.rules
+            if rule.systemic_preempt_overcall
+            or rule.condition.matches_public_context(module_context)
+        )
+        if rules or module.public_signals:
+            modules.append(replace(module, rules=rules))
+    return replace(system, modules=tuple(modules))
+
+
 def _sample_opening_statistics(
     north_south: CompositeBiddingSystem,
     east_west: CompositeBiddingSystem,
@@ -1817,6 +1840,7 @@ def _sample_opening_statistics(
     opened = [[0] * 38 for _ in systems]
     open_counts = [0, 0]
     call_indices = [0, 0]
+    opening_systems: tuple[CompositeBiddingSystem, ...] | None = None
     for board in boards:
         rotated = _apply_standard_rotation(board)
         for seat in Seat:
@@ -1830,7 +1854,11 @@ def _sample_opening_statistics(
                 dealer=seat,
                 vulnerability=rotated.vulnerability,
             )
-            for index, system in enumerate(systems):
+            if opening_systems is None:
+                opening_systems = tuple(
+                    _first_seat_opening_system(system, context) for system in systems
+                )
+            for index, system in enumerate(opening_systems):
                 call = system.choose_call(context)
                 if call is PassCall.PASS:
                     continue
