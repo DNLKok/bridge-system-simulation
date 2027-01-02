@@ -1289,7 +1289,7 @@ After `1X-(suit)-Pass-(new suit)`, the
 [competitive reopening module](systems/modules/family-one-rebids.toml)
 provides natural rebids, shape-based takeout doubles and passes. At higher
 levels it compares eligible calls by simulation. Existing specific treatments
-take priority.
+take priority. Its ordered rules and public signals are defined in the module.
 
 Competition after a natural one-notrump response, including the doubled
 notrump runout, is defined in
@@ -1303,7 +1303,9 @@ compares passing, rebidding opener's suit, and eligible new suits. Three-level
 jumps use opener's HCP plus responder's publicly promised minimum: 21-23
 for an invitational jump in a promised suit, or 24+ for a game-forcing jump
 in an unpromised suit. Responder may hold more than that minimum. Dedicated
-negative-double and support-double treatments retain priority.
+negative-double and support-double treatments retain priority. The module
+defines the routes, double meanings and rebid thresholds in TOML; its
+simulation and Dealer handling use those settings.
 
 The [opener reopening module](systems/modules/opener-reopening.toml) covers
 `1X-(natural suit overcall)-Pass-(Pass)` through the three-level. Below

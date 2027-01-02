@@ -4,4 +4,29 @@ id = "family-two-rebids"
 version = "1.0.0"
 name = "Opener rebids after responder's negative double"
 partner_opening_calls = ["1C", "1D", "1H", "1S"]
-family_two_rebids = true
+
+[family_two_rebids]
+invitation_min_combined_hcp = 21
+invitation_max_combined_hcp = 23
+game_force_min_combined_hcp = 24
+opening_major_min_length = 6
+opening_minor_min_length = 5
+new_suit_min_length = 4
+
+routes = [
+  { opening = "1C", overcall = "1H", responder_minimum_hcp = 6, promised_suits = ["spades"], double_suit_lengths = { spades = { min = 4, max = 4 } } },
+  { opening = "1C", overcall = "1S", responder_minimum_hcp = 6, promised_suits = ["hearts"], double_suit_lengths = { hearts = { min = 4, max = 6 } } },
+  { opening = "1D", overcall = "1H", responder_minimum_hcp = 6, promised_suits = ["spades"], double_suit_lengths = { spades = { min = 4, max = 4 } } },
+  { opening = "1D", overcall = "1S", responder_minimum_hcp = 6, promised_suits = ["hearts"], double_suit_lengths = { hearts = { min = 4, max = 6 } } },
+  { opening = "1H", overcall = "2C", responder_minimum_hcp = 8, promised_suits = ["spades"], double_suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 } }, rejects_fit = "hearts" },
+  { opening = "1H", overcall = "2D", responder_minimum_hcp = 8, promised_suits = ["spades"], double_suit_lengths = { spades = { min = 4, max = 4 }, hearts = { max = 2 } }, rejects_fit = "hearts" },
+  { opening = "1S", overcall = "2C", responder_minimum_hcp = 8, promised_suits = ["hearts"], double_suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 } }, rejects_fit = "spades" },
+  { opening = "1S", overcall = "2D", responder_minimum_hcp = 8, promised_suits = ["hearts"], double_suit_lengths = { hearts = { min = 4, max = 4 }, spades = { max = 2 } }, rejects_fit = "spades" },
+  { opening = "1S", overcall = "2H", responder_minimum_hcp = 10, promised_suits = ["clubs", "diamonds"], double_suit_lengths = { clubs = { min = 4 }, diamonds = { min = 4 }, spades = { max = 2 } }, rejects_fit = "spades" },
+  { opening = "1C", overcall = "2D", responder_minimum_hcp = 10, promised_suits = [] },
+  { opening = "1C", overcall = "2H", responder_minimum_hcp = 10, promised_suits = [] },
+  { opening = "1C", overcall = "2S", responder_minimum_hcp = 10, promised_suits = [] },
+  { opening = "1D", overcall = "2H", responder_minimum_hcp = 10, promised_suits = [] },
+  { opening = "1D", overcall = "2S", responder_minimum_hcp = 10, promised_suits = [] },
+  { opening = "1H", overcall = "2S", responder_minimum_hcp = 9, promised_suits = [], double_suit_lengths = { hearts = { max = 2 } }, rejects_fit = "hearts" },
+]

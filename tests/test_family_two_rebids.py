@@ -1,12 +1,13 @@
 from dataclasses import replace
 from pathlib import Path
+import tomllib
 from unittest.mock import Mock
 
 import pytest
 
 from bridge_sim.auction import _legal_calls, _simulation_unconstrained_entries
 from bridge_sim.deals import Vulnerability
-from bridge_sim.family_two_rebids import _ROUTES, family_two_module
+from bridge_sim.family_two_rebids import family_two_module
 from bridge_sim.model import AuctionEntry, Bid, Denomination, DoubleCall, HandProfile, PassCall, Seat
 from bridge_sim.systems import (
     AuctionStrength, CompositeBiddingSystem, DecisionContext, PublicFitState,
@@ -16,6 +17,7 @@ from bridge_sim.systems import (
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ROOT / "systems" / "modules"
+FAMILY_TWO_CONFIG = tomllib.loads((MODULES / "family-two-rebids.toml").read_text())["family_two_rebids"]
 
 
 def call(text):
@@ -127,7 +129,11 @@ def test_jump_overcall_double_does_not_invent_a_promised_suit(system):
         assert state.fit_states[suit].partner_length.minimum == 0
 
 
-@pytest.mark.parametrize("opening,overcall,minimum,promised", _ROUTES)
+@pytest.mark.parametrize(
+    "opening,overcall,minimum,promised",
+    [(route["opening"], route["overcall"], route["responder_minimum_hcp"], route["promised_suits"])
+     for route in FAMILY_TWO_CONFIG["routes"]],
+)
 def test_routes_preserve_opponent_calls_and_are_active_in_any_seat(module, opening, overcall, minimum, promised):
     turn = context(f"PASS {opening} {overcall} X PASS", dealer=Seat.WEST)
     assert _simulation_unconstrained_entries(turn.auction, turn.seat, CompositeBiddingSystem(
@@ -136,6 +142,74 @@ def test_routes_preserve_opponent_calls_and_are_active_in_any_seat(module, openi
     decision = module.choose(replace(turn, simulation_evaluator=lambda candidates: candidates[0]))
     assert decision is not None
     assert decision.call is PassCall.PASS
+
+
+def test_family_two_toml_threshold_controls_candidates_and_public_signals(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text()
+    path = tmp_path / "family-two.toml"
+    path.write_text(source.replace("invitation_min_combined_hcp = 21", "invitation_min_combined_hcp = 22"))
+    configured = load_module(path)
+    turn = context("1H 2C X PASS", 13, (4, 5, 4, 0), simulation_evaluator=lambda calls: calls[0])
+    rule = next(rule for rule in configured.rules if rule.rule_id == "negative-double-1H-2C")
+    assert call("3S") not in rule._simulation_candidates(turn)
+    signal = next(
+        signal for signal in configured.public_signals
+        if signal.opening_call == call("1H")
+        and signal.after_opening_calls == (call("2C"), DoubleCall.DOUBLE, PassCall.PASS)
+        and signal.call == call("3S")
+    )
+    assert signal.min_hcp == 14
+
+
+def test_family_two_toml_route_controls_strength_and_jump(tmp_path):
+    source = (MODULES / "family-two-rebids.toml").read_text()
+    start = source.index('opening = "1H", overcall = "2C"')
+    threshold = source.index("responder_minimum_hcp = 8", start)
+    edited = source[:threshold] + source[threshold:].replace(
+        "responder_minimum_hcp = 8", "responder_minimum_hcp = 9", 1,
+    )
+    path = tmp_path / "family-two.toml"
+    path.write_text(edited)
+    configured = load_module(path)
+    turn = context("1H 2C X PASS", 12, (4, 5, 4, 0), simulation_evaluator=lambda calls: calls[0])
+    rule = next(rule for rule in configured.rules if rule.rule_id == "negative-double-1H-2C")
+    assert call("3S") in rule._simulation_candidates(turn)
+    double = next(
+        signal for signal in configured.public_signals
+        if signal.opening_call == call("1H")
+        and signal.after_opening_calls == (call("2C"),)
+        and signal.call is DoubleCall.DOUBLE
+    )
+    assert double.min_hcp == 9
+
+
+def test_family_two_invalid_thresholds_are_rejected():
+    config = tomllib.loads((MODULES / "family-two-rebids.toml").read_text())["family_two_rebids"]
+    config["invitation_min_combined_hcp"] = 24
+    with pytest.raises(ValueError, match="invitation minimum"):
+        family_two_module(config)
+
+
+def test_family_two_promised_suit_requires_a_four_card_double():
+    config = tomllib.loads((MODULES / "family-two-rebids.toml").read_text())["family_two_rebids"]
+    config["routes"][0]["double_suit_lengths"]["spades"]["min"] = 3
+    with pytest.raises(ValueError, match="promised_suits"):
+        family_two_module(config)
+
+
+def test_family_two_legacy_flag_loads_toml(module, tmp_path):
+    path = tmp_path / "legacy.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "legacy"\n'
+        'version = "1.0.0"\nname = "Legacy"\n'
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"]\n'
+        'family_two_rebids = true\n'
+    )
+    legacy = load_module(path)
+    assert legacy.rules == module.rules
+    assert legacy.public_signals == module.public_signals
+    assert legacy.activation_prefixes == module.activation_prefixes
+    assert legacy.simulation_preserve_opponents == module.simulation_preserve_opponents
 
 
 @pytest.mark.parametrize(
@@ -194,8 +268,8 @@ def test_projection_allows_stronger_than_minimum_responder(system):
 def test_all_legal_new_suit_fourth_seat_prefixes(module):
     composite = CompositeBiddingSystem("test", "1", "test", (module,), PassCall.PASS)
     suits = tuple(map(Denomination, "CDHS"))
-    for opening, overcall, _, _ in _ROUTES:
-        opening_bid, overcall_bid = call(opening), call(overcall)
+    for route in FAMILY_TWO_CONFIG["routes"]:
+        opening_bid, overcall_bid = call(route["opening"]), call(route["overcall"])
         for suit in suits:
             if suit in (opening_bid.denomination, overcall_bid.denomination):
                 continue
@@ -203,7 +277,7 @@ def test_all_legal_new_suit_fourth_seat_prefixes(module):
                 fourth = Bid(level, suit)
                 if fourth.order <= overcall_bid.order:
                     continue
-                turn = context(f"{opening} {overcall} X {fourth}")
+                turn = context(f"{opening_bid} {overcall_bid} X {fourth}")
 
                 def evaluate(candidates):
                     for candidate in candidates:

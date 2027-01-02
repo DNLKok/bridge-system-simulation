@@ -72,6 +72,35 @@ def _context(
     )
 
 
+def test_family_one_rule_is_editable_in_toml(tmp_path):
+    source = (ROOT / "systems/modules/family-one-rebids.toml").read_text()
+    start = source.index('id = "1C-1H-1S-weak-balanced-pass"')
+    threshold = source.index("max_hcp = 14", start)
+    edited = source[:threshold] + source[threshold:].replace("max_hcp = 14", "max_hcp = 12", 1)
+    path = tmp_path / "family-one.toml"
+    path.write_text(edited)
+    turn = _context(HandProfile(13, (4, 3, 3, 3)), ("1C", "1H", "PASS", "1S"))
+    decision = MODULE.choose(turn)
+    assert decision is not None
+    assert decision.call is PassCall.PASS
+    assert load_module(path).choose(turn) is None
+
+
+def test_family_one_legacy_flag_loads_toml(tmp_path):
+    path = tmp_path / "legacy.toml"
+    path.write_text(
+        'schema_version = 1\nkind = "module"\nid = "legacy"\n'
+        'version = "1.0.0"\nname = "Legacy"\n'
+        'partner_opening_calls = ["1C", "1D", "1H", "1S"]\n'
+        'family_one_rebids = true\n'
+    )
+    legacy = load_module(path)
+    assert legacy.rules == MODULE.rules
+    assert legacy.public_signals == MODULE.public_signals
+    assert legacy.activation_prefixes == MODULE.activation_prefixes
+    assert set(legacy.simulation_preserve_opponents) == set(MODULE.simulation_preserve_opponents)
+
+
 class FamilyOneRebidsTests(unittest.TestCase):
     def test_module_covers_natural_new_suit_entries_but_not_raises(self) -> None:
         expected = set()

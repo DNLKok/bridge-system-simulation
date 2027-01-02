@@ -2164,11 +2164,12 @@ def _load_module(
         activation_prefixes.update(prefixes)
         preserve_opponents += tuple(prefixes)
     if "family_two_rebids" in config:
-        if config["family_two_rebids"] is not True:
-            raise ValueError("family_two_rebids must be true.")
+        family_two_config = config["family_two_rebids"]
+        if family_two_config is not True and not isinstance(family_two_config, dict):
+            raise ValueError("family_two_rebids must be true or a table.")
         from .family_two_rebids import family_two_module
 
-        generated = family_two_module()
+        generated = family_two_module(None if family_two_config is True else family_two_config)
         rules.extend(generated.rules)
         public_signals.extend(generated.public_signals)
         prefixes = generated.simulation_preserve_opponents
