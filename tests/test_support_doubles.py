@@ -11,7 +11,7 @@ from bridge_sim.standard_test import _conditional_dealer_script
 from bridge_sim.systems import (
     AuctionStrength, PublicFitState, _context_with_public_signals, _matches_module_opening, load_module, load_system,
 )
-from bridge_sim.support_doubles import _auctions
+from bridge_sim.support_doubles import support_auction_prefixes
 from tests.test_competitive_opener_rebids import call, context
 
 
@@ -47,9 +47,9 @@ def test_four_card_support_is_raised(system, hcp, expected):
     assert system.choose_call(context("1C P 1H 1S", hcp, (2, 4, 3, 4))) == call(expected)
 
 
-def test_all_generated_auction_prefixes_have_a_legal_support_action(system):
+def test_all_configured_auction_prefixes_have_a_legal_support_action(system):
     module = next(module for module in system.modules if module.module_id == "support-doubles")
-    for opening, left, response, right, major in _auctions():
+    for opening, left, response, right in support_auction_prefixes():
         auction = " ".join(
             "P" if item == call("P") else "X" if item == call("X") else str(item)
             for item in (opening, left, response, right)

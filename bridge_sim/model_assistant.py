@@ -40,6 +40,7 @@ from .model import (
     PassCall,
     RedoubleCall,
     Seat,
+    _same_partnership,
 )
 from .par import TrickTable, calculate_par_result
 from .scoring import calculate_score_ns
@@ -47,9 +48,11 @@ from .systems import (
     CompositeBiddingSystem,
     DecisionContext,
     OutOfBookDecision,
+    _auction_call_pattern_matches,
     _context_with_public_signals,
     _matches_module_opening,
     _public_signal_matches,
+    _simulation_auction_patterns,
     _two_level_preempt_opener_reply,
     load_system,
 )
@@ -264,11 +267,9 @@ def _competitive_two_level_major_response(auction: Sequence[AuctionEntry]) -> bo
         and (
             raise_call.denomination is opening.denomination
             or (
-                (opening, first_interference, raise_call) in (
-                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.HEARTS)),
-                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.DIAMONDS), Bid(2, Denomination.SPADES)),
-                    (Bid(1, Denomination.CLUBS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
-                    (Bid(1, Denomination.DIAMONDS), Bid(1, Denomination.HEARTS), Bid(2, Denomination.SPADES)),
+                any(
+                    _auction_call_pattern_matches(prefix, (opening, first_interference, raise_call))
+                    for prefix in _simulation_auction_patterns("competitive_cross_suit_raises")
                 )
             )
         )
@@ -315,7 +316,10 @@ def _competitive_raise_unconstrained_entries(
     if not (
         interference_index < len(auction)
         and _competitive_two_level_major_response(auction[:interference_index + 1])
-        and auction[interference_index].call == Bid(2, Denomination.NOTRUMP)
+        and any(
+            _auction_call_pattern_matches(pattern, (auction[interference_index].call,))
+            for pattern in _simulation_auction_patterns("ignore_after_competitive_raise")
+        )
     ):
         return tuple(unconstrained_entries)
     system = (
@@ -363,8 +367,7 @@ def rate_pass_blast_invite(
             standing_contract is not None
             and standing_contract.level == 2
             and standing_contract.denomination is fit_suit
-            and _auction._partnership(standing_contract.declarer)
-            == _auction._partnership(perspective)
+            and _same_partnership(standing_contract.declarer, perspective)
         ):
             partscore = PassCall.PASS
         expected_candidates = {partscore, Bid(4, fit_suit)}
@@ -1382,64 +1385,27 @@ def _auction_state(
     dealer: Seat,
     perspective: Seat,
 ) -> tuple[frozenset[Call], Contract | None]:
-    current_seat = dealer
-    current_bid: Bid | None = None
-    current_bidder: Seat | None = None
-    multiplier = 1
-    consecutive_passes = 0
-
+    state = _auction._AuctionState(dealer)
     for entry in auction:
-        if entry.seat is not current_seat:
+        if entry.seat is not state.seat:
             raise ValueError(
-                f"Auction turn expected {current_seat.value}, got {entry.seat.value}."
+                f"Auction turn expected {state.seat.value}, got {entry.seat.value}."
             )
-        legal_calls = _auction._legal_calls(
-            current_bid,
-            current_bidder,
-            multiplier,
-            current_seat,
-        )
-        if entry.call not in legal_calls:
+        if entry.call not in state.legal_calls():
             raise ValueError(
                 f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
             )
-        if isinstance(entry.call, Bid):
-            current_bid = entry.call
-            current_bidder = current_seat
-            multiplier = 1
-            consecutive_passes = 0
-        elif entry.call is DoubleCall.DOUBLE:
-            multiplier = 2
-            consecutive_passes = 0
-        elif entry.call is RedoubleCall.REDOUBLE:
-            multiplier = 4
-            consecutive_passes = 0
-        else:
-            consecutive_passes += 1
-        current_seat = current_seat.next
+        state.advance(entry.call)
 
-    if current_seat is not perspective:
+    if state.seat is not perspective:
         raise ValueError(
-            f"The auction is currently awaiting {current_seat.value}, not "
+            f"The auction is currently awaiting {state.seat.value}, not "
             f"{perspective.value}."
         )
-    if (current_bid is None and consecutive_passes == 4) or (
-        current_bid is not None and consecutive_passes == 3
-    ):
+    if state.complete:
         raise ValueError("The auction is complete; provide an unfinished auction.")
 
-    legal_calls = _auction._legal_calls(
-        current_bid,
-        current_bidder,
-        multiplier,
-        current_seat,
-    )
-    standing_contract = (
-        None
-        if current_bid is None
-        else _auction._make_contract(current_bid, list(auction), multiplier)
-    )
-    return legal_calls, standing_contract
+    return state.legal_calls(), state.contract(auction)
 
 
 def _rate_calls(

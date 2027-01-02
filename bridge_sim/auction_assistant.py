@@ -16,6 +16,7 @@ from .model import (
     PassCall,
     RedoubleCall,
     Seat,
+    _same_partnership,
 )
 from .systems import (
     BiddingSystem,
@@ -197,11 +198,7 @@ def _auction_conditions(
     include_own_calls: bool = False,
 ) -> list[tuple[str, str]]:
     conditions: list[tuple[str, str]] = []
-    current_seat = dealer
-    current_bid: Bid | None = None
-    current_bidder: Seat | None = None
-    multiplier = 1
-    consecutive_passes = 0
+    state = _auction._AuctionState(dealer)
     previous_entries: list[AuctionEntry] = []
 
     for entry_index, entry in enumerate(auction):
@@ -209,23 +206,16 @@ def _auction_conditions(
             raise TypeError("auction must contain AuctionEntry values.")
         if not isinstance(entry.seat, Seat):
             raise TypeError("Auction entry seats must be Seat values.")
-        if entry.seat is not current_seat:
+        if entry.seat is not state.seat:
             raise ValueError(
-                f"Auction turn expected {current_seat.value}, got {entry.seat.value}."
+                f"Auction turn expected {state.seat.value}, got {entry.seat.value}."
             )
-        legal_calls = _auction._legal_calls(
-            current_bid,
-            current_bidder,
-            multiplier,
-            current_seat,
-        )
+        legal_calls = state.legal_calls()
         if entry.call not in legal_calls:
             raise ValueError(
                 f"Auction call {entry.call!s} is illegal for seat {entry.seat.value}."
             )
-        if consecutive_passes == 3 and current_bid is not None:
-            raise ValueError("The auction already ended before its final call.")
-        if consecutive_passes == 4 and current_bid is None:
+        if state.complete:
             raise ValueError("The auction already ended before its final call.")
 
         if (
@@ -251,28 +241,13 @@ def _auction_conditions(
                 )
 
         previous_entries.append(entry)
-        if isinstance(entry.call, Bid):
-            current_bid = entry.call
-            current_bidder = entry.seat
-            multiplier = 1
-            consecutive_passes = 0
-        elif entry.call is DoubleCall.DOUBLE:
-            multiplier = 2
-            consecutive_passes = 0
-        elif entry.call is RedoubleCall.REDOUBLE:
-            multiplier = 4
-            consecutive_passes = 0
-        else:
-            consecutive_passes += 1
-        current_seat = current_seat.next
+        state.advance(entry.call)
 
-    if consecutive_passes == 3 and current_bid is not None:
+    if state.complete:
         raise ValueError("The auction is complete; provide an unfinished auction.")
-    if consecutive_passes == 4 and current_bid is None:
-        raise ValueError("The auction is complete; provide an unfinished auction.")
-    if current_seat is not perspective:
+    if state.seat is not perspective:
         raise ValueError(
-            f"The auction is currently awaiting {current_seat.value}, not "
+            f"The auction is currently awaiting {state.seat.value}, not "
             f"{perspective.value}."
         )
     return conditions
@@ -313,12 +288,6 @@ def _load_policy(
     if isinstance(policy, CompositeBiddingSystem):
         return policy
     raise TypeError("System must be a supported policy or a TOML file path.")
-
-
-def _same_partnership(left: Seat, right: Seat) -> bool:
-    return (left in (Seat.NORTH, Seat.SOUTH)) == (
-        right in (Seat.NORTH, Seat.SOUTH)
-    )
 
 
 def _validate_count(value: int, name: str) -> None:

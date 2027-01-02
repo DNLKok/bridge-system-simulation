@@ -226,10 +226,14 @@ An import can add a stopper requirement to individual rules by original ID
 with `rule_stopper_requirements = { rule-id = "hearts" }`; the requirement
 also applies to Dealer constraints. Modules may list four-call prefixes in
 `simulation_preserve_opponents` to retain the opponents' observed calls when
-sampling continuations of those auctions.
-The public tags `notrump_needs_heart_stopper` and
-`notrump_needs_spade_stopper` require the corresponding stopper for generic
-game and limited-hand notrump choices. Tags such as `game_force_exclude_hearts`
+sampling continuations of those auctions. The built-in
+[simulation policy](systems/simulation-policy.toml) records the default
+exceptions to opponent sampling and the auction-specific pass/blast/invite
+patterns shared by systems.
+The policy's `notrump_stoppers` table maps public tags to stopper requirements
+for generic game and limited-hand notrump choices. An entry with
+`first_only = true` applies only until either partner's first notrump bid.
+Tags such as `game_force_exclude_hearts`
 exclude that suit from generic game-force game choices.
 The fourth-seat advancing module uses `fourth_seat_advances = true` on imports
 of the four direct advancing modules. The adaptation keeps their rules and

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from .model import Bid, Call, Denomination, DoubleCall, PassCall
+from .model import AuctionEntry, Bid, Call, Denomination, DoubleCall, PassCall
 from .systems import (
     BiddingRule,
     DealerCallCondition,
@@ -18,6 +18,7 @@ from .systems import (
     SimulationCandidate,
     SimulationInvitation,
     StrengthSimulation,
+    _parse_call,
     _parse_condition,
     _parse_strength_simulation,
 )
@@ -33,47 +34,30 @@ def _bid(level: int, suit: Denomination) -> Bid:
     return Bid(level, suit)
 
 
-def _auctions():
-    for opening_suit in (Denomination.CLUBS, Denomination.DIAMONDS, Denomination.HEARTS):
-        opening = _bid(1, opening_suit)
-        for major in (Denomination.HEARTS, Denomination.SPADES):
-            response = _bid(1, major)
-            if response.order <= opening.order:
-                continue
-            left_calls: list[Call] = [_P, _X]
-            left_calls.extend(
-                _bid(1, suit) for suit in _SUITS
-                if opening.order < _bid(1, suit).order < response.order
-            )
-            for left in left_calls:
-                for right in (_X, *(
-                    _bid(level, suit)
-                    for level in (1, 2)
-                    for suit in (*reversed(_SUITS), Denomination.NOTRUMP)
-                    if response.order < _bid(level, suit).order < _bid(2, major).order
-                )):
-                    yield opening, left, response, right, major
-        if opening_suit in (Denomination.CLUBS, Denomination.DIAMONDS):
-            for overcall, major in (
-                (_bid(1, Denomination.HEARTS), Denomination.SPADES),
-                (_bid(1, Denomination.SPADES), Denomination.HEARTS),
-            ):
-                for level in (1, 2):
-                    for suit in (*reversed(_SUITS), Denomination.NOTRUMP):
-                        right = _bid(level, suit)
-                        if overcall.order < right.order < _bid(2, major).order:
-                            yield opening, overcall, _X, right, major
+def _default_response_plans() -> list[dict]:
+    path = Path(__file__).resolve().parent.parent / "systems/modules/support-doubles.toml"
+    with path.open("rb") as file:
+        return tomllib.load(file)["support_double_responses"]
 
 
 @lru_cache(maxsize=1)
 def support_auction_prefixes() -> frozenset[tuple[Call, ...]]:
-    return frozenset((opening, left, response, right) for opening, left, response, right, _ in _auctions())
+    return frozenset(
+        (_parse_call(when["opening_call"]), *map(_parse_call, when["after_opening_calls"][:3]))
+        for plan in _default_response_plans() for when in (plan["when"],)
+    )
 
 
-def _legacy_remapped_response(context: DecisionContext, rule_id: str) -> Call:
+def _support_prefix(auction: Sequence[AuctionEntry]) -> tuple[Call, ...]:
+    start = next(index for index, entry in enumerate(auction) if entry.call is not _P)
+    return tuple(entry.call for entry in auction[start:start + 4])
+
+
+def _legacy_remapped_response(
+    context: DecisionContext, rule_id: str, prefix: tuple[Call, ...],
+) -> Call:
     """Build a simulation for remapped auctions without a configured response."""
-    start = next(index for index, entry in enumerate(context.auction) if entry.call is not _P)
-    opening, left, response, right = (entry.call for entry in context.auction[start:start + 4])
+    opening, left, response, right = prefix
     if not isinstance(opening, Bid):
         raise RuntimeError("Support-double auction has no opening bid.")
     if isinstance(response, Bid):
@@ -176,36 +160,28 @@ def _legacy_remapped_response(context: DecisionContext, rule_id: str) -> Call:
 
 @dataclass(frozen=True)
 class _ResponseRoute:
-    prefix: tuple[Call, ...]
     simulation: StrengthSimulation
     routes: Mapping[tuple[Call, ...], StrengthSimulation] = field(compare=False, hash=False, repr=False)
 
     def choose(self, context: DecisionContext, rule_id: str) -> Call:
-        start = next(index for index, entry in enumerate(context.auction) if entry.call is not _P)
-        prefix = tuple(entry.call for entry in context.auction[start:start + 4])
-        if prefix == self.prefix:
-            return self.simulation.choose(context, rule_id)
+        prefix = _support_prefix(context.auction)
         simulation = self.routes.get(prefix)
         if simulation is None:
-            return _legacy_remapped_response(context, rule_id)
+            return _legacy_remapped_response(context, rule_id, prefix)
         return simulation.choose(context, rule_id)
 
     def dealer_condition(self, context: DecisionContext, observed_call: Call) -> DealerCallCondition:
-        start = next(index for index, entry in enumerate(context.auction) if entry.call is not _P)
-        prefix = tuple(entry.call for entry in context.auction[start:start + 4])
-        return self.routes.get(prefix, self.simulation).dealer_condition(context, observed_call)
+        simulation = self.routes.get(_support_prefix(context.auction), self.simulation)
+        return simulation.dealer_condition(context, observed_call)
 
 
 def build_rules(config: object = None) -> tuple[list[BiddingRule], list[PublicAuctionSignal]]:
     if config is None:
-        path = Path(__file__).resolve().parent.parent / "systems/modules/support-doubles.toml"
-        with path.open("rb") as file:
-            config = tomllib.load(file)["support_double_responses"]
+        config = _default_response_plans()
     if not isinstance(config, list) or not config:
         raise ValueError("support_double_responses must be a non-empty array.")
     rules = []
     routes: dict[tuple[Call, ...], StrengthSimulation] = {}
-    configured: list[tuple[BiddingRule, tuple[Call, ...], StrengthSimulation]] = []
     for raw in config:
         if not isinstance(raw, dict) or set(raw) != {"id", "when", "strength_simulation"}:
             raise ValueError("Invalid support-double response plan.")
@@ -217,18 +193,13 @@ def build_rules(config: object = None) -> tuple[list[BiddingRule], list[PublicAu
         if not isinstance(simulation_config, dict) or "restricted_game" not in simulation_config:
             raise ValueError("Support-double response requires a conditional strength_simulation.")
         simulation = _parse_strength_simulation(simulation_config, 0)
-        rule = BiddingRule(rule_id, condition, (), support_double_response=simulation)
-        rules.append(rule)
         if condition.opening_call is None or condition.after_opening_calls is None or len(condition.after_opening_calls) != 5:
             raise ValueError("Support-double response plans require an opening and five subsequent calls.")
         prefix = (condition.opening_call, *condition.after_opening_calls[:3])
         if prefix in routes:
             raise ValueError("support_double_responses cannot repeat auction prefixes.")
         routes[prefix] = simulation
-        configured.append((rule, prefix, simulation))
+        rules.append(BiddingRule(rule_id, condition, (), support_double_response=_ResponseRoute(simulation, routes)))
     if len({rule.rule_id for rule in rules}) != len(rules):
         raise ValueError("support_double_responses cannot repeat rule IDs.")
-    return [
-        replace(rule, support_double_response=_ResponseRoute(prefix, simulation, routes))
-        for rule, prefix, simulation in configured
-    ], []
+    return rules, []

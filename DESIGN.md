@@ -42,7 +42,8 @@ and makes a decision reproducible from its inputs.
 
 The auction engine owns bridge call legality, turn order, and termination.
 Bidding systems choose among legal calls; they do not implement auction
-mechanics themselves. The initial implementation supports pass, contract
+mechanics themselves. Live auctions and both assistants share the same
+auction state transitions. The initial implementation supports pass, contract
 bids, doubles, and redoubles. Invalid calls and ambiguous rules should produce
 clear validation errors, not be silently ignored.
 
@@ -136,6 +137,14 @@ opener rule builder with overcaller-specific strength and support requirements.
 The runtime decision context includes hand, auction, legal calls, seat, dealer, and
 vulnerability, allowing future rules to use only information available to that
 bidder.
+
+The shared [simulation policy](systems/simulation-policy.toml) records auction
+patterns that apply even without a matching module: default opponent sampling,
+competitive major-raise scoring exceptions, and eligibility for diamond
+pass/blast/invite. It also maps public auction tags to notrump stopper requirements.
+Modules can additionally preserve opponent calls for their
+own prefixes. The support-double module's response plans supply its default
+prefixes without a second auction table in Python.
 
 Suit-length comparisons may specify `other_offset` to add a signed integer to
 the other suit's length before comparing. The optional `other_min_length`

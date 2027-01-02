@@ -1,0 +1,49 @@
+preserve_opponents = [
+  # One-level suit openings followed by an overcall or double and two passes,
+  # or two passes followed by a balancing overcall or double.
+  ["1C", "ANY_BID", "PASS", "PASS"], ["1C", "DOUBLE", "PASS", "PASS"],
+  ["1C", "PASS", "PASS", "ANY_BID"], ["1C", "PASS", "PASS", "DOUBLE"],
+  ["1D", "ANY_BID", "PASS", "PASS"], ["1D", "DOUBLE", "PASS", "PASS"],
+  ["1D", "PASS", "PASS", "ANY_BID"], ["1D", "PASS", "PASS", "DOUBLE"],
+  ["1H", "ANY_BID", "PASS", "PASS"], ["1H", "DOUBLE", "PASS", "PASS"],
+  ["1H", "PASS", "PASS", "ANY_BID"], ["1H", "PASS", "PASS", "DOUBLE"],
+  ["1S", "ANY_BID", "PASS", "PASS"], ["1S", "DOUBLE", "PASS", "PASS"],
+  ["1S", "PASS", "PASS", "ANY_BID"], ["1S", "PASS", "PASS", "DOUBLE"],
+
+  # High-level interference in a new suit after a one-level major response.
+  ["1C", "PASS", "1H", "3D"], ["1C", "PASS", "1H", "4D"], ["1C", "PASS", "1H", "5D"],
+  ["1C", "PASS", "1H", "3S"], ["1C", "PASS", "1H", "4S"], ["1C", "PASS", "1H", "5S"],
+  ["1C", "PASS", "1S", "3D"], ["1C", "PASS", "1S", "4D"], ["1C", "PASS", "1S", "5D"],
+  ["1C", "PASS", "1S", "3H"], ["1C", "PASS", "1S", "4H"], ["1C", "PASS", "1S", "5H"],
+  ["1D", "PASS", "1H", "3C"], ["1D", "PASS", "1H", "4C"], ["1D", "PASS", "1H", "5C"],
+  ["1D", "PASS", "1H", "3S"], ["1D", "PASS", "1H", "4S"], ["1D", "PASS", "1H", "5S"],
+  ["1D", "PASS", "1S", "3C"], ["1D", "PASS", "1S", "4C"], ["1D", "PASS", "1S", "5C"],
+  ["1D", "PASS", "1S", "3H"], ["1D", "PASS", "1S", "4H"], ["1D", "PASS", "1S", "5H"],
+  ["1H", "PASS", "1S", "3C"], ["1H", "PASS", "1S", "4C"], ["1H", "PASS", "1S", "5C"],
+  ["1H", "PASS", "1S", "3D"], ["1H", "PASS", "1S", "4D"], ["1H", "PASS", "1S", "5D"],
+]
+
+# Treat these weak jump responses like raised majors when scoring Pass.
+competitive_cross_suit_raises = [
+  ["1C", "1D", "2H"], ["1C", "1D", "2S"],
+  ["1C", "1H", "2S"], ["1D", "1H", "2S"],
+]
+
+# Calls to leave unconstrained after a competitive major raise.
+ignore_after_competitive_raise = [["2NT"]]
+
+# Auctions where pass/blast/invite may also compare diamond contracts.
+diamond_pass_blast = [
+  ["1C", "1D", "PASS", "2D", "PASS"],
+  ["1C", "1D", "DOUBLE", "2D", "PASS"],
+  ["1C", "1D", "PASS", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "DOUBLE", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1NT", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1H", "2C", "PASS", "2D", "PASS"],
+  ["1C", "1D", "1S", "2C", "PASS", "2D", "PASS"],
+]
+
+[notrump_stoppers]
+first_notrump_needs_diamond_stopper = { suit = "diamonds", first_only = true }
+notrump_needs_heart_stopper = { suit = "hearts" }
+notrump_needs_spade_stopper = { suit = "spades" }

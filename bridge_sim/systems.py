@@ -3,7 +3,7 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from functools import cached_property
+from functools import cache, cached_property
 from itertools import combinations, permutations
 from pathlib import Path
 from typing import Callable, Mapping, Protocol, Sequence
@@ -19,6 +19,7 @@ from .model import (
     PassCall,
     RedoubleCall,
     Seat,
+    _same_partnership,
 )
 
 
@@ -1395,7 +1396,7 @@ class BiddingRule:
                 context, self.preferred_calls, all_possible_fits=True,
             )
             if observed_call == Bid(3, Denomination.NOTRUMP) and observed_call in candidates:
-                return _first_notrump_dealer_condition(context)
+                return _notrump_stopper_dealer_condition(context)
             if (
                 self.condition.invitation is True and observed_call in candidates
                 and observed_call not in self.preferred_calls
@@ -1497,7 +1498,7 @@ class BiddingRule:
                 is PublicFitState.FIT_ESTABLISHED
                 for suit in (Denomination.HEARTS, Denomination.SPADES)
             ):
-                return _first_notrump_dealer_condition(context)
+                return _notrump_stopper_dealer_condition(context)
             if isinstance(observed_call, Bid) and observed_call in (
                 Bid(4, Denomination.HEARTS), Bid(4, Denomination.SPADES),
             ):
@@ -2108,6 +2109,25 @@ def load_system(path: str | Path) -> CompositeBiddingSystem:
 def load_module(path: str | Path) -> BiddingModule:
     """Load and validate a data-only TOML module containing ordered rules."""
     return _load_module(Path(path), ())
+
+
+def _load_builtin_module(module_id: str) -> BiddingModule:
+    return load_module(Path(__file__).resolve().parent.parent / "systems/modules" / f"{module_id}.toml")
+
+
+@cache
+def _simulation_policy():
+    path = Path(__file__).resolve().parent.parent / "systems/simulation-policy.toml"
+    with path.open("rb") as file:
+        return tomllib.load(file)
+
+
+@cache
+def _simulation_auction_patterns(key: str) -> tuple[tuple[AuctionPatternCall, ...], ...]:
+    return tuple(
+        tuple(_parse_auction_pattern_call(call) for call in pattern)
+        for pattern in _simulation_policy()[key]
+    )
 
 
 def _load_module(
@@ -7906,45 +7926,9 @@ def _pass_blast_diamond_context(context: DecisionContext) -> bool:
         (index for index, call in enumerate(calls) if isinstance(call, Bid)),
         None,
     )
-    after_opening = (
-        calls[opening_index + 1:] if opening_index is not None else ()
-    )
-    if (
-        opening_index is None
-        or calls[opening_index] != Bid(1, Denomination.CLUBS)
-    ):
-        return False
-    if after_opening in (
-        (
-            Bid(1, Denomination.DIAMONDS),
-            PassCall.PASS,
-            Bid(2, Denomination.DIAMONDS),
-            PassCall.PASS,
-        ),
-        (
-            Bid(1, Denomination.DIAMONDS),
-            DoubleCall.DOUBLE,
-            Bid(2, Denomination.DIAMONDS),
-            PassCall.PASS,
-        ),
-    ):
-        return True
-    return (
-        len(after_opening) == 6
-        and after_opening[0] == Bid(1, Denomination.DIAMONDS)
-        and after_opening[1] in (
-            PassCall.PASS,
-            DoubleCall.DOUBLE,
-            Bid(1, Denomination.NOTRUMP),
-            Bid(1, Denomination.HEARTS),
-            Bid(1, Denomination.SPADES),
-        )
-        and after_opening[2:] == (
-            Bid(2, Denomination.CLUBS),
-            PassCall.PASS,
-            Bid(2, Denomination.DIAMONDS),
-            PassCall.PASS,
-        )
+    return opening_index is not None and any(
+        _auction_call_pattern_matches(pattern, calls[opening_index:])
+        for pattern in _simulation_auction_patterns("diamond_pass_blast")
     )
 
 
@@ -8448,7 +8432,7 @@ def _limited_hand_response_calls(
             candidates.append(cheapest)
     candidates.extend(Bid(5, suit) for suit in fits if suit in suits[2:])
     three_nt = Bid(3, Denomination.NOTRUMP)
-    if not all_possible_fits and three_nt in context.legal_calls and not _can_bid_first_notrump(context):
+    if not all_possible_fits and three_nt in context.legal_calls and not _can_bid_notrump(context):
         candidates = [call for call in candidates if call != three_nt]
     return tuple(dict.fromkeys(call for call in candidates if call in context.legal_calls))
 
@@ -9034,7 +9018,7 @@ def _jump_to_game_in_gf(
         if legal_major_games:
             return legal_major_games[0]
         return PassCall.PASS if PassCall.PASS in context.legal_calls else None
-    notrump = [three_nt] if three_nt in context.legal_calls and _can_bid_first_notrump(context) else []
+    notrump = [three_nt] if three_nt in context.legal_calls and _can_bid_notrump(context) else []
     game_calls = [*notrump, *game_calls_by_suit.values()]
     if major_fits:
         candidates = major_game_candidates
@@ -9274,42 +9258,30 @@ def _opponent_opening(context: DecisionContext) -> Bid | None:
     return last_call
 
 
-def _same_partnership(left: Seat, right: Seat) -> bool:
-    return (left in (Seat.NORTH, Seat.SOUTH)) == (
-        right in (Seat.NORTH, Seat.SOUTH)
-    )
-
-
-def _first_notrump_needs_diamond_stopper(context: DecisionContext) -> bool:
-    return any(
-        context.has_tag(seat, "first_notrump_needs_diamond_stopper")
-        for seat in (context.seat, context.seat.next.next)
-    ) and not any(
-        isinstance(entry.call, Bid)
-        and entry.call.denomination is Denomination.NOTRUMP
-        and _same_partnership(entry.seat, context.seat)
-        for entry in context.auction
+@cache
+def _notrump_stopper_tags() -> tuple[tuple[str, Denomination, bool], ...]:
+    return tuple(
+        (tag, _parse_suit(config["suit"], 0), config.get("first_only", False))
+        for tag, config in _simulation_policy()["notrump_stoppers"].items()
     )
 
 
 def _required_notrump_stoppers(context: DecisionContext) -> tuple[Denomination, ...]:
-    required: list[Denomination] = []
-    if _first_notrump_needs_diamond_stopper(context):
-        required.append(Denomination.DIAMONDS)
-    if any(
-        context.has_tag(seat, "notrump_needs_heart_stopper")
-        for seat in (context.seat, context.seat.next.next)
-    ):
-        required.append(Denomination.HEARTS)
-    if any(
-        context.has_tag(seat, "notrump_needs_spade_stopper")
-        for seat in (context.seat, context.seat.next.next)
-    ):
-        required.append(Denomination.SPADES)
-    return tuple(required)
+    tags = context.public_tags.get(context.seat, frozenset()) | context.public_tags.get(
+        context.seat.next.next, frozenset()
+    )
+    return tuple(
+        suit for tag, suit, first_only in _notrump_stopper_tags()
+        if tag in tags and (not first_only or not any(
+            isinstance(entry.call, Bid)
+            and entry.call.denomination is Denomination.NOTRUMP
+            and _same_partnership(entry.seat, context.seat)
+            for entry in context.auction
+        ))
+    )
 
 
-def _can_bid_first_notrump(context: DecisionContext) -> bool:
+def _can_bid_notrump(context: DecisionContext) -> bool:
     required = _required_notrump_stoppers(context)
     if not required:
         return True
@@ -9324,11 +9296,15 @@ def _can_bid_first_notrump(context: DecisionContext) -> bool:
     )
 
 
-def _first_notrump_dealer_condition(context: DecisionContext) -> DealerCallCondition:
+def _notrump_stopper_dealer_condition(context: DecisionContext) -> DealerCallCondition:
     return DealerCallCondition(tuple(
         _dealer_stopper_expression(_SEAT_NAMES[context.seat], suit)
         for suit in _required_notrump_stoppers(context)
     ), selects_call=True)
+
+
+_STOPPER_HONORS = (("A", 0), ("K", 2), ("Q", 3), ("J", 4))
+_HALF_STOPPER_HONORS = (("A", 0), ("K", 0), ("Q", 2), ("J", 3), ("T", 4))
 
 
 def _has_stopper(
@@ -9338,21 +9314,10 @@ def _has_stopper(
     half: bool = False,
     intermediates: str = "",
 ) -> bool:
-    if half:
-        return (
-            "A" in honors
-            or "K" in honors
-            or ("Q" in honors and suit_length >= 2)
-            or ("J" in honors and suit_length >= 3)
-            or ("T" in intermediates and suit_length >= 4)
-            or suit_length >= 5
-        )
-    return (
-        "A" in honors
-        or ("K" in honors and suit_length >= 2)
-        or ("Q" in honors and suit_length >= 3)
-        or ("J" in honors and suit_length >= 4)
-        or suit_length >= 5
+    requirements = _HALF_STOPPER_HONORS if half else _STOPPER_HONORS
+    return suit_length >= 5 or any(
+        rank in (intermediates if rank == "T" else honors) and (not minimum or suit_length >= minimum)
+        for rank, minimum in requirements
     )
 
 
@@ -9362,34 +9327,15 @@ def _dealer_stopper_expression(
     *,
     half: bool = False,
 ) -> str:
-    suit_name = _SUIT_NAMES[suit]
+    length = f"{_SUIT_NAMES[suit]}({seat_name})"
     suit_code = _SUIT_CARD_CODES[suit]
-    if half:
-        return "(" + " || ".join(
-            (
-                f"hascard({seat_name}, A{suit_code})",
-                f"hascard({seat_name}, K{suit_code})",
-                f"(({suit_name}({seat_name}) >= 2) && "
-                f"hascard({seat_name}, Q{suit_code}))",
-                f"(({suit_name}({seat_name}) >= 3) && "
-                f"hascard({seat_name}, J{suit_code}))",
-                f"(({suit_name}({seat_name}) >= 4) && "
-                f"hascard({seat_name}, T{suit_code}))",
-                f"({suit_name}({seat_name}) >= 5)",
-            )
-        ) + ")"
-    return "(" + " || ".join(
-        (
-            f"hascard({seat_name}, A{suit_code})",
-            f"(({suit_name}({seat_name}) >= 2) && "
-            f"hascard({seat_name}, K{suit_code}))",
-            f"(({suit_name}({seat_name}) >= 3) && "
-            f"hascard({seat_name}, Q{suit_code}))",
-            f"(({suit_name}({seat_name}) >= 4) && "
-            f"hascard({seat_name}, J{suit_code}))",
-            f"({suit_name}({seat_name}) >= 5)",
-        )
-    ) + ")"
+    requirements = _HALF_STOPPER_HONORS if half else _STOPPER_HONORS
+    alternatives = []
+    for rank, minimum in requirements:
+        honor = f"hascard({seat_name}, {rank}{suit_code})"
+        alternatives.append(f"(({length} >= {minimum}) && {honor})" if minimum else honor)
+    alternatives.append(f"({length} >= 5)")
+    return "(" + " || ".join(alternatives) + ")"
 
 
 def _outside_majors_qualify(
